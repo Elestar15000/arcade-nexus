@@ -112,6 +112,12 @@
         fbWall:         (v = 0.4) => { tone(160, 0.05, 'sine', 0.04 + v * 0.05); noise(0.02, 0.02 + v * 0.03); },
         fbServe:        () => { tone(700, 0.04, 'triangle', 0.04); tone(520, 0.05, 'triangle', 0.04, 0.09); },
         fbGoal:         () => { noise(0.45, 0.08); [392, 523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.08, 0.05 + i * 0.08)); },
+        paDice:         () => { for (let i = 0; i < 5; i++) { tone(300 + Math.random() * 500, 0.03, 'square', 0.035, i * 0.06); } noise(0.05, 0.05); },
+        paMove:         () => tone(660, 0.05, 'triangle', 0.05),
+        paStep:         () => tone(820, 0.025, 'triangle', 0.025),
+        paCapture:      () => { tone(392, 0.09, 'square', 0.06); tone(523, 0.09, 'square', 0.06, 0.08); tone(784, 0.16, 'triangle', 0.07, 0.16); },
+        paCaptured:     () => { tone(330, 0.12, 'sawtooth', 0.05); tone(220, 0.22, 'sawtooth', 0.05, 0.1); },
+        paHome:         () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, i * 0.07)); },
         levelup:        () => [523, 659, 784, 988, 1175].forEach((f, i) => tone(f, 0.16, 'triangle', 0.09, i * 0.09))
     };
 

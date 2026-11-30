@@ -41,6 +41,7 @@
             Object.assign(sw('chess.betaHint', '🧪 BETA · Jugada recomendada', 'La CPU te sugiere una jugada mirando 3 respuestas del rival'), { beta: 'chess-hint' }),
             PUBLIC_ROOMS],
         battleship: [PUBLIC_ROOMS],
+        parchis: [sw('parchis.autoMove', 'Mover solo si no hay elección', 'Si sólo una ficha puede mover, se mueve sola'), sw('parchis.fast', 'Bots rápidos', 'Los bots tiran y mueven más deprisa'), PUBLIC_ROOMS],
         foosball: [{ type: 'choice', key: 'foosball.goals', title: 'Goles para ganar', desc: 'Contra la máquina y a dos jugadores (online lo elige el anfitrión)', options: [{ value: '3', label: '3' }, { value: '5', label: '5' }, { value: '7', label: '7' }] }, PUBLIC_ROOMS],
         billiards: [sw('billiards.guide', 'Guía larga', 'Muestra hacia dónde saldrán la bola objetivo y la blanca, y el rebote en la banda'), PUBLIC_ROOMS]
     };

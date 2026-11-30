@@ -30,7 +30,7 @@ Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejec
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar**, **Futbolín** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -402,6 +402,38 @@ Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`
 - **Logros** (13): ganar en cada nivel, **portería a cero**, **goleada** (4 de diferencia), **remontada** (tras ir 2 abajo),
   **golazo** (chut fortísimo), **portero goleador**, partido a dos y los de online (jugar, ganar y 10 victorias).
 
+## Parchís
+
+Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.js`), en la colección «Tablero y estrategia».
+
+- **Tableros**: de **4 colores** (68 casillas) o de **6 colores** (102 casillas), dibujados en SVG con la misma geometría:
+  17 casillas por brazo, 3 carriles por brazo, pasillo de 7 casillas y meta central. Colores: amarillo, azul, rojo, verde y, en el
+  de 6, morado y naranja. Salida del color *c* en 17*c* + 5, entrada al pasillo en 17*c* y seguros en 17*k*, 17*k* + 5 y 17*k* + 12.
+- **Reglas**: con un **5** se saca ficha (obligatorio si se puede; si la salida tiene dos fichas y alguna es rival, se come la
+  última que llegó). El **6** repite y, sin fichas en casa, vale **7**; con un 6 hay que abrir barrera; **tres 6** seguidos devuelven
+  a casa la última ficha movida. **Comer** premia con 20 casillas y llegar a la **meta** (cuenta exacta) con 10, para la ficha que se
+  quiera. **Barreras** de dos fichas del mismo color que nadie cruza; máximo dos fichas por casilla; en los **seguros** no se come.
+  Gana quien mete antes sus cuatro fichas.
+- **Contra la máquina**: eliges tablero, **tu color**, de 1 a 5 rivales (bots con los colores que quedan, al azar) y nivel. Se
+  guarda y se recupera al volver.
+
+  | Nivel | Juego | Multiplicador |
+  |---|---|---|
+  | 🌱 Fácil | mueve casi al azar | ×1 |
+  | 🎯 Normal | come, se protege en seguros y busca la meta (con algo de error) | ×1,5 |
+  | 🔥 Difícil | valora cada jugada por el peligro de la casilla de salida y de llegada (fichas rivales a tiro de 1 a 7) | ×2,2 |
+
+- **Online** (2 a 6 jugadores, vestíbulo de las mesas de cartas): el anfitrión elige tablero de 4 o de 6 y **activa o desactiva
+  los bots**. En la sala cada jugador **elige su color** y se lo queda **el primero que lo elige** (el anfitrión decide el orden en
+  que llegan las peticiones; tocar tu color lo suelta). Al empezar, quien no eligió recibe uno al azar y los **bots se reparten al
+  azar los colores restantes**. El anfitrión lleva la partida (`TableSession`) y manda el estado a todos; 25 s por turno (al
+  agotarse juega el bot) y quien se va o no responde tres veces es sustituido por un bot.
+- **Controles**: «Tirar» (o espacio/Intro) y tocar la ficha (o teclas 1-4). Las fichas que pueden mover se iluminan y, al pasar
+  por encima, se ve la casilla de destino; si sólo hay un movimiento posible se hace solo (⚙️ del juego). Las fichas avanzan casilla
+  a casilla y la comida vuelve a casa por el aire. En ⚙️ también hay **bots rápidos**.
+- **Logros** (12): ganar en cada nivel, ganar a 6, comer una y cinco fichas en una partida, ganar sin que te coman, ganar antes de
+  que ningún rival meta ficha, tres 6 seguidos, jugar y ganar online y 10 victorias.
+
 ## Panel de administración
 
 Una o varias cuentas pueden ser **administradoras**. Desde el panel de control (`🛡️ Administración` en la barra lateral, o
@@ -627,6 +659,8 @@ node tests/billiards_test.mjs     # billar: rack, física determinista, faltas, 
 python3 tests/e2e_billiards.py    # billar: CPU, bola en mano, ratón, guardado, victoria, práctica, online y móvil
 node tests/foosball_test.mjs      # futbolín: alineación Tsunami, barras, chut, goles, saques, bandas y CPU contra CPU
 python3 tests/e2e_foosball.py     # futbolín: CPU, ratón, pausa y guardado, victoria, 2 jugadores, online en tiempo real y móvil
+node tests/parchis_test.mjs       # parchís: casillas, salida con 5, comer, seguros, barreras, 6 que vale 7, tres 6, meta y bots
+python3 tests/e2e_parchis.py      # parchís: CPU en tablero de 6, guardado, victoria, sala online con colores y bots (3 navegadores) y móvil
 python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil
 node tests/puzzles_logic_test.mjs # generadores: sudoku único, crucigramas válidos, sopas, conexiones sin ambigüedad, lógica de 2048
 node tests/cardgames_rules_test.mjs # reglas de Brisca, Guiñote y Chinchón con cientos de partidas entre bots
