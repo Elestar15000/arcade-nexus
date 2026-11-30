@@ -9,7 +9,7 @@
 
     const COLLECTIONS = [
         { id: 'clasicos', name: 'Clásicos', emoji: '🕹️', color: '#FF914D', desc: 'Los arcades de toda la vida, con un toque moderno.',
-            games: ['tetris', 'pacman', 'snake', 'minesweeper', 'pong', 'g2048'] },
+            games: ['tetris', 'pacman', 'snake', 'minesweeper', 'pong', 'foosball', 'g2048'] },
         { id: 'cartas', name: 'Cartas', emoji: '🃏', color: '#FF6584', desc: 'Baraja española y francesa: contra la máquina, con amigos online o en solitario.',
             games: ['guinote', 'brisca', 'chinchon', 'poker', 'mentiroso', 'solitaire'] },
         { id: 'mentales', name: 'Retos mentales', emoji: '🧠', color: '#A879FF', desc: 'Palabras, lógica y acertijos. Muchos con reto diario.',
@@ -29,7 +29,7 @@
         chess: 'violet', solitaire: 'blue', snake: 'green', minesweeper: 'orange', g2048: 'royal', tetris: 'purple',
         poker: 'teal', wordle: 'green', pacman: 'yellow', battleship: 'blue', sudoku: 'royal', pong: 'cyan',
         crossword: 'violet', wordsearch: 'teal', connections: 'purple', pasapalabra: 'orange', escape: 'yellow',
-        brisca: 'yellow', guinote: 'red', chinchon: 'green', mentiroso: 'pink', billiards: 'teal'
+        brisca: 'yellow', guinote: 'red', chinchon: 'green', mentiroso: 'pink', billiards: 'teal', foosball: 'red'
     };
     const ORDER = Object.keys(PALETTE);
     /** [claro, oscuro] de la ficha de un juego (los que no están en la tabla reciben uno fijo según su id). */

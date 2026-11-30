@@ -107,6 +107,11 @@
         biClack:        (v = 0.5) => { tone(1500 + v * 900, 0.025, 'square', 0.015 + v * 0.05); tone(900, 0.03, 'triangle', 0.02 + v * 0.04); },
         biRail:         () => tone(120, 0.06, 'sine', 0.06),
         biPocket:       () => { tone(140, 0.12, 'sine', 0.08); tone(95, 0.18, 'triangle', 0.06, 0.06); },
+        fbKick:         (v = 0.5) => { tone(220 + v * 180, 0.05, 'square', 0.03 + v * 0.06); noise(0.03 + v * 0.05, 0.03 + v * 0.05); },
+        fbTouch:        (v = 0.3) => tone(520 + v * 300, 0.03, 'triangle', 0.02 + v * 0.04),
+        fbWall:         (v = 0.4) => { tone(160, 0.05, 'sine', 0.04 + v * 0.05); noise(0.02, 0.02 + v * 0.03); },
+        fbServe:        () => { tone(700, 0.04, 'triangle', 0.04); tone(520, 0.05, 'triangle', 0.04, 0.09); },
+        fbGoal:         () => { noise(0.45, 0.08); [392, 523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.08, 0.05 + i * 0.08)); },
         levelup:        () => [523, 659, 784, 988, 1175].forEach((f, i) => tone(f, 0.16, 'triangle', 0.09, i * 0.09))
     };
 

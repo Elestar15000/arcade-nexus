@@ -30,7 +30,7 @@ Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejec
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar**, **Futbolín** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -366,6 +366,42 @@ Billar americano a la **bola 8** (`src/games/billiards/logic.js` + `game.js`), e
 - **Logros** (14): ganar en cada nivel, saque con 2 bolas, 3 bolas de un tiro, meter por banda, racha de 5, **tacada limpia**
   (7 bolas y la 8 en un turno), ganar sin faltas, mesa limpia en ≤ 30 tiros de práctica y los de online.
 
+## Futbolín
+
+Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`), en la colección «Clásicos».
+
+- **Alineación** por equipo, como en la Tsunami: **portero, 2 defensas, 5 medios y 3 delanteros** en 8 barras
+  (portero · defensa · delantera rival · medios · medios rivales · delantera · defensa rival · portero rival). Campo de 1000 × 560,
+  portería de 150, bola de radio 9, esquinas achaflanadas y rampas junto a las bandas, a los lados del portero y detrás de él.
+- **Modos**: contra la máquina (4 niveles), **2 jugadores** en el mismo dispositivo y **online 1 contra 1 en tiempo real**.
+  Partido a 3, 5 o 7 goles (⚙️ del juego; online lo elige el anfitrión en la sala). Los partidos contra la CPU y a dos se pausan
+  (P o Esc) y se guardan al salir.
+- **Física propia** con paso fijo de 1/600 s (determinista): rozamiento, rebotes en bandas, hoyos suaves delante de cada barra
+  (la bola lenta se queda a tiro), pies como cajas que giran con la barra y transmiten su velocidad. **Chut**: mantener carga
+  (las figuras van hacia atrás), soltar golpea con la fuerza cargada; mover la barra al golpear cruza el tiro. Al chutar, las barras
+  propias de delante se apartan solas. **Levantar** las figuras deja pasar la bola. La bola parada donde nadie llega vuelve al
+  centro (saque neutral); tras un gol saca quien lo recibe.
+- **Controles**: las barras siguen la altura del ratón o del dedo; clic mantenido = cargar y chutar; clic derecho o Mayús =
+  levantar; teclado W/S o ↑/↓, espacio o D, A. A dos: **rojo** W/S + D chuta + A levanta; **azul** ↑/↓ + ← chuta + → levanta (en
+  pantalla táctil cada uno arrastra en su mitad). En móvil el campo se gira en vertical (tu portería abajo) y «Chutar» y «⤴» flotan.
+- **CPU**: anticipa dónde llegará la bola a la siguiente barra propia (con rebotes), con retraso de reacción y error según el
+  nivel; tapa los tiros que vienen hacia su portería, aparta las figuras si la bola queda detrás, apunta lejos del portero y cruza
+  el tiro en Difícil y Maestro. Medido con CPU contra CPU (`node tests/foosball_test.mjs`): Maestro gana a Fácil casi siempre.
+
+  | Nivel | Juego | Multiplicador |
+  |---|---|---|
+  | 🌱 Fácil | barras lentas, reacciona tarde y chuta flojo | ×1 |
+  | 🎯 Normal | anticipa la bola y chuta hacia la portería | ×1,6 |
+  | 🔥 Difícil | rápido, preciso, tiros cruzados | ×2,5 |
+  | 💀 Maestro | casi sin retraso, tira a la escuadra contraria al portero | ×4 |
+
+- **Online**: el anfitrión (equipo 0) simula el partido y manda una foto del estado 30 veces por segundo (bola, barras, giro,
+  marcador y sonidos); el invitado (equipo 1) manda su mando con la misma frecuencia (y al momento al chutar o levantar), mueve sus
+  barras en local sin esperar y ve el campo **reflejado**, atacando también hacia la derecha. Goles y final van por el canal fiable.
+- **Puntuación**: ganar = (600 + 150 × goles a favor + 100 × goles que le faltaron al rival) × nivel (online ×2); perder = 60 × goles.
+- **Logros** (13): ganar en cada nivel, **portería a cero**, **goleada** (4 de diferencia), **remontada** (tras ir 2 abajo),
+  **golazo** (chut fortísimo), **portero goleador**, partido a dos y los de online (jugar, ganar y 10 victorias).
+
 ## Panel de administración
 
 Una o varias cuentas pueden ser **administradoras**. Desde el panel de control (`🛡️ Administración` en la barra lateral, o
@@ -589,6 +625,8 @@ node tests/chess_engine_test.mjs  # perft, reglas especiales, SAN, FEN y búsque
 node tests/battleship_ai_test.mjs # flotas válidas y fuerza de los 4 niveles de IA
 node tests/billiards_test.mjs     # billar: rack, física determinista, faltas, la 8 y CPU contra CPU
 python3 tests/e2e_billiards.py    # billar: CPU, bola en mano, ratón, guardado, victoria, práctica, online y móvil
+node tests/foosball_test.mjs      # futbolín: alineación Tsunami, barras, chut, goles, saques, bandas y CPU contra CPU
+python3 tests/e2e_foosball.py     # futbolín: CPU, ratón, pausa y guardado, victoria, 2 jugadores, online en tiempo real y móvil
 python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil
 node tests/puzzles_logic_test.mjs # generadores: sudoku único, crucigramas válidos, sopas, conexiones sin ambigüedad, lógica de 2048
 node tests/cardgames_rules_test.mjs # reglas de Brisca, Guiñote y Chinchón con cientos de partidas entre bots
