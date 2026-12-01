@@ -85,7 +85,7 @@
         return {
             balls: bs, t: 0, done: false, call: Number.isInteger(shot.call) && shot.call >= 0 && shot.call < 6 ? shot.call : null,
             spin: { x: clamp(shot.sx || 0, -1, 1), y: clamp(shot.sy || 0, -1, 1), dx, dy, used: false },
-            ev: { firstHit: 0, potted: [], sinks: [], railAfter: false, cueRails: 0, ballRails: {}, hits: [], rails: [], pockets: [] }
+            ev: { firstHit: 0, potted: [], sinks: [], jumped: [], railAfter: false, cueRails: 0, ballRails: {}, hits: [], rails: [], pockets: [] }
         };
     }
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -109,7 +109,7 @@
         if (b.x < -18 || b.x > W + 18 || b.y < -18 || b.y > H + 18) {
             let best = 0, bd = Infinity;
             POCKETS.forEach((p, i) => { const d = (b.x - p.x) ** 2 + (b.y - p.y) ** 2; if (d < bd) { bd = d; best = i; } });
-            sink(sim, b, best); return true;
+            sink(sim, b, best); sim.ev.jumped.push(b.n); return true;
         }
         return false;
     }
@@ -214,7 +214,7 @@
     // ── Reglas de la bola 8 ─────────────────────────────────
     /** Estado nuevo de partida. players: 2 (contra CPU/online) o 1 (práctica). */
     function newGame(seed, breaker = 0, players = 2) {
-        return { balls: rack(seed), turn: breaker, groups: [null, null], breakShot: true, ballInHand: true, kitchen: true,
+        return { seed: seed >>> 0, balls: rack(seed), turn: breaker, groups: [null, null], breakShot: true, ballInHand: true, kitchen: true,
             over: false, winner: -1, reason: '', players, shots: 0, msg: '', foul: '' };
     }
     const remaining = (st, group) => st.balls.filter(b => !b.in && groupOf(b.n) === group).length;
@@ -228,7 +228,11 @@
     }
 
     const FOULS = { scratch: 'La blanca ha entrado en una tronera', nohit: 'La blanca no ha tocado ninguna bola', wrong: 'Primero has tocado una bola que no era tuya',
-        norail: 'Ninguna bola ha tocado banda tras el golpe', timeout: 'Se acabó el tiempo de tiro' };
+        norail: 'Ninguna bola ha tocado banda tras el golpe', timeout: 'Se acabó el tiempo de tiro', jump: 'Una bola ha saltado fuera de la mesa',
+        kitchen: 'Con bola en mano tras la línea de saque hay que tocar primero una bola de fuera de esa zona',
+        badBreak: 'Saque no válido: entran 0 bolas y tocan banda menos de 4' };
+    /** Bolas mínimas que deben tocar banda en un saque sin meter bola (reglamento WPA). */
+    const BREAK_RAILS = 4;
     /** ¿Tiene que cantar tronera quien tira? (sólo le queda la 8) */
     const mustCall = (st) => st.players === 2 && !st.breakShot && !!st.groups[st.turn] && remaining(st, st.groups[st.turn]) === 0;
 
@@ -238,26 +242,46 @@
      */
     function judge(st, sim) {
         const ev = sim.ev, me = st.turn, opp = st.players === 2 ? 1 - me : 0;
-        const before = st.balls;
+        const before = st.balls;                                   // mesa ANTES del tiro (no se toca hasta tener las bolas válidas)
         const myGroupBefore = st.groups[me];
         const clearedBefore = myGroupBefore ? remaining(st, myGroupBefore) === 0 : false;
         const targets = legalTargets(st);
+        const wasBreak = st.breakShot, fromKitchen = st.kitchen && st.ballInHand && !wasBreak;
+        const jumped = (ev.jumped || []).filter(n => n !== 0);
         st.balls = sim.balls.map(b => ({ n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, in: b.in }));
         st.shots++;
-        const potted = ev.potted.filter(n => n !== 0);
+        // Una bola que salta de la mesa no cuenta como metida: vuelve al punto de pie (la 8, aparte)
+        for (const n of jumped) if (n !== 8) spotFoot(st, n);
+        const potted = ev.potted.filter(n => n !== 0 && !(jumped.includes(n) && n !== 8));
         const scratch = ev.potted.includes(0);
-        const out = { foul: '', keep: false, potted, assigned: null, win: false, lose: false, eightBreak: false, msg: '', banks: 0 };
+        const out = { foul: '', keep: false, potted, assigned: null, win: false, lose: false, eightBreak: false, rerack: false, msg: '', banks: 0 };
         out.banks = potted.filter(n => (ev.ballRails[n] || 0) > 0).length;
-        const wasBreak = st.breakShot;
         st.breakShot = false; st.kitchen = false;
 
         // Práctica: sin faltas, sólo hay que meterlas todas
         if (st.players === 1) {
+            if (jumped.includes(8)) spotFoot(st, 8);
+            const pot = potted.filter(n => !(n === 8 && jumped.includes(8)));
+            out.potted = pot;
             if (scratch) { out.foul = 'scratch'; st.ballInHand = true; respotCue(st); } else st.ballInHand = false;
             out.keep = true;
             if (st.balls.every(b => b.n === 0 || b.in)) { st.over = true; st.winner = 0; st.reason = 'cleared'; out.win = true; }
-            out.msg = scratch ? 'Blanca dentro: colócala donde quieras' : potted.length ? `Dentro: ${potted.join(', ')}` : '';
+            out.msg = scratch ? 'Blanca dentro: colócala donde quieras' : jumped.length ? 'Una bola saltó fuera: vuelve a la mesa' : pot.length ? `Dentro: ${pot.join(', ')}` : '';
             st.msg = out.msg; st.foul = out.foul;
+            return out;
+        }
+
+        // Saque sin tocar ninguna bola: el triángulo sigue intacto y rompe el rival
+        if (wasBreak && !ev.firstHit) {
+            st.turn = opp; st.breakShot = true; st.kitchen = true; st.ballInHand = true; respotCue(st);
+            out.foul = st.foul = 'nohit'; st.msg = FOULS.nohit + ': rompe el rival';
+            return out;
+        }
+        // Saque no válido (no entra ninguna bola y tocan banda menos de 4): se vuelve a colocar y rompe el rival
+        if (wasBreak && !ev.potted.length && Object.keys(ev.ballRails).filter(n => +n > 0).length < BREAK_RAILS) {
+            st.balls = rack((st.seed + st.shots * 7919) >>> 0);
+            st.turn = opp; st.breakShot = true; st.kitchen = true; st.ballInHand = true;
+            out.foul = st.foul = 'badBreak'; out.rerack = true; st.msg = FOULS.badBreak + ': se recoloca y rompe el rival';
             return out;
         }
 
@@ -266,31 +290,37 @@
         if (scratch) foul = 'scratch';
         else if (!ev.firstHit) foul = 'nohit';
         else if (!wasBreak && !targets.includes(ev.firstHit)) foul = 'wrong';
+        else if (fromKitchen && before[ev.firstHit].x <= HEAD_X && targets.some(n => !before[n].in && before[n].x > HEAD_X)) foul = 'kitchen';
         else if (!wasBreak && !potted.length && !ev.railAfter) foul = 'norail';
+        if (!foul && jumped.length) foul = 'jump';
 
         // La 8
         if (potted.includes(8)) {
             if (wasBreak) {
                 out.eightBreak = true;
-                const p = nearestFree(st.balls.filter(b => b.n !== 8), FOOT_X, MID_Y);
-                const e = st.balls.find(b => b.n === 8); e.in = false; e.x = p.x; e.y = p.y;
+                spotFoot(st, 8);
             } else {
-                // La 8 tiene que entrar en la tronera cantada
+                // La 8 tiene que entrar en la tronera cantada (si salta de la mesa, se pierde)
                 const sinkE = ev.sinks.find(k => k.n === 8);
-                const wrongPocket = sim.call !== null && sim.call !== undefined && sinkE && sinkE.pocket !== sim.call;
+                const wrongPocket = jumped.includes(8) || (sim.call !== null && sim.call !== undefined && sinkE && sinkE.pocket !== sim.call);
                 if (clearedBefore && !foul && !wrongPocket) { st.over = true; st.winner = me; st.reason = 'eight'; out.win = true; }
-                else { st.over = true; st.winner = opp; st.reason = foul ? 'eightFoul' : !clearedBefore ? 'eightEarly' : 'eightPocket'; out.lose = true; }
+                else { st.over = true; st.winner = opp; st.reason = jumped.includes(8) ? 'eightJump' : foul ? 'eightFoul' : !clearedBefore ? 'eightEarly' : 'eightPocket'; out.lose = true; }
             }
         }
-        if (st.over) { st.msg = out.win ? '¡La 8 dentro!' : foul ? 'Bola 8 con falta' : st.reason === 'eightPocket' ? 'La 8 entró en otra tronera' : 'Bola 8 antes de tiempo'; st.foul = foul; out.foul = foul; return out; }
+        if (st.over) {
+            st.msg = out.win ? '¡La 8 dentro!' : st.reason === 'eightJump' ? 'La 8 saltó fuera de la mesa' : foul ? 'Bola 8 con falta' : st.reason === 'eightPocket' ? 'La 8 entró en otra tronera' : 'Bola 8 antes de tiempo';
+            st.foul = foul; out.foul = foul; return out;
+        }
 
-        // Grupos: en mesa abierta, la primera bola metida (sin falta y fuera del saque) decide
+        // Grupos: en mesa abierta (nunca en el saque) decide el primer tiro limpio que mete bola.
+        // Si entran lisas y rayadas a la vez, manda la bola que tocó primero la blanca (si entró); si no, la primera que cayó.
         if (!st.groups[me] && !wasBreak && !foul) {
-            const first = potted.find(n => groupOf(n));
+            const first = potted.includes(ev.firstHit) && groupOf(ev.firstHit) ? ev.firstHit : potted.find(n => groupOf(n));
             if (first) { const g = groupOf(first); st.groups[me] = g; st.groups[opp] = other(g); out.assigned = g; }
         }
         const g = st.groups[me];
-        if (!foul) out.keep = wasBreak ? potted.some(n => n !== 8) : g ? potted.some(n => groupOf(n) === g) : false;
+        // En el saque, cualquier bola metida (también la 8, que vuelve a su punto) permite seguir
+        if (!foul) out.keep = wasBreak ? potted.length > 0 : g ? potted.some(n => groupOf(n) === g) : false;
         out.foul = foul;
         if (foul) {
             st.turn = opp; st.ballInHand = true;
@@ -308,15 +338,22 @@
         st.foul = foul;
         return out;
     }
+    /** Devuelve una bola a la mesa en el punto de pie (o lo más cerca libre). */
+    function spotFoot(st, n) {
+        const p = nearestFree(st.balls.filter(b => b.n !== n), FOOT_X, MID_Y);
+        const b = st.balls[n]; b.in = false; b.x = p.x; b.y = p.y;
+    }
     function respotCue(st) {
         const c = st.balls[0], p = nearestFree(st.balls, HEAD_X, MID_Y);
         c.in = false; c.x = p.x; c.y = p.y;
     }
     /** Falta por tiempo (online): turno y bola en mano para el rival. */
     function timeoutFoul(st) {
-        st.breakShot = false; st.kitchen = false;
         if (st.players === 2) st.turn = 1 - st.turn;
-        st.ballInHand = true; st.foul = 'timeout'; st.msg = FOULS.timeout + ': bola en mano para el rival';
+        st.ballInHand = true; st.foul = 'timeout';
+        // En el saque el triángulo sigue intacto: rompe el rival desde detrás de la línea
+        if (st.breakShot) { st.kitchen = true; respotCue(st); st.msg = FOULS.timeout + ': rompe el rival'; return; }
+        st.kitchen = false; st.msg = FOULS.timeout + ': bola en mano para el rival';
     }
 
     // ── Geometría para la guía y la CPU ─────────────────────
@@ -504,6 +541,6 @@
     Nexus.games.billiardsLogic = {
         W, H, R, DT, POCKETS, RAILS, COLORS, HEAD_X, FOOT_X, MID_Y, MAX_SPEED, MIN_SPEED, GROUP_NAME, FOULS, LEVELS,
         groupOf, other, rng, rack, cloneBalls, createSim, step, run, freeSpot, nearestFree,
-        newGame, remaining, legalTargets, mustCall, BREAK_BOOST, judge, timeoutFoul, respotCue, traceAim, candidates, aiShot, tryShot, powerFor, speedOf
+        newGame, remaining, legalTargets, mustCall, BREAK_BOOST, BREAK_RAILS, spotFoot, judge, timeoutFoul, respotCue, traceAim, candidates, aiShot, tryShot, powerFor, speedOf
     };
 })();

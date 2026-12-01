@@ -144,4 +144,38 @@ check(mw >= 6, `Maestro gana a Fácil casi siempre (${mw}/8)`);
     const d = mk8(); const sh = L.aiShot(d, 'master', L.rng(5));
     check(Number.isInteger(sh.call) && sh.call >= 0 && sh.call < 6, 'la CPU canta tronera al tirar a la 8 (' + sh.call + ')');
 }
+// ── Auditoría de reglas (dic. 2026) ──
+{
+    const fakeSim = (st, ev, call = null) => ({ balls: L.cloneBalls(st.balls), call, ev: Object.assign({ firstHit: 0, potted: [], sinks: [], jumped: [], railAfter: true, cueRails: 0, ballRails: {}, hits: [], rails: [], pockets: [] }, ev) });
+    // Saque sin tocar bola: triángulo intacto, rompe el rival desde la cocina
+    { const s = L.newGame(9, 0, 2); const pos = JSON.stringify(s.balls.slice(1)); const r = L.judge(s, fakeSim(s, {}));
+      check(r.foul === 'nohit' && s.breakShot && s.kitchen && s.ballInHand && s.turn === 1 && JSON.stringify(s.balls.slice(1)) === pos, 'saque sin tocar bola: rompe el rival con el triángulo intacto'); }
+    // Saque flojo (sin bola dentro y < 4 bandas): se recoloca y rompe el rival
+    { const s = L.newGame(9, 0, 2); const r = L.judge(s, fakeSim(s, { firstHit: 1, ballRails: { 1: 1, 2: 1 } }));
+      check(r.foul === 'badBreak' && r.rerack && s.breakShot && s.kitchen && s.turn === 1 && s.balls.every(b => !b.in), 'saque no válido: se recoloca el triángulo y rompe el rival'); }
+    { const s = L.newGame(9, 0, 2); const r = L.judge(s, fakeSim(s, { firstHit: 1, ballRails: { 1: 1, 2: 1, 3: 2, 4: 1 } }));
+      check(!r.foul && !s.breakShot && s.turn === 1, 'saque con 4 bolas a banda y sin meter: válido, turno del rival'); }
+    // Un saque fuerte normal es válido
+    { let ok = 0; for (let k = 1; k <= 30; k++) { const s = L.newGame(k, 0, 2); const h = s.balls[1], c = s.balls[0]; const sim = L.run(L.createSim(s.balls, { a: Math.atan2(h.y - c.y, h.x - c.x), p: 0.92 }, true)); const r = L.judge(s, sim); if (r.foul !== 'badBreak') ok++; }
+      check(ok === 30, `saque fuerte: siempre válido (${ok}/30)`); }
+    // La 8 sola en el saque: vuelve a su punto y quien rompe sigue
+    { const s = L.newGame(9, 0, 2); const sim = fakeSim(s, { firstHit: 1, potted: [8], sinks: [{ n: 8, pocket: 2 }] }); sim.balls[8].in = true; const r = L.judge(s, sim);
+      check(r.eightBreak && r.keep && !s.balls[8].in && s.turn === 0 && !s.over, 'la 8 sola en el saque: vuelve a su punto y sigues tirando'); }
+    // Tiempo agotado en el saque: rompe el rival
+    { const s = L.newGame(9, 0, 2); L.timeoutFoul(s); check(s.breakShot && s.kitchen && s.ballInHand && s.turn === 1, 'tiempo agotado en el saque: rompe el rival'); }
+    // Mesa abierta: entran lisa y rayada → manda la que tocó primero la blanca
+    { const s = setup([[3, 500, 100], [12, 500, 250]], [200, 250], { groups: [null, null] }); const sim = fakeSim(s, { firstHit: 12, potted: [3, 12] }); sim.balls[3].in = sim.balls[12].in = true;
+      const r = L.judge(s, sim); check(r.assigned === 'stripes' && s.groups[0] === 'stripes', 'mesa abierta con lisa y rayada dentro: manda la bola tocada primero'); }
+    // Bola que salta de la mesa: falta y vuelve al punto de pie
+    { const s = setup([[3, 500, 100], [5, 600, 300]], [200, 250], { groups: ['solids', 'stripes'] }); const sim = fakeSim(s, { firstHit: 3, potted: [5], jumped: [5] }); sim.balls[5].in = true;
+      const r = L.judge(s, sim); check(r.foul === 'jump' && !s.balls[5].in && Math.abs(s.balls[5].y - L.MID_Y) < 30 && s.turn === 1, 'bola fuera de la mesa: falta y vuelve al punto de pie'); }
+    { const s = setup([[8, 500, 100]], [200, 250], { groups: ['solids', 'stripes'] }); const sim = fakeSim(s, { firstHit: 8, potted: [8], jumped: [8], sinks: [{ n: 8, pocket: 2 }] }, 2); sim.balls[8].in = true;
+      const r = L.judge(s, sim); check(r.lose && s.reason === 'eightJump', 'la 8 fuera de la mesa: pierde'); }
+    // Bola en mano tras la línea: tocar primero una bola de dentro de la zona es falta
+    { const s = setup([[3, 200, 300], [4, 700, 300]], [100, 300], { groups: ['solids', 'stripes'], ballInHand: true, kitchen: true });
+      const r = L.judge(s, fakeSim(s, { firstHit: 3 })); check(r.foul === 'kitchen', 'bola en mano tras la línea: tocar primero una bola de la zona es falta'); }
+    // Regresión del juego: judge con la mesa de antes del tiro → meter la bola tocada primero no es falta
+    { const s = setup([[3, 900, 400], [12, 300, 100]], [700, 200], { groups: ['solids', 'stripes'] }); s.balls[1].in = true; s.balls[2].in = true;
+      const { res } = shootAt(s, 3, 0.4, 5); check(res.potted.includes(3) && !res.foul && res.keep, 'meter tu bola tocándola primero: sin falta'); }
+}
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

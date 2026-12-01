@@ -93,6 +93,17 @@ try:
         shots = A.evaluate("__bi.st.shots"); pos = A.evaluate("__bi.st.balls.map(b => Math.round(b.x)).join()")
         A.goto(URL + '#/home'); A.wait_for_timeout(200); open_game(A)
         check(A.evaluate("__bi.kind") == 'cpu' and A.evaluate("__bi.st.shots") == shots and A.evaluate("__bi.st.balls.map(b => Math.round(b.x)).join()") == pos, 'partida recuperada al volver')
+        # Regresión: meter la bola que toca primero la blanca NO es falta (el tiro del jugador se juzga con la mesa de antes)
+        me = A.evaluate('__bi.me')
+        A.evaluate(SETUP, [[[3, 900, 400], [8, 300, 380], [12, 300, 100]], [700, 200], [None, None], me])
+        A.evaluate(AIM_POCKET, [3, 5, 0.4]); wait_idle(A)
+        check(A.evaluate("__bi.st.balls[3].in") and A.evaluate("__bi.st.foul") == '' and A.evaluate(f"__bi.st.groups[{me}]") == 'solids' and A.evaluate("__bi.st.turn") == me,
+              'mesa abierta: meter una lisa limpia no es falta, asigna lisas y sigues')
+        A.evaluate("__bi.cpuPlan = null")
+        A.evaluate(SETUP, [[[4, 900, 400], [8, 300, 380], [12, 300, 100]], [700, 200], ['solids', 'stripes'], me])
+        A.evaluate(AIM_POCKET, [4, 5, 0.4]); wait_idle(A)
+        check(A.evaluate("__bi.st.balls[4].in") and A.evaluate("__bi.st.foul") == '' and A.evaluate("__bi.st.turn") == me, 'meter tu última bola tocándola primero: sin falta y sigues (a por la 8)')
+        A.evaluate("__bi.cpuPlan = null")
         # Victoria: sólo queda la 8 y el grupo propio está limpio
         A.evaluate(SETUP, [[[8, 900, 400], [12, 300, 100]], [700, 200], ['solids', 'stripes'], A.evaluate('__bi.me')])
         A.evaluate(AIM_POCKET, [8, 5, 0.4])

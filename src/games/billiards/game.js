@@ -30,7 +30,7 @@
         { id: 'master', emoji: '💀', label: 'Maestro', desc: 'Juega la posición para la siguiente bola.', mult: 4 }
     ];
     const POCKET_NAMES = ['esquina de arriba a la izquierda', 'centro de arriba', 'esquina de arriba a la derecha', 'esquina de abajo a la izquierda', 'centro de abajo', 'esquina de abajo a la derecha'];
-    const REASONS = { eight: 'Bola 8 metida', eightEarly: 'Bola 8 metida antes de tiempo', eightFoul: 'Bola 8 metida con falta', eightPocket: 'La 8 entró en una tronera que no era la cantada',
+    const REASONS = { eight: 'Bola 8 metida', eightEarly: 'Bola 8 metida antes de tiempo', eightFoul: 'Bola 8 metida con falta', eightPocket: 'La 8 entró en una tronera que no era la cantada', eightJump: 'La bola 8 saltó fuera de la mesa',
         resign: 'Abandono', forfeit: 'El rival abandonó la partida', cleared: 'Mesa limpia' };
 
     class BilliardsGame {
@@ -390,14 +390,15 @@
 
         shotEnded() {
             const sim = this.sim;
-            this.st.balls = sim.balls.map(b => ({ n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, in: b.in }));
             // Online, quien no ha tirado espera el resultado de quien tiró (manda su versión)
             if (this.kind === 'online' && this.shotBy !== this.me) {
+                this.st.balls = sim.balls.map(b => ({ n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, in: b.in }));
                 this.phase = 'wait';
                 if (this.pendingRes) { const r = this.pendingRes; this.pendingRes = null; this.applyRemote(r); }
                 else this.updateSide();
                 return;
             }
+            // judge necesita la mesa de ANTES del tiro (qué bolas podían tocarse): ella misma copia la mesa final
             const res = L.judge(this.st, sim);
             this.sim = null;
             if (this.kind === 'online') {
@@ -432,7 +433,10 @@
             }
             this.wasBreak = false;
             const msg = this.st.msg;
-            if (res.foul) { this.toast('⚠️ Falta: ' + (L.FOULS[res.foul] || '').toLowerCase()); Nexus.audio.play('error'); }
+            if (res.foul) {
+                const extra = res.eightBreak ? ' · la 8 vuelve a su sitio' : res.rerack ? ' · se recoloca el triángulo' : '';
+                this.toast('⚠️ Falta: ' + (L.FOULS[res.foul] || '').toLowerCase() + extra); Nexus.audio.play('error');
+            }
             else if (res.assigned && this.kind !== 'practice') {
                 const meG = this.st.groups[this.me];
                 this.toast(`${by === this.me ? 'Juegas' : 'Tu rival juega'} con ${L.GROUP_NAME[by === this.me ? meG : res.assigned].toLowerCase()}`);
@@ -506,7 +510,7 @@
             } else if (m.t === 'res') {
                 if (this.phase === 'moving') this.pendingRes = m; else this.applyRemote(m);
             } else if (m.t === 'to') {
-                if (this.phase === 'aim' || this.phase === 'wait') { this.unpackState(m.st); this.toast('⏱️ A tu rival se le acabó el tiempo: bola en mano'); this.lastTurnOwner = -1; this.beginTurn(); }
+                if (this.phase === 'aim' || this.phase === 'wait') { this.unpackState(m.st); this.toast(this.st.breakShot ? '⏱️ A tu rival se le acabó el tiempo: rompes tú' : '⏱️ A tu rival se le acabó el tiempo: bola en mano'); this.lastTurnOwner = -1; this.beginTurn(); }
             } else if (m.t === 'sync?') {
                 if (this.phase !== 'moving') this.lobby.send({ t: 'state', st: this.packState() });
             } else if (m.t === 'state') {
@@ -529,7 +533,7 @@
                 this.timedOut = true;
                 L.timeoutFoul(this.st);
                 this.lobby.send({ t: 'to', st: this.packState() });
-                this.toast('⏱️ Se acabó tu tiempo: bola en mano para el rival');
+                this.toast(this.st.breakShot ? '⏱️ Se acabó tu tiempo: rompe el rival' : '⏱️ Se acabó tu tiempo: bola en mano para el rival');
                 this.stats.fouls++;
                 this.lastTurnOwner = -1;
                 this.later(() => { this.timedOut = false; }, 500);
