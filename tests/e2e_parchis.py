@@ -59,6 +59,16 @@ try:
         check(v['size'] == 6 and v['n'] == 3 and v['me'] == 4 and len(set(v['colors'])) == 3, f'partida de 3 en tablero de 6 y juegas con morado ({v})')
         check(v['colors'] == sorted(v['colors']), 'el turno sigue el orden de los colores en el tablero')
         check(A.locator('#pa-static .pa-cell').count() == 102 + 6 * 7, 'tablero de 6 dibujado: 102 casillas y 6 pasillos')
+        check(sorted(v['colors']) == [0, 2, 4], f'con pocos jugadores los colores se reparten alrededor del tablero ({v["colors"]})')
+        check(A.evaluate("!!__pa.session.state.opening && __pa.session.state.opening.length >= 1") and A.locator('#pa-opening .pa-open-p').count() >= 3, 'tirada inicial: se ve el dado de cada jugador')
+        check(A.evaluate("getComputedStyle(document.querySelector('[data-pill=ping]').closest('.pill')).display") == 'none', 'contra la máquina no se muestra la latencia')
+        check(A.locator('.parchis.nx-skin .gh-hero').count() == 1 and A.locator('.pa-player-tok').count() == 3, 'piel de marca: cabecera grande y fichas de color en los jugadores')
+        check(A.locator('#pa-static .pa-safe-mark').count() == 18, 'los seguros se marcan con estrella (18 en el tablero de 6)')
+        check(A.locator('#pa-tokens .pa-tok-n.g').count() == 8, 'las fichas rivales llevan la inicial de su color')
+        fast0 = A.evaluate("!!Nexus.services.settings.get('parchis.fast')")
+        A.click('#pa-speed'); A.wait_for_timeout(100)
+        check(A.evaluate("!!Nexus.services.settings.get('parchis.fast')") != fast0 and A.evaluate("__pa.session.pauseScale") == (0.6 if not fast0 else 1), 'el botón ⏩ ×2 acelera la partida')
+        A.click('#pa-speed'); A.wait_for_timeout(100)
         # Tirar y mover: se le da el turno a la persona con el dado trucado
         GIVE = """(toks) => { const s = __pa.session, st = s.state, me = __pa.mySeat; st.allowForce = true;
             if (toks) st.tokens[me] = toks; st.turn = me; st.phase = 'roll'; st.pause = 0; st.pending = null; st.sixes = 0; st.die = null; st.bonus = [];
@@ -68,6 +78,7 @@ try:
         A.click('#pa-roll')                                   # tirada real (sin trucar) desde el botón
         A.wait_for_function("__pa.session.state.stats[__pa.mySeat].rolls >= 1", timeout=4000)
         check(True, 'el botón «Tirar» tira el dado')
+        check(A.locator('#pa-bigdie:not([hidden]) .pa-die.big').count() == 1, 'al tirar se ve rodar un dado grande sobre el tablero')
         A.wait_for_timeout(400)
         A.evaluate(GIVE, [-1, -1, -1, -1]); my_turn(A)
         A.evaluate("__pa.act({ type: 'roll', forceDie: 5 })")
@@ -122,7 +133,7 @@ try:
         A.evaluate('Nexus.ui.modal.closeAll()'); A.wait_for_timeout(200)
         check(A.evaluate("Nexus.storage.get('run:' + Nexus.services.users.current().id + ':parchis')") is None, 'al acabar se borra el guardado')
         A.click('.game-settings-btn'); A.wait_for_timeout(250)
-        check(A.locator('.modal-overlay.active [data-key="parchis.autoMove"], .modal-overlay.active [data-setting="parchis.autoMove"]').count() + A.locator('.modal-overlay.active').filter(has_text='Bots rápidos').count() >= 1, 'ajustes del juego: mover solo y bots rápidos')
+        check(A.locator('.modal-overlay.active [data-key="parchis.autoMove"], .modal-overlay.active [data-setting="parchis.autoMove"]').count() + A.locator('.modal-overlay.active').filter(has_text='Partida rápida').count() >= 1, 'ajustes del juego: mover solo y partida rápida')
         A.keyboard.press('Escape'); A.wait_for_timeout(200)
 
         # ── Online: 3 navegadores ──

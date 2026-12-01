@@ -8,7 +8,7 @@ vm.runInContext(fs.readFileSync(root + 'src/games/parchis/logic.js', 'utf8'), ct
 const L = ctx.Nexus.games.parchisLogic;
 let bad = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 
-const mk = (size = 4, colors = [0, 1, 2, 3]) => { const st = L.setup(colors.length, null, colors.map(() => 'me'), { size, colors, seed: 7 }); st.allowForce = true; st.turn = 0; st.log = []; return st; };
+const mk = (size = 4, colors = [0, 1, 2, 3]) => { const st = L.setup(colors.length, null, colors.map(() => 'me'), { size, colors, seed: 7 }); while (st.pause) L.step(st); st.allowForce = true; st.turn = 0; st.log = []; return st; };
 const settle = (st) => { let n = 0; while (st.pause && n++ < 50) L.step(st); };
 const roll = (st, d) => { const s = st.turn; check.quiet = true; L.apply(st, s, { type: 'roll', forceDie: d }); settle(st); };
 const move = (st, k) => { const ok = L.validate(st, st.turn, { type: 'move', k }); if (ok) { L.apply(st, st.turn, { type: 'move', k }); settle(st); } return ok; };
@@ -134,5 +134,46 @@ const move = (st, k) => { const ok = L.validate(st, st.turn, { type: 'move', k }
     check(w >= 84, `Difícil gana a Fácil (${w}/120)`);
 }
 
+// ── Auditoría (dic. 2026) ──
+{
+    const g = L.geo(4);
+    // No se puede volver a formar la barrera abierta con un 6 con las mismas fichas en el mismo turno
+    { const st = mk(); st.tokens[0] = [10, 10, -1, -1]; st.tokens[1] = [-1, -1, -1, -1]; st.tokens[2] = [-1, -1, -1, -1]; st.tokens[3] = [-1, -1, -1, -1];
+      roll(st, 6); const lg1 = L.current(st); move(st, lg1[0].k);
+      const moved = st.tokens[0][0] === 16 ? 0 : 1, mate = 1 - moved;
+      check(st.turn === 0 && st.phase === 'roll', 'abrir barrera con el 6: se vuelve a tirar');
+      roll(st, 6); const lg2 = L.current(st);
+      check(!lg2.some(m => m.k === mate && m.to === 16) && lg2.some(m => m.k === moved), 'con el siguiente 6 no se puede volver a formar la misma barrera');
+      st.phase = 'roll'; st.pending = null; st.pause = 0; st.turn = 0; st.reform = { s: 0, a: 0, b: 1 }; L.step(Object.assign(st, { pending: 'next', pause: 1 }));
+      check(st.reform === null, 'al cambiar de turno se olvida la barrera abierta'); }
+    // En el pasillo no hay barreras (pero sólo caben dos por casilla)
+    { const st = mk(); st.tokens[0] = [g.E + 2, g.E + 2, g.E, -1];
+      roll(st, 4); const lg = L.current(st);
+      check(lg.some(m => m.k === 2 && m.to === g.E + 4), 'en el pasillo se pasa por encima de dos fichas propias');
+      const st2 = mk(); st2.tokens[0] = [g.E + 4, g.E + 4, g.E, -1]; roll(st2, 4);
+      check(!L.current(st2).some(m => m.k === 2), 'en el pasillo no caben tres fichas en la misma casilla'); }
+    // Tirada inicial
+    { let ok = true;
+      for (let seed = 1; seed <= 40; seed++) { const st = L.setup(4, null, ['me', 'bot', 'bot', 'bot'], { size: 4, colors: [0, 1, 2, 3], seed });
+        const r = st.opening, last = r[r.length - 1], max = Math.max(...Object.values(last));
+        if (!(st.ev.type === 'opening' && last[st.turn] === max && Object.values(last).filter(d => d === max).length === 1 && st.phase === 'wait')) ok = false;
+        for (let i = 1; i < r.length; i++) { const prev = r[i - 1], pm = Math.max(...Object.values(prev)); if (Object.keys(r[i]).some(s => prev[s] !== pm)) ok = false; }
+        L.step(st); if (st.phase !== 'roll') ok = false; }
+      check(ok, 'tirada inicial: empieza quien saca más y sólo los empatados vuelven a tirar'); }
+    // Colores repartidos (con uno, enfrente)
+    check(JSON.stringify(L.spreadColors(4, 2, 0, () => 0.1)) === '[0,2]' && JSON.stringify(L.spreadColors(4, 2, 1, () => 0.9)) === '[1,3]', 'dos jugadores en el tablero de 4: colores enfrentados');
+    check(JSON.stringify(L.spreadColors(6, 3, 1, () => 0.1)) === '[1,3,5]' && JSON.stringify(L.spreadColors(6, 2, 0, () => 0.1)) === '[0,3]', 'tablero de 6: colores repartidos alrededor');
+    // Hasta el final
+    { const st = L.setup(3, null, ['me', 'me', 'bot'], { size: 4, colors: [0, 1, 2], seed: 3, full: true }); while (st.pause) L.step(st);
+      st.allowForce = true; st.turn = 0; st.tokens[0] = [g.FIN, g.FIN, g.FIN, g.FIN - 1];
+      roll(st, 1); move(st, 3);
+      check(!st.over && st.ranking[0] === 0 && st.winner === 0 && st.turn !== 0, 'hasta el final: quien termina queda 1º y la partida sigue');
+      st.turn = 1; st.phase = 'roll'; st.tokens[1] = [g.FIN, g.FIN, g.FIN, g.FIN - 2]; roll(st, 2); move(st, 3);
+      check(st.over && st.ranking.join() === '0,1,2' && st.winner === 0, 'hasta el final: se acaba cuando sólo quedan bots y se completa la clasificación');
+      const v = L.view(st, 0); check(v.full && v.ranking.length === 3, 'la vista lleva la clasificación');
+      let skip = true; const s2 = L.setup(3, null, ['me', 'me', 'me'], { size: 4, colors: [0, 1, 2], seed: 3, full: true }); while (s2.pause) L.step(s2);
+      s2.ranking = [1]; s2.turn = 0; s2.pending = 'next'; s2.pause = 1; L.step(s2); if (s2.turn !== 2) skip = false;
+      check(skip, 'hasta el final: quien ya ha terminado no tira'); }
+}
 console.log('\n' + (bad ? bad + ' FALLOS' : 'TODO OK'));
 process.exit(bad ? 1 : 0);

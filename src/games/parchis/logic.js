@@ -22,8 +22,14 @@
      · Comer (casilla normal con una ficha rival) premia con 20
        casillas para cualquier ficha; llegar a la meta, con 10.
      · Barrera: dos fichas del mismo color en una casilla; nadie
-       la puede cruzar. Máximo dos fichas por casilla.
-     · Gana quien mete antes sus cuatro fichas.
+       la puede cruzar. Máximo dos fichas por casilla. La barrera que
+       se abre con un 6 no se puede volver a formar con las mismas dos
+       fichas en el mismo turno. En el pasillo no hay barreras (sólo el
+       límite de dos fichas por casilla).
+     · Empieza quien saca más en una tirada inicial (los empates
+       vuelven a tirar).
+     · Gana quien mete antes sus cuatro fichas; con «hasta el final»
+       se sigue jugando por los demás puestos.
    ============================================================ */
 (function () {
     'use strict';
@@ -68,11 +74,24 @@
             turn: 0, phase: 'roll', die: null, steps: 0, sixes: 0, bonus: [], lastMoved: null,
             pause: 0, pending: null, over: false, winner: null, seq: 0, ev: null, log: [],
             stats: colors.map(() => ({ rolls: 0, sixes: 0, captures: 0, captured: 0, homes: 0, tripleSix: 0, barriers: 0 })),
+            full: !!opts.full, ranking: [], reform: null,
             rs: (opts.seed >>> 0) || ((Math.random() * 2 ** 32) >>> 0)
         };
-        // Empieza quien saque más alto (se sortea con el dado de la partida)
-        st.turn = Math.floor(rng(st) * n);
-        log(st, `Empieza ${st.names[st.turn]}.`);
+        // Tirada inicial: empieza quien saca más; los empatados vuelven a tirar
+        let cand = colors.map((_, i) => i);
+        const rounds = [];
+        for (let r = 0; r < 12 && cand.length > 1; r++) {
+            const dice = {}; cand.forEach(s => { dice[s] = 1 + Math.floor(rng(st) * 6); });
+            rounds.push(dice);
+            const max = Math.max(...cand.map(s => dice[s]));
+            cand = cand.filter(s => dice[s] === max);
+        }
+        st.turn = cand[0];
+        st.opening = rounds;
+        st.ev = { type: 'opening', rounds, seat: st.turn, seq: ++st.seq };
+        const last = rounds[rounds.length - 1];
+        log(st, `Tirada inicial: empieza ${st.names[st.turn]}${last ? ` (saca un ${last[st.turn]})` : ''}.`);
+        st.phase = 'wait'; st.pending = 'again'; st.pause = 1400 + 700 * rounds.length;
         return st;
     }
     function log(st, s) { st.log.push(s); if (st.log.length > 60) st.log.splice(0, st.log.length - 60); }
@@ -114,10 +133,13 @@
                 if (i <= g.E) {
                     const occ = occupants(st, g, square(g, c, i));
                     if (isBarrier(occ) || (i === to && occ.length >= 2)) ok = false;
-                } else if (i < g.FIN && inHall(st, s, i) >= 2) ok = false;
+                } else if (i === to && i < g.FIN && inHall(st, s, i) >= 2) ok = false;   // pasillo: sin barreras, máx. 2 por casilla
             }
             if (!ok) continue;
             if (moves.some(m => m.from === p && m.to === to)) continue;          // dos fichas iguales: un solo movimiento
+            // La barrera abierta con un 6 no se vuelve a formar con las mismas fichas en este turno
+            const rf = st.reform;
+            if (rf && rf.s === s && (rf.a === k || rf.b === k) && to <= g.E) { const o = rf.a === k ? rf.b : rf.a; if (toks[o] === to) continue; }
             let cap = null;
             if (to <= g.E) {
                 const sq = square(g, c, to), occ = occupants(st, g, sq);
@@ -131,7 +153,7 @@
             for (let k = 0; k < TOKENS; k++) {
                 const p = toks[k];
                 if (p < 0 || p >= g.FIN) continue;
-                if (p <= g.E ? isBarrier(occupants(st, g, square(g, c, p))) : inHall(st, s, p) >= 2) barrierPs.add(p);
+                if (p <= g.E && isBarrier(occupants(st, g, square(g, c, p)))) barrierPs.add(p);
             }
             const open = moves.filter(m => barrierPs.has(m.from));
             if (open.length) return open;
@@ -154,6 +176,7 @@
 
     function apply(st, seat, a) {
         const g = geo(st.size);
+        if (!st.ranking) st.ranking = [];          // partidas guardadas con una versión anterior
         if (a.type === 'roll') {
             const d = typeof a.forceDie === 'number' && st.allowForce ? a.forceDie : 1 + Math.floor(rng(st) * 6);
             st.die = d; st.stats[seat].rolls++;
@@ -167,6 +190,11 @@
         const m = current(st).find(x => x.k === a.k);
         const bonus = st.phase === 'bonus';
         const toks = st.tokens[seat];
+        // ¿Abre una barrera propia con el 6? Se apunta la pareja para que no la vuelva a formar este turno
+        if (!bonus && (st.steps === 6 || st.steps === 7) && m.from >= 0 && m.from <= g.E) {
+            const mate = toks.findIndex((p, i) => i !== m.k && p === m.from);
+            if (mate >= 0) st.reform = { s: seat, a: m.k, b: mate };
+        }
         toks[m.k] = m.to; st.at[seat][m.k] = ++st.clock;
         st.lastMoved = m.to <= g.E ? m.k : null;
         const ev = { type: 'move', seat, k: m.k, from: m.from, to: m.to, exit: !!m.exit, bonus: bonus ? st.steps : 0, seq: ++st.seq, cap: null, home: m.to === g.FIN };
@@ -179,26 +207,49 @@
             st.bonus.push(20);
             txt += ` y se come una de ${who(st, m.cap.s)} (+20)`;
         }
+        let finished = false;
         if (m.to === g.FIN) {
             st.stats[seat].homes++;
-            if (toks.every(p => p === g.FIN)) { st.over = true; st.winner = seat; }
-            else { st.bonus.push(10); txt += ' y llega a la meta (+10)'; }
+            if (toks.every(p => p === g.FIN)) {
+                finished = true; st.ranking.push(seat); st.bonus = [];
+                if (st.winner === null) st.winner = seat;
+                txt += ` y mete su última ficha: ${st.ranking.length}º puesto`;
+                if (!st.full || endFull(st)) st.over = true;
+            } else { st.bonus.push(10); txt += ' y llega a la meta (+10)'; }
         }
         if (m.to <= g.E && isBarrier(occupants(st, g, square(g, st.colors[seat], m.to)))) st.stats[seat].barriers++;
         st.ev = ev;
         log(st, txt + '.');
-        if (st.over) { log(st, `🏆 ¡${who(st, seat)} mete sus cuatro fichas y gana!`); st.phase = 'over'; st.pause = 0; st.pending = null; return; }
+        if (st.over) {
+            log(st, st.ranking.length > 1 ? `🏁 Fin de la partida: gana ${who(st, st.winner)}.` : `🏆 ¡${who(st, seat)} mete sus cuatro fichas y gana!`);
+            fillRanking(st); st.phase = 'over'; st.pause = 0; st.pending = null; return;
+        }
+        if (finished) log(st, `🏆 ${who(st, seat)} termina ${st.ranking.length}º. La partida sigue.`);
         st.phase = 'moving'; st.pending = 'moved';
         st.pause = Math.min(1500, 260 + 55 * (m.to - Math.max(0, m.from)) + (m.cap ? 350 : 0));
     }
 
     function nextTurn(st) {
-        st.turn = (st.turn + 1) % st.n;
-        st.sixes = 0; st.lastMoved = null; st.die = null; st.bonus = [];
+        // Los que ya han terminado (modo «hasta el final») no tiran
+        for (let i = 0; i < st.n; i++) { st.turn = (st.turn + 1) % st.n; if (!st.ranking.includes(st.turn)) break; }
+        st.sixes = 0; st.lastMoved = null; st.die = null; st.bonus = []; st.reform = null;
         st.phase = 'roll';
+    }
+    /** «Hasta el final»: se acaba cuando sólo queda uno por terminar o ya no queda ninguna persona jugando. */
+    function endFull(st) {
+        const left = st.colors.map((_, i) => i).filter(i => !st.ranking.includes(i));
+        return left.length <= 1 || !left.some(i => st.kinds && st.kinds[i] !== 'bot');
+    }
+    /** Completa la clasificación con los que no han terminado, por lo avanzado. */
+    function fillRanking(st) {
+        const g = geo(st.size), prog = (i) => st.tokens[i].reduce((a, p) => a + (p < 0 ? 0 : p + 1), 0);
+        const rest = st.colors.map((_, i) => i).filter(i => !st.ranking.includes(i)).sort((a, b) => prog(b) - prog(a) || a - b);
+        st.ranking.push(...rest);
+        void g;
     }
 
     function step(st) {
+        if (!st.ranking) st.ranking = [];
         st.pause = 0;
         const g = geo(st.size), s = st.turn, pend = st.pending;
         st.pending = null;
@@ -226,6 +277,7 @@
             return;
         }
         if (pend === 'moved') {
+            if (st.ranking.includes(s)) { nextTurn(st); return; }
             while (st.bonus.length) {
                 const b = st.bonus.shift();
                 if (legalMoves(st, s, b, true).length) { st.phase = 'bonus'; st.steps = b; return; }
@@ -234,6 +286,14 @@
             if (st.die === 6) { st.phase = 'roll'; return; }
             nextTurn(st);
         }
+    }
+
+    /** Colores repartidos alrededor del tablero (2 jugadores: enfrentados). mine: color fijo de quien elige; rand: azar 0–1. */
+    function spreadColors(size, n, mine = 0, rand = Math.random) {
+        const dir = rand() < 0.5 ? 1 : -1;
+        const out = [];
+        for (let i = 0; i < n; i++) out.push(((mine + dir * Math.round(i * size / n)) % size + size) % size);
+        return out;
     }
 
     // ── Vista para cada asiento (no hay información oculta) ──
@@ -245,7 +305,8 @@
             tokens: st.tokens.map(a => a.slice()), turn: st.turn, phase: st.phase, die: st.die, steps: st.steps, sixes: st.sixes,
             bonus: st.bonus.slice(), myTurn: t === seat, legal: t === seat ? current(st).map(m => ({ k: m.k, to: m.to, cap: !!m.cap, exit: !!m.exit })) : [],
             ev: st.ev, over: st.over, winner: st.winner, log: st.log.slice(-30), stats: st.stats.map(x => Object.assign({}, x)),
-            progress: st.tokens.map(a => a.reduce((sum, p) => sum + (p < 0 ? 0 : p + 1), 0) / (TOKENS * (g.FIN + 1))), FIN: g.FIN, E: g.E
+            progress: st.tokens.map(a => a.reduce((sum, p) => sum + (p < 0 ? 0 : p + 1), 0) / (TOKENS * (g.FIN + 1))), FIN: g.FIN, E: g.E,
+            full: !!st.full, ranking: (st.ranking || []).slice()
         };
     }
 
@@ -349,6 +410,6 @@
 
     Nexus.games.parchisLogic = {
         id: 'parchis', ARM, TOKENS, COLORS, LEVELS, geo, exitSq, square, isSafe, setup, validate, apply, step, turn, view, bot,
-        legalMoves, current, occupants, danger, autoAction: bot, turnTime: 25
+        legalMoves, current, occupants, danger, spreadColors, autoAction: bot, turnTime: 25
     };
 })();

@@ -35,7 +35,7 @@
 
 /* ── Cabecera grande ──────────────────────────────────────── */
 .nx-skin .game-header.gh-hero {
-    height: auto; min-height: 92px; padding: 14px 22px 8px; gap: 16px; justify-content: flex-start;
+    height: auto; min-height: 92px; flex-shrink: 0; padding: 14px 22px 8px; gap: 16px; justify-content: flex-start;
     background: none; backdrop-filter: none; border-bottom: 0;
 }
 .gh-hero .btn-back { width: 44px; height: 44px; padding: 0; justify-content: center; flex: none; border-radius: 14px; color: var(--nx-white);
@@ -60,7 +60,7 @@
 .gh-hero .pill-ico { font-size: 1.45em; line-height: 1; color: var(--nx-yellow); filter: drop-shadow(0 0 8px rgba(255, 212, 59, .45)); }
 .gh-hero .pill-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
 .gh-hero .pill-label { font: 600 .72rem/1.2 var(--font-body); color: var(--text-dim); white-space: nowrap; }
-.gh-hero .pill-value { font-family: var(--font-title); font-size: 1.32rem; font-weight: 800; color: #fff; text-align: left; min-width: 0; }
+.gh-hero .pill-value { font-family: var(--font-title); font-size: 1.32rem; font-weight: 800; color: #fff; text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gh-hero .game-settings-btn { width: 54px; min-height: 54px; border-radius: 16px; background: var(--nx-card); border: 1px solid var(--nx-line); font-size: 1.25em; }
 .gh-hero .game-settings-btn:hover { border-color: var(--nx-yellow); }
 @media (max-width: 1100px) { .gh-sub { display: none; } .gh-hero .pill { padding: 6px 12px 6px 10px; } .gh-hero .pill-value { font-size: 1.12rem; } }
@@ -307,5 +307,41 @@
     .cg-chinchon.nx-skin .cg-av { width: 30px; height: 30px; }
     .cg-chinchon.nx-skin .cg-seat { padding: 5px 10px 5px 6px; border-radius: 14px; }
     .cg-chinchon.nx-skin .cg-seat[data-pos="top"] { max-width: 78%; }
+}
+/* ══ Parchís ═════════════════════════════════════════════════ */
+.parchis.nx-skin .pa-body { padding: 4px 22px 18px; gap: 20px; }
+.parchis.nx-skin .pa-bar { background: var(--nx-card); border: 1px solid var(--nx-line); border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 30px rgba(4, 6, 20, .32); }
+.parchis.nx-skin .pa-roll { background: rgba(36, 42, 66, .8); border-color: rgba(150, 130, 255, .35); border-radius: 16px; }
+.parchis.nx-skin .pa-roll.ready { --c: var(--nx-yellow) !important; color: #1b1503; background: linear-gradient(180deg, #ffe066 0%, var(--nx-yellow) 55%, #f2bd12 100%); border-color: #fff3b0; }
+.parchis.nx-skin .pa-speed { background: rgba(36, 42, 66, .8); border-color: rgba(150, 130, 255, .35); }
+.parchis.nx-skin .pa-speed.on { background: var(--nx-yellow); border-color: var(--nx-yellow); color: #1b1503; }
+.parchis.nx-skin .pa-bg { stroke: #c99a2e; stroke-width: 7; filter: drop-shadow(0 0 22px rgba(255, 212, 59, .3)) drop-shadow(0 18px 34px rgba(0, 0, 0, .5)); }
+.parchis.nx-skin .pa-side .ax-card h3 { font-size: .95rem; letter-spacing: .06em; text-transform: uppercase; }
+.parchis.nx-skin .pa-player { background: rgba(13, 16, 32, .5); border-color: rgba(150, 130, 255, .18); border-left-width: 1px; border-radius: 14px; }
+.parchis.nx-skin .pa-player.turn { border-color: var(--c); }
+.parchis.nx-skin .pa-player-meta { font-family: var(--font-title); }
+.parchis.nx-skin .pa-log li { padding: 6px 9px; border-radius: 10px; background: rgba(13, 16, 32, .45); }
+.parchis.nx-skin .pa-log li:first-child { background: rgba(75, 141, 255, .2); color: #fff; }
+.parchis.nx-skin #pa-leave { background: linear-gradient(180deg, #ffe066 0%, var(--nx-yellow) 55%, #f2bd12 100%); color: #1b1503; border: 0; }
+.parchis.nx-skin .pa-side > .nx-mascot { margin-top: -4px; }
+.parchis.nx-skin .pa-logo { background: linear-gradient(90deg, #fff 0%, var(--nx-yellow) 100%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 4px 14px rgba(255, 212, 59, .25)); }
+.parchis.nx-skin .pa-choice { border-radius: 18px; background: var(--nx-card); border: 1px solid var(--nx-line); }
+.parchis.nx-skin .pa-choice:hover, .parchis.nx-skin .pa-choice:focus-visible { border-color: var(--nx-yellow); box-shadow: 0 0 0 1px var(--nx-yellow), 0 12px 30px rgba(255, 212, 59, .2); }
+.parchis.nx-skin .pa-choice span { color: var(--nx-yellow); }
+.parchis.nx-skin .pa-color { background: rgba(36, 42, 66, .62); border-color: rgba(150, 130, 255, .3); border-radius: 16px; }
+.parchis.nx-skin .segmented button.active { background: var(--nx-yellow); color: #1b1503; }
+@media (max-width: 900px) { .parchis.nx-skin .pa-body { padding: 4px 8px 12px; gap: 12px; } }
+
+/* Cabecera compacta en móvil apaisado (todas las pieles) */
+@media (max-height: 520px) and (orientation: landscape) {
+    .nx-skin .game-header.gh-hero { min-height: 0; padding: 6px 12px 2px; gap: 10px; }
+    .gh-tile { width: 36px; height: 36px; border-radius: 11px; font-size: 18px; }
+    .gh-hero .btn-back { width: 36px; height: 36px; }
+    .gh-sub, .gh-line { display: none; }
+    .gh-hero .game-title { font-size: 1.05rem; }
+    .gh-hero .pill { min-height: 36px; padding: 3px 10px 3px 8px; }
+    .gh-hero .pill-label { display: none; }
+    .gh-hero .pill-value { font-size: .95rem; }
+    .gh-hero .game-settings-btn { min-height: 36px; width: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .nx-mascot .nx-art { animation: none; } }

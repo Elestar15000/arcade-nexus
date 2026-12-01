@@ -67,7 +67,7 @@
             clearTimeout(this.timer); clearTimeout(this.turnTimer); this.deadline = 0;
             if (this.destroyed || this.state.over) return;
             if (this.state.pause) {
-                this.timer = setTimeout(() => { this.rules.step(this.state); this.seq++; this.schedule(); this.broadcast(); }, this.state.pause * TableSession.speed);
+                this.timer = setTimeout(() => { this.rules.step(this.state); this.seq++; this.schedule(); this.broadcast(); }, this.state.pause * TableSession.speed * (this.pauseScale || 1));
                 return;
             }
             const t = this.rules.turn(this.state);
