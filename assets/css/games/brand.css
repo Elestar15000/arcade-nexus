@@ -71,8 +71,9 @@
     .gh-hero .game-title { display: block; font-size: 1.2rem; }
     .gh-badge { font-size: .64rem; padding: 2px 9px; }
     .gh-text { flex: 1 1 0; }
-    .gh-hero .game-header-stats { order: 5; flex: 1 1 100%; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
-    .gh-hero .game-header-stats:has(.game-settings-btn) { grid-template-columns: repeat(3, minmax(0, 1fr)) 46px; }
+    .gh-hero .game-header-stats { order: 5; flex: 1 1 100%; margin: 0; display: flex; gap: 6px; }
+    .gh-hero .game-header-stats > .pill { flex: 1 1 0; min-width: 0; }
+    .gh-hero .game-header-stats > .game-settings-btn { flex: none; }
     .gh-hero .pill { min-height: 44px; padding: 5px 8px; gap: 6px; border-radius: 12px; }
     .gh-hero .pill-ico { font-size: 1.15em; }
     .gh-hero .pill-label { font-size: .62rem; }

@@ -58,7 +58,7 @@ try:
 
         # ═════════ AJEDREZ contra la máquina ═════════
         open_game(A, 'chess')
-        check(A.locator('.ch-choice').count() == 2, 'ajedrez: menú máquina / online')
+        check(A.locator('.ch-choice').count() == 3 and A.locator('[data-do=go-train]').count() == 1, 'ajedrez: menú máquina / online / entrenamiento')
         A.click('[data-do=go-cpu]'); A.wait_for_timeout(150)
         check(A.locator('.ax-mode').count() == 4, 'ajedrez: 4 niveles')
         A.click('.ax-mode[data-mode=normal]'); A.click('[data-color=white]'); A.click('[data-do=start]'); A.wait_for_timeout(300)

@@ -156,8 +156,14 @@ en el ⚙️ del juego o en la tarjeta «🧪 Modos BETA» del propio tablero, t
 
 - **Ajedrez · Casillas peligrosas**: al elegir una pieza, el punto de destino sale en rojo si el rival tiene una jugada legal que
   la captura ahí (incluida la captura al paso). Se puede mover igualmente.
-- **Ajedrez · Jugada recomendada**: en tu turno, un motor aparte (no el de la CPU rival) busca a 6 medias jugadas —tu jugada y las 3
-  respuestas siguientes del rival— y marca la jugada con una flecha, sus casillas y su notación con la evaluación.
+
+### Ajedrez · Entrenamiento
+
+Modo del menú del ajedrez (para todos, sin código; sustituye al antiguo BETA «Jugada recomendada»). Mueves tú las blancas y las
+negras, y un motor aparte recomienda la jugada de quien tenga el turno con una flecha, sus casillas y su notación con la evaluación.
+La recomendación se elige en la tarjeta «🎓 Entrenamiento» o en el ⚙️ del juego: **Apagada**, o comprobando **3**, **5** u **8**
+jugadas futuras (medias jugadas); sólo puede haber una activa. Se deshace de una en una, se puede reiniciar el tablero y no cuenta
+para estadísticas ni logros.
 
 ## Wordle ES
 

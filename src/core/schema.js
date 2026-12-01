@@ -45,7 +45,7 @@
         'parchis.fast': false,         // parchís: bots y animaciones más rápidos
         'beta.unlocked': [],           // modos BETA desbloqueados con código (ids de Nexus.services.settings.BETA)
         'chess.betaDanger': false,     // BETA: punto rojo si el rival puede capturarte en esa casilla
-        'chess.betaHint': false,       // BETA: la CPU recomienda una jugada (mira 3 respuestas del rival)
+        'chess.trainHint': '3',        // Entrenamiento: recomendación de jugada ('off', '3', '5' u '8' jugadas futuras)
     };
 
     const gameStats = () => ({

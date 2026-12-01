@@ -13,9 +13,8 @@
     const codeHash = (s) => { let x = 5381; for (const c of s) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x; };
     const BETA = [
         { id: 'chess-danger', game: 'chess', icon: '🎯', key: 'chess.betaDanger', h: 2700710573, name: 'Ajedrez · Casillas peligrosas',
-            desc: 'Al elegir una pieza, el punto de destino sale en rojo si el rival podría capturarla ahí. Puedes moverla igualmente.' },
-        { id: 'chess-hint', game: 'chess', icon: '💡', key: 'chess.betaHint', h: 193465751, name: 'Ajedrez · Jugada recomendada',
-            desc: 'En tu turno, la CPU te recomienda una jugada calculando las 3 próximas respuestas del rival.' }
+            desc: 'Al elegir una pieza, el punto de destino sale en rojo si el rival podría capturarla ahí. Puedes moverla igualmente.' }
+        // «Jugada recomendada» (código PR0) ya no es BETA: es el modo Entrenamiento del ajedrez, para todos
     ];
 
     const Settings = {

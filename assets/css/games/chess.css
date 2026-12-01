@@ -4,7 +4,7 @@
 .chess { --sq-light: var(--skin-sq-light, #e6e1f5); --sq-dark: var(--skin-sq-dark, #8a7bc0); --ch-hl: rgba(253, 224, 71, .5); }
 .ch-body { position: relative; flex: 1; min-height: 0; display: flex; gap: 14px; padding: 10px 14px 14px; overflow: hidden; }
 .ch-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.ch-board-wrap { position: relative; width: min(100%, calc(100vh - 250px), 680px); min-width: 260px; aspect-ratio: 1; }
+.ch-board-wrap { position: relative; width: min(100%, calc(100vh - 315px), 680px); min-width: 260px; aspect-ratio: 1; }
 .ch-board { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
     box-shadow: 0 0 0 3px rgba(167, 139, 250, .45), 0 18px 50px rgba(0, 0, 0, .45), 0 0 50px rgba(167, 139, 250, .18); }
 .ch-squares { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); }
@@ -44,7 +44,7 @@
 .ch-promo-x { border: 0; background: var(--bg-surface); color: var(--text-muted); cursor: pointer; padding: 4px; font-weight: 800; }
 
 /* Jugadores */
-.ch-player { width: min(100%, calc(100vh - 250px), 680px); min-width: 260px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px;
+.ch-player { width: min(100%, calc(100vh - 315px), 680px); min-width: 260px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px;
     background: var(--bg-surface); border: 1px solid var(--border); transition: border-color .2s, box-shadow .2s; min-height: 48px; }
 .ch-player.turn { border-color: var(--ax-accent); box-shadow: 0 0 16px rgba(167, 139, 250, .25); }
 .ch-pl-av { font-size: 1.5em; }
@@ -124,3 +124,13 @@
 .ch-beta-btn.on { background: rgba(167, 139, 250, .2); border-color: var(--ax-accent); color: var(--text); }
 .ch-hint-txt { margin: 10px 0 0; font-size: .92em; text-align: center; }
 .ch-hint-txt .ch-thinking { display: inline-flex; vertical-align: middle; margin-right: 4px; }
+
+/* Entrenamiento: tercera opción a lo ancho y tarjeta con el selector de recomendación */
+.ch-choice-train { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; text-align: left; }
+.ch-choice-train span { font-size: 1.9em; }
+.ch-tr-txt { font-style: normal; display: flex; flex-direction: column; gap: 3px; }
+.ch-choice-train small { max-width: 44ch; }
+.ch-train-sub { margin: -2px 0 8px; font-size: .84em; color: var(--text-dim); }
+.ch-train-tg { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; width: 100%; }
+.ch-train-tg button { padding: 8px 4px; font-size: .9em; white-space: nowrap; justify-content: center; }
+.ch-train .ch-hint-txt { margin-top: 10px; }

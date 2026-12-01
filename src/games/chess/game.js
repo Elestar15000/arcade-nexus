@@ -105,9 +105,16 @@
         }
     });
     const Engine = makeEngine();
-    // Motor aparte para el modo BETA «Jugada recomendada» (no interfiere con lo que piensa la CPU rival)
+    // Motor aparte para las recomendaciones del modo Entrenamiento (no interfiere con lo que piensa la CPU)
     const HintEngine = makeEngine();
-    const HINT_OPTS = { depth: 6, time: 2500 };   // tu jugada + 3 respuestas del rival (6 medias jugadas)
+    /** Recomendación del Entrenamiento: cuántas jugadas (medias jugadas) futuras se comprueban. Sólo una activa a la vez. */
+    const TRAIN_HINTS = [
+        { id: 'off', label: 'Apagada', short: 'Apagada' },
+        { id: '3', label: '3 jugadas futuras', short: '3', depth: 3, time: 1500 },
+        { id: '5', label: '5 jugadas futuras', short: '5', depth: 5, time: 4000 },
+        { id: '8', label: '8 jugadas futuras', short: '8', depth: 8, time: 9000 }
+    ];
+    const trainHint = () => { const v = String(Nexus.services.settings.get('chess.trainHint')); return TRAIN_HINTS.find(h => h.id === v) || TRAIN_HINTS[0]; };
     const BETA_ON = (id) => { const S = Nexus.services.settings; return !!(S.betaOn && S.betaOn(id)); };
 
     class ChessGame {
@@ -181,6 +188,7 @@
                             <div class="ch-status" id="ch-status" role="status" aria-live="polite">–</div>
                             <div class="ch-offer" id="ch-offer" hidden></div>
                         </div>
+                        <div class="ax-card ch-train" id="ch-train" hidden></div>
                         <div class="ax-card ch-beta" id="ch-beta" hidden></div>
                         <div class="ax-card ch-moves-card">
                             <h3>Jugadas</h3>
@@ -189,6 +197,7 @@
                         <div class="ax-card">
                             <div class="ch-actions">
                                 <button class="btn btn-ghost" id="ch-undo" type="button" title="Deshace tu última jugada">↶ Deshacer</button>
+                                <button class="btn btn-ghost" id="ch-reset" type="button" hidden>♻️ Reiniciar</button>
                                 <button class="btn btn-ghost" id="ch-flip" type="button" title="Girar el tablero">🔄 Girar</button>
                                 <button class="btn btn-ghost" id="ch-draw" type="button">🤝 Ofrecer tablas</button>
                                 <button class="btn btn-ghost" id="ch-resign" type="button">🏳️ Rendirse</button>
@@ -274,9 +283,11 @@
             return set;
         }
 
-        // ── BETA · Jugada recomendada ───────────────────────
-        hintKey() { return this.startFen + '|' + this.moves.join(' '); }
-        hintWanted() { return BETA_ON('chess-hint') && this.state === 'playing' && this.pos.turn === this.myColor && !this.thinking; }
+        // ── Entrenamiento · Jugada recomendada ──────────────
+        /** Color que mueve quien juega: en Entrenamiento, el que tenga el turno (controlas los dos). */
+        side() { return this.kind === 'train' ? this.pos.turn : this.myColor; }
+        hintKey() { return trainHint().id + '|' + this.startFen + '|' + this.moves.join(' '); }
+        hintWanted() { return this.kind === 'train' && this.state === 'playing' && trainHint().id !== 'off' && this.$('#ch-promo').hidden && !this.pos.status().over; }
         /** La recomendación para la posición actual (o null). */
         hintFor() {
             const h = this.hint;
@@ -284,18 +295,42 @@
             const m = this.pos.fromUci(h.move);
             return m ? { m, from: C.mFrom(m), to: C.mTo(m), score: h.score } : null;
         }
-        /** Pide la recomendación si hace falta (una vez por posición). */
+        /** Pide la recomendación si hace falta (una vez por posición y nivel; al cambiar de nivel se cancela la anterior). */
         requestHint() {
-            if (!this.hintWanted()) return;
+            if (!this.hintWanted()) { if (this.hint && this.hint.pending) { this.hintSeq++; HintEngine.cancel(); this.hint = null; } return; }
             const key = this.hintKey();
             if (this.hint && this.hint.key === key) return;
-            const token = ++this.hintSeq;
+            if (this.hint && this.hint.pending) HintEngine.cancel();
+            const token = ++this.hintSeq, lv = trainHint();
             this.hint = { key, pending: true };
-            HintEngine.think(this.startFen, this.moves, HINT_OPTS).then((r) => {
+            HintEngine.think(this.startFen, this.moves, { depth: lv.depth, time: lv.time }).then((r) => {
                 if (this.destroyed || token !== this.hintSeq || !this.hint || this.hint.key !== key) return;
                 this.hint = { key, move: r && r.move, score: r ? r.score : 0, depth: r ? r.depth : 0 };
-                this.renderBoard(); this.renderBeta();
-            }).catch(() => { if (token === this.hintSeq) { this.hint = { key, error: true }; this.renderBeta(); } });
+                this.renderBoard(); this.renderTrain();
+            }).catch(() => { if (token === this.hintSeq) { this.hint = { key, error: true }; this.renderTrain(); } });
+        }
+        /** Tarjeta del Entrenamiento: selector de recomendación (sólo una activa) y la jugada sugerida. */
+        renderTrain() {
+            const el = this.$('#ch-train'); if (!el) return;
+            if (this.kind !== 'train') { el.hidden = true; return; }
+            el.hidden = false;
+            const lv = trainHint(), turnW = this.pos.turn === WHITE;
+            let info;
+            if (this.state !== 'playing') info = '<p class="ch-hint-txt muted">La partida de entrenamiento ha terminado.</p>';
+            else if (lv.id === 'off') info = '<p class="ch-hint-txt muted">Recomendación apagada: elige cuántas jugadas futuras quieres que compruebe la CPU.</p>';
+            else {
+                const h = this.hint && this.hint.key === this.hintKey() ? this.hint : null, rec = this.hintFor();
+                if (rec) {
+                    const sc = rec.score, mate = Math.abs(sc) > 20000;
+                    const eval_ = mate ? (sc > 0 ? 'mate a la vista' : 'el rival tiene mate') : `${sc >= 0 ? '+' : ''}${(sc / 100).toFixed(1)}`;
+                    info = `<p class="ch-hint-txt">💡 Para <b>${turnW ? 'blancas' : 'negras'}</b>: <b>${esc(this.pos.san(rec.m))}</b> <small class="muted">(${esc(C.sqName(rec.from))}→${esc(C.sqName(rec.to))} · ${eval_} · ${h.depth || lv.depth} jugadas comprobadas)</small></p>`;
+                } else if (h && h.error) info = '<p class="ch-hint-txt muted">No se pudo calcular la recomendación.</p>';
+                else if (h && h.pending) info = `<p class="ch-hint-txt muted"><span class="ch-thinking"><i></i><i></i><i></i></span> Comprobando ${lv.depth} jugadas futuras para ${turnW ? 'blancas' : 'negras'}…</p>`;
+                else info = '<p class="ch-hint-txt muted">Sin jugada que recomendar.</p>';
+            }
+            const html = `<h3>🎓 Entrenamiento</h3><p class="ch-train-sub">Mueves las blancas y las negras. Recomendación de la CPU (jugadas futuras que comprueba):</p>
+                <div class="ch-train-tg segmented" role="radiogroup" aria-label="Recomendación de jugada">${TRAIN_HINTS.map(h => `<button type="button" class="${h.id === lv.id ? 'active' : ''}" data-train="${h.id}" role="radio" aria-checked="${h.id === lv.id}" title="${esc(h.label)}">${esc(h.short)}</button>`).join('')}</div>${info}`;
+            if (el.innerHTML !== html) el.innerHTML = html;
         }
         drawArrow(h) {
             const svg = this.$('#ch-arrows'); if (!svg) return;
@@ -314,18 +349,7 @@
             const list = (S.BETA || []).filter(b => b.game === 'chess' && S.betaUnlocked(b.id));
             if (!list.length) { el.hidden = true; return; }
             el.hidden = false;
-            let info = '';
-            if (BETA_ON('chess-hint') && this.state === 'playing') {
-                const h = this.hint && this.hint.key === this.hintKey() ? this.hint : null, rec = this.hintFor();
-                if (!this.hintWanted()) info = '<p class="ch-hint-txt muted">La recomendación aparece en tu turno.</p>';
-                else if (rec) {
-                    const sc = rec.score, mate = Math.abs(sc) > 20000;
-                    const eval_ = mate ? (sc > 0 ? 'mate a la vista' : 'el rival tiene mate') : `${sc >= 0 ? '+' : ''}${(sc / 100).toFixed(1)}`;
-                    info = `<p class="ch-hint-txt">💡 Te recomiendo <b>${esc(this.pos.san(rec.m))}</b> <small class="muted">(${esc(C.sqName(rec.from))}→${esc(C.sqName(rec.to))} · ${eval_})</small></p>`;
-                } else if (h && h.error) info = '<p class="ch-hint-txt muted">No se pudo calcular la recomendación.</p>';
-                else info = '<p class="ch-hint-txt muted"><span class="ch-thinking"><i></i><i></i><i></i></span> Calculando 3 respuestas del rival…</p>';
-            }
-            const html = `<h3>🧪 Modos BETA</h3><div class="ch-beta-tg">${list.map(b => `<button type="button" class="ch-beta-btn${S.get(b.key) ? ' on' : ''}" data-beta="${esc(b.key)}" aria-pressed="${!!S.get(b.key)}" title="${esc(b.desc)}">${b.icon} ${b.id === 'chess-danger' ? 'Peligro' : 'Recomendación'}</button>`).join('')}</div>${info}`;
+            const html = `<h3>🧪 Modos BETA</h3><div class="ch-beta-tg">${list.map(b => `<button type="button" class="ch-beta-btn${S.get(b.key) ? ' on' : ''}" data-beta="${esc(b.key)}" aria-pressed="${!!S.get(b.key)}" title="${esc(b.desc)}">${b.icon} ${b.id === 'chess-danger' ? 'Peligro' : esc(b.name)}</button>`).join('')}</div>`;
             if (el.innerHTML !== html) el.innerHTML = html;
         }
 
@@ -374,7 +398,7 @@
         }
 
         canMove() {
-            return this.state === 'playing' && !this.thinking && this.pos.turn === this.myColor && this.$('#ch-promo').hidden;
+            return this.state === 'playing' && !this.thinking && this.pos.turn === this.side() && this.$('#ch-promo').hidden;
         }
 
         // ── Entrada ─────────────────────────────────────────
@@ -391,6 +415,11 @@
             this.$('#ch-resign').addEventListener('click', () => this.resign());
             this.$('#ch-draw').addEventListener('click', () => this.offerDraw());
             this.$('#ch-menu').addEventListener('click', () => this.openMenu());
+            this.$('#ch-train').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-train]'); if (!b) return;
+                Nexus.audio.play('click'); Nexus.services.settings.set('chess.trainHint', b.dataset.train);
+            });
+            this.$('#ch-reset').addEventListener('click', () => { if (this.kind === 'train') { Nexus.audio.play('click'); this.newGame('train', WHITE); } });
             this.$('#ch-beta').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-beta]'); if (!b) return;
                 const S = Nexus.services.settings; S.set(b.dataset.beta, !S.get(b.dataset.beta)); Nexus.audio.play('click');
@@ -416,7 +445,7 @@
                     if (!this.$('#ch-promo').hidden) { this.$('#ch-promo').hidden = true; this.promoPending = null; this.renderBoard(); }
                     else if (this.selected >= 0) { this.selected = -1; this.renderBoard(); }
                 }
-                if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && this.kind === 'cpu') { e.preventDefault(); this.undo(); }
+                if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && (this.kind === 'cpu' || this.kind === 'train')) { e.preventDefault(); this.undo(); }
             };
             document.addEventListener('keydown', this.onKey);
         }
@@ -427,8 +456,8 @@
             if (s < 0 || !this.canMove()) return;
             const p = this.pos.b[s];
             // Clic en destino legal de la pieza seleccionada
-            if (this.selected >= 0 && this.selected !== s && !(p && (p & 8) === this.myColor)) { this.tryMove(this.selected, s); return; }
-            if (p && (p & 8) === this.myColor) {
+            if (this.selected >= 0 && this.selected !== s && !(p && (p & 8) === this.side())) { this.tryMove(this.selected, s); return; }
+            if (p && (p & 8) === this.side()) {
                 e.preventDefault();
                 const wasSel = this.selected === s;
                 this.selected = s;
@@ -465,7 +494,7 @@
             const cands = this.legalCache().filter(m => C.mFrom(m) === from && C.mTo(m) === to);
             if (!cands.length) {
                 const p = this.pos.b[to];
-                this.selected = p && (p & 8) === this.myColor ? to : -1;
+                this.selected = p && (p & 8) === this.side() ? to : -1;
                 this.renderBoard();
                 return false;
             }
@@ -479,7 +508,7 @@
             this.syncPieces(null);
             const { x, y } = this.xy(to);
             const box = this.$('#ch-promo');
-            const c = this.myColor;
+            const c = this.side();
             box.style.left = `${x * 12.5}%`;
             box.dataset.side = y === 0 ? 'top' : 'bottom';
             box.innerHTML = [Q, R, B, N].map(t => `<button type="button" class="ch-piece-btn ${c ? 'b' : 'w'}" data-promo="${t}" aria-label="Coronar ${NAMES[t]}">${glyph(t | c)}</button>`).join('')
@@ -564,6 +593,11 @@
         }
 
         undo() {
+            if (this.kind === 'train') {
+                // Entrenamiento: se deshace una sola jugada (de quien sea)
+                if (this.state !== 'playing' || !this.moves.length) return;
+                this.rebuild(this.moves.slice(0, -1)); Nexus.audio.play('flip'); this.save(); return;
+            }
             if (this.kind !== 'cpu' || this.state !== 'playing' || !this.moves.length) return;
             if (this.thinking) { this.thinkSeq++; Engine.cancel(); this.thinking = false; }
             const list = this.moves.slice();
@@ -606,6 +640,7 @@
             this.renderBoard(); this.updateSide(); this.renderPlayers();
             Nexus.audio.play('tdRound');
             if (kind === 'cpu') { this.save(); if (this.pos.turn !== this.myColor) this.think(); }
+            if (kind === 'train') this.save();
         }
 
         startCpu() {
@@ -616,8 +651,8 @@
         saveKey() { const u = Nexus.services.users.current(); return u ? `run:${u.id}:chess` : null; }
         save() {
             const k = this.saveKey(); if (!k) return;
-            if (this.kind !== 'cpu' || this.state !== 'playing') { Nexus.storage.remove(k); return; }
-            Nexus.storage.set(k, { v: 1, at: Date.now(), level: this.level.id, color: this.myColor, fen: this.startFen, moves: this.moves, stats: this.stats });
+            if ((this.kind !== 'cpu' && this.kind !== 'train') || this.state !== 'playing') { Nexus.storage.remove(k); return; }
+            Nexus.storage.set(k, { v: 1, at: Date.now(), kind: this.kind, level: this.level.id, color: this.myColor, fen: this.startFen, moves: this.moves, stats: this.stats });
         }
         resumeSaved() {
             const k = this.saveKey(); if (!k) return false;
@@ -625,16 +660,16 @@
             if (!r || r.v !== 1 || !Array.isArray(r.moves)) return false;
             try {
                 this.level = LEVELS.find(l => l.id === r.level) || this.level;
-                this.kind = 'cpu'; this.myColor = r.color === BLACK ? BLACK : WHITE;
+                this.kind = r.kind === 'train' ? 'train' : 'cpu'; this.myColor = r.color === BLACK ? BLACK : WHITE;
                 this.startFen = r.fen || C.START;
                 this.stats = Object.assign(this.newStats(), r.stats || {});
                 this.state = 'playing';
                 this.overlay.hidden = true;
                 this.rebuild(r.moves);
                 this.renderPlayers();
-                Nexus.ui.toast('Partida recuperada', { icon: '♟️' });
+                Nexus.ui.toast(this.kind === 'train' ? 'Entrenamiento recuperado' : 'Partida recuperada', { icon: '♟️' });
                 if (this.pos.status().over) { Nexus.storage.remove(k); this.showHome(); return true; }
-                if (this.pos.turn !== this.myColor) this.think();
+                if (this.kind === 'cpu' && this.pos.turn !== this.myColor) this.think();
                 return true;
             } catch (_) { Nexus.storage.remove(k); return false; }
         }
@@ -809,6 +844,7 @@
             const online = this.kind === 'online';
             if (online) this.lobby.gameOver();
             this.save();
+            if (this.kind === 'train') { this.finishTrain(result, reason); return; }
             const draw = result === '1/2-1/2';
             const won = !draw && ((result === '1-0') === (this.myColor === WHITE));
             const mode = online ? 'online' : this.level.id;
@@ -850,16 +886,38 @@
             }, reason === 'mate' ? 900 : 400);
         }
 
+        /** Fin del Entrenamiento: no cuenta para estadísticas ni logros. */
+        finishTrain(result, reason) {
+            this.hintSeq++; HintEngine.cancel(); this.hint = null;
+            this.updateSide();
+            Nexus.audio.play('achievement');
+            const who = result === '1-0' ? 'Ganan las blancas' : result === '0-1' ? 'Ganan las negras' : 'Tablas';
+            this.later(() => {
+                if (this.destroyed) return;
+                this.resultModal = Nexus.ui.modal.resultModal({
+                    emoji: '🎓', kind: '', title: 'FIN DEL ENTRENAMIENTO', subtitle: `${who} · ${REASONS[reason] || ''}`,
+                    stats: [{ label: 'Resultado', value: result.replace('1/2', '½').replace('1/2', '½') }, { label: 'Jugadas', value: String(Math.ceil(this.moves.length / 2)) }],
+                    result: { xp: 0, unlocked: [], records: {} },
+                    actions: [
+                        { label: '↶ Deshacer la última', kind: 'primary', onClick: () => this.later(() => { this.state = 'playing'; this.rebuild(this.moves.slice(0, -1)); this.save(); }, 50) },
+                        { label: '♻️ Tablero nuevo', kind: 'ghost', onClick: () => this.later(() => this.newGame('train', WHITE), 50) },
+                        { label: '☰ Menú', kind: 'ghost', onClick: () => this.later(() => this.showHome(), 50) }
+                    ]
+                });
+            }, reason === 'mate' ? 900 : 400);
+        }
+
         // ── Menús ───────────────────────────────────────────
         showHome() {
             this.state = this.state === 'playing' ? 'playing' : 'menu';
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel">
                 <div class="ch-logo"><span>♞</span> AJEDREZ</div>
-                <p class="ax-sub">Jaque mate al rey rival. Contra la máquina o contra otra persona online.</p>
+                <p class="ax-sub">Jaque mate al rey rival. Contra la máquina, contra otra persona online o entrenando con los dos colores.</p>
                 <div class="ch-choices">
                     <button type="button" class="ch-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>
                     <button type="button" class="ch-choice" data-do="go-online"><span>🌐</span><strong>Online 1 contra 1</strong><small>Crea una sala o entra con un código</small></button>
+                    <button type="button" class="ch-choice ch-choice-train" data-do="go-train"><span>🎓</span><em class="ch-tr-txt"><strong>Entrenamiento</strong><small>Mueves blancas y negras; la CPU te recomienda la jugada (3, 5 u 8 jugadas futuras)</small></em></button>
                 </div>
                 ${this.state === 'playing' ? '<div class="ax-play-row"><button class="btn btn-ghost" data-do="close" type="button">▶ Volver a la partida</button></div>' : ''}
             </div>`;
@@ -898,8 +956,9 @@
             Nexus.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
+            else if (d === 'go-train') this.newGame('train', WHITE);
             else if (d === 'go-online') {
-                if (this.state === 'playing' && this.kind === 'cpu') this.save();
+                if (this.state === 'playing' && (this.kind === 'cpu' || this.kind === 'train')) this.save();
                 this.overlay.hidden = true; this.lobby.show();
             } else if (d === 'home') this.showHome();
             else if (d === 'start') this.startCpu();
@@ -920,7 +979,8 @@
         renderPlayers() {
             const me = Nexus.games.OnlineLobby.myInfo();
             const online = this.kind === 'online';
-            const peer = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖' };
+            const train = this.kind === 'train';
+            const peer = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : train ? me : { name: `CPU · ${this.level.label}`, avatar: '🤖' };
             const mat = this.material();
             const card = (info, color, isMe) => {
                 const c = color === WHITE ? 0 : 1;
@@ -928,7 +988,7 @@
                 const adv = c === 0 ? mat.diff : -mat.diff;
                 const turn = this.state === 'playing' && this.pos.turn === color;
                 return `<span class="ch-pl-av">${Nexus.ui.avatar.html(info.avatar)}</span>
-                    <span class="ch-pl-info"><b>${esc(info.name)}${isMe ? ' <small>(tú)</small>' : ''}</b>
+                    <span class="ch-pl-info"><b>${esc(info.name)}${train ? ` <small>(${c ? 'negras' : 'blancas'})</small>` : isMe ? ' <small>(tú)</small>' : ''}</b>
                         <span class="ch-caps ${c ? 'w' : 'b'}">${caps.map(t => glyph(t | (c ? WHITE : BLACK))).join('')}${adv > 0 ? ` <em>+${adv}</em>` : ''}</span></span>
                     <span class="ch-pl-color ${c ? 'b' : 'w'}${turn ? ' turn' : ''}" title="${c ? 'Negras' : 'Blancas'}"></span>
                     <span class="ch-clock" data-clock="${c ? 'b' : 'w'}" role="timer" aria-label="Reloj de ${c ? 'negras' : 'blancas'}" hidden></span>
@@ -937,8 +997,8 @@
             const topColor = this.flipped ? WHITE : BLACK, bottomColor = topColor ^ 8;
             const top = this.$('#ch-top'), bottom = this.$('#ch-bottom');
             const mineTop = topColor === this.myColor;
-            top.innerHTML = card(mineTop ? me : peer, topColor, mineTop);
-            bottom.innerHTML = card(mineTop ? peer : me, bottomColor, !mineTop);
+            top.innerHTML = card(mineTop ? me : peer, topColor, mineTop || train);
+            bottom.innerHTML = card(mineTop ? peer : me, bottomColor, !mineTop || train);
             top.classList.toggle('turn', this.state === 'playing' && this.pos.turn === topColor);
             bottom.classList.toggle('turn', this.state === 'playing' && this.pos.turn === bottomColor);
             this.renderClocks();
@@ -949,18 +1009,24 @@
             const set = (sel, v) => { const el = this.root.querySelector(sel); if (el && el.textContent !== v) el.textContent = v; };
             const turnW = pos.turn === WHITE;
             const pill = this.root.querySelector('[data-pill="turn"]');
-            if (pill) { pill.textContent = turnW ? 'Blancas' : 'Negras'; pill.previousElementSibling.textContent = turnW ? '⚪' : '⚫'; }
+            if (pill) {
+                pill.textContent = turnW ? 'Blancas' : 'Negras';
+                const ico = pill.closest('.pill').querySelector('.pill-ico') || pill.previousElementSibling;   // el icono, no la etiqueta «Turno»
+                if (ico) ico.textContent = turnW ? '⚪' : '⚫';
+            }
             set('[data-pill="move"]', String(pos.full));
             const online = this.kind === 'online';
+            const pingPill = this.root.querySelector('[data-pill="ping"]'); if (pingPill) pingPill.closest('.pill').style.display = online ? '' : 'none';
             set('[data-pill="ping"]', online && this.lobby.rtt != null ? Math.round(this.lobby.rtt) + ' ms' : '–');
             // Estado
             let st;
             if (this.state === 'over') st = '🏁 Partida terminada';
             else if (this.state !== 'playing') st = 'Elige un modo para empezar';
+            else if (this.kind === 'train') st = pos.inCheck() ? `⚠️ ¡Jaque! Mueven las ${turnW ? 'blancas' : 'negras'}` : `🎓 Entrenamiento · mueven las ${turnW ? 'blancas' : 'negras'}`;
             else if (this.thinking) st = '🤖 La CPU está pensando…';
             else if (pos.turn === this.myColor) st = pos.inCheck() ? '⚠️ ¡Jaque! Te toca mover' : `Te toca mover (${turnW ? 'blancas' : 'negras'})`;
             else st = online ? `Turno de ${(this.lobby.peer && this.lobby.peer.name) || 'tu rival'}…` : 'Turno de la CPU';
-            if (playing && pos.inCheck() && pos.turn !== this.myColor) st += ' · ¡Jaque!';
+            if (playing && this.kind !== 'train' && pos.inCheck() && pos.turn !== this.myColor) st += ' · ¡Jaque!';
             set('#ch-status', st);
             this.$('#ch-status').classList.toggle('check', playing && pos.inCheck());
             // Jugadas
@@ -976,10 +1042,14 @@
             this.$('#ch-undo').hidden = online;
             this.$('#ch-undo').disabled = !playing || !this.moves.length;
             this.$('#ch-resign').disabled = !playing;
+            const train = this.kind === 'train';
+            this.$('#ch-resign').hidden = train; this.$('#ch-draw').hidden = train; this.$('#ch-reset').hidden = !train;
+            this.$('#ch-undo').title = train ? 'Deshace la última jugada' : 'Deshace tu última jugada';
             this.$('#ch-draw').disabled = !playing || !!this.drawSent;
             this.$('#ch-draw').textContent = this.drawSent ? '🤝 Tablas ofrecidas' : '🤝 Ofrecer tablas';
             this.renderPlayers();
             this.renderBeta();
+            this.renderTrain();
             this.requestHint();
         }
 
@@ -989,7 +1059,7 @@
         }
 
         destroy() {
-            if (this.state === 'playing' && this.kind === 'cpu') this.save();
+            if (this.state === 'playing' && (this.kind === 'cpu' || this.kind === 'train')) this.save();
             if (this.state === 'playing' && this.kind === 'online') {
                 // Salir a mitad de partida online cuenta como derrota
                 this.state = 'over';
