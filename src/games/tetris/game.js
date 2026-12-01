@@ -130,12 +130,25 @@
         // ── Plantilla ───────────────────────────────────────
         build() {
             this.root.innerHTML = `
-            <div class="game ax-game tetris" style="--ax-accent:#a855f7">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('tetris'), title: 'Tetris Fusion', pills: [
+            <div class="game ax-game tetris nx-skin" style="--ax-accent:#a855f7">
+                ${Kit.header({ emoji: Nexus.ui.icons.logo('tetris'), title: 'Tetris Fusion', hero: { badge: 'Clásico', sub: 'Coloca las piezas y completa líneas para conseguir la mejor puntuación' }, pills: [
                     { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
                     { id: 'lines', icon: '📏', init: '0', title: 'Líneas' },
                     { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
-                <div class="ax-body">
+                <div class="ax-body tt-body">
+                    <aside class="ax-side tt-left">
+                        <div class="ax-card tt-hold-card"><h3>📥 Reserva <small>C</small></h3><canvas id="tt-hold" class="ax-mini" width="160" height="120"></canvas></div>
+                        <div class="ax-card">
+                            <h3>📊 Partida</h3>
+                            <div class="ax-rows">
+                                <div class="ax-row"><span>Nivel</span><b id="tt-level">1</b></div>
+                                <div class="ax-row"><span>Combo</span><b id="tt-combo">–</b></div>
+                                <div class="ax-row"><span>B2B</span><b id="tt-b2b">–</b></div>
+                                <div class="ax-row"><span>Mejor</span><b id="tt-best">0</b></div>
+                            </div>
+                        </div>
+                        ${Kit.mascot('¡Tú puedes! ¡Vamos!')}
+                    </aside>
                     <div class="ax-stage-wrap" id="tt-wrap">
                         <div class="ax-stage" id="tt-stage">
                             <canvas id="tt-canvas" aria-label="Tablero de Tetris Fusion"></canvas>
@@ -147,22 +160,8 @@
                         </div>
                         <div class="ax-overlay" id="tt-overlay"></div>
                     </div>
-                    <aside class="ax-side">
-                        <div class="tt-pair">
-                            <div class="tt-col">
-                                <div class="ax-card"><h3>Reserva · C</h3><canvas id="tt-hold" class="ax-mini" width="160" height="120"></canvas></div>
-                                <div class="ax-card">
-                                    <h3>Partida</h3>
-                                    <div class="ax-rows">
-                                        <div class="ax-row"><span>Nivel</span><b id="tt-level">1</b></div>
-                                        <div class="ax-row"><span>Combo</span><b id="tt-combo">–</b></div>
-                                        <div class="ax-row"><span>B2B</span><b id="tt-b2b">–</b></div>
-                                        <div class="ax-row"><span>Mejor</span><b id="tt-best">0</b></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="ax-card"><h3>Siguientes</h3><canvas id="tt-next" class="ax-mini" width="160" height="432"></canvas></div>
-                        </div>
+                    <aside class="ax-side tt-right">
+                        <div class="ax-card tt-next-card"><h3>⏭️ Siguientes</h3><canvas id="tt-next" class="ax-mini" width="160" height="432"></canvas></div>
                         <div class="ax-card" id="tt-energy-card">
                             <h3>⚡ Energía</h3>
                             <div class="ax-bar"><i id="tt-energy"></i></div>
@@ -910,9 +909,9 @@
             if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 7, (Math.random() - 0.5) * this.shake * 7);
             // Fondo
             const bg = ctx.createLinearGradient(0, 0, 0, H);
-            bg.addColorStop(0, '#0b0b1c'); bg.addColorStop(1, '#10102a');
+            bg.addColorStop(0, '#10143a'); bg.addColorStop(1, '#0b0f28');   // Nexus Night
             ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
-            ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(140,150,255,.075)'; ctx.lineWidth = 1;
             ctx.beginPath();
             for (let c = 1; c < COLS; c++) { ctx.moveTo(c * CELL, 0); ctx.lineTo(c * CELL, H); }
             for (let r = 1; r < VIS; r++) { ctx.moveTo(0, r * CELL); ctx.lineTo(W, r * CELL); }

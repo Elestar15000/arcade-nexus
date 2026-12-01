@@ -439,8 +439,8 @@
 @media (max-width: 700px) {
     .minesweeper .power-btn { flex: 1 1 calc(33% - 8px); }
     .minesweeper .power-charges { font-size: .68em; }
-    .minesweeper .panel-left .panel-section:last-child .panel-heading { display: none; }
-    .minesweeper .panel-left .panel-section:last-child { flex-basis: 100%; }
+    .minesweeper .panel-left .panel-section:nth-child(2) .panel-heading { display: none; }
+    .minesweeper .panel-left .panel-section:nth-child(2) { flex-basis: 100%; }
 }
 
 /* ── Auditoría F4: móvil e indicaciones ─────────────────────────── */
@@ -470,7 +470,7 @@
     .minesweeper .board-actions { order: 5; margin: 4px 8px 12px; }
     .minesweeper .panel-right { order: 6; }
     .minesweeper .panel-left .panel-section:first-child { flex: 1 1 auto; }
-    .minesweeper .panel-left .panel-section:last-child { flex: 0 0 auto; flex-basis: auto; }
+    .minesweeper .panel-left .panel-section:nth-child(2) { flex: 0 0 auto; flex-basis: auto; }
     .minesweeper #powers-container { flex-wrap: nowrap; gap: 6px; }
     .minesweeper .power-btn { flex: 1 1 0; min-width: 0; padding: 8px 4px; justify-content: center; position: relative; }
     .minesweeper .power-btn .power-info { display: none; }

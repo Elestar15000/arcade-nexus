@@ -17,6 +17,8 @@
 
     const { esc, formatNumber } = Nexus.util;
     const Kit = Nexus.games.kit;
+    // Mesas con la cabecera y la piel de la identidad Nexus (assets/css/games/brand.css)
+    const SKIN = { chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie' } };
     const K = Nexus.games.cardCore;
     const { suitOf, rankOf } = K;
 
@@ -460,8 +462,8 @@
         build() {
             const s = this.spec;
             this.root.innerHTML = `
-            <div class="game ax-game cg cg-${s.id}" style="--ax-accent:${s.accent};--ol-a:${s.accent};--ol-b:#fbbf24">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo(s.id, s.emoji), title: s.name, pills: [
+            <div class="game ax-game cg cg-${s.id}${SKIN[s.id] ? ' nx-skin' : ''}" style="--ax-accent:${s.accent};--ol-a:${s.accent};--ol-b:#fbbf24">
+                ${Kit.header({ emoji: Nexus.ui.icons.logo(s.id, s.emoji), title: s.name, hero: SKIN[s.id], pills: [
                     { id: 'turn', icon: '🎯', init: '–', title: 'Turno' },
                     { id: 'score', icon: '🏆', init: '–', title: 'Marcador' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -483,6 +485,7 @@
                             </div>
                             <div class="cg-actions" id="cg-actions"></div>
                         </div>
+                        ${SKIN[s.id] ? Kit.mascot() : ''}
                     </div>
                     <aside class="cg-side">
                         <div class="ax-card"><h3>🏆 Marcador</h3><div id="cg-score"></div></div>

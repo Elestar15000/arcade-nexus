@@ -102,8 +102,8 @@
         // ── Plantilla ───────────────────────────────────────
         build() {
             this.root.innerHTML = `
-            <div class="game ax-game snake" style="--ax-accent:#22c55e">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('snake'), title: 'Snake Neón', pills: [
+            <div class="game ax-game snake nx-skin" style="--ax-accent:#22c55e">
+                ${Kit.header({ emoji: Nexus.ui.icons.logo('snake'), title: 'Snake Neón', hero: { badge: 'Clásico', sub: 'Desliza, esquiva y consigue la mejor puntuación' }, pills: [
                     { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
                     { id: 'length', icon: '📏', init: '3', title: 'Longitud' },
                     { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
@@ -116,8 +116,9 @@
                         <div class="ax-overlay" id="sn-overlay"></div>
                     </div>
                     <aside class="ax-side">
+                        ${Kit.mascot('¡A por el récord!')}
                         <div class="ax-card">
-                            <h3>Partida</h3>
+                            <h3>📊 Partida</h3>
                             <div class="ax-rows">
                                 <div class="ax-row"><span>Racha</span><b id="sn-combo">–</b></div>
                                 <div class="ax-row"><span>Multiplicador</span><b id="sn-mult">×1</b></div>
@@ -941,11 +942,11 @@
             ctx.clearRect(0, 0, W, H);
             if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 8, (Math.random() - 0.5) * this.shake * 8);
             const bg = ctx.createLinearGradient(0, 0, 0, H);
-            bg.addColorStop(0, '#0a0f1c'); bg.addColorStop(1, '#0d1626');
+            bg.addColorStop(0, '#0e1230'); bg.addColorStop(1, '#0b0f26');   // Nexus Night
             ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
 
             if (Nexus.services.settings.get('snake.grid')) {
-                ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1;
+                ctx.strokeStyle = 'rgba(140,150,255,.075)'; ctx.lineWidth = 1;
                 ctx.beginPath();
                 for (let c = 1; c < GW; c++) { ctx.moveTo(c * CELL, 0); ctx.lineTo(c * CELL, H); }
                 for (let r = 1; r < GH; r++) { ctx.moveTo(0, r * CELL); ctx.lineTo(W, r * CELL); }
@@ -1021,9 +1022,14 @@
             }
             ctx.globalAlpha = 1;
             if (this.state === 'playing' && this.waiting) {
-                ctx.fillStyle = 'rgba(5,5,14,.55)'; ctx.fillRect(0, H / 2 + 40, W, 44);
-                ctx.fillStyle = '#e2e8f0'; ctx.font = '700 17px Inter, system-ui, sans-serif';
-                ctx.fillText('Pulsa una flecha (o desliza) para empezar', W / 2, H / 2 + 62);
+                // Aviso en una píldora (identidad Nexus)
+                ctx.font = '600 16px Inter, system-ui, sans-serif';
+                const msg = 'Pulsa una flecha (o desliza) para empezar', tw = ctx.measureText(msg).width + 44;
+                Kit.roundRect(ctx, W / 2 - tw / 2, H / 2 + 42, tw, 40, 20);
+                ctx.fillStyle = 'rgba(23,27,48,.86)'; ctx.fill();
+                ctx.strokeStyle = 'rgba(168,121,255,.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = '#e8ecf7';
+                ctx.fillText(msg, W / 2, H / 2 + 62);
             }
             ctx.restore();
         }

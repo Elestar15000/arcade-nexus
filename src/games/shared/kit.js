@@ -11,8 +11,14 @@
     const { esc } = Nexus.util;
 
     const Kit = {
-        /** Cabecera estándar de juego (volver + título + píldoras de estadísticas). */
-        header({ emoji, title, pills }) {
+        /**
+         * Cabecera estándar de juego (volver + título + píldoras de estadísticas).
+         * hero: { sub, badge } → cabecera grande de la identidad Nexus (icono en loseta, subtítulo, etiqueta de
+         * categoría y estadísticas como tarjetas con su nombre). Sólo cambia el aspecto: mismos data-pill.
+         */
+        header({ emoji, title, pills, hero }) {
+            if (hero) return Kit.heroHeader({ emoji, title, sub: hero.sub, badge: hero.badge, stats:
+                pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span class="pill-ico" aria-hidden="true">${p.icon}</span><span class="pill-text"><small class="pill-label">${esc(p.title || '')}</small><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></span></div>`).join('') });
             return `
                 <header class="game-header">
                     <a class="btn-back" href="#/library"><span class="back-arrow">←</span><span>Biblioteca</span></a>
@@ -21,6 +27,27 @@
                         ${pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span aria-hidden="true">${p.icon}</span><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></div>`).join('')}
                     </div>
                 </header>`;
+        },
+
+        /** Cabecera grande (identidad Nexus). stats: HTML de las estadísticas (con sus ids de siempre). */
+        heroHeader({ emoji, title, sub, badge, stats }) {
+            return `
+                <header class="game-header gh-hero">
+                    <a class="btn-back" href="#/library" title="Volver a la biblioteca"><span class="back-arrow" aria-hidden="true">←</span><span class="gh-sr">Biblioteca</span></a>
+                    <div class="gh-tile" aria-hidden="true">${esc(emoji)}</div>
+                    <div class="gh-text">
+                        <div class="gh-line">${badge ? `<span class="gh-badge">${esc(badge)}</span>` : ''}</div>
+                        <div class="game-title">${esc(title)}</div>
+                        ${sub ? `<p class="gh-sub">${esc(sub)}</p>` : ''}
+                    </div>
+                    <div class="game-header-stats">${stats || ''}</div>
+                </header>`;
+        },
+
+        /** Nexito decorativo (con lo que lleve puesto) y, si se quiere, un bocadillo. */
+        mascot(text, mood = 'content') {
+            const svg = Nexus.ui.nexito ? Nexus.ui.nexito.mini({ mood }) : (Nexus.ui.art ? Nexus.ui.art.nexito({ mood }) : '');
+            return `<div class="nx-mascot" aria-hidden="true">${svg}${text ? `<span class="nx-bubble">${esc(text)}</span>` : ''}</div>`;
         },
 
         /** Tarjetas de selección de modo. */

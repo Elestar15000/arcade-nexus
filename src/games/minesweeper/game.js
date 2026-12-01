@@ -1217,16 +1217,12 @@
 
         buildTemplate() {
             this.root.innerHTML = `
-                <div class="game minesweeper">
-                    <header class="game-header">
-                        <a class="btn-back" href="#/library"><span class="back-arrow">←</span><span>Biblioteca</span></a>
-                        <div class="game-title"><span>${Nexus.ui.icons.logo('minesweeper')}</span> Buscaminas Quantum</div>
-                        <div class="game-header-stats">
-                            <div class="pill stat-score"><span aria-hidden="true">💎</span><span class="pill-value" id="display-score">0</span></div>
-                            <div class="pill stat-timer"><span aria-hidden="true">⏱️</span><span class="pill-value" id="display-timer">00:00</span></div>
-                            <button type="button" class="pill stat-mines" aria-pressed="false" title="Minas restantes · toca para el modo bandera"><span aria-hidden="true">🚩</span><span class="pill-value" id="display-mines">0</span></button>
-                        </div>
-                    </header>
+                <div class="game minesweeper nx-skin">
+                    ${Nexus.games.kit.heroHeader({ emoji: Nexus.ui.icons.logo('minesweeper'), title: 'Buscaminas Quantum', badge: 'Clásico',
+                        sub: 'Encuentra todas las minas, activa tus poderes y mantén tu racha.', stats: `
+                            <div class="pill stat-score" title="Puntos"><span class="pill-ico" aria-hidden="true">💎</span><span class="pill-text"><small class="pill-label">Puntos</small><span class="pill-value" id="display-score">0</span></span></div>
+                            <div class="pill stat-timer" title="Tiempo"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" id="display-timer">00:00</span></span></div>
+                            <button type="button" class="pill stat-mines" aria-pressed="false" title="Minas restantes · toca para el modo bandera"><span class="pill-ico" aria-hidden="true">🚩</span><span class="pill-text"><small class="pill-label">Minas</small><span class="pill-value" id="display-mines">0</span></span></button>` })}
 
                     <div class="game-body">
                         <aside class="panel panel-left">
@@ -1241,6 +1237,10 @@
                                     <div class="combo-bar-wrap"><div class="combo-bar" id="combo-bar"></div></div>
                                     <div class="combo-label" id="combo-label">Sin combo</div>
                                 </div>
+                            </div>
+                            <div class="panel-section ms-tip" aria-hidden="true">
+                                <p><b>💡 Consejo:</b> usa tus poderes con estrategia para alcanzar la victoria.</p>
+                                ${Nexus.games.kit.mascot()}
                             </div>
                         </aside>
 
