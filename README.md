@@ -265,11 +265,16 @@ en el ⚙️ del juego o en la tarjeta «🧪 Modos BETA» del propio tablero, t
 
 `src/core/net.js` es genérico, para que futuros juegos multijugador lo reutilicen (`RoomHost`, `RoomGuest`, `RoomBrowser`):
 
-- **Señalización y salas**: brokers **MQTT públicos** por WebSocket seguro (por defecto EMQX y HiveMQ, a la vez; basta con que
-  responda uno). Cada sala pública es un mensaje *retenido*; el «último deseo» (LWT) del anfitrión la borra si cierra la pestaña.
+- **Señalización y salas**: el **retransmisor propio del Worker** (`wss://<worker>/rt`, puerto **443**) y brokers **MQTT
+  públicos** por WebSocket seguro (EMQX y HiveMQ, puertos 8084/8884), todos a la vez; basta con que responda uno. Cada sala
+  pública es un mensaje *retenido*; el «último deseo» (LWT) del anfitrión la borra si cierra la pestaña.
+- **Redes que bloquean puertos** (wifi de universidades, eduroam, empresas): sólo dejan salir el 443 y cortan el UDP, así que los
+  brokers públicos y el P2P fallan. El retransmisor del Worker (`NexusRelay`, un Durable Object con SQLite y API de hibernación,
+  apto para el plan gratuito) va por el 443 y hace de broker y de plan B: con él se juega igual. Su dirección sale sola de
+  `API_URL` (+ `/rt`); `P2P.RELAY_URL` la cambia y `RELAY_URL: ''` lo desactiva.
 - **Partida**: **WebRTC** (DataChannel P2P) entre los dos navegadores, con un canal fiable para eventos y otro sin reenvíos para
   el estado (30 Hz). El anfitrión es autoritativo; el invitado mueve su pala en local y extrapola la bola para no notar la latencia.
-- **Plan B**: si en 9 s no hay conexión directa (NAT estricta, redes corporativas…), los mensajes se **retransmiten por el broker**
+- **Plan B**: si en 9 s no hay conexión directa (NAT estricta, redes corporativas…), los mensajes se **retransmiten** (por el Worker o el broker)
   (15 Hz, algo más de latencia). Para mejorar la conexión directa se puede añadir un servidor TURN en `config.js` (`P2P.ICE_SERVERS`).
 - Privacidad: los brokers públicos son abiertos; por ellos sólo pasan el código de sala, nombre, avatar y nivel del anfitrión y
   los datos de la partida. Ni contraseñas ni progreso. Las partidas online, como el resto, se registran en el cliente (no son a prueba de trampas).
@@ -655,6 +660,8 @@ python3 tests/e2e_rules.py        # reglas reales: Tetris (guía, Sprint puro, T
 python3 tests/e2e_timers.py       # tiempo de turno online: cartas (jugada automática, bot tras 3), reloj de ajedrez, disparo automático
 python3 tests/e2e_audit.py        # correcciones de la auditoría de juegos (fases 1 y 2)
                                   # (las tres anteriores arrancan brokers MQTT locales: tests/mqtt_test_broker.mjs; sin Internet)
+python3 tests/e2e_relay.py        # online sólo por el retransmisor del Worker (brokers cortados y sin P2P): salas, parchís, futbolín
+                                  # (arranca tests/relay_test_server.mjs, que ejecuta la clase NexusRelay real en Node)
 node tests/chess_engine_test.mjs  # perft, reglas especiales, SAN, FEN y búsqueda del motor de ajedrez
 node tests/battleship_ai_test.mjs # flotas válidas y fuerza de los 4 niveles de IA
 node tests/billiards_test.mjs     # billar: rack, física determinista, faltas, la 8 y CPU contra CPU

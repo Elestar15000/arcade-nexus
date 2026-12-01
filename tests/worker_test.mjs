@@ -1,5 +1,5 @@
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
-import worker from '../backend/worker.js';
+import worker, { NexusRelay, topicMatch, RELAY } from '../backend/worker.js';
 
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -360,5 +360,58 @@ ok(readFileSync(new URL('../backend/worker.js', import.meta.url), 'utf8').replac
 
 let n429 = 0; for (let i = 0; i < 14; i++) { const x = await worker.fetch(new Request('https://api.test/api/login', { method: 'POST', headers: { 'CF-Connecting-IP': '9.9.9.9', Origin: O }, body: JSON.stringify({ name: 'ana_01', password: 'mal' }) }), env); if (x.status === 429) n429++; }
 ok(n429 > 0, 'limitador de intentos de login → 429');
+
+
+// ── Retransmisor del multijugador (/rt) ──
+{
+    const rt = (origin, e = env) => worker.fetch(new Request('https://api.test/rt', { headers: { Upgrade: 'websocket', ...(origin ? { Origin: origin } : {}) } }), e);
+    ok((await rt(O)).status === 404, '/rt sin Durable Object configurado → 404 con explicación');
+    const fakeDO = { idFromName: (n) => n, get: () => ({ fetch: async () => new Response('relay', { status: 200 }) }) };
+    const env2 = { ...env, RELAY: fakeDO, ALLOWED_ORIGIN: 'https://yo.github.io/arcade-nexus' };
+    ok(await (await rt('https://yo.github.io', env2)).text() === 'relay', '/rt deja pasar el origen de la web (ALLOWED_ORIGIN con ruta se compara por origen)');
+    ok((await rt('https://malo.example', env2)).status === 403, '/rt rechaza otros orígenes');
+    ok(await (await rt('http://localhost:8080', env2)).text() === 'relay' && await (await rt('null', env2)).text() === 'relay', '/rt admite localhost y file:// para desarrollo');
+    ok(topicMatch('a/+/c', 'a/b/c') && topicMatch('a/#', 'a/b/c') && !topicMatch('a/+', 'a/b/c') && !topicMatch('a/b', 'a/c'), 'comodines + y # como en MQTT');
+    // Objeto con un contexto falso
+    const store = new Map(), socks = new Set();
+    const ctx = { acceptWebSocket: (w) => socks.add(w), getWebSockets: () => [...socks],
+        storage: { list: async ({ prefix }) => new Map([...store].filter(([k]) => k.startsWith(prefix))), put: async (k, v) => store.set(k, v), delete: async (k) => store.delete(k) } };
+    const mk = () => ({ out: [], a: null, serializeAttachment(v) { this.a = JSON.parse(JSON.stringify(v)); }, deserializeAttachment() { return this.a && JSON.parse(JSON.stringify(this.a)); }, send(s) { this.out.push(s); }, close() {} });
+    let R = new NexusRelay(ctx, {});
+    const a = mk(), b = mk(); R.accept(a); R.accept(b);
+    const T = 'nexusarcade/pong/v1/rooms/ABCDE';
+    await R.webSocketMessage(a, JSON.stringify({ op: 'will', t: T, p: '', r: 1 }));
+    await R.webSocketMessage(a, JSON.stringify({ op: 'pub', t: T, p: '{"_m":"x.1","code":"ABCDE"}', r: 1 }));
+    await R.webSocketMessage(b, JSON.stringify({ op: 'sub', f: 'nexusarcade/pong/v1/rooms/+' }));
+    ok(b.out.length === 1 && JSON.parse(b.out[0]).r === 1, 'retenido entregado al suscribirse');
+    await R.webSocketMessage(a, JSON.stringify({ op: 'pub', t: T, p: '{"_m":"x.2"}' }));
+    ok(b.out.length === 2 && JSON.parse(b.out[1]).r === 0, 'mensaje en vivo a los suscritos');
+    await R.webSocketMessage(a, JSON.stringify({ op: 'pub', t: 'otra/cosa', p: 'x' }));
+    await R.webSocketMessage(b, JSON.stringify({ op: 'sub', f: '#' }));
+    await R.webSocketMessage(a, JSON.stringify({ op: 'pub', t: T, p: 'x'.repeat(RELAY.MAX_MSG) }));
+    ok(b.out.length === 2, 'temas ajenos al juego, suscripciones a todo y mensajes enormes se ignoran');
+    // Retenidos: sobreviven a la «hibernación» y no se reescriben en disco en cada refresco
+    const w0 = store.get('r:' + T).w;
+    await R.webSocketMessage(a, JSON.stringify({ op: 'pub', t: T, p: '{"_m":"x.3","code":"ABCDE"}', r: 1 }));
+    ok(store.get('r:' + T).w === w0, 'refrescar una sala igual no escribe en disco');
+    R = new NexusRelay(ctx, {});
+    const c = mk(); R.accept(c);
+    await R.webSocketMessage(c, JSON.stringify({ op: 'sub', f: T }));
+    ok(c.out.length === 1, 'tras hibernar, los retenidos se recuperan del almacenamiento');
+    // Último deseo: si el anfitrión se cae, se borra su sala; si se despide («bye»), no
+    await R.webSocketClose(a, 1006);
+    ok(!store.has('r:' + T) && R.retained && !R.retained.has(T), 'al caerse la conexión se cumple el último deseo (borra la sala)');
+    const d = mk(); R.accept(d);
+    await R.webSocketMessage(d, JSON.stringify({ op: 'will', t: T, p: '', r: 1 }));
+    await R.webSocketMessage(d, JSON.stringify({ op: 'pub', t: T, p: '{"k":1}', r: 1 }));
+    await R.webSocketMessage(d, JSON.stringify({ op: 'bye' }));
+    await R.webSocketClose(d, 1000);
+    ok(store.has('r:' + T), 'cierre limpio («bye»): no se dispara el último deseo');
+    // Límite de mensajes por segundo
+    const e = mk(); R.accept(e); const f = mk(); R.accept(f);
+    await R.webSocketMessage(f, JSON.stringify({ op: 'sub', f: 'nexusarcade/x/v1/g/1' }));
+    for (let i = 0; i < RELAY.RATE + 30; i++) await R.webSocketMessage(e, JSON.stringify({ op: 'pub', t: 'nexusarcade/x/v1/g/1', p: '{}' }));
+    ok(f.out.length === RELAY.RATE, `límite de ${RELAY.RATE} mensajes por segundo y conexión`);
+}
 
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

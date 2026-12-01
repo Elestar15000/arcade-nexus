@@ -1201,8 +1201,147 @@ async function route(request, env, url, body) {
 }
 
 // ── Entrada ─────────────────────────────────────────────────
+// ── Retransmisor en tiempo real para el multijugador (/rt) ──
+// Pub/sub tipo MQTT por WebSocket en el puerto 443 del propio Worker, para redes que bloquean los puertos de los
+// brokers públicos (universidades, eduroam, empresas). Un Durable Object (SQLite, apto para el plan gratuito) con la
+// API de hibernación: sin mensajes no consume. Protocolo JSON (cliente → servidor):
+//   {op:'sub', f}  {op:'unsub', f}  {op:'pub', t, p, r}  {op:'will', t, p, r} | {op:'will'} (quitar)  {op:'bye'}
+//   '{"op":"ping"}' → '{"op":"pong"}' (respuesta automática, no despierta al objeto)
+// Servidor → cliente: {t, p, r} (r = 1 si es un mensaje retenido entregado al suscribirse).
+export const RELAY = {
+    ROOT: 'nexusarcade/',            // sólo temas del juego
+    MAX_MSG: 16384,                  // bytes por mensaje
+    MAX_SUBS: 64,                    // suscripciones por conexión
+    MAX_TOPIC: 200,
+    RETAIN_TTL: 5 * 60 * 1000,       // un retenido sin refrescar caduca (las salas se refrescan cada 20 s)
+    RETAIN_WRITE: 60 * 1000,         // se guarda en disco como mucho una vez por minuto (si no cambia el contenido)
+    MAX_RETAINED: 3000,
+    RATE: 120                        // mensajes por segundo y conexión (el futbolín online manda ~30)
+};
+export function topicMatch(filter, topic) {
+    const f = filter.split('/'), t = topic.split('/');
+    for (let i = 0; i < f.length; i++) {
+        if (f[i] === '#') return true;
+        if (i >= t.length) return false;
+        if (f[i] !== '+' && f[i] !== t[i]) return false;
+    }
+    return f.length === t.length;
+}
+const relayTopic = (s, wild) => typeof s === 'string' && s.length <= RELAY.MAX_TOPIC && s.startsWith(RELAY.ROOT) && (wild || !/[+#]/.test(s));
+const stripId = (p) => { try { const o = JSON.parse(p); if (o && typeof o === 'object') delete o._m; return JSON.stringify(o); } catch (_) { return p; } };
+
+export class NexusRelay {
+    constructor(ctx, env) {
+        this.ctx = ctx; this.env = env;
+        this.retained = null;                       // Map tema → { p, t (último refresco), w (última escritura), k (contenido sin id) }
+        this.rate = new Map();
+        if (typeof WebSocketRequestResponsePair !== 'undefined' && ctx.setWebSocketAutoResponse)
+            ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"op":"ping"}', '{"op":"pong"}'));
+    }
+    async fetch(request) {
+        if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
+        const pair = new WebSocketPair();
+        const [client, server] = Object.values(pair);
+        this.accept(server);
+        return new Response(null, { status: 101, webSocket: client });
+    }
+    accept(ws) {
+        this.ctx.acceptWebSocket(ws);
+        ws.serializeAttachment({ subs: [], will: null });
+    }
+    att(ws) { return ws.deserializeAttachment() || { subs: [], will: null }; }
+    async loadRetained() {
+        if (this.retained) return this.retained;
+        const map = new Map(), now = Date.now();
+        const all = await this.ctx.storage.list({ prefix: 'r:' });
+        for (const [k, v] of all) {
+            if (!v || now - v.t > RELAY.RETAIN_TTL) { await this.ctx.storage.delete(k); continue; }
+            map.set(k.slice(2), v);
+        }
+        return (this.retained = map);
+    }
+    async retain(topic, payload) {
+        const map = await this.loadRetained(), now = Date.now();
+        if (!payload) { if (map.delete(topic)) await this.ctx.storage.delete('r:' + topic); return; }
+        const k = stripId(payload), prev = map.get(topic);
+        const entry = { p: payload, t: now, w: prev ? prev.w : 0, k };
+        if (!prev || prev.k !== k || now - prev.w > RELAY.RETAIN_WRITE) {
+            entry.w = now;
+            if (!prev && map.size >= RELAY.MAX_RETAINED) return;
+            await this.ctx.storage.put('r:' + topic, entry);
+        }
+        map.set(topic, entry);
+    }
+    broadcast(topic, payload) {
+        const msg = JSON.stringify({ t: topic, p: payload, r: 0 });
+        for (const s of this.ctx.getWebSockets()) {
+            const a = this.att(s);
+            if (a.subs.some((f) => topicMatch(f, topic))) { try { s.send(msg); } catch (_) { /* cerrado */ } }
+        }
+    }
+    async publish(topic, payload, retain) {
+        if (retain) await this.retain(topic, payload);
+        if (payload) this.broadcast(topic, payload);
+    }
+    limited(ws) {
+        const now = Date.now();
+        let r = this.rate.get(ws);
+        if (!r || now - r.s >= 1000) { r = { s: now, n: 0 }; this.rate.set(ws, r); }
+        return ++r.n > RELAY.RATE;
+    }
+    async webSocketMessage(ws, data) {
+        if (typeof data !== 'string' || data.length > RELAY.MAX_MSG) return;
+        if (data === '{"op":"ping"}') { try { ws.send('{"op":"pong"}'); } catch (_) { /* cerrado */ } return; }
+        if (this.limited(ws)) return;
+        let m; try { m = JSON.parse(data); } catch (_) { return; }
+        if (!m || typeof m !== 'object') return;
+        const a = this.att(ws);
+        switch (m.op) {
+            case 'sub': {
+                if (!relayTopic(m.f, true) || a.subs.includes(m.f) || a.subs.length >= RELAY.MAX_SUBS) return;
+                a.subs.push(m.f); ws.serializeAttachment(a);
+                const map = await this.loadRetained(), now = Date.now();
+                for (const [topic, e] of map) {
+                    if (now - e.t > RELAY.RETAIN_TTL) { map.delete(topic); await this.ctx.storage.delete('r:' + topic); continue; }
+                    if (topicMatch(m.f, topic)) { try { ws.send(JSON.stringify({ t: topic, p: e.p, r: 1 })); } catch (_) { /* cerrado */ } }
+                }
+                return;
+            }
+            case 'unsub': { const i = a.subs.indexOf(m.f); if (i >= 0) { a.subs.splice(i, 1); ws.serializeAttachment(a); } return; }
+            case 'pub': {
+                if (!relayTopic(m.t, false) || typeof m.p !== 'string') return;
+                await this.publish(m.t, m.p, !!m.r);
+                return;
+            }
+            case 'will': {
+                a.will = relayTopic(m.t, false) && typeof m.p === 'string' ? { t: m.t, p: m.p, r: !!m.r } : null;
+                ws.serializeAttachment(a);
+                return;
+            }
+            case 'bye': { a.will = null; ws.serializeAttachment(a); try { ws.close(1000, 'bye'); } catch (_) { /* cerrado */ } return; }
+            default: return;
+        }
+    }
+    async gone(ws) {
+        this.rate.delete(ws);
+        const a = this.att(ws);
+        if (a.will) { const w = a.will; a.will = null; try { ws.serializeAttachment(a); } catch (_) { /* cerrado */ } await this.publish(w.t, w.p, w.r); }
+    }
+    async webSocketClose(ws, code) { await this.gone(ws); try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch (_) { /* cerrado */ } }
+    async webSocketError(ws) { await this.gone(ws); }
+}
+
+/** Origen permitido para el retransmisor: los de ALLOWED_ORIGIN, y en desarrollo localhost y file:// ("null"). */
+function relayOrigin(env, origin) {
+    if (!origin) return true;
+    if (allowedOrigin(env, origin)) return true;
+    return origin === 'null' || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
 function allowedOrigin(env, origin) {
-    const list = String(env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+    // Se compara sólo el origen (esquema + dominio + puerto): "https://x.github.io/repo" vale para "https://x.github.io"
+    const list = String(env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean)
+        .map((s) => { if (s === '*') return s; try { return new URL(s).origin; } catch (_) { return s; } });
     if (list.includes('*')) return '*';
     return list.includes(origin) ? origin : null;
 }
@@ -1210,6 +1349,12 @@ function allowedOrigin(env, origin) {
 export default {
     async fetch(request, env) {
         const origin = request.headers.get('Origin');
+        // Multijugador: WebSocket al retransmisor (antes que el resto de la API)
+        if (new URL(request.url).pathname === '/rt') {
+            if (!env.RELAY) return new Response('Retransmisor no configurado (falta el Durable Object RELAY en wrangler.toml)', { status: 404 });
+            if (!relayOrigin(env, origin)) return new Response('Origen no permitido', { status: 403 });
+            return env.RELAY.get(env.RELAY.idFromName('global')).fetch(request);
+        }
         const allow = origin ? allowedOrigin(env, origin) : null;
         // Date expuesta: el cliente usa la hora del servidor para Nexito (el reloj del dispositivo se puede adelantar)
         const cors = allow ? { 'Access-Control-Allow-Origin': allow, 'Access-Control-Expose-Headers': 'Date', Vary: 'Origin' } : {};

@@ -2,8 +2,10 @@
    NEXUS ARCADE · core/net.js
    Multijugador sin servidor propio (apto para GitHub Pages).
 
-   · Señalización y listado de salas: brokers MQTT públicos por
-     WebSocket seguro (wss). Se usan varios a la vez y se ignoran
+   · Señalización y listado de salas: el retransmisor propio del
+     Worker (wss://…/rt, puerto 443: pasa por los cortafuegos de
+     universidades y empresas) y brokers MQTT públicos por WebSocket
+     seguro (puertos 8084/8884). Se usan todos a la vez y se ignoran
      los mensajes duplicados, así basta con que funcione uno.
        - Cada sala pública es un mensaje *retenido* en
          `<raíz>/<juego>/v1/rooms/<CÓDIGO>`; quien abre el buscador
@@ -22,7 +24,8 @@
      new Nexus.net.Hub()                                 → conexión a los brokers
 
    Configuración opcional en config.js:
-     window.NEXUS_CONFIG.P2P = { BROKERS: ['wss://…'], ICE_SERVERS: [{ urls: 'stun:…' }], FORCE_RELAY: false }
+     window.NEXUS_CONFIG.P2P = { BROKERS: ['wss://…'], RELAY_URL: 'wss://…/rt', ICE_SERVERS: [{ urls: 'stun:…' }], FORCE_RELAY: false }
+     RELAY_URL por defecto: el de API_URL (el Worker) + /rt. RELAY_URL: '' lo desactiva.
    ============================================================ */
 (function () {
     'use strict';
@@ -38,6 +41,7 @@
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun.cloudflare.com:3478' }
         ],
+        RELAY_URL: null,          // null = derivado de NEXUS_CONFIG.API_URL (wss://<worker>/rt); '' = sin retransmisor propio
         FORCE_RELAY: false,       // true = no intenta P2P (pruebas)
         P2P_TIMEOUT: 9000,        // ms antes de pasar a retransmisión
         ROOM_TTL: 90000           // una sala sin refrescar en este tiempo se da por muerta
@@ -45,7 +49,12 @@
 
     function config() {
         const site = (window.NEXUS_CONFIG && window.NEXUS_CONFIG.P2P) || {};
-        return Object.assign({}, DEFAULTS, site, window.NEXUS_P2P_OVERRIDE || {});
+        const c = Object.assign({}, DEFAULTS, site, window.NEXUS_P2P_OVERRIDE || {});
+        if (c.RELAY_URL === null || c.RELAY_URL === undefined) {
+            const api = String((window.NEXUS_CONFIG && window.NEXUS_CONFIG.API_URL) || '').trim().replace(/\/+$/, '');
+            c.RELAY_URL = /^https?:\/\//.test(api) ? api.replace(/^http/, 'ws') + '/rt' : '';
+        }
+        return c;
     }
 
     // ── Utilidades ───────────────────────────────────────────
@@ -225,7 +234,71 @@
         }
     }
 
-    // ── Hub: varios brokers a la vez, mensajes JSON sin duplicados ──
+    // ── Retransmisor propio (Worker /rt): misma interfaz que MqttClient, por el puerto 443 ──
+    class RelayClient extends Emitter {
+        constructor(url, opts) {
+            super();
+            this.url = url; this.opts = opts;
+            this.ws = null; this.connected = false; this.subs = new Set();
+            this.lastRx = 0; this.pingT = 0; this.relay = true;
+        }
+        connect() {
+            if (this.connected) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                let settled = false, ws;
+                const fail = (e) => { if (!settled) { settled = true; clearTimeout(to); reject(e); } };
+                try { ws = new WebSocket(this.url); } catch (e) { fail(e); return; }
+                this.ws = ws;
+                const to = setTimeout(() => { fail(new Error('timeout')); try { ws.close(); } catch (_) { /* noop */ } }, this.opts.timeout || 8000);
+                ws.onopen = () => {
+                    if (this.ws !== ws) return;
+                    settled = true; clearTimeout(to);
+                    this.connected = true; this.lastRx = Date.now();
+                    const w = this.opts.will;
+                    if (w) this._send({ op: 'will', t: w.topic, p: w.payload || '', r: w.retain ? 1 : 0 });
+                    for (const f of this.subs) this._send({ op: 'sub', f });
+                    this._startPing();
+                    resolve();
+                };
+                ws.onmessage = (e) => {
+                    if (this.ws !== ws || typeof e.data !== 'string') return;
+                    this.lastRx = Date.now();
+                    if (e.data === '{"op":"pong"}') return;
+                    let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+                    if (m && typeof m.t === 'string' && typeof m.p === 'string') this.emit('message', m.t, m.p, !!m.r);
+                };
+                ws.onerror = () => fail(new Error('ws'));
+                ws.onclose = () => {
+                    if (this.ws !== ws) return;
+                    const was = this.connected;
+                    this.connected = false; this._stopPing();
+                    fail(new Error('closed'));
+                    if (was) this.emit('close');
+                };
+            });
+        }
+        _send(obj) { const ws = this.ws; if (ws && ws.readyState === 1) { try { ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); return true; } catch (_) { /* noop */ } } return false; }
+        subscribe(f) { if (this.subs.has(f)) return; this.subs.add(f); if (this.connected) this._send({ op: 'sub', f }); }
+        unsubscribe(f) { if (this.subs.delete(f) && this.connected) this._send({ op: 'unsub', f }); }
+        publish(topic, payload, retain) { return this.connected && this._send({ op: 'pub', t: topic, p: payload, r: retain ? 1 : 0 }); }
+        _startPing() {
+            this._stopPing();
+            this.pingT = setInterval(() => {
+                if (Date.now() - this.lastRx > 50000) { try { this.ws.close(); } catch (_) { /* noop */ } return; }
+                this._send('{"op":"ping"}');
+            }, 20000);
+        }
+        _stopPing() { clearInterval(this.pingT); }
+        close() {
+            this._stopPing();
+            const ws = this.ws;
+            if (this.connected) this._send({ op: 'bye' });                     // cierre limpio: sin «último deseo»
+            this.connected = false; this.ws = null;
+            if (ws) { try { ws.close(1000); } catch (_) { /* noop */ } }
+        }
+    }
+
+    // ── Hub: retransmisor propio y varios brokers a la vez, mensajes JSON sin duplicados ──
     class Hub extends Emitter {
         constructor(opts = {}) {
             super();
@@ -234,8 +307,10 @@
             this.seq = 0;
             this.closed = false;
             this.seen = new Map();
-            this.clients = this.cfg.BROKERS.map(url => {
-                const c = new MqttClient(url, { clientId: 'nx' + rid(16), will: opts.will || null, keepalive: 30 });
+            const urls = (this.cfg.RELAY_URL ? [{ url: this.cfg.RELAY_URL, relay: true }] : []).concat(this.cfg.BROKERS.map(url => ({ url })));
+            this.clients = urls.map(({ url, relay }) => {
+                const c = relay ? new RelayClient(url, { will: opts.will || null })
+                    : new MqttClient(url, { clientId: 'nx' + rid(16), will: opts.will || null, keepalive: 30 });
                 c.on('message', (t, p, r) => this._msg(t, p, r));
                 c.on('close', () => { this.emit('status'); this._retry(c); });
                 return c;

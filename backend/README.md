@@ -83,7 +83,11 @@ cosméticos y fijar la racha y los escudos de Nexito. Cada ajuste queda en el re
 cuenta». Un sitio publicado sin `API_URL` no permite iniciar sesión (el modo local sólo existe en desarrollo: `file://` o `localhost`).
 
 ## CORS
-Sólo se aceptan peticiones de los orígenes de `ALLOWED_ORIGIN` (lista separada por comas; para probar en local añade `http://localhost:8000`). `*` sólo si lo pones explícitamente.
+Sólo se aceptan peticiones de los orígenes de `ALLOWED_ORIGIN` (lista separada por comas; para probar en local añade `http://localhost:8000`). `*` sólo si lo pones explícitamente. Se compara el origen: `https://usuario.github.io/arcade-nexus` vale para `https://usuario.github.io`.
+
+## Retransmisor del multijugador (`/rt`)
+WebSocket por el puerto 443 del Worker para jugar online en redes que bloquean los brokers MQTT públicos y el P2P (universidades, eduroam, empresas). Es la clase `NexusRelay` (Durable Object con SQLite, **disponible en el plan gratuito**) declarada en `wrangler.toml` (`[[durable_objects.bindings]]` y `[[migrations]]`): `wrangler deploy` (o la Action) la crea sola. Hace de broker tipo MQTT para los temas `nexusarcade/…` (suscripciones con `+`/`#`, mensajes retenidos con caducidad de 5 min, «último deseo») con límites por conexión (16 KB por mensaje, 64 suscripciones, 120 mensajes/s). La web la usa sola a partir de `API_URL` (`wss://…workers.dev/rt`).
+Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como petición del Durable Object (100.000/día), con la API de hibernación no consume mientras no hay mensajes y las salas sólo se escriben en disco como mucho una vez por minuto. Una partida de futbolín por el retransmisor son ~60 mensajes/s (~11.000 peticiones por hora); las de turnos, casi nada.
 
 ## Límites y avisos reales
 - **Los rankings no son a prueba de trampas**: el navegador envía sus propios datos. El servidor valida forma, tamaño y rangos, y controla Rombos, cosméticos y racha frente a lo guardado (ver arriba); las estadísticas de juego no se pueden verificar.

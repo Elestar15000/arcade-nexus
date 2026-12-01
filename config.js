@@ -22,6 +22,7 @@ window.NEXUS_CONFIG = {
     // Si muchos jugadores no logran conexión directa, añade un servidor TURN en ICE_SERVERS.
     // , P2P: {
     //     BROKERS: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
+    //     RELAY_URL: 'wss://…/rt',   // por defecto: API_URL + /rt (retransmisor del Worker por el puerto 443); '' = desactivado
     //     ICE_SERVERS: [{ urls: 'stun:stun.l.google.com:19302' },
     //                   { urls: 'turn:TU-SERVIDOR:3478', username: 'usuario', credential: 'clave' }]
     // }
