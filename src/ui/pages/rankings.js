@@ -23,9 +23,8 @@
 
             root.innerHTML = `
                 <div class="page-body">
-                    <div class="page-head"><div><h2 class="page-title">Rankings</h2>
-                        <p class="page-sub" id="rk-sub">Cargando clasificación…</p></div>
-                        <button class="btn btn-ghost btn-sm" id="rk-refresh" type="button">↻ Actualizar</button></div>
+                    ${Nexus.ui.brand.hero({ kicker: 'Rankings', title: 'Compite por', accent: 'el número 1', sub: 'Cargando clasificación…', subId: 'rk-sub', art: 'trophy',
+                        side: '<button class="btn btn-ghost nx-hero-btn" id="rk-refresh" type="button">↻ Actualizar</button>' })}
                     <div class="tabs" role="tablist">
                         ${tabs.map(t => `<button class="tab" role="tab" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
                     </div>

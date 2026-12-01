@@ -17,6 +17,8 @@
          * categoría y estadísticas como tarjetas con su nombre). Sólo cambia el aspecto: mismos data-pill.
          */
         header({ emoji, title, pills, hero }) {
+            // Todas las cabeceras con la identidad: colección como etiqueta y el lema del juego debajo del título
+            if (!hero) { const g = Kit.gameByTitle(title); if (g) hero = { badge: Kit.collectionOf(g), sub: g.tagline || '' }; }
             if (hero) return Kit.heroHeader({ emoji, title, sub: hero.sub, badge: hero.badge, stats:
                 pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span class="pill-ico" aria-hidden="true">${p.icon}</span><span class="pill-text"><small class="pill-label">${esc(p.title || '')}</small><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></span></div>`).join('') });
             return `
@@ -31,10 +33,13 @@
 
         /** Cabecera grande (identidad Nexus). stats: HTML de las estadísticas (con sus ids de siempre). */
         heroHeader({ emoji, title, sub, badge, stats }) {
+            // La ficha del juego con el mismo degradado que en Inicio y en la Biblioteca
+            const g = Kit.gameByTitle(title), C = Nexus.games.collections;
+            const tc = g && C && C.tileColors ? C.tileColors(g) : null;
             return `
                 <header class="game-header gh-hero">
                     <a class="btn-back" href="#/library" title="Volver a la biblioteca"><span class="back-arrow" aria-hidden="true">←</span><span class="gh-sr">Biblioteca</span></a>
-                    <div class="gh-tile" aria-hidden="true">${esc(emoji)}</div>
+                    <div class="gh-tile" aria-hidden="true"${tc ? ` style="--ta:${esc(tc[0])};--tb:${esc(tc[1])}"` : ''}>${esc(emoji)}</div>
                     <div class="gh-text">
                         <div class="gh-line">${badge ? `<span class="gh-badge">${esc(badge)}</span>` : ''}</div>
                         <div class="game-title">${esc(title)}</div>
@@ -42,6 +47,20 @@
                     </div>
                     <div class="game-header-stats">${stats || ''}</div>
                 </header>`;
+        },
+
+        /** El juego del registro con ese nombre (para la cabecera). */
+        gameByTitle(title) {
+            const R = Nexus.games.registry; if (!R || !title) return null;
+            const all = R.available ? R.available() : [];
+            const n = String(title).trim().toLowerCase();
+            return all.find(g => String(g.name).toLowerCase() === n) || null;
+        },
+        /** Nombre corto de la colección del juego para la etiqueta amarilla. */
+        collectionOf(g) {
+            const C = Nexus.games.collections, c = C && C.of ? C.of(g.id) : null;
+            const SHORT = { clasicos: 'Clásico', cartas: 'Cartas', mentales: 'Reto mental', estrategia: 'Estrategia' };
+            return c ? (SHORT[c.id] || c.name) : '';
         },
 
         /** Nexito decorativo (con lo que lleve puesto) y, si se quiere, un bocadillo. */

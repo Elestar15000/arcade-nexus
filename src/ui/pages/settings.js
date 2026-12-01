@@ -18,8 +18,7 @@
         render(root) {
             root.innerHTML = `
                 <div class="page-body narrow">
-                    <div class="page-head"><div><h2 class="page-title">Ajustes</h2>
-                        <p class="page-sub">Se guardan en tu cuenta y se aplican al instante.</p></div></div>
+                    ${Nexus.ui.brand.hero({ kicker: 'Ajustes', title: 'A tu', accent: 'manera', sub: 'Se guardan en tu cuenta y se aplican al instante.', art: 'cog' })}
 
                     <section class="section card-surface">
                         <h2 class="section-title"><span>🔊</span> Sonido</h2>

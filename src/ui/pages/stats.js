@@ -80,8 +80,7 @@
 
             root.innerHTML = `
                 <div class="page-body">
-                    <div class="page-head"><div><h2 class="page-title">Estadísticas</h2>
-                        <p class="page-sub">Tu actividad de un vistazo</p></div></div>
+                    ${Nexus.ui.brand.hero({ kicker: 'Estadísticas', title: 'Tu actividad', accent: 'de un vistazo', sub: 'Partidas, victorias, rachas y tus mejores marcas en cada juego.', art: 'chart' })}
 
                     <div class="tiles tiles-lg">
                         ${C.statTile('Partidas jugadas', formatNumber(t.played), '🎮')}

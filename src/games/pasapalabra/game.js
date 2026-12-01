@@ -156,14 +156,9 @@
         build() {
             this.root.innerHTML = `
                 <div class="game pasapalabra">
-                    <header class="game-header">
-                        <a class="btn-back" href="#/library"><span class="back-arrow">←</span><span>Biblioteca</span></a>
-                        <div class="game-title"><span>${Nexus.ui.icons.logo('pasapalabra')}</span> Pasapalabra</div>
-                        <div class="game-header-stats">
-                            <div class="pill" title="Aciertos"><span aria-hidden="true">✅</span><span class="pill-value" data-el="hOk">0</span></div>
-                            <div class="pill" title="Fallos"><span aria-hidden="true">❌</span><span class="pill-value" data-el="hBad">0</span></div>
-                        </div>
-                    </header>
+                    ${Nexus.games.kit.heroHeader({ emoji: Nexus.ui.icons.logo('pasapalabra'), title: 'Pasapalabra', badge: 'Reto mental', sub: 'Completa el rosco de la A a la Z antes de que se acabe el tiempo',
+                        stats: `<div class="pill" title="Aciertos"><span class="pill-ico" aria-hidden="true">✅</span><span class="pill-text"><small class="pill-label">Aciertos</small><span class="pill-value" data-el="hOk">0</span></span></div>
+                            <div class="pill" title="Fallos"><span class="pill-ico" aria-hidden="true">❌</span><span class="pill-text"><small class="pill-label">Fallos</small><span class="pill-value" data-el="hBad">0</span></span></div>` })}
                     <div class="pp-body">
                         <div class="pp-toolbar">
                             <div class="segmented" role="radiogroup" aria-label="Modo de juego" data-el="modes">

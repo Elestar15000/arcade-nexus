@@ -34,6 +34,7 @@
             root.innerHTML = `
                 <div class="page-body ginfo" style="--game-accent:${esc(g.accent || col.color)}">
                     <section class="ginfo-hero">
+                        ${Nexus.ui.brand.decor('hero')}
                         <div class="ginfo-art" aria-hidden="true"><span class="ginfo-ghost">${esc(g.emoji)}</span>${L().cover(g, 'xl')}</div>
                         <div class="ginfo-main">
                             <a class="ginfo-crumb" href="#/library">${esc(col.emoji)} ${esc(col.name)}</a>

@@ -85,6 +85,31 @@
         </div>`;
     }
 
+    /** Rombo pequeño para la etiqueta del banner. */
+    const gem = () => `<svg class="nx-hero-gem" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g transform="rotate(45 50 50)"><rect x="17" y="17" width="66" height="66" rx="15" fill="currentColor"/><rect x="37" y="37" width="26" height="26" rx="6" fill="var(--primary)"/></g></svg>`;
+
+    /**
+     * Banner de página con la identidad (el mismo de Biblioteca e Inicio):
+     * { kicker, title, accent (palabra final en amarillo), sub, meta, art (icono de fondo), side (HTML a la derecha), subId }
+     * Escapa los textos; side y meta van tal cual (HTML de la propia página).
+     */
+    function hero(o) {
+        const esc = Nexus.util.esc;
+        return `<section class="nx-hero">
+            ${decor('hero')}
+            <div class="nx-hero-body">
+                ${o.kicker ? `<span class="nx-hero-kicker">${gem()}${esc(o.kicker)}</span>` : ''}
+                <h1 class="nx-hero-title">${esc(o.title)}${o.accent ? ` <span class="y">${esc(o.accent)}</span>` : ''}</h1>
+                ${o.sub !== undefined ? `<p class="nx-hero-sub"${o.subId ? ` id="${esc(o.subId)}"` : ''}>${esc(o.sub)}</p>` : ''}
+                ${o.meta ? `<p class="nx-hero-meta">${o.meta}</p>` : ''}
+            </div>
+            ${o.art ? `<div class="nx-hero-art" aria-hidden="true">${icon(o.art, 220, 'nx-hero-art-ic')}</div>` : ''}
+            ${o.side ? `<div class="nx-hero-side">${o.side}</div>` : ''}
+        </section>`;
+    }
+    /** Cifra destacada para el lateral del banner. */
+    const kpi = (ic, value, label, color = 'var(--primary)') => `<div class="nx-kpi" style="--k:${color}">${icon(ic, 26)}<b>${value}</b><small>${Nexus.util.esc(label)}</small></div>`;
+
     window.Nexus = window.Nexus || {}; Nexus.ui = Nexus.ui || {};
-    Nexus.ui.brand = { logo, logo3d, sparkle, icon, decor };
+    Nexus.ui.brand = { logo, logo3d, sparkle, icon, decor, hero, kpi };
 })();

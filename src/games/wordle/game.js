@@ -120,14 +120,9 @@
         build() {
             this.root.innerHTML = `
                 <div class="game wordle">
-                    <header class="game-header">
-                        <a class="btn-back" href="#/library"><span class="back-arrow">←</span><span>Biblioteca</span></a>
-                        <div class="game-title"><span>${Nexus.ui.icons.logo('wordle')}</span> Wordle ES</div>
-                        <div class="game-header-stats">
-                            <div class="pill"><span aria-hidden="true">⏱️</span><span class="pill-value" data-el="timer">00:00</span></div>
-                            <div class="pill"><span class="pill-label">Intento</span><span class="pill-value" data-el="attempt">1/${MAX_TRIES}</span></div>
-                        </div>
-                    </header>
+                    ${Nexus.games.kit.heroHeader({ emoji: Nexus.ui.icons.logo('wordle'), title: 'Wordle ES', badge: 'Reto mental', sub: 'Adivina la palabra de cinco letras en seis intentos',
+                        stats: `<div class="pill"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" data-el="timer">00:00</span></span></div>
+                            <div class="pill"><span class="pill-ico" aria-hidden="true">🎯</span><span class="pill-text"><small class="pill-label">Intento</small><span class="pill-value" data-el="attempt">1/${MAX_TRIES}</span></span></div>` })}
 
                     <div class="wordle-body">
                         <div class="wordle-toolbar">

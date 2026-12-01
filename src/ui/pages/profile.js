@@ -97,6 +97,7 @@
             root.innerHTML = `
                 <div class="page-body">
                     <section class="profile-hero card-surface${RW && RW.equipped('banner') ? ' banner b-' + esc(RW.equipped('banner')) : ''}" style="--user-color:${esc(Nexus.ui.avatar.accent(user.avatar))}">
+                        ${RW && RW.equipped('banner') ? '' : Nexus.ui.brand.decor('hero')}
                         ${C.avatar(user, 'xl')}
                         <div class="profile-hero-info">
                             <h2>${esc(user.name)}</h2>

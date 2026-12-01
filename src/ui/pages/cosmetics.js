@@ -39,9 +39,10 @@
             const head = () => {
                 const s = RW().seasonState(), owned = RW().data().cosmetics.owned.length;
                 return `
-                    <div class="page-head ach-page-head"><div><h2 class="page-title">Cosméticos</h2>
-                        <p class="page-sub">Pase de batalla nivel ${s.level}/${s.max} · ${owned} cosmético${owned === 1 ? '' : 's'} en tu colección</p></div>
-                        <a class="rw-wallet" href="#/achievements" title="Gana Rombos con logros, misiones y rachas">${rombos(RW().balance())}<small>Rombos</small></a></div>
+                    ${Nexus.ui.brand.hero({ kicker: 'Cosméticos', title: 'Tu estilo,', accent: 'tu universo', sub: 'Viste a Nexito, cambia marcos, fondos y títulos, y sube el pase de batalla.',
+                        meta: `Pase de batalla <b>${s.level}/${s.max}</b> · <b>${owned}</b> cosmético${owned === 1 ? '' : 's'} en tu colección`, art: 'palette',
+                        side: `<a class="rw-wallet nx-kpi" style="--k:var(--primary)" href="#/achievements" title="Gana Rombos con logros, misiones y rachas">${rombos(RW().balance())}<small>Rombos</small></a>
+                            <div class="nx-kpi" style="--k:#A879FF">${Nexus.ui.brand.icon('crown', 26)}<b>${s.level}</b><small>Nivel del pase</small></div>` })}
                     <nav class="rw-tabs" role="tablist" aria-label="Secciones de cosméticos">
                         ${TABS.map(([id, label, ic]) => `<button type="button" role="tab" class="rw-tab${id === tab ? ' active' : ''}" data-tab="${id}" aria-selected="${id === tab}"><span aria-hidden="true">${ic}</span>${label}</button>`).join('')}
                     </nav>`;
