@@ -285,12 +285,60 @@
         v += (m.to - Math.max(0, m.from)) * 0.6 + m.to * 0.08;
         return v;
     }
+    // Difícil: evalúa la posición resultante (avance de todos y riesgo de cada ficha propia de ser comida en la próxima vuelta)
+    function riskAt(st, g, s, sq) {
+        if (isSafe(sq)) return 0;
+        let keep = 1;
+        for (let o = 0; o < st.n; o++) {
+            if (o === s) continue;
+            const c = st.colors[o], home = st.tokens[o].includes(-1);
+            for (let k = 0; k < TOKENS; k++) {
+                const p = st.tokens[o][k];
+                if (p < 0 || p > g.E) continue;
+                for (let d = 1; d <= 7; d++) {
+                    if (p + d > g.E) break;
+                    if (square(g, c, p + d) === sq) { if (d <= 6 && !(d === 6 && !home)) keep *= 5 / 6; else if (d === 7 && !home) keep *= 5 / 6; break; }
+                }
+            }
+        }
+        return 1 - keep;
+    }
+    function evaluate(st, s) {
+        const g = geo(st.size);
+        const tokVal = (o, p) => p < 0 ? 0 : p >= g.FIN ? g.FIN + 30 : p > g.E ? p + 18 : p + 6;
+        let mine = 0, opp = 0;
+        for (let o = 0; o < st.n; o++) for (let k = 0; k < TOKENS; k++) {
+            const p = st.tokens[o][k], v = tokVal(o, p);
+            if (o === s) {
+                mine += v;
+                if (p >= 0 && p <= g.E) mine -= riskAt(st, g, s, square(g, st.colors[s], p)) * (p + 14);
+            } else opp += v;
+        }
+        // El rival que más avanza pesa más (en partidas de varios, frenar al líder)
+        let lead = 0; for (let o = 0; o < st.n; o++) if (o !== s) lead = Math.max(lead, st.tokens[o].reduce((a, p) => a + tokVal(o, p), 0));
+        return mine - (opp / Math.max(1, st.n - 1)) * 0.6 - lead * 0.4;
+    }
+    function hardMove(st, seat, moves) {
+        let best = moves[0], bv = -Infinity;
+        for (const m of moves) {
+            const c = JSON.parse(JSON.stringify(st));
+            const toks = c.tokens[seat];
+            toks[m.k] = m.to; c.at[seat][m.k] = ++c.clock;
+            if (m.cap) c.tokens[m.cap.s][m.cap.k] = -1;
+            let v = evaluate(c, seat);
+            if (m.cap) v += 20 * 0.9;                       // premio de 20 casillas
+            if (m.to === geo(st.size).FIN) v += 10 * 0.9;   // premio de 10
+            if (v > bv) { bv = v; best = m; }
+        }
+        return best;
+    }
     function bot(st, seat) {
         if (st.phase === 'roll') return { type: 'roll' };
         const moves = current(st);
         if (!moves.length) return { type: 'roll' };
         const lv = st.kinds && st.kinds[seat] === 'bot' ? st.level : 'normal';
         if (lv === 'easy' && rng(st) < 0.55) return { type: 'move', k: moves[Math.floor(rng(st) * moves.length)].k };
+        if (lv === 'hard') return { type: 'move', k: hardMove(st, seat, moves).k };
         let best = null, bv = -Infinity;
         for (const m of moves) {
             const v = scoreMove(st, seat, m) + (lv === 'hard' ? 0 : (rng(st) - 0.5) * (lv === 'easy' ? 80 : 30));

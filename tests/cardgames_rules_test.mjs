@@ -143,15 +143,19 @@ check(C.best(['o1', 'o2', 'o3', 'c5', 'e5', 'b5', 'c12']).dead === 10, 'Chinchó
 check(C.best(['o6', 'o7', 'o10', 'o11', 'c1', 'e1', 'b1']).dead === 0, 'Chinchón: el 7 enlaza con la sota');
 check(C.isChinchon(['b4', 'b5', 'b6', 'b7', 'b10', 'b11', 'b12']), 'Chinchón: escalera de 7 del mismo palo');
 check(C.deck82().length === 82 && new Set(C.deck82()).size === 82, 'Chinchón: mazo doble con 2 comodines (82 cartas distintas)');
-check(C.best(['o5', 'o5z', 'c5', 'e7', 'e10', 'e11', 'b1']).melds.every(m => new Set(m.map(c => c[0])).size === m.length || m.every(c => c[0] === m[0][0])), 'Chinchón: los grupos no repiten palo');
+check(C.best(['c5', 'c5z', 'b5', 'o1', 'o2', 'o3', 'e12']).dead === 10, 'Chinchón: con el mazo doble un grupo puede repetir palo (5, 5 de copas y 5 de bastos)');
 {
     const st = C.setup(2, null, ['me', 'me'], { limit: '50' });
     check(st.limit === 50, 'Chinchón: se puede jugar a 50');
     st.phase = 'discard'; st.turnSeat = 0; st.took = null;
     st.hands[0] = ['o1', 'o2', 'o3', 'c5', 'e5', 'b5', 'o4', 'c11'];
     check(C.closeKind(st, 0, 'c11') === 'minus10', 'Chinchón: cierre de −10 con las 7 combinadas');
-    st.hands[0] = ['o1', 'o2', 'o3', 'o4', 'c5', 'e5', 'b5', 'o5'];
-    check(C.closeKind(st, 0, null) === 'minus25', 'Chinchón: cierre de −25 con las 8 combinadas');
+    st.hands[0] = ['o1', 'o2', 'j1', 'o4', 'o5', 'o6', 'o7', 'c11'];
+    check(C.closeKind(st, 0, 'c11') === 'minus25', 'Chinchón: −25 es el chinchón con comodines');
+    st.hands[0] = ['b1', 'b2', 'j1', 'b4', 'c11', 'e11', 'o11', 'o2'];
+    check(C.closeKind(st, 0, 'o2') === 'minus10', 'Chinchón: −10 con un comodín dentro de una escalera');
+    st.hands[0] = ['c7', 'j2', 'j1', 'b1', 'b2', 'b3', 'b4', 'o12'];
+    check(C.closeKind(st, 0, 'o12') === 'minus10', 'Chinchón: −10 con dos comodines en un grupo');
     st.hands[0] = ['o1', 'o2', 'o3', 'c5', 'e5', 'b5', 'c4', 'e6'];
     check(C.closeKind(st, 0, 'c4') === null && C.closeKind(st, 0, 'e6') === 'normal', 'Chinchón: cierre normal sólo con una carta suelta de 5 o menos');
     st.hands[0] = ['o1', 'o2', 'o3', 'c5', 'e5', 'b5', 'o12', 'c2']; st.hands[1] = ['o4', 'e5z', 'b10', 'b11', 'c1', 'e2', 'e3'];

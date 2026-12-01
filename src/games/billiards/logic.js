@@ -21,6 +21,7 @@
     const STOP = 3;
     const DEC0 = 140, DECK = 0.2;              // rozamiento: deceleración base + parte proporcional a la velocidad
     const CURVE = 1.5;                         // la fuerza crece más despacio al principio (más control en tiros suaves)
+    const BREAK_BOOST = 1.4;                   // el saque sale más fuerte que un tiro normal (con la misma barra)
     const CG = 33, SG = 23;                    // hueco de las troneras de esquina (desde la esquina) y de las centrales (a cada lado)
     const HEAD_X = W * 0.25, FOOT_X = W * 0.75, MID_Y = H / 2;
 
@@ -74,15 +75,15 @@
     const cloneBalls = (balls) => balls.map(b => ({ n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, in: b.in }));
 
     // ── Simulación ──────────────────────────────────────────
-    /** Prepara un tiro: { a (rad), p (0–1), sx, sy (efecto, −1…1) }. */
-    function createSim(balls, shot) {
+    /** Prepara un tiro: { a (rad), p (0–1), sx, sy (efecto, −1…1), call (tronera cantada para la 8) }. brk: es el saque. */
+    function createSim(balls, shot, brk = false) {
         const bs = cloneBalls(balls);
         const cue = bs[0];
-        const speed = speedOf(shot.p);
+        const speed = speedOf(shot.p) * (brk ? BREAK_BOOST : 1);
         const dx = Math.cos(shot.a), dy = Math.sin(shot.a);
         cue.vx = dx * speed; cue.vy = dy * speed;
         return {
-            balls: bs, t: 0, done: false,
+            balls: bs, t: 0, done: false, call: Number.isInteger(shot.call) && shot.call >= 0 && shot.call < 6 ? shot.call : null,
             spin: { x: clamp(shot.sx || 0, -1, 1), y: clamp(shot.sy || 0, -1, 1), dx, dy, used: false },
             ev: { firstHit: 0, potted: [], sinks: [], railAfter: false, cueRails: 0, ballRails: {}, hits: [], rails: [], pockets: [] }
         };
@@ -228,6 +229,8 @@
 
     const FOULS = { scratch: 'La blanca ha entrado en una tronera', nohit: 'La blanca no ha tocado ninguna bola', wrong: 'Primero has tocado una bola que no era tuya',
         norail: 'Ninguna bola ha tocado banda tras el golpe', timeout: 'Se acabó el tiempo de tiro' };
+    /** ¿Tiene que cantar tronera quien tira? (sólo le queda la 8) */
+    const mustCall = (st) => st.players === 2 && !st.breakShot && !!st.groups[st.turn] && remaining(st, st.groups[st.turn]) === 0;
 
     /**
      * Aplica el resultado de un tiro (sim terminada) al estado. Devuelve un resumen:
@@ -271,10 +274,15 @@
                 out.eightBreak = true;
                 const p = nearestFree(st.balls.filter(b => b.n !== 8), FOOT_X, MID_Y);
                 const e = st.balls.find(b => b.n === 8); e.in = false; e.x = p.x; e.y = p.y;
-            } else if (clearedBefore && !foul) { st.over = true; st.winner = me; st.reason = 'eight'; out.win = true; }
-            else { st.over = true; st.winner = opp; st.reason = foul ? 'eightFoul' : 'eightEarly'; out.lose = true; }
+            } else {
+                // La 8 tiene que entrar en la tronera cantada
+                const sinkE = ev.sinks.find(k => k.n === 8);
+                const wrongPocket = sim.call !== null && sim.call !== undefined && sinkE && sinkE.pocket !== sim.call;
+                if (clearedBefore && !foul && !wrongPocket) { st.over = true; st.winner = me; st.reason = 'eight'; out.win = true; }
+                else { st.over = true; st.winner = opp; st.reason = foul ? 'eightFoul' : !clearedBefore ? 'eightEarly' : 'eightPocket'; out.lose = true; }
+            }
         }
-        if (st.over) { st.msg = out.win ? '¡La 8 dentro!' : (foul ? 'Bola 8 con falta' : 'Bola 8 antes de tiempo'); st.foul = foul; out.foul = foul; return out; }
+        if (st.over) { st.msg = out.win ? '¡La 8 dentro!' : foul ? 'Bola 8 con falta' : st.reason === 'eightPocket' ? 'La 8 entró en otra tronera' : 'Bola 8 antes de tiempo'; st.foul = foul; out.foul = foul; return out; }
 
         // Grupos: en mesa abierta, la primera bola metida (sin falta y fuera del saque) decide
         if (!st.groups[me] && !wasBreak && !foul) {
@@ -286,6 +294,8 @@
         out.foul = foul;
         if (foul) {
             st.turn = opp; st.ballInHand = true;
+            // Blanca dentro en el saque: bola en mano detrás de la línea de saque
+            if (scratch && wasBreak) st.kitchen = true;
             if (scratch) respotCue(st);
             st.msg = FOULS[foul] + ': bola en mano para el rival';
         } else if (!out.keep) {
@@ -382,7 +392,7 @@
     /** Prueba un tiro sobre una copia del estado: { ok, foul, keep, win, lose, cue } */
     function tryShot(st, shot) {
         const s = JSON.parse(JSON.stringify(st));
-        const sim = run(createSim(s.balls, shot));
+        const sim = run(createSim(s.balls, shot, s.breakShot));
         const res = judge(s, sim);
         return { ok: !res.foul && !res.lose && (res.keep || res.win), foul: res.foul, keep: res.keep, win: res.win, lose: res.lose, st: s };
     }
@@ -423,7 +433,7 @@
             place = { x: place.x, y: place.y };
         }
         const cue = work.balls[0];
-        const noisy = (shot) => ({ a: shot.a + (rand() * 2 - 1) * L.err, p: clamp(shot.p * (1 + (rand() * 2 - 1) * L.perr), 0.04, 1), sx: shot.sx || 0, sy: shot.sy || 0, place });
+        const noisy = (shot) => ({ a: shot.a + (rand() * 2 - 1) * L.err, p: clamp(shot.p * (1 + (rand() * 2 - 1) * L.perr), 0.04, 1), sx: shot.sx || 0, sy: shot.sy || 0, place, call: shot.call });
         // Saque: fuerte contra la bola de cabeza
         if (work.breakShot) {
             const head = work.balls[1];
@@ -434,8 +444,9 @@
         if (L.sims) {
             const variants = [];
             for (const c of cands.slice(0, L.sims)) {
-                variants.push({ c, a: c.a, p: c.p, sx: 0, sy: 0 });
-                if (L.spin) { variants.push({ c, a: c.a, p: clamp(c.p * 1.25, 0, 1), sx: 0, sy: 0 }); variants.push({ c, a: c.a, p: c.p, sx: 0, sy: -0.5 }); variants.push({ c, a: c.a, p: c.p * 0.85, sx: 0, sy: 0.5 }); }
+                const cl = c.n === 8 ? c.pocket : undefined;
+                variants.push({ c, a: c.a, p: c.p, sx: 0, sy: 0, call: cl });
+                if (L.spin) { variants.push({ c, a: c.a, p: clamp(c.p * 1.25, 0, 1), sx: 0, sy: 0, call: cl }); variants.push({ c, a: c.a, p: c.p, sx: 0, sy: -0.5, call: cl }); variants.push({ c, a: c.a, p: c.p * 0.85, sx: 0, sy: 0.5, call: cl }); }
             }
             let best = -Infinity;
             for (const v of variants) {
@@ -452,10 +463,17 @@
             }
         } else if (cands.length) {
             const c = cands[Math.floor(rand() * Math.min(L.pick, cands.length))];
-            chosen = { a: c.a, p: c.p, sx: 0, sy: 0 };
+            chosen = { a: c.a, p: c.p, sx: 0, sy: 0, c };
         }
-        if (chosen) return noisy(chosen);
-        return noisy(safety(work, rand));
+        const call = (shot) => {
+            if (!mustCall(work)) return shot;
+            if (shot.c) shot.call = shot.c.pocket;
+            else { const e = work.balls[8]; let best = 0, bd = Infinity; POCKETS.forEach((p, i) => { const d = Math.hypot(p.ax - e.x, p.ay - e.y); if (d < bd) { bd = d; best = i; } }); shot.call = best; }
+            return shot;
+        };
+        if (chosen) return Object.assign(noisy(chosen), { call: call(chosen).call });
+        const sf = call(safety(work, rand));
+        return Object.assign(noisy(sf), { call: sf.call });
     }
 
     /** Tiro de seguridad: tocar una bola propia sin hacer falta (y, si se puede, dejarla difícil). */
@@ -486,6 +504,6 @@
     Nexus.games.billiardsLogic = {
         W, H, R, DT, POCKETS, RAILS, COLORS, HEAD_X, FOOT_X, MID_Y, MAX_SPEED, MIN_SPEED, GROUP_NAME, FOULS, LEVELS,
         groupOf, other, rng, rack, cloneBalls, createSim, step, run, freeSpot, nearestFree,
-        newGame, remaining, legalTargets, judge, timeoutFoul, respotCue, traceAim, candidates, aiShot, tryShot, powerFor, speedOf
+        newGame, remaining, legalTargets, mustCall, BREAK_BOOST, judge, timeoutFoul, respotCue, traceAim, candidates, aiShot, tryShot, powerFor, speedOf
     };
 })();

@@ -120,4 +120,28 @@ check(mw >= 6, `Maestro gana a Fácil casi siempre (${mw}/8)`);
     const s2 = L.aiShot(bih, 'hard', L.rng(5));
     check(s2.place && L.freeSpot(bih.balls, s2.place.x, s2.place.y, false), 'CPU con bola en mano coloca la blanca en un sitio libre');
 }
+
+// Auditoría: saque reforzado, blanca dentro en el saque y tronera cantada para la 8
+{
+    const s1 = L.createSim(st0.balls, { a: 0, p: 1 }), s2 = L.createSim(st0.balls, { a: 0, p: 1 }, true);
+    check(Math.abs(Math.hypot(s2.balls[0].vx, s2.balls[0].vy) / Math.hypot(s1.balls[0].vx, s1.balls[0].vy) - L.BREAK_BOOST) < 1e-9, 'el saque sale ×' + L.BREAK_BOOST + ' más fuerte con la misma barra');
+    let pots = 0; for (let s = 1; s <= 60; s++) { const g = L.newGame(s, 0, 2); const sim = L.run(L.createSim(g.balls, { a: Math.atan2(g.balls[1].y - g.balls[0].y, g.balls[1].x - g.balls[0].x), p: 1 }, true)); pots += sim.ev.potted.filter(n => n).length; }
+    check(pots / 60 > 0.5, `en el saque entran bolas (${(pots / 60).toFixed(2)} de media)`);
+    // Blanca dentro en el saque → bola en mano detrás de la línea
+    const g = L.newGame(3, 0, 2);
+    const fake = { balls: L.cloneBalls(g.balls), call: null, ev: { firstHit: 1, potted: [0], sinks: [{ n: 0, pocket: 0 }], railAfter: true, cueRails: 1, ballRails: {}, hits: [], rails: [], pockets: [0] } };
+    fake.balls[0].in = true;
+    L.judge(g, fake);
+    check(g.ballInHand && g.kitchen && g.turn === 1, 'blanca dentro en el saque: bola en mano detrás de la línea de saque para el rival');
+    // La 8 en la tronera cantada / en otra
+    const mk8 = () => { const s = L.newGame(4, 0, 2); s.breakShot = false; s.groups = ['solids', 'stripes']; s.balls.forEach(b => { if (b.n >= 1 && b.n <= 7) b.in = true; }); return s; };
+    const shot8 = (s, pocket, call) => { const sim = { balls: L.cloneBalls(s.balls), call, ev: { firstHit: 8, potted: [8], sinks: [{ n: 8, pocket }], railAfter: true, cueRails: 0, ballRails: {}, hits: [], rails: [], pockets: [pocket] } }; sim.balls[8].in = true; return L.judge(s, sim); };
+    const a = mk8(); check(L.mustCall(a), 'con el grupo terminado hay que cantar tronera');
+    const r1 = shot8(a, 2, 2); check(r1.win && a.winner === 0, 'la 8 en la tronera cantada: gana');
+    const b = mk8(); const r2 = shot8(b, 5, 2); check(r2.lose && b.winner === 1 && b.reason === 'eightPocket', 'la 8 en otra tronera: pierde');
+    const c = mk8(); c.groups = ['solids', 'stripes']; c.balls[1].in = false; check(!L.mustCall(c), 'con bolas propias en la mesa no se canta');
+    // La CPU canta la tronera de su tiro a la 8
+    const d = mk8(); const sh = L.aiShot(d, 'master', L.rng(5));
+    check(Number.isInteger(sh.call) && sh.call >= 0 && sh.call < 6, 'la CPU canta tronera al tirar a la 8 (' + sh.call + ')');
+}
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

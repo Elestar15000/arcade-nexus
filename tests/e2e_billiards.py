@@ -104,6 +104,19 @@ try:
         A.screenshot(path=str(SHOTS / 'billiards_win.png'))
         A.evaluate('Nexus.ui.modal.closeAll()'); A.wait_for_timeout(300)
 
+        # ── Tronera cantada para la 8: si entra en otra, se pierde ──
+        A.evaluate("__bi.showHome()"); A.click('[data-do=go-cpu]'); A.click('[data-do=start]'); A.wait_for_timeout(300)
+        A.evaluate(SETUP, [[[8, 900, 400], [12, 300, 100]], [700, 200], ['solids', 'stripes'], 0])
+        A.evaluate("__bi.me = 0; __bi.cpuPlan = null")
+        check('tronera' in A.inner_text('#bi-status').lower(), 'sólo queda la 8: el estado pide cantar la tronera')
+        x, y = screen(A, -4, -4); A.mouse.click(x, y); A.wait_for_timeout(150)
+        check(A.evaluate("__bi.call") == 0, 'tocar una tronera la canta')
+        A.evaluate(AIM_POCKET, [8, 5, 0.45])
+        A.wait_for_selector('.modal-overlay.active .modal-stats-grid', timeout=15000)
+        t2 = A.inner_text('.modal-overlay.active')
+        check('DERROTA' in t2 and 'cantada' in t2, 'la 8 en una tronera distinta de la cantada: derrota')
+        A.evaluate('Nexus.ui.modal.closeAll()'); A.wait_for_timeout(300)
+
         # ── Práctica ──
         A.evaluate("__bi.showHome()"); A.click('[data-do=practice]'); A.wait_for_timeout(300)
         check(A.evaluate("__bi.kind") == 'practice' and A.locator('#bi-restart').is_visible(), 'práctica: una sola persona y botón reiniciar')
@@ -154,6 +167,13 @@ try:
         open_game(M); M.click('[data-do=practice]'); M.wait_for_timeout(700)
         check(M.evaluate("__bi.vertical") is True, 'móvil: la mesa se gira en vertical')
         check(M.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), 'móvil: sin scroll horizontal')
+        cb = M.locator('#bi-canvas').bounding_box(); tb = M.locator('#bi-touch').bounding_box()
+        check(M.locator('#bi-touch').is_visible() and tb['y'] >= cb['y'] + cb['height'] - 1, 'móvil: los controles táctiles van bajo la mesa, sin taparla')
+        check(M.locator('#bi-touch [data-spin]').is_visible() and M.locator('#bi-touch [data-fine]').count() == 2, 'móvil: efecto y ajuste fino junto a la mesa')
+        M.evaluate("__bi.aim.a = 0; __bi.aim.p = 0.9; __bi.shootMine()")
+        M.evaluate("__bi.onDown({ pointerId: 9, pointerType: 'touch', clientX: 0, clientY: 0, preventDefault() {} })")
+        check(M.evaluate("__bi.ff") == 9, 'móvil: mantener pulsado mientras ruedan acelera la jugada')
+        M.evaluate("__bi.onRelease({ pointerId: 9, pointerType: 'touch' })")
         M.screenshot(path=str(SHOTS / 'billiards_mobile.png'), full_page=True)
 
         real = [e for e in errs if 'fonts.g' not in e]

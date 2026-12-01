@@ -29,7 +29,8 @@
         { id: 'hard', emoji: '🔥', label: 'Difícil', desc: 'Precisa, usa efecto y casi no comete faltas.', mult: 2.5 },
         { id: 'master', emoji: '💀', label: 'Maestro', desc: 'Juega la posición para la siguiente bola.', mult: 4 }
     ];
-    const REASONS = { eight: 'Bola 8 metida', eightEarly: 'Bola 8 metida antes de tiempo', eightFoul: 'Bola 8 metida con falta',
+    const POCKET_NAMES = ['esquina de arriba a la izquierda', 'centro de arriba', 'esquina de arriba a la derecha', 'esquina de abajo a la izquierda', 'centro de abajo', 'esquina de abajo a la derecha'];
+    const REASONS = { eight: 'Bola 8 metida', eightEarly: 'Bola 8 metida antes de tiempo', eightFoul: 'Bola 8 metida con falta', eightPocket: 'La 8 entró en una tronera que no era la cantada',
         resign: 'Abandono', forfeit: 'El rival abandonó la partida', cleared: 'Mesa limpia' };
 
     class BilliardsGame {
@@ -82,17 +83,22 @@
                     { id: 'shots', icon: '#', init: '0', title: 'Tiros' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
                 <div class="ax-body bi-body">
+                    <div class="bi-main">
                     <div class="ax-stage-wrap" id="bi-wrap">
                         <div class="ax-stage bi-stage" id="bi-stage">
                             <canvas id="bi-canvas" aria-label="Mesa de billar" tabindex="0"></canvas>
                             <div class="ax-toast" id="bi-toast" role="status"></div>
                         </div>
-                        <div class="bi-touch" id="bi-touch">
-                            <label><span>Fuerza</span><input type="range" min="2" max="100" step="1" id="bi-power-m" aria-label="Fuerza del tiro" /></label>
-                            <button class="btn btn-primary bi-shoot-m" id="bi-shoot-m" type="button">🎱 Tirar</button>
-                        </div>
                         <div class="ax-overlay bi-overlay" id="bi-overlay"></div>
                         <div class="ol-overlay" id="bi-online" hidden></div>
+                    </div>
+                    <div class="bi-touch" id="bi-touch">
+                        <div class="bi-spin bi-spin-m" data-spin role="slider" tabindex="0" aria-label="Efecto"><i></i></div>
+                        <button class="btn btn-ghost bi-fine-m" type="button" data-fine="-1" aria-label="Girar el taco a la izquierda">◀</button>
+                        <label><span>Fuerza</span><input type="range" min="2" max="100" step="1" id="bi-power-m" aria-label="Fuerza del tiro" /></label>
+                        <button class="btn btn-ghost bi-fine-m" type="button" data-fine="1" aria-label="Girar el taco a la derecha">▶</button>
+                        <button class="btn btn-primary bi-shoot-m" id="bi-shoot-m" type="button">Tirar</button>
+                    </div>
                     </div>
                     <aside class="ax-side bi-side">
                         <div class="ax-card bi-players" id="bi-players"></div>
@@ -102,7 +108,7 @@
                             <label class="bi-power"><span>Fuerza <b id="bi-pow-v">45 %</b></span>
                                 <input type="range" min="2" max="100" step="1" id="bi-power" aria-label="Fuerza del tiro" /></label>
                             <div class="bi-ctl-row">
-                                <div class="bi-spin" id="bi-spin" role="slider" tabindex="0" aria-label="Efecto: dónde golpea el taco a la bola blanca" title="Efecto: toca la bola (doble clic para centrar)"><i id="bi-spin-dot"></i></div>
+                                <div class="bi-spin" id="bi-spin" data-spin role="slider" tabindex="0" aria-label="Efecto: dónde golpea el taco a la bola blanca" title="Efecto: toca la bola (doble clic para centrar)"><i></i></div>
                                 <div class="bi-ctl-btns">
                                     <div class="bi-fine"><button class="btn btn-ghost btn-sm" type="button" data-fine="-1" aria-label="Girar el taco a la izquierda">◀</button><button class="btn btn-ghost btn-sm" type="button" data-fine="1" aria-label="Girar el taco a la derecha">▶</button></div>
                                     <button class="btn btn-primary btn-glow bi-shoot" id="bi-shoot" type="button">🎱 Tirar</button>
@@ -169,26 +175,12 @@
             this.$('#bi-shoot-m').addEventListener('click', () => this.shootMine());
             const pm = this.$('#bi-power-m');
             pm.addEventListener('input', () => { this.aim.p = pm.value / 100; this.sendAim(); this.renderControls(); });
-            this.$('#bi-controls').addEventListener('click', (e) => { const f = e.target.closest('[data-fine]'); if (f) this.turnAim(Number(f.dataset.fine) * 0.004); });
-            const spin = this.$('#bi-spin');
-            const setSpin = (e) => {
-                const rc = spin.getBoundingClientRect();
-                let x = ((e.clientX - rc.left) / rc.width) * 2 - 1, y = ((e.clientY - rc.top) / rc.height) * 2 - 1;
-                const d = Math.hypot(x, y); if (d > 0.8) { x = x / d * 0.8; y = y / d * 0.8; }
-                this.aim.sx = Math.round(x / 0.8 * 100) / 100; this.aim.sy = Math.round(-y / 0.8 * 100) / 100;
-                this.renderControls();
-            };
-            spin.addEventListener('pointerdown', (e) => { if (!this.myTurn) return; spin.setPointerCapture(e.pointerId); this.spinDrag = true; setSpin(e); });
-            spin.addEventListener('pointermove', (e) => { if (this.spinDrag) setSpin(e); });
-            spin.addEventListener('pointerup', () => { this.spinDrag = false; });
-            spin.addEventListener('dblclick', () => { this.aim.sx = 0; this.aim.sy = 0; this.renderControls(); });
-            spin.addEventListener('keydown', (e) => {
-                const k = { ArrowUp: [0, 0.2], ArrowDown: [0, -0.2], ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0] }[e.key];
-                if (!k) return; e.preventDefault(); e.stopPropagation();
-                this.aim.sx = Math.max(-1, Math.min(1, this.aim.sx + k[0])); this.aim.sy = Math.max(-1, Math.min(1, this.aim.sy + k[1]));
-                this.renderControls();
-            });
+            const fine = (e) => { const f = e.target.closest('[data-fine]'); if (f) this.turnAim(Number(f.dataset.fine) * 0.004); };
+            this.$('#bi-controls').addEventListener('click', fine);
+            this.$('#bi-touch').addEventListener('click', fine);
+            this.root.querySelectorAll('[data-spin]').forEach(spin => this.bindSpin(spin));
             this.$('#bi-resign').addEventListener('click', () => this.resign());
+
             this.$('#bi-menu').addEventListener('click', () => this.openMenu());
             this.$('#bi-restart').addEventListener('click', () => this.startPractice());
             this.overlay.addEventListener('click', (e) => this.onOverlay(e));
@@ -205,13 +197,49 @@
             };
             document.addEventListener('keydown', this.onKey);
         }
+        /** Bola de efecto (la del panel y la mini de los controles táctiles). Doble toque: al centro. */
+        bindSpin(spin) {
+            const setSpin = (e) => {
+                const rc = spin.getBoundingClientRect();
+                let x = ((e.clientX - rc.left) / rc.width) * 2 - 1, y = ((e.clientY - rc.top) / rc.height) * 2 - 1;
+                const d = Math.hypot(x, y); if (d > 0.8) { x = x / d * 0.8; y = y / d * 0.8; }
+                this.aim.sx = Math.round(x / 0.8 * 100) / 100; this.aim.sy = Math.round(-y / 0.8 * 100) / 100;
+                this.renderControls();
+            };
+            let lastTap = 0;
+            spin.addEventListener('pointerdown', (e) => {
+                if (!this.myTurn) return;
+                const now = Date.now();
+                if (now - lastTap < 300) { this.aim.sx = 0; this.aim.sy = 0; this.renderControls(); lastTap = 0; return; }
+                lastTap = now;
+                try { spin.setPointerCapture(e.pointerId); } catch (_) { /* puntero sintético */ }
+                this.spinDrag = spin; setSpin(e);
+            });
+            spin.addEventListener('pointermove', (e) => { if (this.spinDrag === spin) setSpin(e); });
+            spin.addEventListener('pointerup', () => { this.spinDrag = null; });
+            spin.addEventListener('pointercancel', () => { this.spinDrag = null; });
+            spin.addEventListener('keydown', (e) => {
+                const k = { ArrowUp: [0, 0.2], ArrowDown: [0, -0.2], ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0] }[e.key];
+                if (!k) { if (e.key === 'Home' || e.key === '0') { this.aim.sx = 0; this.aim.sy = 0; this.renderControls(); } return; }
+                e.preventDefault(); e.stopPropagation();
+                this.aim.sx = Math.max(-1, Math.min(1, this.aim.sx + k[0])); this.aim.sy = Math.max(-1, Math.min(1, this.aim.sy + k[1]));
+                this.renderControls();
+            });
+        }
         turnAim(d) { if (!this.myTurn) return; this.aim.a += d; this.sendAim(); }
         setPower(p) { this.aim.p = Math.max(0.02, Math.min(1, p)); this.sendAim(); this.renderControls(); }
 
         onDown(e) {
+            // Mientras ruedan las bolas, mantener pulsado acelera la jugada
+            if (this.phase === 'moving') { this.ff = e.pointerId; return; }
             if (!this.myTurn) return;
             const p = this.toTable(e), cue = this.st.balls[0];
-            if (this.st.ballInHand && Math.hypot(p.x - cue.x, p.y - cue.y) < R * 3.2) {
+            // Cantar tronera para la 8: tocar una tronera
+            if (this.needCall()) {
+                const pi = POCKETS.findIndex(pk => Math.hypot(p.x - pk.x, p.y - pk.y) < (e.pointerType === 'mouse' ? 34 : 48));
+                if (pi >= 0) { this.call = pi; Nexus.audio.play('click'); this.toast(`Tronera cantada: ${POCKET_NAMES[pi]}`); this.sendAim(); e.preventDefault(); return; }
+            }
+            if (this.st.ballInHand && Math.hypot(p.x - cue.x, p.y - cue.y) < R * (e.pointerType === 'mouse' ? 3.2 : 5.5)) {
                 this.drag = { kind: 'place', id: e.pointerId, from: { x: cue.x, y: cue.y } };
                 this.canvas.setPointerCapture(e.pointerId);
                 e.preventDefault(); return;
@@ -235,9 +263,10 @@
             if (!d) { if (e.pointerType === 'mouse' && this.myTurn) this.aimAt(p); return; }
             if (d.id !== e.pointerId) return;
             if (d.kind === 'place') {
-                const ok = L.freeSpot(this.st.balls, p.x, p.y, this.st.kitchen);
+                // Si el sitio está ocupado, la blanca se queda en el hueco libre más cercano (no se «pega»)
                 const cue = this.st.balls[0];
-                if (ok) { cue.x = p.x; cue.y = p.y; cue.in = false; this.sendPlace(); }
+                const q = L.freeSpot(this.st.balls, p.x, p.y, this.st.kitchen) ? p : L.nearestFree(this.st.balls, p.x, p.y, this.st.kitchen);
+                if (Math.hypot(q.x - p.x, q.y - p.y) < 4 * R) { cue.x = q.x; cue.y = q.y; cue.in = false; this.sendPlace(); }
             } else if (d.kind === 'aim') this.aimAt(p);
             else if (d.kind === 'stroke') {
                 const dx = Math.cos(this.aim.a), dy = Math.sin(this.aim.a);
@@ -247,6 +276,7 @@
             }
         }
         onRelease(e) {
+            if (this.ff === e.pointerId) this.ff = null;
             const d = this.drag; if (!d || d.id !== e.pointerId) return;
             this.drag = null;
             if (d.kind === 'stroke') {
@@ -259,6 +289,24 @@
             if (Math.hypot(p.x - cue.x, p.y - cue.y) < R * 1.2) return;
             this.aim.a = Math.atan2(p.y - cue.y, p.x - cue.x);
             this.sendAim();
+        }
+
+        // ── Cantar tronera para la 8 ────────────────────────
+        needCall() { return this.phase === 'aim' && this.kind !== 'practice' && L.mustCall(this.st); }
+        /** Tronera cantada: la elegida o, si no se ha tocado ninguna, la que marca la guía. */
+        effectiveCall() {
+            if (Number.isInteger(this.call)) return this.call;
+            const st = this.st, cue = st.balls[0], e = st.balls[8];
+            const tr = L.traceAim(st.balls, cue.x, cue.y, this.aim.a);
+            let ux, uy;
+            if (tr.ball && tr.ball.n === 8) { const nx = e.x - tr.gx, ny = e.y - tr.gy, nl = Math.hypot(nx, ny) || 1; ux = nx / nl; uy = ny / nl; }
+            let best = 0, bv = -Infinity;
+            POCKETS.forEach((p, i) => {
+                const dx = p.ax - e.x, dy = p.ay - e.y, d = Math.hypot(dx, dy) || 1;
+                const v = ux === undefined ? -d : (dx * ux + dy * uy) / d;
+                if (v > bv) { bv = v; best = i; }
+            });
+            return best;
         }
 
         // ── Partidas ────────────────────────────────────────
@@ -282,6 +330,7 @@
             this.phase = 'aim';
             this.turnStart = Date.now();
             this.aim.sx = 0; this.aim.sy = 0;
+            this.call = null; this.ff = null;
             const st = this.st, cue = st.balls[0];
             if (st.breakShot) this.aim = { a: Math.atan2(st.balls[1].y - cue.y, st.balls[1].x - cue.x), p: 0.92, sx: 0, sy: 0 };
             else if (this.aim.p > 0.8) this.aim.p = 0.45;
@@ -301,15 +350,15 @@
             if (!this.myTurn || this.drag && this.drag.kind === 'place') return;
             const cue = this.st.balls[0];
             if (cue.in || !L.freeSpot(this.st.balls, cue.x, cue.y, this.st.kitchen && this.st.ballInHand)) { this.toast('Coloca la bola blanca en un sitio libre'); return; }
-            const shot = { a: this.aim.a, p: this.aim.p, sx: this.aim.sx, sy: this.aim.sy };
-            if (this.kind === 'online') this.lobby.send({ t: 'shot', k: this.st.shots + 1, a: shot.a, p: shot.p, sx: shot.sx, sy: shot.sy, cx: cue.x, cy: cue.y });
+            const shot = { a: this.aim.a, p: this.aim.p, sx: this.aim.sx, sy: this.aim.sy, call: this.needCall() ? this.effectiveCall() : null };
+            if (this.kind === 'online') this.lobby.send({ t: 'shot', k: this.st.shots + 1, a: shot.a, p: shot.p, sx: shot.sx, sy: shot.sy, cx: cue.x, cy: cue.y, call: shot.call });
             this.startShot(shot);
         }
         startShot(shot) {
             this.shotBy = this.st.turn;
             this.wasBreak = this.st.breakShot;
             this.lastShot = shot;
-            this.sim = L.createSim(this.st.balls, shot);
+            this.sim = L.createSim(this.st.balls, shot, this.st.breakShot);
             this.acc = 0; this.evSeen = { hits: 0, rails: 0, sinks: 0 };
             this.phase = 'moving';
             Nexus.audio.play('biCue', shot.p);
@@ -322,7 +371,8 @@
             if (this.phase === 'moving' && this.sim) {
                 this.acc += dt;
                 let n = 0;
-                while (this.acc >= L.DT && n < 900) { L.step(this.sim); this.acc -= L.DT; n++; if (this.sim.done) break; }
+                if (this.ff !== null && this.ff !== undefined) this.acc += dt * 2;       // ×3 mientras se mantiene pulsado
+                while (this.acc >= L.DT && n < 2700) { L.step(this.sim); this.acc -= L.DT; n++; if (this.sim.done) break; }
                 this.sounds();
                 if (this.sim.done) this.shotEnded();
             }
@@ -350,7 +400,11 @@
             }
             const res = L.judge(this.st, sim);
             this.sim = null;
-            if (this.kind === 'online') this.lobby.send({ t: 'res', k: this.st.shots, st: this.packState(), res: this.packRes(res) });
+            if (this.kind === 'online') {
+                // Los dos se quedan con las mismas posiciones redondeadas (si no, el siguiente tiro diverge un pelo)
+                const pk = this.packState(); this.unpackState(pk);
+                this.lobby.send({ t: 'res', k: this.st.shots, st: pk, res: this.packRes(res) });
+            }
             this.afterShot(res, this.shotBy);
         }
         packState() { const s = this.st; return { b: s.balls.map(b => [Math.round(b.x * 100) / 100, Math.round(b.y * 100) / 100, b.in ? 1 : 0]), turn: s.turn, groups: s.groups, bk: s.breakShot, bih: s.ballInHand, kit: s.kitchen, over: s.over, win: s.winner, reason: s.reason, shots: s.shots, msg: s.msg, foul: s.foul }; }
@@ -394,6 +448,7 @@
             const shot = L.aiShot(this.st, this.level.id);
             const cue = this.st.balls[0];
             this.cpuPlan = { shot, t: 0, stage: shot.place ? 'place' : 'aim', from: { x: cue.x, y: cue.y }, a0: this.aim.a, p0: 0.05 };
+            this.call = Number.isInteger(shot.call) ? shot.call : null;
             this.updateSide();
         }
         cpuStep(dt) {
@@ -427,7 +482,7 @@
             const now = Date.now();
             if (now - (this.aimSent || 0) < 90) { clearTimeout(this.aimTimer); this.aimTimer = this.later(() => this.sendAim(), 100); return; }
             this.aimSent = now;
-            this.lobby.send({ t: 'aim', a: Math.round(this.aim.a * 1e4) / 1e4, p: Math.round(this.aim.p * 100) / 100 });
+            this.lobby.send({ t: 'aim', a: Math.round(this.aim.a * 1e4) / 1e4, p: Math.round(this.aim.p * 100) / 100, c: this.needCall() ? this.effectiveCall() : null });
         }
         sendPlace() {
             if (this.kind !== 'online') return;
@@ -439,13 +494,15 @@
         onNet(m) {
             if (this.kind !== 'online') return;
             const theirs = this.phase === 'aim' && this.st.turn !== this.me;
-            if (m.t === 'aim' && theirs) { this.aim.a = +m.a || 0; this.aim.p = +m.p || 0; }
+            if (m.t === 'aim' && theirs) { this.aim.a = +m.a || 0; this.aim.p = +m.p || 0; this.call = Number.isInteger(m.c) ? m.c : null; }
             else if (m.t === 'place' && theirs && this.st.ballInHand) { const c = this.st.balls[0]; c.in = false; c.x = +m.x; c.y = +m.y; }
             else if (m.t === 'shot') {
                 if (!theirs || m.k !== this.st.shots + 1) { this.lobby.send({ t: 'sync?' }); return; }
                 const c = this.st.balls[0]; c.in = false; c.x = +m.cx; c.y = +m.cy;
                 this.aim = { a: +m.a, p: +m.p, sx: +m.sx || 0, sy: +m.sy || 0 };
-                this.startShot({ a: +m.a, p: +m.p, sx: +m.sx || 0, sy: +m.sy || 0 });
+                const call = Number.isInteger(m.call) ? m.call : null;
+                this.call = call;
+                this.startShot({ a: +m.a, p: +m.p, sx: +m.sx || 0, sy: +m.sy || 0, call });
             } else if (m.t === 'res') {
                 if (this.phase === 'moving') this.pendingRes = m; else this.applyRemote(m);
             } else if (m.t === 'to') {
@@ -594,7 +651,10 @@
                         <li>La primera bola que metas (sin falta) decide tu grupo: lisas (1–7) o rayadas (9–15).</li>
                         <li>Sigues tirando mientras metas bolas de tu grupo. Cuando las metas todas, juega la 8: si entra, ganas.</li>
                         <li><b>Faltas</b> (bola en mano para el rival): meter la blanca, no tocar ninguna bola, tocar primero una que no es tuya o que ninguna bola toque banda tras el golpe.</li>
+                        <li>Para tirar a la 8 hay que <b>cantar la tronera</b>: toca una tronera en la mesa (si no, cuenta la que marca la guía). Si entra en otra, pierdes.</li>
                         <li>Pierdes si metes la 8 antes de tiempo o con falta. Si entra en el saque, vuelve a su sitio.</li>
+                        <li>Si la blanca entra en el saque, el rival coloca la bola detrás de la línea de saque.</li>
+                        <li>Mientras ruedan las bolas, mantén pulsado sobre la mesa para acelerar.</li>
                     </ul></details>
                 ${playing ? '<div class="ax-play-row"><button class="btn btn-ghost" data-do="close" type="button">▶ Volver a la partida</button></div>' : ''}
             </div>`;
@@ -670,7 +730,8 @@
             else if (this.myTurn) s = st.breakShot ? '🎱 Te toca romper' : st.ballInHand ? '✋ Bola en mano: arrastra la blanca y tira' : 'Te toca tirar';
             else s = this.kind === 'cpu' ? '🤖 Tira la CPU' : `Tira ${(this.lobby.peer && this.lobby.peer.name) || 'tu rival'}…`;
             const last = playing && this.lastMsg && this.phase === 'aim' ? `<small>${esc(this.lastMsg)}</small>` : '';
-            const sh = `${esc(s)}${last}`;
+            const callTxt = this.needCall() && this.myTurn ? `<small class="bi-call-hint">🎯 Canta la tronera de la 8: tócala en la mesa${Number.isInteger(this.call) ? '' : ' (si no, la que marca la guía)'}</small>` : '';
+            const sh = `<span>${esc(s)}</span>${callTxt}${last}`;
             const se = this.$('#bi-status'); if (se.innerHTML !== sh) se.innerHTML = sh;
             this.$('#bi-clock').hidden = !(online && this.phase === 'aim');
             // Controles
@@ -695,9 +756,11 @@
             if (document.activeElement !== pw || this.drag) pw.value = v;
             const pm = this.$('#bi-power-m'); if (document.activeElement !== pm || this.drag) pm.value = v;
             const pv = this.$('#bi-pow-v'); const t = v + ' %'; if (pv.textContent !== t) pv.textContent = t;
-            const dot = this.$('#bi-spin-dot');
-            dot.style.left = (50 + this.aim.sx * 40) + '%'; dot.style.top = (50 - this.aim.sy * 40) + '%';
-            this.$('#bi-spin').setAttribute('aria-valuetext', `lateral ${Math.round(this.aim.sx * 100)}, ${this.aim.sy >= 0 ? 'alto' : 'bajo'} ${Math.round(Math.abs(this.aim.sy) * 100)}`);
+            const vt = `lateral ${Math.round(this.aim.sx * 100)}, ${this.aim.sy >= 0 ? 'alto' : 'bajo'} ${Math.round(Math.abs(this.aim.sy) * 100)}`;
+            this.root.querySelectorAll('[data-spin]').forEach(sp => {
+                const dot = sp.querySelector('i'); dot.style.left = (50 + this.aim.sx * 40) + '%'; dot.style.top = (50 - this.aim.sy * 40) + '%';
+                sp.setAttribute('aria-valuetext', vt);
+            });
         }
 
         // ── Dibujo ──────────────────────────────────────────
@@ -789,6 +852,23 @@
                 const k = 1 - (Date.now() - this.turnStart) / 2200;
                 ctx.strokeStyle = `rgba(255,255,255,${0.5 * k})`; ctx.lineWidth = 1.5;
                 for (const n of L.legalTargets(st)) { const b = st.balls[n]; if (!b.in) { ctx.beginPath(); ctx.arc(b.x, b.y, R + 4, 0, Math.PI * 2); ctx.stroke(); } }
+            }
+            // Tronera cantada para la 8 (la propia o la del rival / CPU)
+            if (L.mustCall(st) && this.kind !== 'practice') {
+                const ci = mine ? this.effectiveCall() : this.call;
+                const t = performance.now() / 260;
+                POCKETS.forEach((p, i) => {
+                    if (i === ci) {
+                        ctx.strokeStyle = `rgba(250, 204, 21, ${0.65 + Math.sin(t) * 0.3})`; ctx.lineWidth = 3;
+                        ctx.beginPath(); ctx.arc(p.x, p.y, (p.corner ? 25 : 21) + 6, 0, Math.PI * 2); ctx.stroke();
+                        ctx.fillStyle = '#facc15'; ctx.font = '800 15px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        const ox = p.x < W / 2 - 1 ? 1 : p.x > W / 2 + 1 ? -1 : 0, oy = p.y < H / 2 ? 1 : -1;
+                        ctx.fillText('8', p.x + ox * 40, p.y + oy * 36);
+                    } else if (mine) {
+                        ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
+                        ctx.beginPath(); ctx.arc(p.x, p.y, (p.corner ? 25 : 21) + 6, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                    }
+                });
             }
             // Guía (sólo en tu turno)
             if (mine) {

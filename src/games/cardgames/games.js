@@ -166,7 +166,7 @@
         help: [
             'Se juega con <b>dos barajas españolas y 2 comodines</b> (82 cartas): cada carta está dos veces, así que hay 8 de cada número (2 de cada palo). El comodín sustituye a cualquier carta y vale 25 si queda suelto. Cada jugador recibe 7 cartas.',
             'En tu turno <b>robas</b> (del mazo o la carta de arriba del montón) y <b>descartas</b> una. No puedes tirar la carta que acabas de coger del montón. La carta que robas sale resaltada y se ven las 3 últimas del montón.',
-            'Combina grupos de 3 o 4 cartas del mismo número (de palos distintos) o escaleras de 3 o más del mismo palo (el 7 enlaza con la sota). <b>Ordena tu mano como quieras</b>: arrastra las cartas o usa «Ordenar».',
+            'Combina grupos de 3 o 4 cartas del mismo número (con dos barajas pueden repetir palo) o escaleras de 3 o más del mismo palo (el 7 enlaza con la sota). <b>Ordena tu mano como quieras</b>: arrastra las cartas o usa «Ordenar».',
             'Cierres: <b>normal</b> si te queda una sola carta suelta de 5 o menos (sumas su valor); <b>−10</b> con las 7 cartas combinadas; <b>−25</b> con un chinchón hecho con comodines (7 seguidas del mismo palo con algún comodín); <b>¡Chinchón!</b> 7 cartas seguidas del mismo palo sin comodines: ganas la partida.',
             'Tras un cierre normal, los demás pueden <b>ligar</b> sus cartas sueltas en las combinaciones de los otros jugadores para no contarlas. En los cierres de −10, −25 y chinchón no se liga.',
             'Cada uno suma lo que no combina (figuras 10, el resto lo que marcan, comodín 25). Se juega <b>a 100 o a 50</b> (se elige al empezar): quien <b>llega</b> a ese número queda eliminado. Gana el último que queda.',

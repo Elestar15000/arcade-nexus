@@ -27,6 +27,8 @@
 
 /* Estado */
 .bi-status { font-weight: 800; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.bi-status > span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.bi-status .bi-call-hint { color: #facc15; }
 .bi-status small { font-weight: 600; color: var(--text-muted); font-size: .78em; }
 .bi-clock { align-self: center; padding: 3px 12px; border-radius: 999px; background: rgba(255, 255, 255, .06); font: 700 .92rem/1.3 var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
 .bi-clock.low { background: #dc2626; color: #fff; }
@@ -70,18 +72,51 @@
 .bi-rules ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 5px; }
 
 .bi-logo-ball b { font-size: .42em; -webkit-text-fill-color: #111; color: #111; line-height: 1; }
+/* Columna principal: mesa y, en táctil, los controles debajo (sin tapar la mesa) */
+.bi-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.bi-main > .ax-stage-wrap { flex: 1 1 auto; }
 @media (max-width: 900px) {
     .bi-choices { grid-template-columns: 1fr; }
-    .billiards .ax-stage-wrap { height: min(70vh, 640px); }
+    .bi-main { flex: 0 0 auto; }
+    .billiards .ax-stage-wrap { flex: 0 0 auto; height: min(70vh, 640px); }
 }
+/* Tableta o pantalla ancha: la mesa va en horizontal y no hace falta tanta altura */
+@media (max-width: 900px) and (min-aspect-ratio: 2/3) {
+    .billiards .ax-stage-wrap { height: min(70vh, 640px, 60vw); }
+}
+/* Móvil apaisado: mesa a la izquierda y controles en columna a la derecha, todo en una pantalla */
+@media (max-height: 520px) and (orientation: landscape) {
+    .billiards .bi-body { flex-direction: column; overflow-y: auto; padding-top: 6px; }
+    .bi-main { flex: 0 0 auto; flex-direction: row; height: calc(100dvh - 150px); min-height: 200px; }
+    .billiards .bi-main > .ax-stage-wrap { flex: 1 1 auto; height: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) { .bi-thinking i { animation: none; } }
+.bi-pl-info { text-align: left; }
 
 /* Controles flotantes en pantallas táctiles: fuerza y tirar sin bajar al panel */
 .bi-touch { display: none; }
 @media (pointer: coarse) {
-    .bi-touch.on { display: flex; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 14px;
-        background: color-mix(in srgb, var(--bg-card) 78%, transparent); backdrop-filter: blur(4px); border: 1px solid var(--border); }
-    .bi-touch label { flex: 1; display: flex; align-items: center; gap: 8px; font-size: .8em; color: var(--text-dim); }
-    .bi-touch input { flex: 1; accent-color: var(--ax-accent); height: 26px; }
-    .bi-shoot-m { flex: none; padding: 10px 14px; }
+    .bi-touch.on { display: flex; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 14px; flex: none;
+        background: var(--bg-card); border: 1px solid var(--border); }
+    .bi-touch label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: .78em; color: var(--text-dim); }
+    .bi-touch input { flex: 1; min-width: 60px; accent-color: var(--ax-accent); height: 30px; }
+    .bi-spin.bi-spin-m { width: 44px; height: 44px; }
+    .bi-spin.bi-spin-m i { width: 10px; height: 10px; margin: -5px 0 0 -5px; }
+    .bi-fine-m { flex: none; width: 38px; height: 44px; padding: 0; justify-content: center; }
+    .bi-shoot-m { flex: none; height: 44px; padding: 0 16px; }
+}
+@media (pointer: coarse) and (max-width: 420px) { .bi-touch label span { display: none; } }
+@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+    .bi-touch.on { display: grid; width: 116px; align-content: center; justify-items: center; gap: 8px;
+        grid-template-columns: 1fr 1fr; grid-template-areas: 'spin spin' 'l r' 'pow pow' 'shoot shoot'; }
+    .bi-touch.on .bi-spin-m { grid-area: spin; }
+    .bi-touch.on .bi-fine-m[data-fine="-1"] { grid-area: l; } .bi-touch.on .bi-fine-m[data-fine="1"] { grid-area: r; }
+    .bi-touch.on label { grid-area: pow; width: 100%; }
+    .bi-touch.on label span { display: none; }
+    .bi-touch.on .bi-shoot-m { grid-area: shoot; width: 100%; justify-content: center; }
+}
+/* En táctil los controles del tiro van bajo la mesa: el panel sólo deja la ayuda */
+@media (pointer: coarse) {
+    .bi-controls > h3, .bi-controls .bi-power, .bi-controls .bi-ctl-row { display: none; }
 }

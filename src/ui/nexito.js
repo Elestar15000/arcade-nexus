@@ -17,7 +17,7 @@
 
     function mini(opts = {}) {
         const p = P();
-        return Nexus.ui.art.nexito(Object.assign({ stage: p.stage().id, mood: p.mood().id, outfit: p.outfit() }, opts));
+        return Nexus.ui.art.nexito(Object.assign({ mood: p.mood().id, outfit: p.outfit() }, opts));
     }
 
     /** Juego sugerido: el disponible al que hace más que no juegas (estable durante el día). */
@@ -94,10 +94,6 @@
         if (P().isHidden()) return;
         later(() => toast(`Hito de racha · ${days} días`, `¡${days} días con ${esc(P().name())}!`, got.map(g => esc(g.name)).join(' · '), 'big', 6500), 1400);
     });
-    Nexus.bus.on('pet:evolve', ({ stage }) => {
-        if (quiet()) return;
-        later(() => evolveOverlay(stage), inGame() ? 2500 : 900);
-    });
     Nexus.bus.on('pet:shield', ({ left }) => { if (!quiet()) later(() => toast('Escudo de racha', 'Se ha gastado 1 escudo', `La racha sigue. Te quedan ${left}.`), 1200); });
     Nexus.bus.on('pet:danger', () => { if (!alertsOff()) later(() => toast('Racha en peligro', 'Completa hoy las 3 misiones diarias', 'Así recuperas la racha entera.', 'warn', 7000), 1400); });
     Nexus.bus.on('pet:broken', ({ lost }) => { if (!quiet()) later(() => toast('¡Empezamos otra!', `Tu racha de ${lost} día${lost === 1 ? '' : 's'} ha terminado`, `Nada de lo ganado se pierde. Mejor racha: ${P().streak().best}.`, '', 6500), 1400); });
@@ -107,24 +103,5 @@
     Nexus.bus.on('pet:change', () => { document.documentElement.toggleAttribute('data-pet-hidden', !!(P().data() && P().isHidden())); });
     Nexus.bus.on('user:logout', () => document.documentElement.removeAttribute('data-pet-hidden'));
 
-    /** Celebración de evolución a pantalla completa. */
-    function evolveOverlay(stage) {
-        const CEL = Nexus.ui.celebrate;
-        const el = document.createElement('div');
-        el.className = 'rw-celebrate is-legendary nxt-evolve';
-        el.innerHTML = `<div class="rw-cel-card" style="--rc:#FFD43B" role="dialog" aria-modal="true" aria-label="${esc(P().name())} ha evolucionado">
-            <span class="rw-cel-kicker">¡Evolución!</span>
-            <div class="nxt-evolve-art">${mini({ stage: stage.id, mood: 'happy', scene: true })}</div>
-            <h2>${esc(stage.name)}</h2><p>${esc(stage.desc)}</p>
-            <div class="rw-cel-actions"><a class="btn btn-ghost" href="#/pet">Ver a ${esc(P().name())}</a><button type="button" class="btn btn-primary" data-close>¡Genial!</button></div></div>`;
-        document.body.appendChild(el);
-        requestAnimationFrame(() => el.classList.add('in'));
-        if (CEL && CEL.confetti) CEL.confetti(el);
-        const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 250); window.removeEventListener('hashchange', close); };
-        el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]') || e.target.closest('a')) close(); });
-        window.addEventListener('hashchange', close);
-        Nexus.audio.play('levelup');
-    }
-
-    Nexus.ui.nexito = { mini, card, resultLine, suggestGame, todoHtml, evolveOverlay };
+    Nexus.ui.nexito = { mini, card, resultLine, suggestGame, todoHtml };
 })();

@@ -52,7 +52,7 @@ const expected = new Set(M.avatars.flatMap(a => [256, 512].map(s => `${a.collect
 const found = [];
 for (const c of M.collections) {
     const dir = path.join(ROOT, 'assets/avatars', c.id);
-    if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) found.push(`${c.id}/${f}`);
+    if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (!f.startsWith('.')) found.push(`${c.id}/${f}`);   // .gitkeep: mantiene la carpeta en git
 }
 const orphans = found.filter(f => !expected.has(f));
 check(!orphans.length, 'sin archivos que no estén en el manifiesto' + (orphans.length ? ': ' + orphans.join(', ') : ''));

@@ -79,7 +79,7 @@
             const col = COLORS[c], used = colors.includes(c);
             parts.push(`<polygon class="pa-wedge${used ? '' : ' off'}" points="${pts(B.wedge(c))}" style="--c:${col.hex}"/>`);
             const [hx, hy] = B.homeC(c);
-            parts.push(`<circle class="pa-home${used ? '' : ' off'}" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="${B.homeR}" style="--c:${col.hex};--d:${col.dark}"/>`);
+            parts.push(`<circle class="pa-home${used ? '' : ' off'}" data-color="${c}" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="${B.homeR}" style="--c:${col.hex};--d:${col.dark}"/>`);
             for (let k = 0; k < TOKENS; k++) { const [x, y] = B.homeSlot(c, k); parts.push(`<circle class="pa-slot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15"/>`); }
         }
         // Recorrido común
@@ -274,7 +274,7 @@
                             <button class="pa-roll" id="pa-roll" type="button" disabled>${dieHtml(0)}<span>Tirar</span></button>
                         </div>
                         <div class="pa-board-wrap" id="pa-wrap">
-                            <svg class="pa-board" id="pa-board" role="img" aria-label="Tablero de parchís"><g id="pa-static"></g><g id="pa-targets"></g><g id="pa-tokens"></g></svg>
+                            <svg class="pa-board" id="pa-board" role="group" aria-label="Tablero de parchís"><g id="pa-static"></g><g id="pa-tokens"></g><g id="pa-targets"></g></svg>
                             <div class="pa-bubble" id="pa-bubble" hidden></div>
                         </div>
                     </div>
@@ -294,14 +294,21 @@
         bind() {
             this.$('#pa-roll').addEventListener('click', () => this.roll());
             this.svg.addEventListener('click', (e) => {
-                const t = e.target.closest('[data-tok],[data-target]'); if (!t || !this.v) return;
+                if (!this.v) return;
+                const t = e.target.closest('[data-tok],[data-target]');
+                if (!t) { this.tapNearest(e); return; }
                 const k = Number(t.dataset.tok !== undefined ? t.dataset.tok.split(':')[1] : t.dataset.target);
                 const s = t.dataset.tok !== undefined ? Number(t.dataset.tok.split(':')[0]) : this.v.me;
                 if (s !== this.v.me) return;
                 this.moveToken(k);
             });
-            this.svg.addEventListener('pointerover', (e) => { const t = e.target.closest('[data-tok]'); this.hover(t ? t.dataset.tok : null); });
-            this.svg.addEventListener('pointerout', (e) => { if (e.target.closest('[data-tok]')) this.hover(null); });
+            this.svg.addEventListener('pointerover', (e) => { const t = e.target.closest('[data-tok],[data-target]'); this.hover(t ? (t.dataset.tok || `${this.v && this.v.me}:${t.dataset.target}`) : null); });
+            this.svg.addEventListener('pointerout', (e) => { if (e.target.closest('[data-tok],[data-target]')) this.hover(null); });
+            this.svg.addEventListener('focusin', (e) => { const t = e.target.closest('[data-tok]'); if (t) this.hover(t.dataset.tok); });
+            this.svg.addEventListener('keydown', (e) => {
+                const t = e.target.closest && e.target.closest('.pa-tok.can');
+                if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); this.moveToken(Number(t.dataset.tok.split(':')[1])); }
+            });
             this.$('#pa-menu').addEventListener('click', () => this.openMenu());
             this.$('#pa-leave').addEventListener('click', () => this.abandon());
             this.overlay.addEventListener('click', (e) => this.onOverlay(e));
@@ -474,26 +481,50 @@
             this.$('#pa-tokens').innerHTML = toks.map(t => {
                 const c = v.colors[t.s], col = COLORS[c], can = t.s === v.me && movable.has(t.k);
                 const r = meta(t) ? 9 : 13;
-                return `<g class="pa-tok${can ? ' can' : ''}${t.s === v.turn && !v.over ? ' turn' : ''}" data-tok="${t.s}:${t.k}" transform="translate(${t.xy[0].toFixed(1)},${t.xy[1].toFixed(1)})" ${can ? 'tabindex="0" role="button"' : ''} aria-label="Ficha ${t.k + 1} de ${esc(col.name)}">
-                    ${can ? `<circle class="pa-tok-glow" r="${r + 6}" style="--c:${col.hex}"/>` : ''}
+                const mv = can && v.legal.find(m => m.k === t.k);
+                return `<g class="pa-tok${can ? ' can' : ''}${t.s === v.turn && !v.over ? ' turn' : ''}" data-tok="${t.s}:${t.k}" transform="translate(${t.xy[0].toFixed(1)},${t.xy[1].toFixed(1)})" ${can ? 'tabindex="0" role="button"' : ''} aria-label="Ficha ${t.k + 1} de ${esc(col.name)}${mv ? (mv.cap ? ': mover y comer' : ': mover') : ''}">
+                    ${can ? `<circle class="pa-tok-hit" r="24"/><circle class="pa-tok-glow" r="${r + 6}" style="--c:${col.hex}"/>` : ''}
                     <circle class="pa-tok-shadow" r="${r}" cy="2.5"/>
                     <circle class="pa-tok-body" r="${r}" style="fill:${col.hex};stroke:${col.dark}"/>
                     <circle class="pa-tok-ring" r="${r * 0.58}" style="stroke:${col.dark}"/>
                     ${t.s === v.me && !meta(t) ? `<text class="pa-tok-n" y="4">${t.k + 1}</text>` : ''}
                 </g>`;
             }).join('');
-            this.$('#pa-targets').innerHTML = '';
+            this.renderTargets();
+            // Casa del jugador que tiene el turno
+            this.svg.querySelectorAll('.pa-home').forEach(h => h.classList.toggle('turn', !v.over && Number(h.dataset.color) === v.colors[v.turn]));
             if (this.anim) this.animFrame();
             this.renderBar(); this.renderSide(); this.updateHud();
         }
-        hover(tok) {
+        /** Destinos de los movimientos posibles: siempre visibles (también en táctil) y se pueden tocar. */
+        renderTargets() {
             const v = this.v, tg = this.$('#pa-targets'); if (!tg) return;
-            if (!tok || !v || !v.myTurn) { tg.innerHTML = ''; return; }
-            const [s, k] = tok.split(':').map(Number);
-            const m = s === v.me && v.legal.find(x => x.k === k);
-            if (!m) { tg.innerHTML = ''; return; }
-            const [x, y] = this.posOf(v, s, k, m.to);
-            tg.innerHTML = `<circle class="pa-target${m.cap ? ' cap' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" data-target="${k}" style="--c:${hex(v.colors[s])}"/>`;
+            if (!v || !v.myTurn || !(v.phase === 'move' || v.phase === 'bonus') || this.anim) { tg.innerHTML = ''; return; }
+            const seen = new Set(), col = hex(v.colors[v.me]);
+            tg.innerHTML = v.legal.map(m => {
+                const key = v.tokens[v.me][m.k] + '>' + m.to; if (seen.has(key)) return ''; seen.add(key);
+                const [x, y] = this.posOf(v, v.me, m.k, m.to);
+                return `<g class="pa-dest${m.cap ? ' cap' : ''}" data-target="${m.k}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" style="--c:${col}" aria-hidden="true">
+                    <circle r="15"/><text y="4">${m.k + 1}</text></g>`;
+            }).join('');
+        }
+        hover(tok) {
+            const v = this.v; if (!v) return;
+            const k = tok && Number(tok.split(':')[0]) === v.me ? Number(tok.split(':')[1]) : null;
+            this.svg.querySelectorAll('.pa-dest').forEach(d => { d.classList.toggle('hot', Number(d.dataset.target) === k || (k !== null && v.tokens[v.me][Number(d.dataset.target)] === v.tokens[v.me][k] && v.legal.some(m => m.k === Number(d.dataset.target)))); d.classList.toggle('dim', k !== null && !d.classList.contains('hot')); });
+        }
+        /** Toque fuera de una ficha (pantallas pequeñas): mueve la ficha movible o el destino más cercano. */
+        tapNearest(e) {
+            const v = this.v; if (!v || !v.myTurn || !v.legal.length || !this.B) return;
+            const ctm = this.svg.getScreenCTM(); if (!ctm) return;
+            const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+            let best = null, bd = 34;
+            const toks = this.layout(v);
+            for (const m of v.legal) {
+                const t = toks.find(x => x.s === v.me && x.k === m.k), dst = this.posOf(v, v.me, m.k, m.to);
+                for (const xy of [t && t.xy, dst]) { if (!xy) continue; const d = Math.hypot(xy[0] - pt.x, xy[1] - pt.y); if (d < bd) { bd = d; best = m.k; } }
+            }
+            if (best !== null) this.moveToken(best);
         }
         // Animación de la ficha casilla a casilla (y la comida, de vuelta a casa)
         startAnim(v, ev) {

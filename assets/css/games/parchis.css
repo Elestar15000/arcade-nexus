@@ -31,7 +31,7 @@
 .pa-die.logo i { width: .14em; height: .14em; }
 
 /* Tablero */
-.pa-board-wrap { position: relative; width: 100%; max-width: min(760px, calc(100vh - 240px)); margin: 0 auto; aspect-ratio: 1; min-height: 280px; }
+.pa-board-wrap { position: relative; width: 100%; max-width: min(760px, calc(100dvh - 230px)); margin: 0 auto; aspect-ratio: 1; min-height: 280px; }
 .pa-board { width: 100%; height: 100%; display: block; overflow: visible; user-select: none; -webkit-user-select: none; }
 .pa-bg { fill: #f7efe1; stroke: #7c5a33; stroke-width: 6; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .45)); }
 .pa-wedge { fill: color-mix(in srgb, var(--c) 82%, #fff); stroke: rgba(0, 0, 0, .25); stroke-width: 1.5; }
@@ -55,11 +55,19 @@
 .pa-tok-n { font: 800 11px var(--font-title, system-ui), sans-serif; fill: rgba(0, 0, 0, .65); text-anchor: middle; pointer-events: none; }
 .pa-tok.can { cursor: pointer; }
 .pa-tok.can:hover .pa-tok-body, .pa-tok.can:focus-visible .pa-tok-body { filter: brightness(1.15); }
-.pa-tok-glow { fill: none; stroke: var(--c); stroke-width: 3; opacity: .9; animation: pa-glow 1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes pa-glow { 50% { opacity: .25; transform: scale(1.18); } }
+.pa-tok-hit { fill: transparent; }
+.pa-tok-glow { fill: none; stroke: var(--c); stroke-width: 3.5; opacity: .95; animation: pa-glow 1s ease-in-out infinite; filter: drop-shadow(0 0 4px var(--c)); }
+@keyframes pa-glow { 50% { opacity: .3; stroke-width: 6; } }
 .pa-tok:focus { outline: none; }
-.pa-target { fill: color-mix(in srgb, var(--c) 35%, transparent); stroke: var(--c); stroke-width: 2.5; stroke-dasharray: 5 4; cursor: pointer; animation: pa-dash 1s linear infinite; }
-.pa-target.cap { stroke: #dc2626; fill: rgba(220, 38, 38, .25); }
+.pa-dest { cursor: pointer; }
+.pa-dest circle { fill: color-mix(in srgb, var(--c) 30%, transparent); stroke: var(--c); stroke-width: 2.5; stroke-dasharray: 5 4; animation: pa-dash 1s linear infinite; }
+.pa-dest text { font: 800 12px var(--font-title, system-ui), sans-serif; fill: #1f2937; text-anchor: middle; opacity: .75; pointer-events: none; }
+.pa-dest.cap circle { stroke: #dc2626; fill: rgba(220, 38, 38, .28); stroke-width: 3; }
+.pa-dest.cap text { fill: #b91c1c; opacity: 1; }
+.pa-dest.hot circle { stroke-width: 4; fill: color-mix(in srgb, var(--c) 55%, transparent); }
+.pa-dest.dim { opacity: .35; }
+.pa-home.turn { animation: pa-home 1.4s ease-in-out infinite; }
+@keyframes pa-home { 50% { stroke-width: 8; } }
 @keyframes pa-dash { to { stroke-dashoffset: -18; } }
 
 .pa-bubble { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; max-width: 80%; padding: 10px 18px; border-radius: 14px; pointer-events: none;
@@ -124,7 +132,7 @@
 
 @media (max-width: 960px) {
     .parchis .pa-body { grid-template-columns: 1fr; }
-    .pa-board-wrap { max-width: 100%; }
+    .pa-board-wrap { max-width: min(100%, calc(100dvh - 190px)); }
     .pa-log { max-height: 140px; }
 }
 @media (max-width: 560px) {
@@ -134,3 +142,15 @@
     .pa-roll { padding: 5px 12px 5px 5px; }
     .pa-die { width: 40px; height: 40px; padding: 6px; }
 }
+/* Móvil apaisado: tablero a la izquierda (cabe en la altura) y jugadores a la derecha */
+@media (max-height: 520px) and (orientation: landscape) {
+    .parchis .pa-body { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); }
+    .pa-main { flex-direction: row; align-items: flex-start; }
+    .pa-board-wrap { flex: 1 1 auto; max-width: calc(100dvh - 92px); min-height: 200px; margin: 0; }
+    .pa-bar { position: static; flex-direction: column; align-items: stretch; width: 132px; flex: none; padding: 8px; gap: 8px; }
+    .pa-turn { flex-direction: column; align-items: flex-start; font-size: .8em; }
+    .pa-roll { justify-content: center; }
+    .pa-die { width: 34px; height: 34px; padding: 5px; }
+    .pa-log-card { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pa-tok-glow, .pa-dest circle, .pa-home.turn, .pa-roll.ready { animation: none; } }

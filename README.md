@@ -341,10 +341,12 @@ Billar americano a la **bola 8** (`src/games/billiards/logic.js` + `game.js`), e
 - **Física propia** con paso fijo de 1/480 s (determinista): rozamiento de rodadura, choques elásticos entre bolas, bandas como
   segmentos con los labios de las troneras y **efecto** en la blanca: alto (sigue), bajo (retrocede) y lateral (cambia la salida
   de la banda). Mesa de 1000 × 500 (proporción 2:1), bolas de radio 11 y 6 troneras.
-- **Reglas** (simplificadas de la WPA, sin cantar tronera): saque desde detrás de la línea con bola en mano; mesa abierta tras el
-  saque; la primera bola metida sin falta decide lisas o rayadas; sigues mientras metas de las tuyas; con tu grupo limpio juega la 8.
-  **Faltas** (bola en mano para el rival en cualquier sitio): blanca dentro, no tocar nada, tocar primero una que no es tuya o
-  que ninguna bola toque banda tras el golpe. Pierdes si metes la 8 antes de tiempo o con falta; si entra en el saque, vuelve a su sitio.
+- **Reglas** (simplificadas de la WPA): saque desde detrás de la línea con bola en mano (el saque sale ×1,4 más fuerte con la
+  misma barra); mesa abierta tras el saque; la primera bola metida sin falta decide lisas o rayadas; sigues mientras metas de las
+  tuyas; con tu grupo limpio juega la 8 y hay que **cantar la tronera** (tocándola en la mesa; si no, cuenta la que marca la guía).
+  **Faltas** (bola en mano para el rival en cualquier sitio; si la blanca entra en el saque, detrás de la línea de saque): blanca
+  dentro, no tocar nada, tocar primero una que no es tuya o que ninguna bola toque banda tras el golpe. Pierdes si metes la 8 antes
+  de tiempo, con falta o en otra tronera; si entra en el saque, vuelve a su sitio. Mientras ruedan, mantener pulsado acelera ×3.
 - **Controles**: ratón para apuntar, arrastrar hacia atrás y soltar para tirar (o barra de fuerza y botón «Tirar»), botones ◀ ▶
   para afinar, bola de efecto en el panel y teclado (← → apuntar, Mayús fino, ↑ ↓ fuerza, espacio tirar). En móvil se apunta
   arrastrando el dedo, la mesa se gira en vertical y la fuerza y «Tirar» flotan sobre la mesa. Guía con bola fantasma y salida de
@@ -421,15 +423,15 @@ Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.j
   |---|---|---|
   | 🌱 Fácil | mueve casi al azar | ×1 |
   | 🎯 Normal | come, se protege en seguros y busca la meta (con algo de error) | ×1,5 |
-  | 🔥 Difícil | valora cada jugada por el peligro de la casilla de salida y de llegada (fichas rivales a tiro de 1 a 7) | ×2,2 |
+  | 🔥 Difícil | evalúa la posición tras cada jugada: avance propio, riesgo de cada ficha (probabilidad de que la coman en la siguiente vuelta) y avance del rival que va primero | ×2,2 |
 
 - **Online** (2 a 6 jugadores, vestíbulo de las mesas de cartas): el anfitrión elige tablero de 4 o de 6 y **activa o desactiva
   los bots**. En la sala cada jugador **elige su color** y se lo queda **el primero que lo elige** (el anfitrión decide el orden en
   que llegan las peticiones; tocar tu color lo suelta). Al empezar, quien no eligió recibe uno al azar y los **bots se reparten al
   azar los colores restantes**. El anfitrión lleva la partida (`TableSession`) y manda el estado a todos; 25 s por turno (al
   agotarse juega el bot) y quien se va o no responde tres veces es sustituido por un bot.
-- **Controles**: «Tirar» (o espacio/Intro) y tocar la ficha (o teclas 1-4). Las fichas que pueden mover se iluminan y, al pasar
-  por encima, se ve la casilla de destino; si sólo hay un movimiento posible se hace solo (⚙️ del juego). Las fichas avanzan casilla
+- **Controles**: «Tirar» (o espacio/Intro) y tocar la ficha o su destino (o teclas 1-4, o Intro sobre la ficha enfocada). Las
+  fichas que pueden mover se iluminan y sus destinos se marcan siempre (en rojo si comen); en pantallas pequeñas basta tocar cerca; si sólo hay un movimiento posible se hace solo (⚙️ del juego). Las fichas avanzan casilla
   a casilla y la comida vuelve a casa por el aire. En ⚙️ también hay **bots rápidos**.
 - **Logros** (12): ganar en cada nivel, ganar a 6, comer una y cinco fichas en una partida, ganar sin que te coman, ganar antes de
   que ningún rival meta ficha, tres 6 seguidos, jugar y ganar online y 10 victorias.
