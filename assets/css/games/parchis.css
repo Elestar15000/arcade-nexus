@@ -234,3 +234,8 @@
     .pa-turn { flex: 1 1 100%; }
     .pa-bonus { margin-left: 0; margin-right: auto; }
 }
+
+/* Pantallas pequeñas: la vista del parchís se desplaza y los menús crecen con su contenido (siempre se llega a «Jugar») */
+.view-container.view-game.vc-scroll { overflow-y: auto; }
+.pa-overlay { bottom: auto; min-height: 100%; align-items: flex-start; }
+.pa-overlay > .ax-panel { max-height: none; overflow: visible; margin: auto; }

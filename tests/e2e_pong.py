@@ -57,6 +57,10 @@ try:
         check(A.evaluate('__pong.sim.phase') in ('live', 'point'), 'CPU: tras la cuenta atrás la bola está en juego')
         A.evaluate('__pong.sim.pads[0].meter = 100'); A.keyboard.press('Space')
         check(A.evaluate('__pong.sim.pads[0].armed') is True, 'CPU: Espacio arma el Turbo con la barra llena')
+        A.evaluate('__pong.sim.pads[0].armed = false; __pong.sim.pads[0].meter = 100')
+        bb = A.locator('#pg-canvas').bounding_box(); yb = A.evaluate('__pong.sim.pads[0].y')
+        A.mouse.click(bb['x'] + bb['width'] * 0.3, bb['y'] + bb['height'] * 0.5, button='right')
+        check(A.evaluate('__pong.sim.pads[0].armed') is True, 'CPU: el clic derecho también arma el Turbo')
         A.keyboard.press('p'); check(A.evaluate('__pong.state') == 'paused', 'CPU: P pausa'); A.keyboard.press('p')
         # Remate turbo directo que acaba la partida 7-0
         A.evaluate("""(() => { const G = __pong, s = G.sim; s.score = [6, 0]; s.target = 7; s.phase = 'live'; s.st[0].maxDef = 0;

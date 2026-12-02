@@ -154,7 +154,7 @@
                         <div class="ax-card">
                             <h3>🎮 Controles</h3>
                             <p class="ax-hint"><kbd>↑</kbd><kbd>↓</kbd> o <kbd>W</kbd><kbd>S</kbd>, o mueve el ratón / el dedo sobre la pista ·
-                                <kbd>Espacio</kbd> Turbo · <kbd>P</kbd> pausa (contra la máquina).</p>
+                                <kbd>Espacio</kbd> o clic derecho Turbo · <kbd>P</kbd> pausa (contra la máquina).</p>
                         </div>
                     </aside>
                 </div>
@@ -494,9 +494,12 @@
                 if (e.pointerType === 'mouse' || e.buttons || e.pointerType === 'touch') track(e);
             });
             this.stage.addEventListener('pointerdown', (e) => {
+                // Clic derecho: activa el Turbo (sin mover la pala ni abrir el menú del navegador)
+                if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); this.arm(); return; }
                 if (this.kind === 'local') { this.ptrs.set(e.pointerId, { side: sideOf(e), y: toY(e) }); return; }
                 track(e);
             });
+            this.stage.addEventListener('contextmenu', (e) => { e.preventDefault(); });
             const drop = (e) => this.ptrs.delete(e.pointerId);
             this.stage.addEventListener('pointerup', drop);
             this.stage.addEventListener('pointercancel', drop);
@@ -658,7 +661,7 @@
                 <li>Mueve tu pala con <kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd>, con el ratón o arrastrando el dedo sobre la pista.</li>
                 <li>El <b>punto de contacto</b> decide el ángulo: el centro la devuelve recta, los bordes la cruzan. Si mueves la pala al golpear, le das <b>efecto</b>.</li>
                 <li>Cada golpe acelera la bola un 5 %. Cuanto más dura el peloteo, más rápido va.</li>
-                <li><b>⚡ Turbo</b>: cada devolución carga un 25 %. Lleno, pulsa <kbd>Espacio</kbd> (o el botón) y tu siguiente golpe será un remate ×1,55 en llamas.</li>
+                <li><b>⚡ Turbo</b>: cada devolución carga un 25 %. Lleno, pulsa <kbd>Espacio</kbd>, haz clic derecho en la pista (o el botón) y tu siguiente golpe será un remate ×1,55 en llamas.</li>
                 <li><b>Online</b>: quien crea la sala hace de servidor desde su navegador; el rival entra con el código de 5 letras, con el enlace o desde el buscador. Tu pala siempre se ve a la izquierda.</li>
             </ul></details>`;
         }
@@ -1255,7 +1258,7 @@
             this.$('#pg-meter').style.width = meter + '%';
             const card = this.$('#pg-turbo-card');
             card.classList.toggle('full', meter >= 100 && !armed); card.classList.toggle('armed', armed);
-            set('pg-turbo-hint', armed ? '🔥 ¡Armado! Tu siguiente golpe será un remate.' : meter >= 100 ? '¡Listo! Pulsa Espacio para armarlo.' : `Devuelve la bola para cargarlo (${meter}%).`);
+            set('pg-turbo-hint', armed ? '🔥 ¡Armado! Tu siguiente golpe será un remate.' : meter >= 100 ? '¡Listo! Pulsa Espacio o clic derecho para armarlo.' : `Devuelve la bola para cargarlo (${meter}%).`);
             const btn = this.$('#pg-btn-turbo'); btn.disabled = !(this.state === 'playing' && meter >= 100 && !armed);
             this.$('#pg-touch').classList.toggle('turbo-ready', !btn.disabled);
             if (this.kind === 'online') this.updatePing();

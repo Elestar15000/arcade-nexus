@@ -251,9 +251,14 @@ try:
 
         # ── Móvil ──
         M = player(b, 'Mia', errs, mobile=True)
-        open_game(M); M.click('[data-do=go-cpu]'); M.click('[data-do=start]'); M.wait_for_timeout(700)
+        open_game(M); M.click('[data-do=go-cpu]'); M.wait_for_timeout(200)
+        M.evaluate("document.querySelector('.view-container').scrollTop = 99999"); M.wait_for_timeout(500)
+        st_r = M.evaluate("(() => { const r = document.querySelector('[data-do=start]').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()")
+        check(st_r[0] >= 0 and st_r[1] <= st_r[2], f'móvil: desplazando el menú se llega a «Jugar» {st_r}')
+        M.click('[data-do=start]'); M.wait_for_timeout(700)
         check(M.locator('#pa-board').is_visible() and M.locator('#pa-roll').is_visible(), 'móvil: tablero y botón de tirar visibles')
         check(M.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), 'móvil: sin scroll horizontal')
+        check(M.evaluate("getComputedStyle(document.querySelector('.view-container')).overflowY") == 'auto', 'móvil: la mesa se puede desplazar en vertical (jugadores e historial)')
         bb = M.locator('#pa-board').bounding_box()
         check(bb['width'] >= 340, f'móvil: el tablero ocupa el ancho ({bb["width"]:.0f}px)')
         M.screenshot(path=str(SHOTS / 'parchis_mobile.png'))

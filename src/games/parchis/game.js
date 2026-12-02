@@ -327,6 +327,8 @@
             </div>`;
             this.$ = (q) => this.root.querySelector(q);
             this.showPing(false);
+            // El parchís puede ser más alto que la pantalla (menús, jugadores, historial): la vista se desplaza en vertical
+            this.vc = this.root.closest('.view-container'); if (this.vc) this.vc.classList.add('vc-scroll');
             this.overlay = this.$('#pa-overlay');
             this.svg = this.$('#pa-board');
         }
@@ -978,6 +980,7 @@
             clearTimeout(this.bubbleT);
             document.removeEventListener('keydown', this.onKey);
             window.removeEventListener('resize', this.onResize); window.removeEventListener('orientationchange', this.onResize);
+            if (this.vc) this.vc.classList.remove('vc-scroll');
             clearTimeout(this.bigT); clearTimeout(this.openT);
             if (this.unsub) this.unsub();
             if (this.resultModal) this.resultModal.close();
