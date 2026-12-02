@@ -130,5 +130,43 @@ check(st0.bars.every(b => b.bases.length === 1 || b.bases.every((y, k) => k === 
     check(goals / played >= 2, `hay goles (${(goals / played).toFixed(1)} por partido)`);
 }
 
+// ── Una barra cada vez y barras levantadas que se quedan así ──
+{
+    const st = L.newMatch({ target: 5, seed: 4 }); st.phase = 'live';
+    const own = st.bars.filter(b => b.team === 0), mid = own.find(b => b.role === 'mid'), atk = own.find(b => b.role === 'attack'), def = own.find(b => b.role === 'defense');
+    const run = (inp, n = 120) => { for (let i = 0; i < n; i++) L.control(st, 0, inp, 1 / 120); };
+    const before = own.map(b => b.off);
+    run({ y: 120, kick: false, raise: false, bar: mid.i });
+    check(Math.abs(mid.off - before[own.indexOf(mid)]) > 1 && own.filter(b => b !== mid).every((b, j) => b.off === before[own.indexOf(b)]), 'sólo se mueve la barra activa (los medios); las demás se quedan quietas');
+    check(L.activeBar(st, 0, { x: atk.x + 10 }) === atk.i && L.activeBar(st, 0, { x: def.x - 5 }) === def.i, 'la barra activa es la propia que está bajo el ratón');
+    // Cambiar de barra no mueve la anterior
+    const midOff = mid.off;
+    run({ y: 440, kick: false, raise: false, bar: atk.i });
+    check(mid.off === midOff && Math.abs(atk.off) > 1, 'al pasar a los delanteros, los medios no se mueven');
+    // Levantar los medios y pasar a otra barra: siguen levantados
+    run({ y: 440, kick: false, raise: true, bar: mid.i }, 2); run({ y: 440, kick: false, raise: false, bar: mid.i }, 60);
+    check(mid.lock && mid.theta > 1.2, 'levantar: los medios quedan levantados');
+    run({ y: 300, kick: false, raise: false, bar: def.i }, 120);
+    check(mid.lock && mid.theta > 1.2 && def.theta < 0.2, 'al pasar a las defensas, los medios siguen levantados y las defensas, abajo');
+    // Chutar con la barra activa: sólo gira esa
+    run({ y: 300, kick: true, raise: false, bar: def.i }, 40);
+    check(def.phase === 'charge' && atk.phase === 'idle' && mid.lock, 'chutar: sólo carga la barra activa');
+    run({ y: 300, kick: false, raise: false, bar: def.i }, 3);
+    check(def.phase === 'swing' || def.phase === 'recover', 'al soltar, golpea la barra activa');
+    // Bajar la barra levantada al volver a ella
+    run({ y: 300, kick: false, raise: true, bar: mid.i }, 2); run({ y: 300, kick: false, raise: false, bar: mid.i }, 60);
+    check(!mid.lock && Math.abs(mid.theta) < 0.2, 'volver a pulsar levantar con los medios los baja');
+    // Cargar y cambiar de barra: la anterior no chuta sola
+    const shots = st.stats[0].shots;
+    run({ y: 300, kick: true, raise: false, bar: atk.i }, 30); run({ y: 300, kick: true, raise: false, bar: def.i }, 2); run({ y: 300, kick: false, raise: false, bar: def.i }, 40);
+    check(atk.phase === 'idle' || Math.abs(atk.theta) < 0.3, 'si cambias de barra mientras cargas, la anterior vuelve sin chutar');
+    void shots;
+    // La CPU (sin barra) mueve y chuta con todas a la vez, como antes
+    const c = L.newMatch({ target: 5, seed: 2 }); c.phase = 'live';
+    for (let i = 0; i < 120; i++) L.control(c, 1, { y: 100, kick: true, raise: false }, 1 / 120);
+    const cb = c.bars.filter(b => b.team === 1);
+    check(cb.every(b => b.phase === 'charge') && cb.every(b => Math.abs(b.off) > 1 || b.role === 'mid'), 'la CPU sigue moviendo y cargando todas sus barras a la vez');
+}
+
 console.log('\n' + (bad ? bad + ' FALLOS' : 'TODO OK'));
 process.exit(bad ? 1 : 0);

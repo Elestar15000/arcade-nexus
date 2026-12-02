@@ -7,10 +7,13 @@
 
    Campo visto desde arriba: 1000 × 560 unidades, porterías en
    x = 0 (equipo 0) y x = 1000 (equipo 1), boca de 150.
-   Cada equipo se maneja con una «línea objetivo» (la altura del
-   ratón o del dedo): cada barra coloca la figura que mejor llega a
-   esa altura. El chute gira todas las barras del equipo a la vez:
-   mantener = cargar (el pie va hacia atrás), soltar = golpe.
+   Las personas manejan UNA barra cada vez (input.bar: la que está
+   bajo el ratón o el dedo, o la elegida con el teclado): sólo esa
+   sube y baja y chuta; las demás se quedan donde estaban. Levantar
+   es un interruptor por barra: una barra levantada sigue levantada
+   aunque se pase a otra. Sin input.bar (la CPU) todas las barras del
+   equipo siguen la misma altura y chutan a la vez.
+   Mantener = cargar (el pie va hacia atrás), soltar = golpe.
    La física (paso fijo de 1/600 s) trata cada pie como un
    rectángulo que se mueve: la velocidad del pie se transmite a la
    bola, así que chutar, parar, controlar o pasar en diagonal
@@ -59,12 +62,14 @@
         return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     }
 
+    /** Estado del giro (de una barra o del equipo): ángulo, velocidad angular, fase, carga y potencia. */
+    const newSpin = () => ({ theta: 0, omega: 0, phase: 'idle', charge: 0, power: 0 });
     function makeBars() {
         return LAYOUT.map((l, i) => {
             const r = ROLES[l.role];
             const bases = [];
             for (let k = 0; k < r.n; k++) bases.push(H / 2 + (k - (r.n - 1) / 2) * r.gap);
-            return { i, team: l.team, role: l.role, x: l.x, bases, range: r.range, off: 0, vy: 0 };
+            return { i, team: l.team, role: l.role, x: l.x, bases, range: r.range, off: 0, vy: 0, ...newSpin(), lock: false };
         });
     }
 
@@ -107,48 +112,81 @@
     /** Pie de una figura (centro y velocidad) según el giro del equipo. */
     function foot(st, bar, k) {
         const t = st.teams[bar.team], d = dirOf(bar.team);
-        return { x: bar.x + d * Math.sin(t.theta) * LEG, y: figY(bar, k), vx: d * Math.cos(t.theta) * t.omega * LEG, vy: bar.vy, down: Math.abs(t.theta) < 1.2 };
+        const th = typeof bar.theta === 'number' ? bar.theta : t.theta, om = typeof bar.omega === 'number' ? bar.omega : t.omega;
+        return { x: bar.x + d * Math.sin(th) * LEG, y: figY(bar, k), vx: d * Math.cos(th) * om * LEG, vy: bar.vy, down: Math.abs(th) < 1.2 };
     }
 
-    /** Aplica el mando de un equipo: { y (altura objetivo), kick (mantener/soltar), raise, speed (u/s máx. de las barras) } */
-    function control(st, team, input, dt) {
-        const t = st.teams[team], speed = (input && input.speed) || 2600;
-        for (const bar of st.bars) {
-            if (bar.team !== team) continue;
-            const target = input && typeof input.y === 'number' ? offsetFor(bar, input.y) : bar.off;
-            const d = target - bar.off, step = speed * dt;
-            const mv = Math.abs(d) <= step ? d : Math.sign(d) * step;
-            bar.off += mv; bar.vy = mv / dt;
-        }
-        const held = !!(input && input.kick), raise = !!(input && input.raise);
-        // Máquina del giro: cargar (hacia atrás) → golpe (hacia delante) → volver
-        if (t.phase === 'idle' || t.phase === 'charge') {
+    /** Máquina del giro (de una barra o del equipo): cargar (hacia atrás) → golpe (hacia delante) → volver. */
+    function spin(r, held, rest, dt, onShot) {
+        if (r.phase === 'idle' || r.phase === 'charge') {
             if (held) {
-                if (t.phase === 'idle') { t.phase = 'charge'; t.charge = 0; }
-                t.charge = Math.min(1, t.charge + dt / 0.45);
-                const target = BACK * Math.min(1, t.charge * 1.6);
-                const mv = clamp(target - t.theta, -7 * dt, 7 * dt);
-                t.theta += mv; t.omega = mv / dt;
-            } else if (t.phase === 'charge') {
+                if (r.phase === 'idle') { r.phase = 'charge'; r.charge = 0; }
+                r.charge = Math.min(1, r.charge + dt / 0.45);
+                const target = BACK * Math.min(1, r.charge * 1.6);
+                const mv = clamp(target - r.theta, -7 * dt, 7 * dt);
+                r.theta += mv; r.omega = mv / dt;
+            } else if (r.phase === 'charge') {
                 // Soltar: golpe con la fuerza cargada
-                t.phase = 'swing'; t.power = 0.35 + 0.65 * t.charge;
-                st.stats[team].shots++;
+                r.phase = 'swing'; r.power = 0.35 + 0.65 * r.charge;
+                if (onShot) onShot();
             } else {
                 // Reposo o levantadas
-                const target = raise ? RAISED : 0;
-                t.omega = clamp((target - t.theta) * 14, -12, 12);
-                t.theta += t.omega * dt;
+                r.omega = clamp((rest - r.theta) * 14, -12, 12);
+                r.theta += r.omega * dt;
             }
         }
-        if (t.phase === 'swing') {
-            t.omega = 14 + 24 * t.power;
-            t.theta += t.omega * dt;
-            if (t.theta >= FWD) { t.theta = FWD; t.phase = 'recover'; }
-        } else if (t.phase === 'recover') {
-            t.omega = -9;
-            t.theta += t.omega * dt;
-            if (t.theta <= 0) { t.theta = 0; t.omega = 0; t.phase = 'idle'; t.charge = 0; }
+        if (r.phase === 'swing') {
+            r.omega = 14 + 24 * r.power;
+            r.theta += r.omega * dt;
+            if (r.theta >= FWD) { r.theta = FWD; r.phase = 'recover'; }
+        } else if (r.phase === 'recover') {
+            r.omega = -9;
+            r.theta += r.omega * dt;
+            if (r.theta <= 0) { r.theta = 0; r.omega = 0; r.phase = 'idle'; r.charge = 0; }
         }
+    }
+    const fixBar = (bar) => { if (typeof bar.theta !== 'number') Object.assign(bar, newSpin(), { lock: false }); };
+    /** Mueve una barra hacia la altura que pone una figura en y. */
+    function slide(bar, y, speed, dt) {
+        const target = typeof y === 'number' ? offsetFor(bar, y) : bar.off;
+        const d = target - bar.off, step = speed * dt;
+        const mv = Math.abs(d) <= step ? d : Math.sign(d) * step;
+        bar.off += mv; bar.vy = mv / dt;
+    }
+
+    /**
+     * Aplica el mando de un equipo: { y (altura objetivo), kick (mantener/soltar), raise, speed (u/s máx.), bar (índice de la barra activa) }.
+     * Con bar: sólo esa barra se mueve y chuta, y raise (al pulsarlo) levanta o baja esa barra, que se queda así aunque se cambie de barra.
+     * Sin bar (CPU): todas las barras siguen y, chutan a la vez y raise las levanta mientras se mantiene.
+     */
+    function control(st, team, input, dt) {
+        const t = st.teams[team], speed = (input && input.speed) || 2600;
+        const held = !!(input && input.kick), raise = !!(input && input.raise);
+        const own = st.bars.filter(b => b.team === team);
+        own.forEach(fixBar);
+        const shot = () => { st.stats[team].shots++; };
+        const active = input && typeof input.bar === 'number' && st.bars[input.bar] && st.bars[input.bar].team === team ? st.bars[input.bar] : null;
+        if (!active) {
+            // Todo el equipo a la vez (CPU): un único giro para todas las barras
+            for (const bar of own) slide(bar, input && input.y, speed, dt);
+            spin(t, held, raise ? RAISED : 0, dt, shot);
+            for (const bar of own) { bar.theta = t.theta; bar.omega = t.omega; bar.phase = t.phase; bar.charge = t.charge; bar.power = t.power; bar.lock = false; }
+            t.prevRaise = raise;
+            return;
+        }
+        // Una barra cada vez (personas)
+        for (const bar of own) { if (bar === active) slide(bar, input.y, speed, dt); else bar.vy = 0; }
+        if (raise && !t.prevRaise && active.phase !== 'swing') active.lock = !active.lock;     // levantar / bajar esa barra
+        t.prevRaise = raise;
+        if (held && active.lock) active.lock = false;                                       // chutar con una barra levantada la baja
+        for (const bar of own) {
+            const on = bar === active;
+            if (!on && bar.phase === 'charge') { bar.phase = 'idle'; bar.charge = 0; }        // al cambiar de barra se suelta sin chutar
+            spin(bar, on && held, bar.lock ? RAISED : 0, dt, shot);
+        }
+        // El estado del equipo refleja la barra activa (marcador de carga, IA, etc.)
+        t.theta = active.theta; t.omega = active.omega; t.phase = active.phase; t.charge = active.charge; t.power = active.power;
+        t.bar = active.i;
     }
 
     // ── Bola ────────────────────────────────────────────────
@@ -167,8 +205,9 @@
         const f = foot(st, bar, k);
         if (!f.down) return;
         // Al chutar, las barras propias que quedan por delante de la bola se levantan solas (no tapan el tiro ni el pase)
-        const tp = st.teams[bar.team].phase;
-        if ((tp === 'swing' || tp === 'recover') && dirOf(bar.team) * (bar.x - b.x) > LEG + FOOT_HX + R) return;
+        const tp = bar.phase || st.teams[bar.team].phase;
+        const teamKick = st.bars.some(o => o.team === bar.team && (o.phase === 'swing' || o.phase === 'recover'));
+        if (teamKick && dirOf(bar.team) * (bar.x - b.x) > LEG + FOOT_HX + R) return;
         const cx = clamp(b.x, f.x - FOOT_HX, f.x + FOOT_HX), cy = clamp(b.y, f.y - FOOT_HY, f.y + FOOT_HY);
         let dx = b.x - cx, dy = b.y - cy, d2 = dx * dx + dy * dy;
         if (d2 >= R * R) return;
@@ -197,7 +236,7 @@
         const sp = Math.hypot(b.vx, b.vy);
         if (sp > MAX_BALL) { b.vx *= MAX_BALL / sp; b.vy *= MAX_BALL / sp; }
         const team = bar.team, s = st.stats[team], spd = Math.hypot(b.vx, b.vy);
-        const kick = st.teams[team].phase === 'swing';
+        const kick = (bar.phase || st.teams[team].phase) === 'swing';
         st.last = { team, role: bar.role, kick, speed: spd, t: st.time };
         s.touches++;
         if (kick) { s.maxShot = Math.max(s.maxShot, spd); st.shot = { team, role: bar.role, speed: spd, t: st.time }; }
@@ -276,6 +315,21 @@
         const b = st.ball; b.vx = 0; b.vy = 0;
         if (st.score[team] >= st.target) { st.phase = 'over'; st.winner = team; return; }
         st.phase = 'goal'; st.timer = 1.6;
+    }
+
+    /**
+     * Barra activa de una persona: la propia más cercana a x (posición del ratón o del dedo en el campo);
+     * con role, la de ese puesto; sin nada, la propia que mejor llega a la bola (teclado).
+     */
+    function activeBar(st, team, o = {}) {
+        const own = st.bars.filter(b => b.team === team);
+        if (o.role) { const r = own.find(b => b.role === o.role); if (r) return r.i; }
+        if (typeof o.x === 'number') return own.reduce((a, b) => (Math.abs(b.x - o.x) < Math.abs(a.x - o.x) ? b : a)).i;
+        const b = st.ball, d = dirOf(team);
+        // La barra propia que tiene la bola delante (o encima) y más cerca
+        const cand = own.filter(bar => d * (b.x - bar.x) > -(FOOT_HX + R + 6));
+        const pool = cand.length ? cand : own;
+        return pool.reduce((a, c) => (Math.abs(c.x - b.x) < Math.abs(a.x - b.x) ? c : a)).i;
     }
 
     // ── CPU ─────────────────────────────────────────────────
@@ -387,6 +441,6 @@
 
     Nexus.games.foosballLogic = {
         W, H, R, GOAL, GY0, GY1, DT, LEG, FOOT_HX, FOOT_HY, BACK, FWD, RAISED, ROLES, LAYOUT, WALLS, LEVELS, MAX_BALL,
-        rng, newMatch, placeServe, step, control, offsetFor, figY, foot, predictY, ai, dirOf
+        rng, newMatch, placeServe, step, control, offsetFor, figY, foot, predictY, ai, dirOf, activeBar
     };
 })();

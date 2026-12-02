@@ -394,9 +394,15 @@ Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`
   (las figuras van hacia atrás), soltar golpea con la fuerza cargada; mover la barra al golpear cruza el tiro. Al chutar, las barras
   propias de delante se apartan solas. **Levantar** las figuras deja pasar la bola. La bola parada donde nadie llega vuelve al
   centro (saque neutral); tras un gol saca quien lo recibe.
-- **Controles**: las barras siguen la altura del ratón o del dedo; clic mantenido = cargar y chutar; clic derecho o Mayús =
-  levantar; teclado W/S o ↑/↓, espacio o D, A. A dos: **rojo** W/S + D chuta + A levanta; **azul** ↑/↓ + ← chuta + → levanta (en
-  pantalla táctil cada uno arrastra en su mitad). En móvil el campo se gira en vertical (tu portería abajo) y «Chutar» y «⤴» flotan.
+- **Controles**: se maneja **una barra cada vez**, la que está bajo el ratón o el dedo (con teclado, la que tiene la bola delante, o
+  la elegida con 1-4: portero, defensas, medios, delanteros); las demás se quedan donde se dejaron. Clic mantenido = cargar y
+  chutar (sólo esa barra); clic derecho, Mayús, A o «⤴» = **levantar o bajar** esa barra, que se queda levantada aunque se pase a
+  otra (chutar con ella la baja; cambiar de barra mientras se carga la suelta sin chutar). La barra activa brilla y su empuñadura
+  lleva un marco amarillo; las levantadas, «⤴». A dos: **amarillo** W/S + D chuta + A levanta + 1-4; **azul** ↑/↓ + ← chuta + →
+  levanta + 7-0 (en pantalla táctil, cada uno sobre la barra que quiere en su mitad). La CPU sigue moviendo todas sus barras a la
+  vez. En móvil el campo se gira en vertical (tu portería abajo) y «Chutar» y «⤴» flotan.
+- **Aspecto Tsunami**: mueble negro con esquinas cromadas y marcadores de bolas, campo blanco brillante con tiras LED azules,
+  porterías iluminadas, varillas cromadas con topes negros y figuras de plástico **amarillo flúor** y **azul**, bola roja.
 - **CPU**: anticipa dónde llegará la bola a la siguiente barra propia (con rebotes), con retraso de reacción y error según el
   nivel; tapa los tiros que vienen hacia su portería, aparta las figuras si la bola queda detrás, apunta lejos del portero y cruza
   el tiro en Difícil y Maestro. Medido con CPU contra CPU (`node tests/foosball_test.mjs`): Maestro gana a Fácil casi siempre.

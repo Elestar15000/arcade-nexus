@@ -8,7 +8,7 @@
    mantener pulsado carga el chut y al soltar se golpea; botón
    derecho o Mayús levanta las figuras para dejar pasar la bola.
    Teclado: W/S o ↑/↓ mover, espacio o D chutar, A o Mayús levantar.
-   Dos jugadores: rojo W/S + D chutar + A levantar;
+   Dos jugadores: amarillo W/S + D chutar + A levantar;
                   azul ↑/↓ + ← chutar + → levantar.
    Online: el anfitrión simula el partido (equipo 0) y manda una
    foto del estado 30 veces por segundo; el invitado (equipo 1)
@@ -23,8 +23,9 @@
     const { W, H, R, GY0, GY1, LEG, FOOT_HX, FOOT_HY } = L;
     const RL = 46;                                   // marco de madera alrededor del campo
     const LW = W + RL * 2, LH = H + RL * 2;
-    const ACCENT = '#22c55e';
-    const RED = '#e63946', BLUE = '#2a6fdb';
+    const ACCENT = '#2f6bff';
+    // Colores del modelo Tsunami: figuras amarillo flúor y azul translúcido
+    const RED = '#c8f31d', BLUE = '#2f6bff';
     const NET_HZ = 1 / 30;
     const KEY_SPEED = 900;                           // u/s de la línea de juego con el teclado
 
@@ -49,7 +50,7 @@
             this.st = L.newMatch({ target: goalsSetting(), seed: 1 });
             this.st.phase = 'serve'; this.st.timer = 9e9;
             this.pads = [this.newPad(), this.newPad()];       // mando de cada equipo (personas)
-            this.remote = { y: H / 2, kick: false, raise: false };
+            this.remote = { y: H / 2, kick: false, raise: false, bar: null };
             this.aiMem = {};
             this.keys = new Set();
             this.ptrs = new Map();                             // pointerId → equipo (táctil a dos)
@@ -79,7 +80,8 @@
             this.updateSide();
         }
 
-        newPad() { return { y: H / 2, kick: false, raise: false, mouseKick: false, mouseRaise: false, touchKick: false, touchRaise: false, keyY: null }; }
+        /** Mando de una persona. x: posición del ratón o del dedo en el campo (elige la barra); role: barra elegida con el teclado. */
+        newPad() { return { y: H / 2, x: null, role: null, sel: 'auto', kick: false, raise: false, mouseKick: false, mouseRaise: false, touchKick: false, touchRaise: false, keyY: null }; }
         newStats() { return { golazos: 0, keeperGoals: 0, shots: 0 }; }
 
         // ── Plantilla ───────────────────────────────────────
@@ -164,7 +166,7 @@
             const hold = (sel, key) => {
                 this.root.querySelectorAll(sel).forEach(btn => {
                     const i = Number(btn.dataset[key]);
-                    const on = (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) { /* puntero sintético */ } btn.classList.add('on'); this.pads[i][key === 'kick' ? 'touchKick' : 'touchRaise'] = true; };
+                    const on = (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) { /* puntero sintético */ } btn.classList.add('on'); this.pads[i][key === 'kick' ? 'touchKick' : 'touchRaise'] = true; if (key === 'raise') this.pads[i].raiseTap = true; };
                     const off = () => { btn.classList.remove('on'); this.pads[i][key === 'kick' ? 'touchKick' : 'touchRaise'] = false; };
                     btn.addEventListener('pointerdown', on);
                     btn.addEventListener('pointerup', off); btn.addEventListener('pointercancel', off); btn.addEventListener('lostpointercapture', off);
@@ -188,10 +190,23 @@
             if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
             const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
             if (down && (k === 'p' || k === 'Escape') && this.kind !== 'online' && this.playing) { e.preventDefault(); this.phase === 'paused' ? this.resume() : this.pause(); return; }
+            // Elegir barra con el teclado: 1-4 (portero, defensas, medios, delanteros); en local, el azul con 7-0
+            const ROLE_KEYS = ['keeper', 'defense', 'mid', 'attack'];
+            if (down && this.playing && /^[1-47-90]$/.test(k)) {
+                const p2 = this.kind === 'local' && /^[7-90]$/.test(k);
+                if (!p2 && /^[7-90]$/.test(k)) return;
+                const idx = p2 ? (k === '0' ? 3 : +k - 7) : +k - 1;
+                const pad = this.pads[p2 ? 1 : 0];
+                pad.role = ROLE_KEYS[idx]; pad.sel = 'manual'; e.preventDefault(); return;
+            }
             const used = ['w', 's', 'a', 'd', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift'];
             if (!used.includes(k) || !this.playing) return;
             e.preventDefault();
-            if (down) this.keys.add(k); else this.keys.delete(k);
+            if (down) {
+                // Una pulsación corta de «levantar» cuenta aunque se suelte antes del siguiente fotograma
+                if (!this.keys.has(k) && ['a', 'Shift', 'ArrowRight'].includes(k)) { const p2 = this.kind === 'local' && k === 'ArrowRight'; const pad = this.pads[p2 ? 1 : 0]; if (this.kind === 'local' ? (p2 || k !== 'ArrowRight') : true) pad.raiseTap = true; }
+                this.keys.add(k);
+            } else this.keys.delete(k);
         }
         onDown(e) {
             if (!this.playing) return;
@@ -201,19 +216,20 @@
             const i = this.kind === 'local' ? team : 0;
             this.ptrs.set(e.pointerId, i);
             const pad = this.pads[i];
-            pad.y = p.y; pad.keyY = null;
+            pad.y = p.y; pad.keyY = null; pad.x = p.x; pad.sel = 'pointer';
             if (e.pointerType === 'mouse') {
                 e.preventDefault();
-                if (e.button === 2) pad.mouseRaise = true; else if (e.button === 0) pad.mouseKick = true;
+                if (e.button === 2) { pad.mouseRaise = true; pad.raiseTap = true; } else if (e.button === 0) pad.mouseKick = true;
             }
         }
         onMove(e) {
             if (!this.playing) return;
             const p = this.toField(e);
-            if (e.pointerType === 'mouse') { const pad = this.pads[0]; pad.y = p.y; pad.keyY = null; return; }
+            // La barra que se maneja es la que está bajo el ratón (o el dedo)
+            if (e.pointerType === 'mouse') { const pad = this.pads[0]; pad.y = p.y; pad.keyY = null; pad.x = p.x; pad.sel = 'pointer'; return; }
             const i = this.ptrs.get(e.pointerId);
             if (i === undefined) return;
-            this.pads[i].y = p.y; this.pads[i].keyY = null;
+            this.pads[i].y = p.y; this.pads[i].keyY = null; this.pads[i].x = p.x; this.pads[i].sel = 'pointer';
         }
         onRelease(e) {
             if (e.pointerType === 'mouse') { const pad = this.pads[0]; if (e.button === 2) pad.mouseRaise = false; else pad.mouseKick = false; }
@@ -231,7 +247,13 @@
                 pad.keyY = Math.max(R, Math.min(H - R, pad.keyY + (down ? 1 : -1) * KEY_SPEED * dt));
                 pad.y = pad.keyY;
             }
-            return { y: Math.max(R, Math.min(H - R, pad.y)), kick: kick || pad.mouseKick || pad.touchKick, raise: raise || pad.mouseRaise || pad.touchRaise, speed: 2600 };
+            if ((up || down) && pad.sel === 'pointer') pad.sel = 'auto';        // con el teclado, la barra la elige la bola (o 1-4)
+            const team = this.humanTeam(i);
+            const bar = L.activeBar(this.st, team, pad.sel === 'pointer' ? { x: pad.x } : pad.sel === 'manual' ? { role: pad.role } : {});
+            // «Levantar» es un interruptor: un toque, aunque dure menos que un fotograma, cuenta en el siguiente fotograma
+            let rz = raise || pad.mouseRaise || pad.touchRaise;
+            if (pad.raiseTap) { rz = true; pad.raiseTap = false; }
+            return { y: Math.max(R, Math.min(H - R, pad.y)), kick: kick || pad.mouseKick || pad.touchKick, raise: rz, speed: 2600, bar };
         }
 
         // ── Partidas ────────────────────────────────────────
@@ -242,7 +264,7 @@
             this.kind = kind; this.me = me;
             this.st = L.newMatch({ target, serve, seed });
             this.pads = [this.newPad(), this.newPad()];
-            this.remote = { y: H / 2, kick: false, raise: false };
+            this.remote = { y: H / 2, kick: false, raise: false, bar: null };
             this.aiMem = {}; this.aiRand = L.rng(seed ^ 0x5bd1e995);
             this.stats = this.newStats();
             this.keys.clear(); this.ptrs.clear();
@@ -259,7 +281,7 @@
         startOnline({ role, opts }) {
             const target = [3, 5, 7].includes(+opts.setting) ? +opts.setting : 5;
             this.newMatch('online', opts.seed >>> 0, opts.serve ? 1 : 0, role === 'host' ? 0 : 1, target);
-            Nexus.ui.toast(`Partido a ${target} goles. ${this.me === 0 ? 'Juegas en rojo desde la izquierda' : 'Juegas en rojo: tu portería, a la izquierda'}`, { icon: '⚽' });
+            Nexus.ui.toast(`Partido a ${target} goles. ${this.me === 0 ? 'Juegas en amarillo desde la izquierda' : 'Juegas en amarillo: tu portería, a la izquierda'}`, { icon: '⚽' });
         }
         pause() {
             if (this.phase !== 'play' || this.kind === 'online') return;
@@ -297,9 +319,12 @@
                 inputs[0] = this.readPad(0, dt); inputs[1] = this.readPad(1, dt);
             } else {
                 inputs[0] = this.readPad(0, dt);
-                inputs[1] = { y: this.remote.y, kick: this.remote.kick, raise: this.remote.raise, speed: 2600 };
+                const rb = this.remote.bar;
+                const rTap = !!this.remote.raiseTap; this.remote.raiseTap = false;     // un toque de «levantar» del invitado no se pierde
+                inputs[1] = { y: this.remote.y, kick: this.remote.kick, raise: this.remote.raise || rTap, speed: 2600, bar: typeof rb === 'number' && st.bars[rb] && st.bars[rb].team === 1 ? rb : L.activeBar(st, 1) };
             }
             this.myInput = inputs[this.kind === 'local' ? 0 : this.me];
+            this.activeBars = this.kind === 'local' ? [inputs[0].bar, inputs[1].bar] : [inputs[this.me].bar];
             L.step(st, dt, inputs);
             this.handleEvents(st.events);
             if (this.kind === 'online') {
@@ -332,7 +357,7 @@
                 if (!e.own && e.speed >= 1400) this.stats.golazos++;
                 if (e.keeper) this.stats.keeperGoals++;
             }
-            const who = this.kind === 'local' ? (e.team === 0 ? 'Rojo' : 'Azul') : mine ? 'Tú' : this.kind === 'cpu' ? 'CPU' : (this.lobby.peer && this.lobby.peer.name) || 'Rival';
+            const who = this.kind === 'local' ? (e.team === 0 ? 'Amarillo' : 'Azul') : mine ? 'Tú' : this.kind === 'cpu' ? 'CPU' : (this.lobby.peer && this.lobby.peer.name) || 'Rival';
             const how = e.own ? 'en propia puerta' : e.keeper ? '¡desde la portería!' : e.speed >= 1400 ? '¡golazo!' : e.role ? `con ${ROLE_NAME[e.role]}` : '';
             this.flash = { t: 0, team: e.team, text: e.own ? '¡EN PROPIA!' : e.speed >= 1400 ? '¡GOLAZO!' : '¡GOOOL!' };
             this.toast(`⚽ Gol · ${who} ${how}`.trim());
@@ -343,7 +368,7 @@
         sendSnap() {
             const st = this.st, b = st.ball, r1 = (v) => Math.round(v * 10) / 10;
             const snap = { t: 'S', b: [r1(b.x), r1(b.y), Math.round(b.vx), Math.round(b.vy), r1(b.z || 0)],
-                o: st.bars.map(bar => r1(bar.off)), th: st.teams.map(t => Math.round(t.theta * 100) / 100), ph: st.phase, tm: Math.round(st.timer * 100) / 100,
+                o: st.bars.map(bar => r1(bar.off)), th: st.teams.map(t => Math.round(t.theta * 100) / 100), bt: st.bars.map(bar => Math.round((bar.theta || 0) * 100) / 100), ph: st.phase, tm: Math.round(st.timer * 100) / 100,
                 c: Math.round(st.teams[1].charge * 100) / 100, s: st.score.slice(), e: this.netEvents, time: Math.round(st.time * 10) / 10 };
             this.netEvents = [];
             this.lobby.net && this.lobby.net.conn.send(snap, false);
@@ -352,7 +377,7 @@
         set netEvents(v) { this._ne = v; }
         guestUpdate(dt) {
             const st = this.st, my = this.readPad(0, dt);
-            this.myInput = my;
+            this.myInput = my; this.activeBars = [my.bar];
             // Mis barras responden al momento; el resto llega del anfitrión
             L.control(st, 1, my, dt);
             if (st.phase === 'live') {
@@ -363,12 +388,12 @@
             }
             st.time += dt;
             this.inputT += dt;
-            const changed = my.kick !== this.sentKick || my.raise !== this.sentRaise;
+            const changed = my.kick !== this.sentKick || my.raise !== this.sentRaise || my.bar !== this.sentBar;
             if (this.lobby.net && (this.inputT >= NET_HZ || changed)) {
                 this.inputT = 0;
-                const msg = { t: 'I', y: Math.round(my.y), k: my.kick ? 1 : 0, r: my.raise ? 1 : 0 };
+                const msg = { t: 'I', y: Math.round(my.y), k: my.kick ? 1 : 0, r: my.raise ? 1 : 0, b: my.bar };
                 this.lobby.net.conn.send(msg, changed);
-                this.sentKick = my.kick; this.sentRaise = my.raise;
+                this.sentKick = my.kick; this.sentRaise = my.raise; this.sentBar = my.bar;
             }
             this.tickSide();
         }
@@ -380,6 +405,8 @@
             st.bars.forEach((bar, i) => { if (bar.team !== 1) { const o = +m.o[i] || 0; bar.vy = (o - bar.off) * 30; bar.off = o; } });
             const t0 = st.teams[0], th = +m.th[0] || 0;
             t0.omega = (th - t0.theta) * 30; t0.theta = th;
+            // Giro de cada barra del anfitrión (una puede estar levantada mientras maneja otra)
+            if (Array.isArray(m.bt)) st.bars.forEach((bar, i) => { if (bar.team !== 1) { const v = +m.bt[i] || 0; bar.omega = (v - (bar.theta || 0)) * 30; bar.theta = v; } });
             st.phase = m.ph === 'live' || m.ph === 'serve' || m.ph === 'goal' ? m.ph : st.phase;
             st.timer = +m.tm || 0;
             if (Array.isArray(m.s)) st.score = [+m.s[0] || 0, +m.s[1] || 0];
@@ -388,7 +415,7 @@
         }
         onNet(m) {
             if (this.kind !== 'online' || !m) return;
-            if (m.t === 'I' && this.me === 0) { this.remote.y = +m.y || H / 2; this.remote.kick = !!m.k; this.remote.raise = !!m.r; }
+            if (m.t === 'I' && this.me === 0) { this.remote.y = +m.y || H / 2; this.remote.kick = !!m.k; this.remote.raise = !!m.r; if (m.r) this.remote.raiseTap = true; this.remote.bar = Number.isInteger(m.b) ? m.b : null; }
             else if (m.t === 'S' && this.me === 1 && this.phase === 'play') this.applySnap(m);
             else if (m.t === 'G' && this.me === 1 && this.phase === 'play') {
                 this.st.score = [+m.s[0] || 0, +m.s[1] || 0];
@@ -460,7 +487,7 @@
                 { label: '☰ Menú', kind: 'ghost', onClick: () => this.later(() => this.showHome(), 50) },
                 { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
-            const sub = reason === 'forfeit' ? `Tu rival abandonó el partido · ${gf} – ${ga}` : reason === 'resign' ? `Te has rendido · contra ${foe}` : local ? `Rojo ${st.score[0]} – ${st.score[1]} Azul` : `${gf} – ${ga} contra ${foe}`;
+            const sub = reason === 'forfeit' ? `Tu rival abandonó el partido · ${gf} – ${ga}` : reason === 'resign' ? `Te has rendido · contra ${foe}` : local ? `Amarillo ${st.score[0]} – ${st.score[1]} Azul` : `${gf} – ${ga} contra ${foe}`;
             this.later(() => {
                 if (this.destroyed) return;
                 const rm = this.resultModal = Nexus.ui.modal.resultModal({
@@ -520,12 +547,12 @@
                 ${best.played ? `<div class="ax-best">Llevas <b>${best.wins}</b> victorias en ${best.played} partidos</div>` : ''}
                 <details class="fb-rules"><summary>Cómo se juega</summary>
                     <ul>
-                        <li>Todas tus barras se mueven a la vez: siguen la altura del ratón o del dedo (o W/S y ↑/↓).</li>
+                        <li>Manejas <b>una barra cada vez</b>: la que tienes bajo el ratón o el dedo (con teclado, la que tiene la bola delante, o la que elijas con 1-4). Las demás se quedan quietas donde las dejaste.</li>
                         <li><b>Chutar:</b> mantén pulsado para cargar (las figuras van hacia atrás) y suelta para golpear. Un toque rápido es un pase corto.</li>
-                        <li>Mover la barra justo al golpear manda la bola cruzada. <b>Levantar</b> (botón derecho, Mayús o ⤴) deja pasar la bola por debajo.</li>
+                        <li>Mover la barra justo al golpear manda la bola cruzada. <b>Levantar</b> (clic derecho, Mayús o ⤴) sube o baja la barra activa y deja pasar la bola por debajo; una barra levantada sigue así aunque pases a otra (chutar con ella la baja).</li>
                         <li>Al chutar, tus barras de delante se apartan solas para no tapar el tiro.</li>
                         <li>Saca quien recibe el gol. La bola que se queda quieta donde nadie llega vuelve al centro.</li>
-                        <li>Dos jugadores: <b>rojo</b> W/S, D chuta, A levanta · <b>azul</b> ↑/↓, ← chuta, → levanta.</li>
+                        <li>Dos jugadores: <b>amarillo</b> W/S, D chuta, A levanta, 1-4 eligen barra · <b>azul</b> ↑/↓, ← chuta, → levanta, 7-0 eligen barra.</li>
                     </ul></details>
                 ${playing ? '<div class="ax-play-row"><button class="btn btn-ghost" data-do="resume" type="button">▶ Volver al partido</button></div>' : ''}
             </div>`;
@@ -573,7 +600,7 @@
         }
         players() {
             const me = Nexus.games.OnlineLobby.myInfo();
-            if (this.kind === 'local') return [{ name: 'Rojo', avatar: '🔴', color: RED }, { name: 'Azul', avatar: '🔵', color: BLUE }];
+            if (this.kind === 'local') return [{ name: 'Amarillo', avatar: '🟡', color: RED }, { name: 'Azul', avatar: '🔵', color: BLUE }];
             const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖' };
             const a = { name: me.name, avatar: me.avatar, color: RED, me: true }, b = { name: foe.name, avatar: foe.avatar, color: BLUE };
             return this.me === 0 ? [a, b] : [b, a];
@@ -592,16 +619,16 @@
             let s;
             if (this.phase === 'menu') s = 'Elige un modo para empezar';
             else if (this.phase === 'paused') s = '⏸ Partido en pausa';
-            else if (this.phase === 'over') s = this.kind === 'local' ? `🏆 Gana el ${st.winner === 0 ? 'rojo' : 'azul'}` : st.winner === this.me ? '🏆 ¡Has ganado!' : '🏁 Partido terminado';
+            else if (this.phase === 'over') s = this.kind === 'local' ? `🏆 Gana el ${st.winner === 0 ? 'amarillo' : 'azul'}` : st.winner === this.me ? '🏆 ¡Has ganado!' : '🏁 Partido terminado';
             else if (st.phase === 'serve') s = st.serveTo === (this.kind === 'local' ? -1 : this.me) ? 'Saque: la bola va a tus medios' : 'Saque…';
             else if (st.phase === 'goal') s = '⚽ ¡Gol!';
-            else s = this.kind === 'online' ? '🌐 Partido online' : this.kind === 'local' ? '👥 Rojo contra azul' : `🤖 Contra la CPU · ${this.level.label}`;
+            else s = this.kind === 'online' ? '🌐 Partido online' : this.kind === 'local' ? '👥 Amarillo contra azul' : `🤖 Contra la CPU · ${this.level.label}`;
             const se = this.$('#fb-status'); if (se.textContent !== s) se.textContent = s;
             const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
             const help = this.kind === 'local'
-                ? '<b>Rojo:</b> W/S mover · D chutar · A levantar<br><b>Azul:</b> ↑/↓ mover · ← chutar · → levantar<br><small>En pantalla táctil, cada uno arrastra en su mitad del campo.</small>'
-                : coarse ? 'Arrastra el dedo por el campo para mover las barras. Mantén <b>Chutar</b> para cargar y suelta para golpear; <b>⤴</b> levanta las figuras.'
-                : 'Mueve el ratón para llevar las barras. Mantén el <b>clic</b> para cargar y suelta para chutar; <b>clic derecho</b> o Mayús levanta las figuras. Teclado: W/S, espacio, P pausa.';
+                ? '<b>Amarillo:</b> W/S mover · D chutar · A levantar · 1-4 barra<br><b>Azul:</b> ↑/↓ mover · ← chutar · → levantar · 7-0 barra<br><small>En pantalla táctil, cada uno arrastra sobre la barra que quiere mover en su mitad.</small>'
+                : coarse ? 'Pon el dedo sobre la <b>barra</b> que quieres mover y arrástralo. Mantén <b>Chutar</b> para cargar y suelta para golpear; <b>⤴</b> levanta o baja esa barra (se queda levantada aunque cambies a otra).'
+                : 'Mueves sólo la <b>barra que está bajo el ratón</b>. Mantén el <b>clic</b> para cargar y suelta para chutar; <b>clic derecho</b> o Mayús levanta o baja esa barra (se queda levantada aunque cambies a otra). Teclado: W/S, 1-4 eligen barra, espacio, P pausa.';
             const hh = `<p>${help}</p>`;
             const he = this.$('#fb-help'); if (he.innerHTML !== hh) he.innerHTML = hh;
             this.$('#fb-touch').classList.toggle('on', playing);
@@ -640,10 +667,11 @@
             if (this.mirror) { ctx.translate(LW, 0); ctx.scale(-1, 1); }
             this.drawTable(ctx);
             ctx.translate(RL, RL);
-            // Línea de juego del jugador (a dónde van tus barras)
-            if (this.phase === 'play' && this.myInput) {
-                ctx.save(); ctx.setLineDash([6, 10]); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.moveTo(0, this.myInput.y); ctx.lineTo(W, this.myInput.y); ctx.stroke(); ctx.restore();
+            // Altura objetivo de tu barra activa (sólo junto a esa barra)
+            if (this.phase === 'play' && this.myInput && typeof this.myInput.bar === 'number') {
+                const ab = st.bars[this.myInput.bar];
+                if (ab) { ctx.save(); ctx.setLineDash([5, 7]); ctx.strokeStyle = 'rgba(30,58,138,.35)'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(ab.x - 60, this.myInput.y); ctx.lineTo(ab.x + 60, this.myInput.y); ctx.stroke(); ctx.restore(); }
             }
             // Barras: primero las varillas, luego las figuras, la bola entre medias según la altura
             for (const bar of st.bars) this.drawRod(ctx, bar);
@@ -656,94 +684,169 @@
             ctx.restore();
             if (this.flash) this.drawFlash(ctx);
         }
+        /** Mesa estilo Tsunami: mueble negro con esquinas cromadas, campo blanco brillante, tiras LED azules y marcadores de bolas. */
         drawTable(ctx) {
-            // Marco
-            const wood = ctx.createLinearGradient(0, 0, 0, LH);
-            wood.addColorStop(0, '#2b2f3a'); wood.addColorStop(1, '#171a22');
-            ctx.fillStyle = wood; roundRect(ctx, 0, 0, LW, LH, 22); ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 2; roundRect(ctx, 6, 6, LW - 12, LH - 12, 18); ctx.stroke();
-            ctx.save(); ctx.translate(RL, RL);
-            // Porterías (huecos)
-            ctx.fillStyle = '#05070b';
-            ctx.fillRect(-RL + 8, GY0 - 4, RL - 8, GY1 - GY0 + 8); ctx.fillRect(W, GY0 - 4, RL - 8, GY1 - GY0 + 8);
-            // Campo
             const C = 34;
-            ctx.beginPath(); ctx.moveTo(C, 0); ctx.lineTo(W - C, 0); ctx.lineTo(W, C); ctx.lineTo(W, H - C); ctx.lineTo(W - C, H); ctx.lineTo(C, H); ctx.lineTo(0, H - C); ctx.lineTo(0, C); ctx.closePath();
-            const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1f9d55'); g.addColorStop(1, '#17804a');
+            // Mueble negro con un filo cromado
+            const frame = ctx.createLinearGradient(0, 0, 0, LH);
+            frame.addColorStop(0, '#22252c'); frame.addColorStop(0.5, '#0c0d11'); frame.addColorStop(1, '#1a1c22');
+            ctx.fillStyle = frame; roundRect(ctx, 0, 0, LW, LH, 24); ctx.fill();
+            const chrome = ctx.createLinearGradient(0, 0, LW, LH);
+            chrome.addColorStop(0, '#f4f6fa'); chrome.addColorStop(0.3, '#8d939e'); chrome.addColorStop(0.55, '#e9ecf2'); chrome.addColorStop(1, '#6b717c');
+            ctx.strokeStyle = chrome; ctx.lineWidth = 3; roundRect(ctx, 2.5, 2.5, LW - 5, LH - 5, 22); ctx.stroke();
+            // Esquinas cromadas (como las del Tsunami)
+            for (const [x, y, sx, sy] of [[0, 0, 1, 1], [LW, 0, -1, 1], [0, LH, 1, -1], [LW, LH, -1, -1]]) {
+                ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy);
+                const g = ctx.createLinearGradient(0, 0, 60, 60); g.addColorStop(0, '#fbfcfe'); g.addColorStop(0.5, '#9aa1ad'); g.addColorStop(1, '#dfe3ea');
+                ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(10, 4); ctx.lineTo(62, 4); ctx.lineTo(62, 14); ctx.lineTo(14, 14); ctx.lineTo(14, 62); ctx.lineTo(4, 62); ctx.lineTo(4, 10); ctx.quadraticCurveTo(4, 4, 10, 4); ctx.fill();
+                ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 4; i++) ctx.fillRect(20 + i * 9, 7, 5, 4);
+                ctx.restore();
+            }
+            this.drawAbacus(ctx);
+            ctx.save(); ctx.translate(RL, RL);
+            // Porterías: hueco oscuro con luz azul
+            for (const side of [0, 1]) {
+                const x0 = side ? W : -RL + 8, w = RL - 8;
+                ctx.fillStyle = '#04060d'; ctx.fillRect(x0, GY0 - 4, w, GY1 - GY0 + 8);
+                const gl = ctx.createLinearGradient(side ? W : 0, 0, side ? W + w : -w, 0);
+                gl.addColorStop(0, 'rgba(47,107,255,.65)'); gl.addColorStop(1, 'rgba(47,107,255,0)');
+                ctx.fillStyle = gl; ctx.fillRect(x0, GY0 - 4, w, GY1 - GY0 + 8);
+            }
+            // Tira LED azul alrededor del campo (resplandor)
+            const path = () => { ctx.beginPath(); ctx.moveTo(C, 0); ctx.lineTo(W - C, 0); ctx.lineTo(W, C); ctx.lineTo(W, H - C); ctx.lineTo(W - C, H); ctx.lineTo(C, H); ctx.lineTo(0, H - C); ctx.lineTo(0, C); ctx.closePath(); };
+            ctx.save(); ctx.shadowColor = 'rgba(47,107,255,.95)'; ctx.shadowBlur = 26; ctx.strokeStyle = '#3b82ff'; ctx.lineWidth = 9; path(); ctx.stroke(); ctx.restore();
+            // Campo blanco brillante
+            path();
+            const g = ctx.createLinearGradient(0, 0, 0, H);
+            g.addColorStop(0, '#f3f5fa'); g.addColorStop(0.5, '#e4e8f0'); g.addColorStop(1, '#eef1f6');
             ctx.fillStyle = g; ctx.fill();
             ctx.save(); ctx.clip();
-            for (let i = 0; i < 10; i++) { if (i % 2) { ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fillRect(i * W / 10, 0, W / 10, H); } }
-            // Rampas de las esquinas y junto a las bandas
-            const rg = (x0, y0, x1, y1) => { const r = ctx.createLinearGradient(x0, y0, x1, y1); r.addColorStop(0, 'rgba(0,0,0,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); return r; };
-            ctx.fillStyle = rg(0, 0, 0, 26); ctx.fillRect(0, 0, W, 26);
-            ctx.fillStyle = rg(0, H, 0, H - 26); ctx.fillRect(0, H - 26, W, 26);
-            // Líneas
-            ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
+            // Brillo del cristal y bandas laterales azules (los costados iluminados)
+            const sheen = ctx.createLinearGradient(0, 0, W, H); sheen.addColorStop(0, 'rgba(255,255,255,.55)'); sheen.addColorStop(0.35, 'rgba(255,255,255,0)'); sheen.addColorStop(0.7, 'rgba(255,255,255,.25)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = sheen; ctx.fillRect(0, 0, W, H);
+            for (const y of [0, H - 20]) { const b = ctx.createLinearGradient(0, y, 0, y + 20); b.addColorStop(y ? 0 : 1, 'rgba(37,99,235,0)'); b.addColorStop(y ? 1 : 0, 'rgba(37,99,235,.55)'); ctx.fillStyle = b; ctx.fillRect(0, y, W, 20); }
+            // Líneas del campo en gris azulado
+            ctx.strokeStyle = 'rgba(70,90,150,.42)'; ctx.lineWidth = 2.5;
             ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
             ctx.beginPath(); ctx.arc(W / 2, H / 2, 70, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(70,90,150,.5)'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 5, 0, Math.PI * 2); ctx.fill();
             for (const s of [0, 1]) {
                 const x = s ? W : 0, d = s ? -1 : 1;
                 ctx.strokeRect(Math.min(x, x + d * 115), H / 2 - 150, 115, 300);
-                ctx.strokeRect(Math.min(x, x + d * 44), H / 2 - 92, 44, 184);
                 ctx.beginPath(); ctx.arc(x + d * 115, H / 2, 46, s ? Math.PI / 2 : -Math.PI / 2, s ? Math.PI * 1.5 : Math.PI / 2, false); ctx.stroke();
+                // Área pequeña azul (como la portería iluminada del Tsunami)
+                ctx.fillStyle = 'rgba(47,107,255,.10)'; ctx.fillRect(Math.min(x, x + d * 44), H / 2 - 92, 44, 184);
+                ctx.strokeStyle = 'rgba(47,107,255,.55)'; ctx.strokeRect(Math.min(x, x + d * 44), H / 2 - 92, 44, 184);
+                ctx.strokeStyle = 'rgba(70,90,150,.42)';
             }
+            // Marca de la mesa en el campo (texto tenue, como el logo impreso del modelo)
+            ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = '#1e3a8a'; ctx.font = '900 26px Outfit, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('NEXUS', W / 2, H / 2 - 112); ctx.fillText('NEXUS', W / 2, H / 2 + 112); ctx.restore();
             ctx.restore();
-            // Chaflanes de las esquinas
-            ctx.fillStyle = '#20242e';
+            // Chaflanes de las esquinas (negros, con filo azul)
             for (const [x0, y0, x1, y1, x2, y2] of [[0, 0, C, 0, 0, C], [W, 0, W - C, 0, W, C], [0, H, C, H, 0, H - C], [W, H, W - C, H, W, H - C]]) {
-                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#0d1017'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = 'rgba(59,130,255,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
             }
-            // Postes
-            ctx.fillStyle = '#e5e7eb';
-            for (const x of [0, W]) for (const y of [GY0, GY1]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); }
+            // Postes cromados
+            for (const x of [0, W]) for (const y of [GY0, GY1]) {
+                const pg = ctx.createRadialGradient(x - 1.5, y - 1.5, 0.5, x, y, 5); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#8b919c');
+                ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+            }
             ctx.restore();
+        }
+        /** Marcadores de bolas (ábaco) en las esquinas del mueble: los goles de cada equipo. */
+        drawAbacus(ctx) {
+            const st = this.st, tgt = Math.max(1, Math.min(10, st.target || 5));
+            const draw = (x0, y, team, dir) => {
+                const c = this.teamColor(team), n = Math.min(tgt, st.score[team] || 0);
+                ctx.strokeStyle = 'rgba(210,216,226,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + dir * (tgt * 13 + 30), y); ctx.stroke();
+                for (let i = 0; i < tgt; i++) {
+                    // Las bolas marcadas se corren hacia el lado del equipo
+                    const on = i < n, bx = x0 + dir * (on ? 10 + i * 13 : 30 + i * 13);
+                    const bg = ctx.createRadialGradient(bx - 2, y - 2, 1, bx, y, 6);
+                    bg.addColorStop(0, '#fff'); bg.addColorStop(0.45, on ? c : '#c9ced8'); bg.addColorStop(1, on ? shade(c, -0.35) : '#6b7280');
+                    ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(bx, y, 5.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+                }
+            };
+            // Cada equipo, en la esquina de su portería
+            const mirror = !!this.mirror;
+            const yTop = 22, yBot = LH - 22;
+            const leftTeam = 0, rightTeam = 1;
+            draw(70, yTop, leftTeam, 1); draw(70, yBot, leftTeam, 1);
+            draw(LW - 70, yTop, rightTeam, -1); draw(LW - 70, yBot, rightTeam, -1);
+            void mirror;
         }
         drawRod(ctx, bar) {
             const x = bar.x, own = bar.team === 0 ? 1 : -1;
-            const g = ctx.createLinearGradient(x - 4, 0, x + 4, 0);
-            g.addColorStop(0, '#6b7280'); g.addColorStop(0.45, '#f3f4f6'); g.addColorStop(1, '#4b5563');
-            ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 2, -RL + 10 + 6, 8, H + RL * 2 - 20);
-            ctx.fillStyle = g; ctx.fillRect(x - 4, -RL + 6, 8, H + RL * 2 - 12);
-            // Empuñadura en el lado de su equipo (rojo abajo, azul arriba)
-            // Las empuñaduras de cada uno, en su lado de la mesa (las tuyas, abajo)
+            const act = this.phase === 'play' && Array.isArray(this.activeBars) && this.activeBars.includes(bar.i);
+            // Sombra y varilla cromada
+            ctx.fillStyle = 'rgba(20,30,60,.22)'; ctx.fillRect(x - 1, -RL + 16, 9, H + RL * 2 - 22);
+            const g = ctx.createLinearGradient(x - 4.5, 0, x + 4.5, 0);
+            g.addColorStop(0, '#7b828e'); g.addColorStop(0.35, '#ffffff'); g.addColorStop(0.6, '#c3c8d1'); g.addColorStop(1, '#5d636e');
+            if (act) { ctx.save(); ctx.shadowColor = this.teamColor(bar.team); ctx.shadowBlur = 18; }
+            ctx.fillStyle = g; ctx.fillRect(x - 4.5, -RL + 6, 9, H + RL * 2 - 12);
+            if (act) ctx.restore();
+            // Topes de goma negros junto a las bandas
+            ctx.fillStyle = '#15171c';
+            for (const y of [-6, H + 6]) { roundRect(ctx, x - 7, y - 6, 14, 12, 4); ctx.fill(); }
+            // Empuñadura del color del equipo en su lado de la mesa (las tuyas, abajo)
             const mine = bar.team === (this.kind === 'local' ? 0 : this.me);
-            const c = this.teamColor(bar.team), hy = (this.kind === 'local' ? own > 0 : mine) ? H + RL - 30 : -RL + 2;
-            ctx.fillStyle = '#111827'; roundRect(ctx, x - 7, hy + bar.off * 0.2, 14, 28, 5); ctx.fill();
-            ctx.fillStyle = c; ctx.globalAlpha = 0.85; roundRect(ctx, x - 5, hy + 3 + bar.off * 0.2, 10, 22, 4); ctx.fill(); ctx.globalAlpha = 1;
+            const c = this.teamColor(bar.team), hy = (this.kind === 'local' ? own > 0 : mine) ? H + RL - 32 : -RL + 2;
+            const oy = hy + bar.off * 0.2;
+            ctx.fillStyle = '#0b0c10'; roundRect(ctx, x - 8, oy, 16, 30, 6); ctx.fill();
+            const hg = ctx.createLinearGradient(x - 6, 0, x + 6, 0); hg.addColorStop(0, shade(c, -0.3)); hg.addColorStop(0.45, shade(c, 0.35)); hg.addColorStop(1, shade(c, -0.25));
+            ctx.fillStyle = hg; roundRect(ctx, x - 6, oy + 3, 12, 24, 5); ctx.fill();
+            if (act) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 2.5; roundRect(ctx, x - 9, oy - 1, 18, 32, 7); ctx.stroke(); }
+            // Barra levantada: aviso sobre la empuñadura
+            if (bar.lock) { ctx.fillStyle = '#ffd43b'; ctx.font = '900 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⤴', x + 15, oy + 12); }
         }
         drawFigures(ctx, bar) {
             const st = this.st, t = st.teams[bar.team], d = L.dirOf(bar.team), c = this.teamColor(bar.team);
-            const th = t.theta, raised = Math.abs(th) >= 1.2, reach = Math.sin(th) * (LEG + 4) * d;
+            const th = typeof bar.theta === 'number' ? bar.theta : t.theta, raised = Math.abs(th) >= 1.2, reach = Math.sin(th) * (LEG + 4) * d;
+            const lime = c === RED;   // las figuras amarillo flúor brillan un poco
             for (let k = 0; k < bar.bases.length; k++) {
                 const y = L.figY(bar, k), x = bar.x;
                 ctx.save();
-                // Sombra
-                ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x + reach * 0.5 + 3, y + 4, 14 + Math.abs(reach) * 0.5, 15, 0, 0, Math.PI * 2); ctx.fill();
-                // Piernas y pie (hacia donde gira la figura)
+                // Sombra sobre el campo claro
+                ctx.fillStyle = 'rgba(30,40,80,.22)'; ctx.beginPath(); ctx.ellipse(x + reach * 0.5 + 4, y + 5, 14 + Math.abs(reach) * 0.5, 16, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = raised ? 0.6 : 0.95;
+                // Piernas y pie (plástico translúcido del color del equipo)
                 if (Math.abs(reach) > 2) {
-                    ctx.fillStyle = shade(c, -0.25);
-                    roundRect(ctx, Math.min(x, x + reach) - 1, y - 7, Math.abs(reach) + 2, 14, 5); ctx.fill();
+                    ctx.fillStyle = shade(c, -0.2);
+                    roundRect(ctx, Math.min(x, x + reach) - 1, y - 6, Math.abs(reach) + 2, 12, 5); ctx.fill();
                 }
-                ctx.fillStyle = '#111827';
-                roundRect(ctx, x + reach - FOOT_HX, y - FOOT_HY, FOOT_HX * 2, FOOT_HY * 2, 4); ctx.globalAlpha = raised ? 0.35 : 0.9; ctx.fill(); ctx.globalAlpha = 1;
-                // Cuerpo (hombros) y cabeza
-                const bw = raised ? 28 : 18;
-                const body = ctx.createLinearGradient(x - bw / 2, 0, x + bw / 2, 0);
-                body.addColorStop(0, shade(c, 0.25)); body.addColorStop(1, shade(c, -0.2));
-                ctx.fillStyle = body; roundRect(ctx, x - bw / 2 + reach * 0.15, y - 18, bw, 36, 8); ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-                ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(x + reach * 0.2, y, 8, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#3b2412'; ctx.beginPath(); ctx.arc(x + reach * 0.2 - d * 1.5, y, 6, Math.PI * 0.5 * (d > 0 ? 1 : -1), Math.PI * 0.5 * (d > 0 ? 3 : 1)); ctx.fill();
+                const fg = ctx.createLinearGradient(x + reach - FOOT_HX, 0, x + reach + FOOT_HX, 0);
+                fg.addColorStop(0, shade(c, -0.35)); fg.addColorStop(1, shade(c, -0.1));
+                ctx.fillStyle = fg; roundRect(ctx, x + reach - FOOT_HX, y - FOOT_HY, FOOT_HX * 2, FOOT_HY * 2, 5); ctx.fill();
+                // Cuerpo: hombros anchos con brazos pegados (vista desde arriba, como las figuras del Tsunami)
+                const bw = raised ? 26 : 20, bx = x + reach * 0.15;
+                if (lime) { ctx.shadowColor = c; ctx.shadowBlur = 12; }
+                const body = ctx.createLinearGradient(bx - bw / 2, y - 20, bx + bw / 2, y + 20);
+                body.addColorStop(0, shade(c, 0.45)); body.addColorStop(0.5, c); body.addColorStop(1, shade(c, -0.3));
+                ctx.fillStyle = body; roundRect(ctx, bx - bw / 2, y - 20, bw, 40, 9); ctx.fill();
+                ctx.shadowBlur = 0;
+                // Brazos
+                ctx.fillStyle = shade(c, -0.12);
+                roundRect(ctx, bx - 3.5, y - 24, 7, 9, 3.5); ctx.fill(); roundRect(ctx, bx - 3.5, y + 15, 7, 9, 3.5); ctx.fill();
+                // Línea de la varilla atravesando la figura
+                ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(bx - 1.2, y - 20, 2.4, 40);
+                // Cabeza (del mismo plástico) con brillo
+                const hx = x + reach * 0.22;
+                const hg = ctx.createRadialGradient(hx - 3, y - 3, 1, hx, y, 9);
+                hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.35, shade(c, 0.35)); hg.addColorStop(1, shade(c, -0.25));
+                ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, y, 8.5, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 1.2; ctx.stroke();
                 ctx.restore();
             }
         }
         drawBall(ctx, x, y, scale, fade) {
             const r = R * scale;
             ctx.save(); ctx.globalAlpha = 1 - (fade || 0) * 0.5;
-            ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x + 3 + (scale - 1) * 14, y + 4 + (scale - 1) * 14, r, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(30,40,80,.3)'; ctx.beginPath(); ctx.ellipse(x + 3 + (scale - 1) * 14, y + 4 + (scale - 1) * 14, r, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+            // Bola roja de competición
             const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-            g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#e5e7eb'); g.addColorStop(1, '#9ca3af');
+            g.addColorStop(0, '#ffd2c4'); g.addColorStop(0.35, '#ff4d3d'); g.addColorStop(1, '#a3121f');
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
         }
