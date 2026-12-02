@@ -136,6 +136,38 @@ try:
         check(A.locator('.modal-overlay.active [data-key="parchis.autoMove"], .modal-overlay.active [data-setting="parchis.autoMove"]').count() + A.locator('.modal-overlay.active').filter(has_text='Partida rápida').count() >= 1, 'ajustes del juego: mover solo y partida rápida')
         A.keyboard.press('Escape'); A.wait_for_timeout(200)
 
+        # ── Contra la máquina con dos dados ──
+        A.evaluate("__pa.showHome()"); A.click('[data-do=go-cpu]'); A.wait_for_timeout(200)
+        A.click('[data-size="4"]'); A.click('[data-rivals="1"]'); A.click('[data-dice="2"]'); A.click('[data-full="0"]')
+        A.click('[data-do=start]')
+        A.wait_for_function("__pa.v && __pa.v.two && __pa.v.phase !== 'wait'", timeout=10000)
+        check(A.evaluate("__pa.session.state.two") and A.locator('#pa-roll .pa-die').count() == 2, 'dos dados: la partida contra la máquina usa dos dados (botón con dos dados)')
+        A.evaluate("""() => { const s = __pa.session, st = s.state; clearTimeout(s.timer); st.allowForce = true; st.turn = __pa.mySeat; st.phase = 'roll'; st.pause = 0; st.pending = null;
+            st.tokens[__pa.mySeat] = [10, 20, -1, -1]; st.dbl = 0; st.left = []; st.dice = null; s.broadcast(); }""")
+        A.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'roll'", timeout=4000)
+        A.evaluate("__pa.session.act(__pa.mySeat, { type: 'roll', forceDice: [3, 4] })")
+        A.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'move'", timeout=4000); A.wait_for_timeout(300)
+        check(A.locator('.pa-dchip[data-usedie]').count() == 2 and A.locator('.pa-dest[data-d="3"]').count() >= 1 and A.locator('.pa-dest[data-d="4"]').count() >= 1, 'dos dados: los dos dados en la barra y destinos con +3 y +4')
+        check('Mueve con el' in A.inner_text('#pa-turn'), 'la barra dice con qué dados mueves')
+        A.locator('.pa-dest[data-d="4"]').first.click(force=True)
+        A.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'move' && __pa.v.left.length === 1", timeout=4000)
+        check(A.evaluate("__pa.v.left") == [3] and A.locator('.pa-dchip.used').count() == 1, 'tocar el destino +4 usa el 4; queda el 3 (el usado se apaga)')
+        A.click('.pa-dchip[data-usedie="3"]'); A.wait_for_timeout(200)
+        moved = A.evaluate("__pa.v.myTurn ? __pa.v.left.length : 0") == 0
+        if not moved:   # el 3 lo pueden usar dos fichas: se elige ficha
+            A.locator('.pa-dest[data-d="3"]').first.click(force=True)
+        A.wait_for_function("!__pa.v.myTurn || __pa.v.phase === 'roll'", timeout=6000)
+        check(A.evaluate("__pa.session.state.tokens[__pa.mySeat].slice(0, 2).reduce((a, b) => a + b, 0)") == 37, 'con los dos dados se avanzan 7 casillas en total y pasa el turno')
+        A.evaluate("__pa.session.state.allowForce = true; __pa.session.state.turn = __pa.mySeat; __pa.session.state.phase = 'roll'; __pa.session.state.pause = 0; __pa.session.state.pending = null; __pa.session.state.tokens[__pa.mySeat] = [10, 20, -1, -1]; __pa.session.broadcast()")
+        A.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'roll'", timeout=4000)
+        A.evaluate("__pa.session.act(__pa.mySeat, { type: 'roll', forceDice: [1, 4] })")
+        A.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'move'", timeout=4000)
+        check(A.evaluate("__pa.v.legal.every(m => m.d === 'sum' && m.exit)") and '= 5' in A.inner_text('#pa-turn'), 'dos dados que suman 5: sacar ficha (obligatorio)')
+        A.wait_for_function("!__pa.v.myTurn || __pa.v.phase !== 'move'", timeout=4000)
+        check(A.evaluate("__pa.session.state.tokens[__pa.mySeat].filter(p => p === 0).length") == 1, 'con un solo movimiento posible, la salida se hace sola')
+        A.screenshot(path=str(SHOTS / 'parchis_two_dice.png'))
+        A.evaluate("__pa.session.state.over = true; __pa.state = 'over'; __pa.save()")
+
         # ── Online: 3 navegadores ──
         B = player(b, 'Bruno', errs); C = player(b, 'Clara', errs)
         for P in (A, B, C): open_game(P)
@@ -176,6 +208,8 @@ try:
         check(A.evaluate("__pa.lobby.seatList().length") == 3 and B.evaluate("__pa.lobby.tableOpts().bots") is False, 'bots desactivados: sólo los 3 jugadores (el invitado lo ve)')
         A.click('[data-ol-do=pbots]'); A.wait_for_timeout(300)
         check(A.evaluate("__pa.lobby.seatList().filter(s => s.kind === 'bot').length") == 3, 'bots activados de nuevo: 3 bots en los huecos')
+        A.click('[data-ol-do=pdice]'); A.wait_for_timeout(300)
+        check(B.evaluate("__pa.lobby.tableOpts().dice") == 2 and 'Dos dados' in B.inner_text('.pa-dice-chip'), 'el anfitrión elige dos dados y los invitados lo ven')
         B.screenshot(path=str(SHOTS / 'parchis_room.png'))
         A.click('[data-ol-do=start]')
         for P in (A, B, C): P.wait_for_function("__pa.state === 'playing' && __pa.v && __pa.v.n === 6", timeout=10000)
@@ -188,12 +222,21 @@ try:
         check(B.evaluate("__pa.v.colors[__pa.v.me]") == 2 and C.evaluate("__pa.v.colors[__pa.v.me]") == 3, 'cada invitado ve su color')
         # Turno de Bruno: tira desde su navegador
         bs = B.evaluate("__pa.v.me")
-        A.evaluate(f"(() => {{ const s = __pa.session; const st = s.state; st.turn = {bs}; st.phase = 'roll'; st.pause = 0; st.pending = null; st.sixes = 0; st.die = null; s.schedule(); s.broadcast(); }})()")
+        check(A.evaluate("__pa.session.state.two") and B.evaluate("__pa.v.two") and A.evaluate("__pa.session.rules.turnTime") == 35, 'online: partida con dos dados (35 s por turno)')
+        A.evaluate(f"(() => {{ const s = __pa.session; const st = s.state; st.turn = {bs}; st.phase = 'roll'; st.pause = 0; st.pending = null; st.sixes = 0; st.die = null; st.dbl = 0; st.left = []; st.dice = null; st.tokens[{bs}] = [10, 30, 50, -1]; s.schedule(); s.broadcast(); }})()")
         B.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'roll'", timeout=5000)
         B.click('#pa-roll')
         A.wait_for_function(f"__pa.session.state.stats[{bs}].rolls >= 1", timeout=5000)
-        check(True, 'el invitado tira el dado en su turno y lo recibe el anfitrión')
-        B.wait_for_function("__pa.v.die !== null || !__pa.v.myTurn", timeout=5000)
+        check(True, 'el invitado tira los dados en su turno y lo recibe el anfitrión')
+        B.wait_for_function("__pa.v.dice !== null || !__pa.v.myTurn", timeout=5000)
+        if B.evaluate("__pa.v.myTurn && __pa.v.phase === 'move'"):
+            B.wait_for_timeout(300)
+            n0 = B.evaluate("__pa.v.left.length")
+            if n0 == 2 and B.locator('.pa-dest[data-d]').count():
+                B.locator('.pa-dest[data-d]').first.click(force=True)
+                A.wait_for_function(f"__pa.session.state.turn !== {bs} || __pa.session.state.left.length < 2", timeout=5000)
+                check(True, 'online: el invitado mueve con uno de sus dos dados')
+            check(B.locator('#pa-roll .pa-die').count() == 2, 'online: el invitado ve dos dados')
         A.screenshot(path=str(SHOTS / 'parchis_online6.png'))
         # Clara se va: la sustituye un bot
         cs = A.evaluate("__pa.pub.findIndex(p => p.name === 'Clara')")

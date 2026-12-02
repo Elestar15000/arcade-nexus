@@ -175,5 +175,81 @@ const move = (st, k) => { const ok = L.validate(st, st.turn, { type: 'move', k }
       s2.ranking = [1]; s2.turn = 0; s2.pending = 'next'; s2.pause = 1; L.step(s2); if (s2.turn !== 2) skip = false;
       check(skip, 'hasta el final: quien ya ha terminado no tira'); }
 }
+// ── Dos dados ──
+{
+    const g = L.geo(4);
+    const mk2 = () => { const st = L.setup(4, null, ['me', 'me', 'me', 'me'], { size: 4, colors: [0, 1, 2, 3], seed: 7, dice: 2 }); while (st.pause) L.step(st); st.allowForce = true; st.turn = 0; st.log = []; return st; };
+    const roll2 = (st, a, b) => { L.apply(st, st.turn, { type: 'roll', forceDice: [a, b] }); settle(st); };
+    const mv = (st, k, d) => { const ok = L.validate(st, st.turn, { type: 'move', k, d }); if (ok) { L.apply(st, st.turn, { type: 'move', k, d }); settle(st); } return ok; };
+    const empty = (st) => { for (let s = 1; s < 4; s++) st.tokens[s] = [-1, -1, -1, -1]; };
+    // Tirada inicial con dos dados
+    { const st = L.setup(4, null, ['me', 'bot', 'bot', 'bot'], { size: 4, seed: 5, dice: 2 }); const last = st.opening[st.opening.length - 1];
+      check(Array.isArray(last[st.turn]) && last[st.turn].length === 2 && st.two, 'dos dados: la tirada inicial suma dos dados'); }
+    // Cada dado por separado y en el orden que se quiera
+    { const st = mk2(); empty(st); st.tokens[0] = [10, 30, -1, -1];
+      roll2(st, 3, 4);
+      const lg = L.current(st);
+      check(st.phase === 'move' && lg.some(m => m.k === 0 && m.d === 3 && m.to === 13) && lg.some(m => m.k === 0 && m.d === 4 && m.to === 14) && lg.some(m => m.k === 1 && m.d === 3), 'dos dados: cada ficha puede usar cualquiera de los dos dados');
+      check(mv(st, 0, 4) && st.phase === 'move' && st.left.join() === '3' && st.turn === 0, 'tras usar el 4 queda el 3');
+      check(mv(st, 0, 3) && st.tokens[0][0] === 17 && st.turn === 1, 'la misma ficha usa los dos dados (10+4+3) y pasa el turno');
+      const v = L.view(st, 1); check(v.two && v.dice === null && Array.isArray(v.left), 'la vista lleva los dados'); }
+    // Salir con un 5 (obligatorio) y con la suma 5
+    { const st = mk2(); empty(st); st.tokens[0] = [-1, -1, -1, 20];
+      roll2(st, 5, 2); const lg = L.current(st);
+      check(lg.filter(m => m.d === 5).every(m => m.exit) && lg.some(m => m.d === 5 && m.exit), 'con un 5 se saca ficha (obligatorio con ese dado)');
+      const st2 = mk2(); empty(st2); st2.tokens[0] = [-1, -1, -1, 20];
+      roll2(st2, 1, 4); const lg2 = L.current(st2);
+      check(lg2.length >= 1 && lg2.every(m => m.d === 'sum' && m.exit), 'dos dados que suman 5 (1+4): se saca ficha y es obligatorio');
+      mv(st2, lg2[0].k, 'sum');
+      check(st2.tokens[0].filter(p => p === 0).length === 1 && st2.turn === 1, 'sacar sumando 5 gasta los dos dados');
+      const st3 = mk2(); empty(st3); st3.tokens[0] = [-1, -1, -1, 20];
+      roll2(st3, 5, 5); mv(st3, 0, 5); mv(st3, 1, 5);
+      check(st3.tokens[0].filter(p => p === 0).length === 2 && st3.turn === 0 && st3.phase === 'roll', 'dobles 5: salen dos fichas y se vuelve a tirar'); }
+    // Dobles: vuelve a tirar; tres dobles: la última ficha a casa
+    { const st = mk2(); empty(st); st.tokens[0] = [10, 30, 40, 50];
+      roll2(st, 2, 2); mv(st, 0, 2); mv(st, 0, 2);
+      check(st.turn === 0 && st.phase === 'roll' && st.dbl === 1, 'dobles: se vuelve a tirar');
+      roll2(st, 3, 3); mv(st, 1, 3); mv(st, 1, 3);
+      roll2(st, 1, 1);
+      check(st.tokens[0][1] === -1 && st.turn === 1 && st.stats[0].tripleSix === 1, 'tres dobles seguidos: la última ficha movida vuelve a casa y pierde el turno'); }
+    // Dobles con barrera: el primer movimiento la abre
+    { const st = mk2(); empty(st); st.tokens[0] = [10, 10, 30, -1];
+      roll2(st, 3, 3); const lg = L.current(st);
+      check(lg.length && lg.every(m => m.from === 10), 'dobles con barrera: el primer movimiento debe abrirla');
+      mv(st, lg[0].k, 3); const lg2 = L.current(st), moved = st.tokens[0][0] === 13 ? 0 : 1;
+      check(!lg2.some(m => m.k === 1 - moved && m.to === 13), 'y no se puede volver a formar con el otro dado'); }
+    // Sin dobles la barrera no obliga
+    { const st = mk2(); empty(st); st.tokens[0] = [10, 10, 30, -1]; roll2(st, 3, 4);
+      check(L.current(st).some(m => m.k === 2), 'sin dobles no hay que abrir la barrera'); }
+    // El 6 no vale 7
+    { const st = mk2(); empty(st); st.tokens[0] = [10, 20, 30, 40]; roll2(st, 6, 1);
+      check(L.current(st).some(m => m.k === 0 && m.d === 6 && m.to === 16), 'con dos dados el 6 vale 6 aunque no haya fichas en casa'); }
+    // Hay que usar los dos si se puede; si sólo cabe uno, el mayor
+    { const st = mk2(); empty(st); st.tokens[0] = [g.FIN - 4, g.FIN, g.FIN, g.FIN];
+      roll2(st, 2, 3);
+      const lg = L.current(st);
+      check(lg.length && lg.every(m => m.d === 3), `sólo cabe un dado (no se pueden los dos): hay que usar el mayor (${lg.map(m => m.d)})`);
+      const st2 = mk2(); empty(st2); st2.tokens[0] = [g.FIN - 5, g.FIN, g.FIN, g.FIN];
+      roll2(st2, 2, 3);
+      check(L.current(st2).length === 2, 'si se pueden usar los dos (2 y 3 hasta la meta), valen ambos órdenes'); }
+    // Comer con el primer dado: el premio se cuenta al acabar los dos
+    { const st = mk2(); empty(st); st.tokens[0] = [10, 40, -1, -1];
+      // ficha rival (rojo) en la casilla común a la que llega la ficha 0 con un 3 (no segura)
+      const target = L.square(g, 0, 13); let rp = -1; for (let p = 0; p <= g.E; p++) if (L.square(g, 2, p) === target) rp = p;
+      st.tokens[2][0] = rp;
+      roll2(st, 3, 1);   // (3 + 2 sumaría 5 y obligaría a sacar ficha)
+      check(rp >= 0 && !L.isSafe(target) && mv(st, 0, 3) && st.tokens[2][0] === -1 && st.phase === 'move' && st.bonus.join() === '20', 'comer con el primer dado: el +20 espera a que se use el segundo dado');
+      mv(st, 1, 1);
+      check(st.phase === 'bonus' && st.steps === 20, 'después del segundo dado se cuenta el +20'); }
+    // Partidas completas de bots con dos dados
+    { let ok = true;
+      for (let seed = 1; seed <= 12 && ok; seed++) {
+          const st = L.setup(4, null, ['bot', 'bot', 'bot', 'bot'], { size: seed % 2 ? 4 : 6, colors: seed % 2 ? [0, 1, 2, 3] : [0, 2, 3, 5], seed, dice: 2, level: ['easy', 'normal', 'hard'][seed % 3] });
+          let i = 0;
+          while (!st.over && i++ < 30000) { if (st.pause || st.pending) { L.step(st); continue; } const s = L.turn(st), a = L.bot(st, s); if (!L.validate(st, s, a)) { ok = false; break; } L.apply(st, s, a); }
+          if (!st.over) ok = false;
+      }
+      check(ok, 'dos dados: 12 partidas de bots (4 y 6 colores, tres niveles) terminan sin jugadas ilegales'); }
+}
 console.log('\n' + (bad ? bad + ' FALLOS' : 'TODO OK'));
 process.exit(bad ? 1 : 0);

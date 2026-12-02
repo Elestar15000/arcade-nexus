@@ -211,3 +211,26 @@
     .pa-players { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .pa-tok-glow, .pa-dest circle, .pa-home.turn, .pa-roll.ready, .pa-prize.now, .pa-float, .pa-bigdie { animation: none; } }
+
+/* ── Dos dados ──────────────────────────────────────────── */
+.pa-roll.two { gap: 6px; }
+.pa-roll.two .pa-die + .pa-die { margin-left: -2px; }
+.pa-bigdie.two { display: flex; gap: 10px; }
+.pa-bigdie.two .pa-die.big { width: clamp(54px, 10%, 82px); }
+.pa-bigdie.two .pa-die.big:nth-child(2) { animation-duration: .7s; }
+.pa-open-dd { display: flex; gap: 3px; }
+.pa-dchip { display: grid; place-items: center; padding: 2px; border-radius: 10px; border: 2px solid transparent; background: none; cursor: pointer; transition: transform .15s, opacity .2s, border-color .15s; }
+.pa-dchip .pa-die { width: 30px; height: 30px; padding: 4px; }
+.pa-dchip .pa-die i { width: 5px; height: 5px; }
+.pa-dchip:not(:disabled):hover { transform: translateY(-2px); border-color: rgba(255, 212, 59, .6); }
+.pa-dchip.on { border-color: #ffd43b; box-shadow: 0 0 14px rgba(255, 212, 59, .55); }
+.pa-dchip.used { opacity: .3; filter: grayscale(1); }
+.pa-dchip:disabled { cursor: default; }
+.pa-dest.die text { font-size: 11px; font-weight: 900; }
+@media (max-width: 560px) { .pa-dchip .pa-die { width: 26px; height: 26px; } .pa-roll.two .pa-die { width: 36px; height: 36px; padding: 6px; } }
+@media (max-height: 520px) and (orientation: landscape) { .pa-roll.two { flex-wrap: wrap; justify-content: center; } }
+@media (max-width: 560px) {
+    .pa-bar { flex-wrap: wrap; row-gap: 6px; }
+    .pa-turn { flex: 1 1 100%; }
+    .pa-bonus { margin-left: 0; margin-right: auto; }
+}

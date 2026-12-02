@@ -427,6 +427,13 @@ Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.j
   a casa la última ficha movida. **Comer** premia con 20 casillas y llegar a la **meta** (cuenta exacta) con 10, para la ficha que se
   quiera. **Barreras** de dos fichas del mismo color que nadie cruza; máximo dos fichas por casilla; en los **seguros** no se come.
   Gana quien mete antes sus cuatro fichas.
+- **Dos dados** (opción contra la máquina y del anfitrión online): cada dado se juega por separado y en el orden que se quiera
+  (una ficha puede usar los dos, en dos tramos). Se sale con un **5** o con dos dados que **suman 5** (1+4, 2+3; gasta los dos;
+  obligatorio); con dobles 5 salen dos. Los **dobles** repiten y, si tienes barrera, el primer movimiento debe abrirla (sin volver
+  a formarla con las mismas fichas); **tres dobles** seguidos devuelven a casa la última ficha movida. Hay que usar **los dos
+  dados** si se puede; si sólo cabe uno, **el mayor**. El 6 no vale 7. Los premios (+20, +10) se cuentan al acabar los dos dados.
+  La tirada inicial suma los dos dados. En pantalla: los dos dados en la barra (el usado se apaga; tocar uno elige con cuál
+  mover), destinos marcados con el dado (+3, +5, 1+4) y teclas A / B. Online, 35 s por turno.
 - **Contra la máquina**: eliges tablero, **tu color**, de 1 a 5 rivales (bots con los colores que quedan, al azar) y nivel. Se
   guarda y se recupera al volver.
 

@@ -29,6 +29,13 @@
     const hex = (c) => COLORS[c].hex;
     /** Letra de cada color en las fichas rivales (no depender sólo del color): Amarillo, aZul, Rojo, Verde, Morado, Naranja. */
     const GLYPH = ['A', 'Z', 'R', 'V', 'M', 'N'];
+    /** Pinta los puntos de un dado ya dibujado. */
+    const setPips = (die, d) => { if (die && d) die.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', PIPS[d].includes(i))); };
+    /** Etiqueta del dado de un movimiento (dos dados): «3», o «1+4» al salir sumando 5. */
+    const dLabel = (v, d) => d === 'sum' && v.dice ? `${v.dice[0]}+${v.dice[1]}` : String(d);
+    /** Reglas con dos dados: un poco más de tiempo por turno online (dos movimientos). */
+    const RULES2 = Object.assign(Object.create(L), { turnTime: 35 });
+    const rulesFor = (dice) => (+dice === 2 ? RULES2 : L);
     const STAR = (x, y, r) => { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; p.push((x + Math.cos(a) * rr).toFixed(1) + ',' + (y + Math.sin(a) * rr).toFixed(1)); } return p.join(' '); };
     const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
     const dieHtml = (d, cls = '') => `<span class="pa-die ${cls}" aria-label="${d ? 'Dado: ' + d : 'Dado'}">${Array.from({ length: 9 }, (_, i) => `<i${d && PIPS[d].includes(i) ? ' class="on"' : ''}></i>`).join('')}</span>`;
@@ -112,11 +119,13 @@
             this.bots = b;
             let f = false; try { f = localStorage.getItem('nexus.parchis.full') === '1'; } catch (_) { /* sin almacenamiento */ }
             this.full = f;
+            let d2 = false; try { d2 = localStorage.getItem('nexus.parchis.dice') === '2'; } catch (_) { /* sin almacenamiento */ }
+            this.dice = d2 ? 2 : 1;
         }
         get myKey() { return this.net && this.net.role === 'host' ? 'host' : 'g:' + (this.net ? this.net.conn.id : ''); }
         tableOpts() {
             if (this.net && this.net.role === 'guest') return this.net.opts || {};
-            return { size: this.n, bots: this.bots, full: !!this.full };
+            return { size: this.n, bots: this.bots, full: !!this.full, dice: this.dice === 2 ? 2 : 1 };
         }
         seatList() {
             const n = this.net;
@@ -150,6 +159,13 @@
                         if (!this.choose('host', mine ? null : c)) { Nexus.ui.toast('Ese color ya lo ha elegido otro jugador', { icon: '🎨' }); return; }
                         this.sendRoom(); this.showRoom();
                     } else this.net.conn.send({ t: 'tb', k: 'pick', c: mine ? null : c }, true);
+                    return;
+                }
+                if (d === 'pdice' && this.net.role === 'host') {
+                    Nexus.audio.play('click');
+                    this.dice = this.dice === 2 ? 1 : 2;
+                    try { localStorage.setItem('nexus.parchis.dice', String(this.dice)); } catch (_) { /* sin almacenamiento */ }
+                    this.sendRoom(); this.showRoom();
                     return;
                 }
                 if (d === 'pfull' && this.net.role === 'host') {
@@ -186,7 +202,7 @@
             const n = this.net; if (!n) { this.show(); return; }
             this.view = 'room';
             const host = n.role === 'host', seats = this.seatList(), opts = this.tableOpts();
-            const size = +opts.size === 6 ? 6 : 4, bots = opts.bots !== false, full = !!opts.full;
+            const size = +opts.size === 6 ? 6 : 4, bots = opts.bots !== false, full = !!opts.full, two = +opts.dice === 2;
             const mine = this.colorOf(this.myKey);
             const people = seats.filter(s => s.kind !== 'bot').length;
             const owner = (c) => seats.find(s => s.color === c);
@@ -201,6 +217,8 @@
                     <div class="ol-setting"><span class="ol-setting-l">Bots</span>
                         <div class="ol-setting-opts"><button type="button" class="ol-chip pa-bots${bots ? ' on' : ''}" role="switch" aria-checked="${bots}" ${host ? 'data-ol-do="pbots"' : 'disabled'}>🤖 ${bots ? 'Activados: rellenan los huecos' : 'Desactivados: sólo personas'}</button></div>
                         ${host ? '' : '<small>Lo elige el anfitrión</small>'}</div>
+                    <div class="ol-setting"><span class="ol-setting-l">Dados</span>
+                        <div class="ol-setting-opts"><button type="button" class="ol-chip pa-dice-chip${two ? ' on' : ''}" role="switch" aria-checked="${two}" ${host ? 'data-ol-do="pdice"' : 'disabled'}>🎲${two ? '🎲 Dos dados' : ' Un dado'}</button></div></div>
                     <div class="ol-setting"><span class="ol-setting-l">Fin</span>
                         <div class="ol-setting-opts"><button type="button" class="ol-chip pa-full${full ? ' on' : ''}" role="switch" aria-checked="${full}" ${host ? 'data-ol-do="pfull"' : 'disabled'}>🏁 ${full ? 'Hasta el final (todos los puestos)' : 'Al primero que gana'}</button></div></div>
                 </div>
@@ -241,7 +259,7 @@
             seatSpec.forEach((s, i) => { if (s.kind === 'remote') n.conn.send({ t: 'tb', k: 'start', seats: pub, you: i }, true, s.guestId); });
             this.playing = true; this.hide();
             const you = Math.max(0, seatSpec.findIndex(s => s.kind === 'me'));
-            this.o.onStart({ role: 'host', seats: seatSpec, pub, you, opts: { size: this.n, colors: seats.map(s => s.color), level: 'normal', full: !!this.full }, send: (gid, msg) => n.conn.send(msg, true, gid) });
+            this.o.onStart({ role: 'host', seats: seatSpec, pub, you, opts: { size: this.n, colors: seats.map(s => s.color), level: 'normal', full: !!this.full, dice: this.dice === 2 ? 2 : 1 }, send: (gid, msg) => n.conn.send(msg, true, gid) });
         }
     }
 
@@ -264,13 +282,13 @@
             else if (!this.resumeSaved()) this.showHome();
         }
         loadCfg() {
-            const d = { size: 4, color: 0, rivals: 3, level: 'normal', full: false };
+            const d = { size: 4, color: 0, rivals: 3, level: 'normal', full: false, dice: 1 };
             try { const s = JSON.parse(localStorage.getItem('nexus.parchis.cpu') || 'null'); if (s) Object.assign(d, s); } catch (_) { /* sin almacenamiento */ }
             d.size = d.size === 6 ? 6 : 4;
             if (!(d.color >= 0 && d.color < d.size)) d.color = 0;
             d.rivals = Math.max(1, Math.min(d.size - 1, d.rivals | 0 || d.size - 1));
             if (!LEVELS.some(l => l.id === d.level)) d.level = 'normal';
-            d.full = !!d.full;
+            d.full = !!d.full; d.dice = +d.dice === 2 ? 2 : 1;
             return d;
         }
         saveCfg() { try { localStorage.setItem('nexus.parchis.cpu', JSON.stringify(this.cfg)); } catch (_) { /* sin almacenamiento */ } }
@@ -314,6 +332,7 @@
         }
         bind() {
             this.$('#pa-roll').addEventListener('click', () => this.roll());
+            this.$('#pa-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-usedie]'); if (b) this.chooseDie(Number(b.dataset.usedie)); });
             this.$('#pa-speed').addEventListener('click', () => { Nexus.audio.play('click'); Nexus.services.settings.set('parchis.fast', !Nexus.services.settings.get('parchis.fast')); });
             this.onResize = () => this.fit();
             window.addEventListener('resize', this.onResize);
@@ -325,6 +344,7 @@
                 const k = Number(t.dataset.tok !== undefined ? t.dataset.tok.split(':')[1] : t.dataset.target);
                 const s = t.dataset.tok !== undefined ? Number(t.dataset.tok.split(':')[0]) : this.v.me;
                 if (s !== this.v.me) return;
+                if (t.dataset.target !== undefined && t.dataset.d) { this.act({ type: 'move', k, d: t.dataset.d === 'sum' ? 'sum' : Number(t.dataset.d) }); return; }
                 this.moveToken(k);
             });
             this.svg.addEventListener('pointerover', (e) => { const t = e.target.closest('[data-tok],[data-target]'); this.hover(t ? (t.dataset.tok || `${this.v && this.v.me}:${t.dataset.target}`) : null); });
@@ -342,6 +362,10 @@
                 if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
                 if ((e.key === ' ' || e.key === 'Enter') && this.canRoll()) { e.preventDefault(); this.roll(); }
                 else if (/^[1-4]$/.test(e.key) && this.v.myTurn && this.v.legal.length) { e.preventDefault(); this.moveToken(Number(e.key) - 1); }
+                else if (/^[ab]$/i.test(e.key) && this.v.two && this.v.myTurn && this.v.phase === 'move' && this.v.left.length) {
+                    // Dos dados: A/B eligen el primer o el segundo dado que queda
+                    e.preventDefault(); const d = this.v.left[e.key.toLowerCase() === 'a' ? 0 : 1]; if (d !== undefined) this.chooseDie(d);
+                }
             };
             document.addEventListener('keydown', this.onKey);
         }
@@ -355,13 +379,37 @@
             if (!v.legal.some(m => m.k === k)) {
                 // Dos fichas en la misma casilla: vale cualquiera de las dos
                 const p = v.tokens[v.me][k], twin = v.legal.find(m => v.tokens[v.me][m.k] === p);
-                if (twin) k = twin.k; else { Nexus.audio.play('error'); this.bubble('Esa ficha no puede mover ' + v.steps); return; }
+                if (twin) k = twin.k; else { Nexus.audio.play('error'); this.bubble(v.two && v.phase === 'move' ? `Esa ficha no puede mover con ${v.left.join(' ni con ')}` : 'Esa ficha no puede mover ' + v.steps); return; }
+            }
+            if (v.two && v.phase === 'move') {
+                // Dos dados: si la ficha puede usar más de un dado, se elige tocando el destino (o el dado de la barra)
+                const opts = v.legal.filter(m => m.k === k), ds = [...new Set(opts.map(m => String(m.d)))];
+                const pref = this.pref !== undefined ? opts.find(m => String(m.d) === String(this.pref)) : null;
+                if (pref) { this.act({ type: 'move', k, d: pref.d }); return; }
+                if (ds.length === 1) { this.act({ type: 'move', k, d: opts[0].d }); return; }
+                this.sel = k; this.hover(`${v.me}:${k}`);
+                this.bubble(`¿Con qué dado? Toca su destino (${opts.map(m => '+' + dLabel(v, m.d)).join(' o ')}) o pulsa A / B`);
+                return;
             }
             this.act({ type: 'move', k });
+        }
+        /** Dos dados: elige el dado con el que mover (si ya hay ficha elegida, mueve; si no, se recuerda para el siguiente toque). */
+        chooseDie(d) {
+            const v = this.v; if (!v || !v.two || !v.myTurn || v.phase !== 'move' || !v.left.includes(d)) return;
+            Nexus.audio.play('click');
+            if (this.sel !== undefined && this.sel !== null) {
+                const m = v.legal.find(x => x.k === this.sel && x.d === d);
+                if (m) { this.act({ type: 'move', k: m.k, d }); return; }
+            }
+            const only = v.legal.filter(m => m.d === d), ps = new Set(only.map(m => v.tokens[v.me][m.k]));
+            if (!only.length) { Nexus.audio.play('error'); this.bubble(`Con el ${d} no puedes mover ninguna ficha`); return; }
+            if (ps.size === 1) { this.act({ type: 'move', k: only[0].k, d }); return; }
+            this.pref = d; this.renderBar(); this.renderTargets();
         }
         act(a) {
             if (!this.v || this.state !== 'playing') return;
             clearTimeout(this.autoT);
+            this.sel = null; this.pref = undefined;
             if (this.session) { if (!this.session.act(this.mySeat, a)) Nexus.audio.play('error'); }
             else this.lobby.send(a);
         }
@@ -384,7 +432,7 @@
             seats.sort((a, b) => a.color - b.color);
             this.begin('cpu', seats.map(s => ({ name: s.name, avatar: s.avatar, bot: s.kind === 'bot', color: s.color })), seats.findIndex(s => s.kind === 'me'));
             this.level = LEVELS.find(l => l.id === cfg.level) || LEVELS[1];
-            this.session = new TableSession(L, seats, { onView: (v) => this.onView(v), opts: { size: cfg.size, colors: seats.map(s => s.color), level: cfg.level, full: !!cfg.full } });
+            this.session = new TableSession(rulesFor(cfg.dice), seats, { onView: (v) => this.onView(v), opts: { size: cfg.size, colors: seats.map(s => s.color), level: cfg.level, full: !!cfg.full, dice: cfg.dice === 2 ? 2 : 1 } });
             this.applySpeed();
             this.session.start();
         }
@@ -403,7 +451,7 @@
             this.begin('online', ctx.pub, ctx.you);
             this.level = null;
             if (ctx.role === 'host') {
-                this.session = new TableSession(L, ctx.seats, { onView: (v) => this.onView(v), send: ctx.send, opts: ctx.opts });
+                this.session = new TableSession(rulesFor(ctx.opts && ctx.opts.dice), ctx.seats, { onView: (v) => this.onView(v), send: ctx.send, opts: ctx.opts });
                 this.applySpeed();
                 this.session.onAfk = (seat) => { if (this.pub[seat]) this.pub[seat].bot = true; this.bubble(`${this.pub[seat] ? this.pub[seat].name : 'Un jugador'} no responde: le sustituye un bot`); };
                 this.session.start();
@@ -432,6 +480,7 @@
             this.v = v;
             if (v.names) v.names.forEach((nm, i) => { if (this.pub[i] && nm && nm !== this.pub[i].name) this.pub[i].name = nm; });
             if (!this.B || this.B.n !== v.size) { this.setBoard(v); this.fit(); this.scrollToBoard(); }
+            if (!v.myTurn || v.phase !== 'move' || (this.v && this.v.left && v.left && this.v.left.length !== v.left.length)) { this.sel = null; this.pref = undefined; }
             this.turnEnd = v.tl !== null && v.tl !== undefined ? Date.now() + v.tl : 0;
             this.react(prev, v);
             this.render();
@@ -440,8 +489,9 @@
             // Un solo movimiento posible: se hace solo
             clearTimeout(this.autoT);
             if (v.myTurn && (v.phase === 'move' || v.phase === 'bonus') && Nexus.services.settings.get('parchis.autoMove') !== false) {
-                const ps = new Set(v.legal.map(m => v.tokens[v.me][m.k]));
-                if (ps.size === 1) this.autoT = this.later(() => { if (this.v === v) this.act({ type: 'move', k: v.legal[0].k }); }, 450);
+                // (con dos dados cuenta también el dado: mismo movimiento con dados distintos no es «uno solo»)
+                const ps = new Set(v.legal.map(m => v.tokens[v.me][m.k] + (v.two ? '|' + m.d : '')));
+                if (ps.size === 1) this.autoT = this.later(() => { if (this.v === v) this.act({ type: 'move', k: v.legal[0].k, d: v.legal[0].d }); }, 450);
             }
         }
         react(p, v) {
@@ -452,7 +502,7 @@
                 if (ev.type === 'opening') this.showOpening(v, ev);
                 else if (ev.type === 'roll') {
                     if (ev.seat !== v.me) Nexus.audio.play('paDice');
-                    this.rollAnim(ev.die, v.colors[ev.seat]);
+                    this.rollAnim(ev.dice || ev.die, v.colors[ev.seat]);
                 } else if (ev.type === 'move') {
                     this.startAnim(v, ev);
                     const arrive = this.stepMs() * (ev.to - Math.max(0, ev.from) + 1);
@@ -467,27 +517,30 @@
                     }
                 } else if (ev.type === 'burn') {
                     Nexus.audio.play('error');
-                    this.bubble(ev.seat === v.me ? '¡Tres 6 seguidos! Tu última ficha vuelve a casa' : `Tres 6 de ${nm(ev.seat)}: su ficha vuelve a casa`);
+                    this.bubble(v.two ? (ev.seat === v.me ? '¡Tres dobles seguidos! Tu última ficha vuelve a casa' : `Tres dobles de ${nm(ev.seat)}: su ficha vuelve a casa`) : (ev.seat === v.me ? '¡Tres 6 seguidos! Tu última ficha vuelve a casa' : `Tres 6 de ${nm(ev.seat)}: su ficha vuelve a casa`));
                 }
             }
             if (p && v.myTurn && !p.myTurn && v.phase === 'roll') Nexus.audio.play('click');
-            if (p && v.myTurn && v.phase === 'roll' && p.phase !== 'roll' && p.turn === v.turn && p.die === 6) this.bubble('Has sacado un 6: vuelves a tirar');
+            if (p && v.myTurn && v.phase === 'roll' && p.phase !== 'roll' && p.turn === v.turn && (v.two ? p.isDouble : p.die === 6)) this.bubble(v.two ? '¡Dobles! Vuelves a tirar' : 'Has sacado un 6: vuelves a tirar');
+            if (v.two && v.myTurn && v.phase === 'move' && p && p.phase === 'rolled' && v.isDouble && v.dbl === 2) this.bubble('Segundos dobles: si sacas otros, tu última ficha vuelve a casa');
         }
         /** Dado del botón y dado grande sobre el tablero (se ve rodar también la tirada de los rivales). */
         rollAnim(d, color) {
-            const el = this.$('#pa-roll .pa-die');
+            const ds = Array.isArray(d) ? d : [d];
+            this.syncRollDice(ds.length);
+            const els = [...this.$('#pa-roll').querySelectorAll('.pa-die')];
             const big = this.$('#pa-bigdie');
-            big.innerHTML = dieHtml(1, 'big'); big.style.setProperty('--c', color !== undefined ? hex(color) : ACCENT);
+            big.innerHTML = ds.map(() => dieHtml(1, 'big')).join(''); big.style.setProperty('--c', color !== undefined ? hex(color) : ACCENT);
+            big.classList.toggle('two', ds.length === 2);
             big.hidden = false; big.classList.remove('show', 'out'); void big.offsetWidth; big.classList.add('show');
-            const bd = big.querySelector('.pa-die');
-            if (el) { el.classList.remove('spin'); void el.getBoundingClientRect(); el.classList.add('spin'); }
+            const bds = [...big.querySelectorAll('.pa-die')];
+            els.forEach(el => { el.classList.remove('spin'); void el.getBoundingClientRect(); el.classList.add('spin'); });
             let n = 0;
             clearInterval(this.diceIv); clearTimeout(this.bigT);
             this.diceIv = setInterval(() => {
                 if (this.destroyed) return clearInterval(this.diceIv);
                 n++;
-                const f = n >= 7 ? d : 1 + Math.floor(Math.random() * 6);
-                for (const die of [el, bd]) if (die) die.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', PIPS[f].includes(i)));
+                ds.forEach((dv, j) => { const f = n >= 7 ? dv : 1 + Math.floor(Math.random() * 6); setPips(els[j], f); setPips(bds[j], f); });
                 if (n >= 7) {
                     clearInterval(this.diceIv); this.diceIv = null; this.renderBar();
                     big.classList.add('out');
@@ -495,11 +548,17 @@
                 }
             }, 75);
         }
+        /** El botón «Tirar» lleva uno o dos dados según el modo. */
+        syncRollDice(n) {
+            const btn = this.$('#pa-roll'); if (!btn) return;
+            const have = btn.querySelectorAll('.pa-die').length;
+            if (have !== n) { btn.querySelectorAll('.pa-die').forEach(e => e.remove()); btn.insertAdjacentHTML('afterbegin', Array.from({ length: n }, () => dieHtml(0)).join('')); btn.classList.toggle('two', n === 2); }
+        }
         /** Tirada inicial: un dado por jugador; los empatados vuelven a tirar. */
         showOpening(v, ev) {
             const el = this.$('#pa-opening'); if (!el || !ev.rounds || !ev.rounds.length) return;
             const nm = (s) => esc(this.pub[s] ? this.pub[s].name : COLORS[v.colors[s]].name);
-            el.innerHTML = `<div class="pa-open-card"><h4>🎲 Tirada inicial</h4>${ev.rounds.map((r, i) => `<div class="pa-open-round">${i ? '<small>Desempate</small>' : ''}<div class="pa-open-dice">${Object.keys(r).map(s => `<span class="pa-open-p${+s === ev.seat && i === ev.rounds.length - 1 ? ' win' : ''}" style="--c:${hex(v.colors[s])}">${dieHtml(r[s])}<b>${nm(+s)}</b></span>`).join('')}</div></div>`).join('')}
+            el.innerHTML = `<div class="pa-open-card"><h4>🎲 Tirada inicial</h4>${ev.rounds.map((r, i) => `<div class="pa-open-round">${i ? '<small>Desempate</small>' : ''}<div class="pa-open-dice">${Object.keys(r).map(s => `<span class="pa-open-p${+s === ev.seat && i === ev.rounds.length - 1 ? ' win' : ''}" style="--c:${hex(v.colors[s])}"><span class="pa-open-dd">${(Array.isArray(r[s]) ? r[s] : [r[s]]).map(x => dieHtml(x)).join('')}</span><b>${nm(+s)}</b></span>`).join('')}</div></div>`).join('')}
                 <p>Empieza <b>${nm(ev.seat)}</b></p></div>`;
             el.hidden = false; el.classList.remove('out'); void el.offsetWidth;
             Nexus.audio.play('paDice');
@@ -595,11 +654,15 @@
             const v = this.v, tg = this.$('#pa-targets'); if (!tg) return;
             if (!v || !v.myTurn || !(v.phase === 'move' || v.phase === 'bonus') || this.anim) { tg.innerHTML = ''; return; }
             const seen = new Set(), col = hex(v.colors[v.me]);
-            tg.innerHTML = v.legal.map(m => {
-                const key = v.tokens[v.me][m.k] + '>' + m.to; if (seen.has(key)) return ''; seen.add(key);
+            const two = v.two && v.phase === 'move';
+            const legal = two && this.pref !== undefined ? v.legal.filter(m => m.d === this.pref) : v.legal;
+            tg.innerHTML = legal.map(m => {
+                const key = v.tokens[v.me][m.k] + '>' + m.to + (two ? '|' + m.d : ''); if (seen.has(key)) return ''; seen.add(key);
                 const [x, y] = this.posOf(v, v.me, m.k, m.to);
-                return `<g class="pa-dest${m.cap ? ' cap' : ''}" data-target="${m.k}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" style="--c:${col}" aria-hidden="true">
-                    <circle r="15"/><text y="4">${m.k + 1}</text></g>`;
+                // Con dos dados el destino lleva el dado que se usa (+3, +5 o 1+4 al salir sumando)
+                const lbl = two ? (m.d === 'sum' ? dLabel(v, m.d) : '+' + m.d) : String(m.k + 1);
+                return `<g class="pa-dest${m.cap ? ' cap' : ''}${two ? ' die' : ''}" data-target="${m.k}"${two ? ` data-d="${m.d}"` : ''} transform="translate(${x.toFixed(1)},${y.toFixed(1)})" style="--c:${col}" aria-hidden="true">
+                    <circle r="15"/><text y="4">${lbl}</text></g>`;
             }).join('');
         }
         hover(tok) {
@@ -612,12 +675,14 @@
             const v = this.v; if (!v || !v.myTurn || !v.legal.length || !this.B) return;
             const ctm = this.svg.getScreenCTM(); if (!ctm) return;
             const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-            let best = null, bd = 40;
+            let best = null, bd = 40, bestM = null;
             const toks = this.layout(v);
             for (const m of v.legal) {
                 const t = toks.find(x => x.s === v.me && x.k === m.k), dst = this.posOf(v, v.me, m.k, m.to);
-                for (const xy of [t && t.xy, dst]) { if (!xy) continue; const d = Math.hypot(xy[0] - pt.x, xy[1] - pt.y); if (d < bd) { bd = d; best = m.k; } }
+                for (const [xy, isDst] of [[t && t.xy, false], [dst, true]]) { if (!xy) continue; const d = Math.hypot(xy[0] - pt.x, xy[1] - pt.y); if (d < bd) { bd = d; best = m.k; bestM = isDst ? m : null; } }
             }
+            // Dos dados: tocar cerca de un destino elige también el dado
+            if (bestM && v.two && v.phase === 'move') { this.act({ type: 'move', k: bestM.k, d: bestM.d }); return; }
             if (best !== null) this.moveToken(best);
         }
         // Animación de la ficha casilla a casilla (y la comida, de vuelta a casa)
@@ -668,7 +733,8 @@
             const c = v.colors[v.turn], nm = this.pub[v.turn] ? this.pub[v.turn].name : '';
             let msg;
             if (v.over) msg = `🏆 Gana ${esc(this.pub[v.winner] ? this.pub[v.winner].name : '')}`;
-            else if (v.myTurn && v.phase === 'roll') msg = v.die === 6 ? '¡Otro 6! Vuelve a tirar' : 'Te toca: tira el dado';
+            else if (v.myTurn && v.phase === 'roll') msg = v.two ? (v.dbl ? '¡Dobles! Vuelve a tirar' : 'Te toca: tira los dados') : v.die === 6 ? '¡Otro 6! Vuelve a tirar' : 'Te toca: tira el dado';
+            else if (v.myTurn && v.phase === 'move' && v.two) msg = v.legal.some(m => m.d === 'sum') ? `${v.dice[0]} + ${v.dice[1]} = 5: sacas ficha` : v.left.length === 2 ? (this.pref !== undefined ? `Elige ficha para mover <b>${this.pref}</b>` : `Mueve con el <b>${v.left[0]}</b> y el <b>${v.left[1]}</b>${v.isDouble ? ' (dobles)' : ''}`) : `Te queda el <b>${v.left[0]}</b>`;
             else if (v.myTurn && v.phase === 'move') msg = v.steps === 5 && v.legal.some(m => m.exit) ? 'Un 5: sacas ficha' : `Elige ficha para mover <b>${v.steps}</b>${v.steps === 7 ? ' (6 que vale 7)' : ''}`;
             else if (v.myTurn && v.phase === 'bonus') msg = `Premio: cuenta <b>${v.steps}</b> con una ficha`;
             else msg = `Turno de <b>${esc(nm)}</b>${this.pub[v.turn] && this.pub[v.turn].bot ? ' 🤖' : ''}${v.phase === 'bonus' ? ` · premio de ${v.steps}` : ''}`;
@@ -677,14 +743,24 @@
             // Premios pendientes: el que se está contando y los que vienen detrás
             const prizes = v.over ? [] : (v.phase === 'bonus' ? [v.steps] : []).concat(v.bonus || []);
             const bh = prizes.map((b, i) => `<span class="pa-prize${i === 0 && v.phase === 'bonus' ? ' now' : ''}" title="${b === 20 ? 'Premio por comer' : 'Premio por llegar a la meta'}">+${b}</span>`).join('');
-            const be = this.$('#pa-bonus'); if (be && be.innerHTML !== bh) be.innerHTML = bh;
+            // Dos dados: los dados de la tirada (los usados, apagados); en tu turno se pueden tocar para elegir con cuál mover
+            let dh = '';
+            if (v.two && v.dice && !v.over && (v.phase === 'move' || v.phase === 'moving' || v.phase === 'bonus' || v.phase === 'rolled' || v.phase === 'wait')) {
+                const rest = v.left.slice();
+                dh = v.dice.map(d => { const i = rest.indexOf(d); const live = i >= 0; if (live) rest.splice(i, 1);
+                    const can = live && v.myTurn && v.phase === 'move';
+                    return `<button type="button" class="pa-dchip${live ? '' : ' used'}${can && this.pref === d ? ' on' : ''}" ${can ? `data-usedie="${d}"` : 'disabled'} title="${live ? 'Mover con el ' + d : 'Dado usado'}">${dieHtml(d)}</button>`; }).join('');
+            }
+            const bh2 = dh + bh;
+            const be = this.$('#pa-bonus'); if (be && be.innerHTML !== bh2) be.innerHTML = bh2;
             const html = `<span class="pa-turn-dot" style="--c:${hex(c)}"></span><span class="pa-turn-txt">${msg}</span>${tl}`;
             const el = this.$('#pa-turn'); if (el.innerHTML !== html) el.innerHTML = html;
             const btn = this.$('#pa-roll');
             btn.disabled = !this.canRoll();
             btn.classList.toggle('ready', this.canRoll());
             btn.style.setProperty('--c', hex(c));
-            if (!this.diceIv) { const die = btn.querySelector('.pa-die'); if (die && v.die) die.querySelectorAll('i').forEach((pip, i) => pip.classList.toggle('on', PIPS[v.die].includes(i))); }
+            this.syncRollDice(v.two ? 2 : 1);
+            if (!this.diceIv) { const dies = btn.querySelectorAll('.pa-die'); if (v.two) { if (v.dice) dies.forEach((die, i) => setPips(die, v.dice[i])); } else setPips(dies[0], v.die); }
             this.tickTimer();
         }
         tickTimer() {
@@ -799,7 +875,7 @@
             this.begin('cpu', r.pub, r.me);
             this.level = LEVELS.find(l => l.id === r.level) || LEVELS[1];
             this.t0 = Date.now() - Math.max(0, Math.min(36e5 * 6, r.t || 0));
-            this.session = new TableSession(L, r.seats, { onView: (v) => this.onView(v), opts: { size: r.st.size, colors: r.st.colors } });
+            this.session = new TableSession(rulesFor(r.st.two ? 2 : 1), r.seats, { onView: (v) => this.onView(v), opts: { size: r.st.size, colors: r.st.colors, dice: r.st.two ? 2 : 1 } });
             const st = r.st;
             // Una pausa a medias (animación) se completa al volver
             if (st.pause) st.pause = 300;
@@ -833,6 +909,7 @@
                     <li><b>Barrera:</b> dos fichas del mismo color en una casilla. Nadie puede pasar; con un 6 estás obligado a abrirla si puedes, y en ese turno no puedes volver a formarla con las mismas dos fichas.</li>
                     <li>Al final de la vuelta entras en tu <b>pasillo</b> de color (ahí no hay barreras, sólo caben dos fichas por casilla); a la meta se llega con la cuenta exacta y se premia con <b>10</b>.</li>
                     <li>Gana quien mete antes sus cuatro fichas. Con <b>«hasta el final»</b> se sigue jugando por los demás puestos.</li>
+                    <li><b>Con dos dados:</b> cada dado se juega por separado y en el orden que quieras (una ficha puede usar los dos). Se sale con un 5 o con dos dados que suman 5 (1+4, 2+3); con dobles 5 salen dos. Con <b>dobles</b> vuelves a tirar y, si tienes barrera, el primer movimiento debe abrirla; tres dobles seguidos mandan a casa tu última ficha. Hay que usar los dos dados si se puede (si sólo cabe uno, el mayor); el 6 no vale 7 y los premios se cuentan al acabar los dos dados. Para elegir el dado toca su destino (+3, +5), toca el dado en la barra o pulsa A / B.</li>
                     <li>Las fichas rivales llevan la inicial de su color (A, Z, R, V, M, N) para distinguirlas sin depender del color.</li>
                     <li>Controles: «Tirar» (o espacio) y toca la ficha que quieras mover (o teclas 1-4). Si sólo hay un movimiento posible, se hace solo. «⏩ ×2» acelera la partida.</li>
                 </ul></details>
@@ -851,6 +928,8 @@
                 <div class="pa-colors pa-colors-cpu" role="radiogroup" aria-label="Tu color">${COLORS.slice(0, cfg.size).map((col, c) => `<button type="button" class="pa-color${c === cfg.color ? ' mine' : ''}" style="--c:${col.hex}" data-color="${c}" role="radio" aria-checked="${c === cfg.color}"><span class="pa-color-dot"></span><b>${esc(col.name)}</b></button>`).join('')}</div>
                 <p class="ax-sub">Rivales <small>(se reparten alrededor del tablero; con uno, enfrente)</small></p>
                 <div class="segmented pa-seg" role="radiogroup" aria-label="Rivales">${Array.from({ length: cfg.size - 1 }, (_, i) => i + 1).map(n => `<button type="button" class="${n === cfg.rivals ? 'active' : ''}" data-rivals="${n}" role="radio" aria-checked="${n === cfg.rivals}">${n}</button>`).join('')}</div>
+                <p class="ax-sub">Dados</p>
+                <div class="segmented pa-seg" role="radiogroup" aria-label="Dados">${[[1, '🎲 Un dado'], [2, '🎲🎲 Dos dados']].map(([n, l]) => `<button type="button" class="${n === cfg.dice ? 'active' : ''}" data-dice="${n}" role="radio" aria-checked="${n === cfg.dice}">${l}</button>`).join('')}</div>
                 <p class="ax-sub">Fin de la partida</p>
                 <div class="segmented pa-seg" role="radiogroup" aria-label="Fin de la partida">${[[false, 'Al primero que gana'], [true, 'Hasta el final']].map(([f, l]) => `<button type="button" class="${f === cfg.full ? 'active' : ''}" data-full="${f ? 1 : 0}" role="radio" aria-checked="${f === cfg.full}">${l}</button>`).join('')}</div>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), cfg.level)}
@@ -865,7 +944,7 @@
             this.showHome();
         }
         onOverlay(e) {
-            const t = e.target.closest('[data-size],[data-color],[data-rivals],[data-mode],[data-full]');
+            const t = e.target.closest('[data-size],[data-color],[data-rivals],[data-mode],[data-full],[data-dice]');
             if (t) {
                 const cfg = this.cfg;
                 if (t.dataset.size) { cfg.size = Number(t.dataset.size); if (cfg.color >= cfg.size) cfg.color = 0; cfg.rivals = Math.min(cfg.rivals, cfg.size - 1); if (cfg.size === 6 && cfg.rivals === 3) cfg.rivals = 5; if (cfg.size === 4 && cfg.rivals > 3) cfg.rivals = 3; }
@@ -873,6 +952,7 @@
                 else if (t.dataset.rivals) cfg.rivals = Number(t.dataset.rivals);
                 else if (t.dataset.mode) cfg.level = t.dataset.mode;
                 else if (t.dataset.full !== undefined) cfg.full = t.dataset.full === '1';
+                else if (t.dataset.dice !== undefined) cfg.dice = t.dataset.dice === '2' ? 2 : 1;
                 this.saveCfg(); Nexus.audio.play('click'); this.showCpu(); return;
             }
             const b = e.target.closest('[data-do]'); if (!b) return;
@@ -918,7 +998,7 @@
         { id: 'pa_shark', game: 'parchis', name: 'Tiburón', desc: 'Cómete 5 fichas en una misma partida.', icon: '🦈', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.extra.captures >= 5; } },
         { id: 'pa_untouched', game: 'parchis', name: 'Intocable', desc: 'Gana sin que te coman ninguna ficha.', icon: '🛡️', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.extra.untouched; } },
         { id: 'pa_perfect', game: 'parchis', name: 'Paseo triunfal', desc: 'Gana antes de que ningún rival meta una ficha.', icon: '👑', rarity: 'legendary', test: (c) => { const e = ev(c); return !!e && e.extra.perfect; } },
-        { id: 'pa_triple', game: 'parchis', name: 'Gafe', desc: 'Saca tres 6 seguidos.', icon: '😵', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.extra.tripleSix >= 1; } },
+        { id: 'pa_triple', game: 'parchis', name: 'Gafe', desc: 'Saca tres 6 seguidos (o tres dobles con dos dados).', icon: '😵', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.extra.tripleSix >= 1; } },
         { id: 'pa_online', game: 'parchis', name: 'Parchís en red', desc: 'Juega una partida online.', icon: '🌐', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.extra.online; } },
         { id: 'pa_online_win', game: 'parchis', name: 'Rey de la mesa', desc: 'Gana una partida online.', icon: '🏆', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.extra.online && e.won; } },
         { id: 'pa_wins10', game: 'parchis', name: 'Veterano del parchís', desc: 'Gana 10 partidas.', icon: '🥇', rarity: 'epic', ...A.counter((c) => c.stats('parchis').wins || 0, 10) }

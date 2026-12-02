@@ -30,6 +30,19 @@
        vuelven a tirar).
      · Gana quien mete antes sus cuatro fichas; con «hasta el final»
        se sigue jugando por los demás puestos.
+   Con DOS DADOS (opts.dice = 2):
+     · Cada dado se juega por separado y en el orden que se quiera
+       (una ficha puede usar los dos: avanza en dos tramos).
+     · Se sale con un 5 en un dado o con dos dados que sumen 5
+       (gasta los dos); con dobles 5 salen dos fichas. Salir es
+       obligatorio si se puede.
+     · Dobles: se vuelve a tirar y, si tienes barrera, el primer
+       movimiento debe abrirla. Tres dobles seguidos: la última ficha
+       movida vuelve a casa (salvo en el pasillo) y se pierde el turno.
+     · Hay que usar los dos dados si se puede; si sólo cabe uno, el
+       mayor. El 6 no vale 7. Los premios (+20, +10) se cuentan al
+       terminar los dos dados. Empieza quien más suma en la tirada
+       inicial.
    ============================================================ */
 (function () {
     'use strict';
@@ -75,22 +88,25 @@
             pause: 0, pending: null, over: false, winner: null, seq: 0, ev: null, log: [],
             stats: colors.map(() => ({ rolls: 0, sixes: 0, captures: 0, captured: 0, homes: 0, tripleSix: 0, barriers: 0 })),
             full: !!opts.full, ranking: [], reform: null,
+            two: +opts.dice === 2, dice: null, left: [], dbl: 0, isDouble: false,
             rs: (opts.seed >>> 0) || ((Math.random() * 2 ** 32) >>> 0)
         };
         // Tirada inicial: empieza quien saca más; los empatados vuelven a tirar
         let cand = colors.map((_, i) => i);
         const rounds = [];
         for (let r = 0; r < 12 && cand.length > 1; r++) {
-            const dice = {}; cand.forEach(s => { dice[s] = 1 + Math.floor(rng(st) * 6); });
+            const dice = {}; cand.forEach(s => { dice[s] = st.two ? [1 + Math.floor(rng(st) * 6), 1 + Math.floor(rng(st) * 6)] : 1 + Math.floor(rng(st) * 6); });
             rounds.push(dice);
-            const max = Math.max(...cand.map(s => dice[s]));
-            cand = cand.filter(s => dice[s] === max);
+            const val = (s) => st.two ? dice[s][0] + dice[s][1] : dice[s];
+            const max = Math.max(...cand.map(val));
+            cand = cand.filter(s => val(s) === max);
         }
         st.turn = cand[0];
         st.opening = rounds;
         st.ev = { type: 'opening', rounds, seat: st.turn, seq: ++st.seq };
         const last = rounds[rounds.length - 1];
-        log(st, `Tirada inicial: empieza ${st.names[st.turn]}${last ? ` (saca un ${last[st.turn]})` : ''}.`);
+        const lv = last ? (st.two ? `${last[st.turn][0]} + ${last[st.turn][1]}` : last[st.turn]) : '';
+        log(st, `Tirada inicial: empieza ${st.names[st.turn]}${last ? ` (saca ${st.two ? lv : 'un ' + lv})` : ''}.`);
         st.phase = 'wait'; st.pending = 'again'; st.pause = 1400 + 700 * rounds.length;
         return st;
     }
@@ -147,8 +163,8 @@
             }
             moves.push({ k, from: p, to, cap });
         }
-        // Con un 6 (o 7) hay que abrir una barrera propia si se puede
-        if (!bonus && (n === 6 || n === 7)) {
+        // Con un 6 (o 7) —o con dobles, en el primer movimiento— hay que abrir una barrera propia si se puede
+        if (!bonus && mustOpen(st, n)) {
             const barrierPs = new Set();
             for (let k = 0; k < TOKENS; k++) {
                 const p = toks[k];
@@ -161,22 +177,75 @@
         return moves;
     }
 
+    /** ¿Este movimiento está obligado a abrir barrera? Un dado: con 6/7. Dos dados: el primero de una tirada doble. */
+    function mustOpen(st, n) { return st.two ? (st.isDouble && st.left.length === 2) : (n === 6 || n === 7); }
+
+    // ── Dos dados ───────────────────────────────────────────
+    /** Simula un movimiento en una copia ligera (para comprobar el segundo dado y para la IA). */
+    function simMove(st, s, m) {
+        const c = { ...st, tokens: st.tokens.map(a => a.slice()), at: st.at.map(a => a.slice()), clock: st.clock };
+        c.tokens[s][m.k] = m.to; c.at[s][m.k] = ++c.clock;
+        if (m.cap) c.tokens[m.cap.s][m.cap.k] = -1;
+        return c;
+    }
+    /** Movimientos de dos dados: cada uno con su dado (d) o la salida con dos dados que suman 5 (d: 'sum'). */
+    function rawTwo(st, s) {
+        const g = geo(st.size), toks = st.tokens[s], left = st.left, out = [];
+        // Sacar con dos dados que suman 5 (1+4, 2+3): obligatorio si se puede
+        if (left.length === 2 && left[0] + left[1] === 5 && !left.includes(5) && toks.includes(-1)) {
+            const ex = legalMoves(st, s, 5).filter(m => m.exit);
+            if (ex.length) return ex.map(m => ({ ...m, d: 'sum' }));
+        }
+        for (const d of [...new Set(left)]) for (const m of legalMoves(st, s, d)) out.push({ ...m, d });
+        return out;
+    }
+    /** Con dos dados distintos o dobles: si se pueden usar los dos, sólo valen los primeros movimientos que lo permiten;
+     *  si sólo cabe uno, el mayor. */
+    function twoMoves(st) {
+        const s = st.turn, all = rawTwo(st, s);
+        if (st.left.length < 2 || !all.length || all.some(m => m.d === 'sum')) return all;
+        const both = all.filter(m => {
+            const c = simMove(st, s, m);
+            const rest = st.left.slice(); rest.splice(rest.indexOf(m.d), 1);
+            c.left = rest; c.reform = st.reform; c.isDouble = st.isDouble;
+            return legalMoves(c, s, rest[0]).length > 0;
+        });
+        if (both.length) return both;
+        const hi = Math.max(...all.map(m => m.d));
+        return all.filter(m => m.d === hi);
+    }
+
     function turn(st) {
         if (st.over || st.pause || !['roll', 'move', 'bonus'].includes(st.phase)) return null;
         return st.turn;
     }
-    function current(st) { return st.phase === 'move' ? legalMoves(st, st.turn, st.steps) : st.phase === 'bonus' ? legalMoves(st, st.turn, st.steps, true) : []; }
+    function current(st) {
+        if (st.phase === 'move') return st.two ? twoMoves(st) : legalMoves(st, st.turn, st.steps);
+        return st.phase === 'bonus' ? legalMoves(st, st.turn, st.steps, true) : [];
+    }
+    /** El movimiento elegido: por ficha y, con dos dados, por dado (si no se indica, el primero posible). */
+    const pick = (st, a) => current(st).find(m => m.k === a.k && (a.d === undefined || m.d === undefined || String(m.d) === String(a.d)));
 
     function validate(st, seat, a) {
         if (!a || st.over || st.pause || seat !== turn(st)) return false;
         if (a.type === 'roll') return st.phase === 'roll';
-        if (a.type === 'move') return (st.phase === 'move' || st.phase === 'bonus') && current(st).some(m => m.k === a.k);
+        if (a.type === 'move') return (st.phase === 'move' || st.phase === 'bonus') && !!pick(st, a);
         return false;
     }
 
     function apply(st, seat, a) {
         const g = geo(st.size);
         if (!st.ranking) st.ranking = [];          // partidas guardadas con una versión anterior
+        if (a.type === 'roll' && st.two) {
+            const f = Array.isArray(a.forceDice) && st.allowForce ? a.forceDice : null;
+            const d1 = f ? f[0] : 1 + Math.floor(rng(st) * 6), d2 = f ? f[1] : 1 + Math.floor(rng(st) * 6);
+            st.dice = [d1, d2]; st.left = [d1, d2]; st.isDouble = d1 === d2; st.die = d1; st.steps = 0;
+            st.stats[seat].rolls++;
+            if (st.isDouble) { st.dbl++; st.stats[seat].doubles = (st.stats[seat].doubles || 0) + 1; }
+            st.ev = { type: 'roll', seat, die: d1, dice: [d1, d2], seq: ++st.seq };
+            st.phase = 'rolled'; st.pending = 'rolled'; st.pause = 800;
+            return;
+        }
         if (a.type === 'roll') {
             const d = typeof a.forceDie === 'number' && st.allowForce ? a.forceDie : 1 + Math.floor(rng(st) * 6);
             st.die = d; st.stats[seat].rolls++;
@@ -187,18 +256,21 @@
             return;
         }
         // Mover ficha
-        const m = current(st).find(x => x.k === a.k);
+        const m = pick(st, a);
         const bonus = st.phase === 'bonus';
         const toks = st.tokens[seat];
-        // ¿Abre una barrera propia con el 6? Se apunta la pareja para que no la vuelva a formar este turno
-        if (!bonus && (st.steps === 6 || st.steps === 7) && m.from >= 0 && m.from <= g.E) {
+        const n = st.two && !bonus ? (m.d === 'sum' ? 5 : m.d) : st.steps;
+        // ¿Abre una barrera propia con el 6 (o con dobles)? Se apunta la pareja para que no la vuelva a formar este turno
+        if (!bonus && (st.two ? mustOpen(st, n) : (st.steps === 6 || st.steps === 7)) && m.from >= 0 && m.from <= g.E) {
             const mate = toks.findIndex((p, i) => i !== m.k && p === m.from);
             if (mate >= 0) st.reform = { s: seat, a: m.k, b: mate };
         }
         toks[m.k] = m.to; st.at[seat][m.k] = ++st.clock;
         st.lastMoved = m.to <= g.E ? m.k : null;
-        const ev = { type: 'move', seat, k: m.k, from: m.from, to: m.to, exit: !!m.exit, bonus: bonus ? st.steps : 0, seq: ++st.seq, cap: null, home: m.to === g.FIN };
-        let txt = m.exit ? `${who(st, seat)} saca ficha` : `${who(st, seat)} mueve ${bonus ? st.steps + ' (premio)' : st.steps}`;
+        // Dos dados: se gasta el dado (o los dos, si sale sumando 5)
+        if (st.two && !bonus) { if (m.d === 'sum') st.left = []; else st.left.splice(st.left.indexOf(m.d), 1); }
+        const ev = { type: 'move', seat, k: m.k, from: m.from, to: m.to, exit: !!m.exit, bonus: bonus ? st.steps : 0, seq: ++st.seq, cap: null, home: m.to === g.FIN, d: m.d };
+        let txt = m.exit ? `${who(st, seat)} saca ficha${m.d === 'sum' ? ` (${st.dice[0]} + ${st.dice[1]})` : ''}` : `${who(st, seat)} mueve ${bonus ? st.steps + ' (premio)' : n}`;
         if (m.cap) {
             const vp = st.tokens[m.cap.s][m.cap.k];
             st.tokens[m.cap.s][m.cap.k] = -1;
@@ -233,6 +305,7 @@
         // Los que ya han terminado (modo «hasta el final») no tiran
         for (let i = 0; i < st.n; i++) { st.turn = (st.turn + 1) % st.n; if (!st.ranking.includes(st.turn)) break; }
         st.sixes = 0; st.lastMoved = null; st.die = null; st.bonus = []; st.reform = null;
+        st.dice = null; st.left = []; st.dbl = 0; st.isDouble = false;
         st.phase = 'roll';
     }
     /** «Hasta el final»: se acaba cuando sólo queda uno por terminar o ya no queda ninguna persona jugando. */
@@ -255,6 +328,34 @@
         st.pending = null;
         if (pend === 'next') { nextTurn(st); return; }
         if (pend === 'again') { st.phase = 'roll'; return; }
+        if (pend === 'rolled' && st.two) {
+            if (st.isDouble && st.dbl >= 3) { burn(st, g, s, 'tres dobles seguidos'); return; }
+            if (!twoMoves(st).length) {
+                log(st, `${who(st, s)} saca ${st.dice[0]} y ${st.dice[1]} y no puede mover.`);
+                st.left = [];
+                st.phase = 'wait'; st.pending = st.isDouble ? 'again' : 'next'; st.pause = 900;
+                return;
+            }
+            st.phase = 'move';
+            return;
+        }
+        if (pend === 'moved' && st.two) {
+            if (st.ranking.includes(s)) { nextTurn(st); return; }
+            // Queda un dado: se juega si se puede (si no, se pierde)
+            if (st.left.length) {
+                if (twoMoves(st).length) { st.phase = 'move'; return; }
+                log(st, `${who(st, s)} no puede usar el ${st.left[0]}.`);
+                st.left = [];
+            }
+            while (st.bonus.length) {
+                const b = st.bonus.shift();
+                if (legalMoves(st, s, b, true).length) { st.phase = 'bonus'; st.steps = b; return; }
+                log(st, `${who(st, s)} no puede contar ${b}: pierde el premio.`);
+            }
+            if (st.isDouble) { st.phase = 'roll'; st.left = []; return; }
+            nextTurn(st);
+            return;
+        }
         if (pend === 'rolled') {
             if (st.die === 6 && st.sixes >= 3) {
                 st.stats[s].tripleSix++;
@@ -288,6 +389,20 @@
         }
     }
 
+    /** Tres 6 (o tres dobles) seguidos: la última ficha movida vuelve a casa si no está en el pasillo, y se pierde el turno. */
+    function burn(st, g, s, what) {
+        st.stats[s].tripleSix++;
+        const k = st.lastMoved;
+        if (k !== null && st.tokens[s][k] >= 0 && st.tokens[s][k] <= g.E) {
+            const from = st.tokens[s][k];
+            st.tokens[s][k] = -1;
+            st.ev = { type: 'burn', seat: s, k, from, seq: ++st.seq };
+            log(st, `${who(st, s)} saca ${what}: su última ficha vuelve a casa.`);
+        } else log(st, `${who(st, s)} saca ${what} y pierde el turno.`);
+        st.left = [];
+        st.phase = 'wait'; st.pending = 'next'; st.pause = 1100;
+    }
+
     /** Colores repartidos alrededor del tablero (2 jugadores: enfrentados). mine: color fijo de quien elige; rand: azar 0–1. */
     function spreadColors(size, n, mine = 0, rand = Math.random) {
         const dir = rand() < 0.5 ? 1 : -1;
@@ -303,7 +418,8 @@
         return {
             game: 'parchis', n: st.n, size: st.size, me: seat, colors: st.colors.slice(), names: st.names.slice(), kinds: st.kinds.slice(),
             tokens: st.tokens.map(a => a.slice()), turn: st.turn, phase: st.phase, die: st.die, steps: st.steps, sixes: st.sixes,
-            bonus: st.bonus.slice(), myTurn: t === seat, legal: t === seat ? current(st).map(m => ({ k: m.k, to: m.to, cap: !!m.cap, exit: !!m.exit })) : [],
+            bonus: st.bonus.slice(), myTurn: t === seat, legal: t === seat ? current(st).map(m => ({ k: m.k, to: m.to, cap: !!m.cap, exit: !!m.exit, d: m.d })) : [],
+            two: !!st.two, dice: st.dice ? st.dice.slice() : null, left: (st.left || []).slice(), isDouble: !!st.isDouble, dbl: st.dbl || 0,
             ev: st.ev, over: st.over, winner: st.winner, log: st.log.slice(-30), stats: st.stats.map(x => Object.assign({}, x)),
             progress: st.tokens.map(a => a.reduce((sum, p) => sum + (p < 0 ? 0 : p + 1), 0) / (TOKENS * (g.FIN + 1))), FIN: g.FIN, E: g.E,
             full: !!st.full, ranking: (st.ranking || []).slice()
@@ -311,6 +427,8 @@
     }
 
     // ── Bot ─────────────────────────────────────────────────
+    /** Dos dados: probabilidad de poder recorrer d casillas en una tirada (un dado o la suma). */
+    const P2 = (() => { const p = Array(13).fill(0); for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const hit = new Set([a, b, a + b]); hit.forEach(d => { p[d] += 1 / 36; }); } return p; })();
     /** Peligro de una casilla común para el asiento s: cuántas fichas rivales la alcanzan con una tirada (1-7). */
     function danger(st, g, s, sq) {
         if (isSafe(sq)) return 0;
@@ -322,7 +440,8 @@
                 const p = st.tokens[o][k];
                 if (p < 0) { if (exitSq(c) === sq) n += 0.5; continue; }        // al salir con un 5 come en su salida
                 if (p > g.E) continue;
-                for (let d = 1; d <= 7; d++) { if (p + d <= g.E && square(g, c, p + d) === sq) { n += d === 7 ? 0.4 : 1; break; } }
+                const maxD = st.two ? 12 : 7;
+                for (let d = 1; d <= maxD; d++) { if (p + d <= g.E && square(g, c, p + d) === sq) { n += st.two ? P2[d] * 3 : d === 7 ? 0.4 : 1; break; } }
             }
         }
         return n;
@@ -356,9 +475,13 @@
             for (let k = 0; k < TOKENS; k++) {
                 const p = st.tokens[o][k];
                 if (p < 0 || p > g.E) continue;
-                for (let d = 1; d <= 7; d++) {
+                for (let d = 1; d <= (st.two ? 12 : 7); d++) {
                     if (p + d > g.E) break;
-                    if (square(g, c, p + d) === sq) { if (d <= 6 && !(d === 6 && !home)) keep *= 5 / 6; else if (d === 7 && !home) keep *= 5 / 6; break; }
+                    if (square(g, c, p + d) === sq) {
+                        if (st.two) keep *= 1 - P2[d];
+                        else if (d <= 6 && !(d === 6 && !home)) keep *= 5 / 6; else if (d === 7 && !home) keep *= 5 / 6;
+                        break;
+                    }
                 }
             }
         }
@@ -381,6 +504,24 @@
     }
     function hardMove(st, seat, moves) {
         let best = moves[0], bv = -Infinity;
+        // Dos dados: cada primer movimiento se valora con la mejor respuesta posible con el otro dado
+        if (st.two && st.phase === 'move' && st.left.length === 2) {
+            for (const m of moves) {
+                const c = simMove(st, seat, m);
+                let v;
+                if (m.d === 'sum') v = evaluate(c, seat);
+                else {
+                    const rest = st.left.slice(); rest.splice(rest.indexOf(m.d), 1);
+                    c.left = rest; c.phase = 'move'; c.turn = seat;
+                    const seconds = legalMoves(c, seat, rest[0]);
+                    v = seconds.length ? Math.max(...seconds.map(m2 => evaluate(simMove(c, seat, m2), seat) + (m2.cap ? 18 : 0) + (m2.to === geo(st.size).FIN ? 9 : 0))) : evaluate(c, seat);
+                }
+                if (m.cap) v += 20 * 0.9;
+                if (m.to === geo(st.size).FIN) v += 10 * 0.9;
+                if (v > bv) { bv = v; best = m; }
+            }
+            return best;
+        }
         for (const m of moves) {
             const c = JSON.parse(JSON.stringify(st));
             const toks = c.tokens[seat];
@@ -398,18 +539,19 @@
         const moves = current(st);
         if (!moves.length) return { type: 'roll' };
         const lv = st.kinds && st.kinds[seat] === 'bot' ? st.level : 'normal';
-        if (lv === 'easy' && rng(st) < 0.55) return { type: 'move', k: moves[Math.floor(rng(st) * moves.length)].k };
-        if (lv === 'hard') return { type: 'move', k: hardMove(st, seat, moves).k };
+        const act = (m) => ({ type: 'move', k: m.k, d: m.d });
+        if (lv === 'easy' && rng(st) < 0.55) return act(moves[Math.floor(rng(st) * moves.length)]);
+        if (lv === 'hard') return act(hardMove(st, seat, moves));
         let best = null, bv = -Infinity;
         for (const m of moves) {
             const v = scoreMove(st, seat, m) + (lv === 'hard' ? 0 : (rng(st) - 0.5) * (lv === 'easy' ? 80 : 30));
             if (v > bv) { bv = v; best = m; }
         }
-        return { type: 'move', k: best.k };
+        return act(best);
     }
 
     Nexus.games.parchisLogic = {
         id: 'parchis', ARM, TOKENS, COLORS, LEVELS, geo, exitSq, square, isSafe, setup, validate, apply, step, turn, view, bot,
-        legalMoves, current, occupants, danger, spreadColors, autoAction: bot, turnTime: 25
+        legalMoves, current, occupants, danger, spreadColors, autoAction: bot, turnTime: 25, twoMoves
     };
 })();
