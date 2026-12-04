@@ -17,10 +17,10 @@ export function build() {
     const R = Nexus.services.rewards;
     const catalog = {};
     for (const c of R.CATALOG) catalog[c.id] = [c.kind, c.price || 0];
-    // Se ganan sin pasar por la tienda: los gratis y los que aparecen como premio (pase, rangos, logros, rachas, eventos)
+    // Se ganan sin pasar por la tienda: los gratis y los que aparecen como premio (rangos, logros, rachas, eventos, ruleta)
     const earn = new Set(R.CATALOG.filter((c) => !c.price).map((c) => c.id));
     const add = (v) => { if (typeof v === 'string' && catalog[v]) earn.add(v); else if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === 'object') Object.values(v).forEach(add); };
-    add(R.SEASON_REWARDS); add(R.RANK_REWARDS);
+    add(R.RANK_REWARDS); add(R.ROULETTE);
     const prizeText = [read('src/services/achievements.js'), read('src/services/pet.js'),
         src.split('\n').filter((l) => !/^\s*C\('|RETIRED|^\s*'(th|sk|pt|nx-base)-/.test(l)).join('\n')].join('\n');
     for (const id of Object.keys(catalog)) if (prizeText.includes(`'${id}'`)) earn.add(id);
@@ -31,6 +31,7 @@ export function build() {
 const COSMETICS = ${JSON.stringify(catalog)};
 const EARNABLE = new Set(${JSON.stringify([...earn].sort())});
 const RETIRED_COSMETICS = ${JSON.stringify(retired)};
+const ROULETTE_TITLES = ${JSON.stringify(R.ROULETTE)};
 const DAILY_ROMBOS = ${Number((src.match(/const DAILY_CAP = (\d+)/) || [])[1]) || 3000};
 // @cosmetics-end`;
 }

@@ -26,7 +26,7 @@
             { id: 'estrategia', prefix: 'es', name: 'Estrategia',  accent: '#4B8DFF', desc: 'Ajedrez, flotas y líderes' },
             { id: 'misterio',   prefix: 'mi', name: 'Misterio',    accent: '#00C9A7', desc: 'Escape rooms y exploración' },
             { id: 'fauna',      prefix: 'fa', name: 'Fauna neón',  accent: '#22C55E', desc: 'Animales con luz propia' },
-            { id: 'recompensas', prefix: 'rw', name: 'Recompensas', accent: '#FFD43B', desc: 'Se ganan con logros, rangos, eventos y el pase de temporada' }
+            { id: 'recompensas', prefix: 'rw', name: 'Recompensas', accent: '#FFD43B', desc: 'Se ganan con logros, rangos y eventos, o se compran en la tienda' }
         ],
 
         // accent: opcional (si falta, el de su colección) · unlock: opcional, p. ej. { level: 10 } o { achievement: 'ch_mate' }

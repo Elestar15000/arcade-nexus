@@ -120,8 +120,9 @@
             Nexus.ui.avatar.set($('#user-avatar'), user.avatar, Nexus.ui.avatar.pick(42));
             Nexus.ui.avatar.applyFrame($('#user-avatar').parentElement);
             $('#user-name').textContent = user.name;
-            const tt = $('#user-title'), title = Nexus.services.rewards ? Nexus.services.rewards.title() : '';
-            if (tt) { tt.textContent = title; tt.hidden = !title; }
+            const tt = $('#user-title'), tid = Nexus.services.rewards ? Nexus.services.rewards.equipped('title') : '';
+            const tchip = tid && Nexus.ui.titleChip ? Nexus.ui.titleChip(tid, 'sm') : '';
+            if (tt) { tt.innerHTML = tchip; tt.hidden = !tchip; }
             $('#user-rank').textContent = `${lv.rank.icon} ${lv.rank.name} · Nivel ${lv.level}`;
             $('#user-xp-fill').style.width = lv.pct + '%';
             $('#user-xp-text').textContent = `${Nexus.util.formatNumber(lv.xp)} / ${Nexus.util.formatNumber(lv.next)} XP`;

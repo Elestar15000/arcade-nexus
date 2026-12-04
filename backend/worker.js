@@ -287,7 +287,9 @@ function sanitizeRewards(r) {
     out.showcase = (Array.isArray(r.showcase) ? r.showcase : []).filter((x) => typeof x === 'string' && ACH_RE.test(x)).slice(0, 3);
     out.tracked = typeof r.tracked === 'string' && ACH_RE.test(r.tracked) ? r.tracked : '';
     const s = isObj(r.season) ? r.season : {};
-    out.season = { id: clampInt(s.id, 9999), earned: clampInt(s.earned, MAX_ROMBOS), level: Math.min(30, clampInt(s.level, 30)), played: clampInt(s.played, 1e6) };
+    out.season = { id: clampInt(s.id, 9999), played: clampInt(s.played, 1e6) };
+    out.roulette = rouletteOf(r.roulette);
+    out.news = (Array.isArray(r.news) ? r.news : []).filter((x) => typeof x === 'string' && ACH_RE.test(x.replace(/-/g, '_'))).slice(-20);
     if (Array.isArray(out.log)) out.log = out.log.slice(0, 30);
     if (isObj(r.pet)) out.pet = sanitizePet(r.pet, out.cosmetics.owned);
     return out;
@@ -333,17 +335,20 @@ function sanitizePet(p) {
 // ── Control de Rombos, cosméticos y racha ────────────────────
 // Catálogo copiado de src/services/rewards.js (lo regenera  node tools/cosmetics/sync.mjs).
 // @cosmetics-begin
-const COSMETICS = {"fr-silver":["frame",400],"fr-gold":["frame",700],"fr-neon":["frame",600],"fr-diamond":["frame",900],"fr-fire":["frame",800],"fr-mastery":["frame",0],"fr-legend":["frame",0],"fr-nexito":["frame",0],"t-estratega":["title",250],"t-pixel":["title",250],"t-tahur":["title",250],"t-cerebro":["title",250],"t-campeon":["title",0],"t-explorador":["title",0],"t-coleccionista":["title",0],"t-kamikaze":["title",0],"t-insomne":["title",0],"t-maratoniano":["title",0],"t-buscador":["title",0],"t-cazafantasmas":["title",0],"t-leyenda":["title",0],"t-veterano":["title",0],"t-inseparables":["title",0],"bn-galaxia":["banner",350],"bn-arcade":["banner",350],"bn-oro":["banner",500],"bn-aurora":["banner",450],"bn-atardecer":["banner",400],"bn-oceano":["banner",400],"bn-navidad":["banner",450],"bn-comunidad":["banner",0],"av:rw-pad-gold":["avatar",800],"av:rw-detective-gold":["avatar",800],"av:rw-phoenix-gold":["avatar",0],"av:rw-crown-neon":["avatar",0],"av:rw-nexo-gold":["avatar",0],"av:rw-legend":["avatar",0],"av:rw-ghost":["avatar",0],"av:rw-xmas":["avatar",0],"av:rw-nexito":["avatar",0],"nx-gorra":["pet-hat",400],"nx-auriculares":["pet-hat",500],"nx-copa":["pet-hat",600],"nx-corona":["pet-hat",900],"nx-gorro-navidad":["pet-hat",500],"nx-gorro-lana":["pet-hat",350],"nx-reno":["pet-hat",0],"nx-bruja":["pet-hat",500],"nx-vaquero":["pet-hat",450],"nx-chef":["pet-hat",400],"nx-fiesta":["pet-hat",300],"nx-flores":["pet-hat",450],"nx-pirata":["pet-hat",600],"nx-boina":["pet-hat",300],"nx-aureola":["pet-hat",0],"nx-gafas-sol":["pet-glasses",400],"nx-gafas-pixel":["pet-glasses",600],"nx-gafas-redondas":["pet-glasses",350],"nx-gafas-corazon":["pet-glasses",400],"nx-gafas-3d":["pet-glasses",350],"nx-gafas-esqui":["pet-glasses",450],"nx-monoculo":["pet-glasses",500],"nx-parche":["pet-glasses",300],"nx-bigote":["pet-glasses",250],"nx-bufanda":["pet-scarf",0],"nx-pajarita":["pet-scarf",350],"nx-capa":["pet-scarf",800],"nx-jersey-navidad":["pet-scarf",600],"nx-bufanda-navidad":["pet-scarf",400],"nx-corbata":["pet-scarf",300],"nx-collar-flores":["pet-scarf",350],"nx-medalla":["pet-scarf",500],"nx-bandana":["pet-scarf",300],"nx-capa-mago":["pet-scarf",800],"nx-cupula-navidad":["pet-dome",1500],"nx-cupula-estrellas":["pet-dome",0],"nx-cupula-neon":["pet-dome",600],"nx-cupula-oro":["pet-dome",900],"nx-cupula-arcade":["pet-dome",900],"nx-cupula-oceano":["pet-dome",1000],"nx-cupula-espacio":["pet-dome",1000],"nx-cupula-jardin":["pet-dome",800],"nx-cupula-playa":["pet-dome",800],"nx-cupula-halloween":["pet-dome",1000],"nx-cupula-leyenda":["pet-dome",0]};
-const EARNABLE = new Set(["av:rw-crown-neon","av:rw-ghost","av:rw-legend","av:rw-nexito","av:rw-nexo-gold","av:rw-pad-gold","av:rw-phoenix-gold","av:rw-xmas","bn-arcade","bn-aurora","bn-comunidad","bn-galaxia","bn-oro","fr-diamond","fr-gold","fr-legend","fr-mastery","fr-neon","fr-nexito","fr-silver","nx-aureola","nx-bufanda","nx-corbata","nx-cupula-espacio","nx-cupula-estrellas","nx-cupula-jardin","nx-cupula-leyenda","nx-cupula-neon","nx-fiesta","nx-gafas-redondas","nx-gorro-lana","nx-pajarita","nx-reno","nx-vaquero","t-buscador","t-campeon","t-cazafantasmas","t-coleccionista","t-estratega","t-explorador","t-inseparables","t-insomne","t-kamikaze","t-leyenda","t-maratoniano","t-pixel","t-tahur","t-veterano"]);
-const RETIRED_COSMETICS = {"nx-base-oro":"nx-cupula-oro","nx-base-arcade":"nx-cupula-arcade","nx-base-leyenda":"nx-cupula-leyenda","th-oro":1200,"th-nocturno":1200,"pt-rombos":600,"pt-estrellas":900,"sk-snake-gold":500,"sk-snake-ice":500,"sk-snake-lava":500,"sk-cards-indigo":400,"sk-cards-gold":400,"sk-cards-xmas":400,"sk-chess-wood":500,"sk-chess-ocean":500,"sk-tetris-pastel":500,"sk-tetris-neon":500};
+const COSMETICS = {"fr-silver":["frame",400],"fr-gold":["frame",700],"fr-neon":["frame",600],"fr-diamond":["frame",900],"fr-fire":["frame",800],"fr-mastery":["frame",0],"fr-legend":["frame",0],"fr-nexito":["frame",0],"t-estratega":["title",250],"t-muy-bueno":["title",0],"t-domao":["title",0],"t-criminal":["title",0],"t-este-tio":["title",0],"bn-galaxia":["banner",350],"bn-arcade":["banner",350],"bn-oro":["banner",500],"bn-aurora":["banner",450],"bn-atardecer":["banner",400],"bn-oceano":["banner",400],"bn-navidad":["banner",450],"bn-comunidad":["banner",0],"av:rw-pad-gold":["avatar",800],"av:rw-detective-gold":["avatar",800],"av:rw-phoenix-gold":["avatar",1200],"av:rw-crown-neon":["avatar",0],"av:rw-nexo-gold":["avatar",1500],"av:rw-legend":["avatar",0],"av:rw-ghost":["avatar",0],"av:rw-xmas":["avatar",0],"av:rw-nexito":["avatar",0],"nx-gorra":["pet-hat",400],"nx-auriculares":["pet-hat",500],"nx-copa":["pet-hat",600],"nx-corona":["pet-hat",900],"nx-gorro-navidad":["pet-hat",500],"nx-gorro-lana":["pet-hat",350],"nx-reno":["pet-hat",0],"nx-bruja":["pet-hat",500],"nx-vaquero":["pet-hat",450],"nx-chef":["pet-hat",400],"nx-fiesta":["pet-hat",300],"nx-flores":["pet-hat",450],"nx-pirata":["pet-hat",600],"nx-boina":["pet-hat",300],"nx-aureola":["pet-hat",0],"nx-gafas-sol":["pet-glasses",400],"nx-gafas-pixel":["pet-glasses",600],"nx-gafas-redondas":["pet-glasses",350],"nx-gafas-corazon":["pet-glasses",400],"nx-gafas-3d":["pet-glasses",350],"nx-gafas-esqui":["pet-glasses",450],"nx-monoculo":["pet-glasses",500],"nx-parche":["pet-glasses",300],"nx-bigote":["pet-glasses",250],"nx-bufanda":["pet-scarf",0],"nx-pajarita":["pet-scarf",350],"nx-capa":["pet-scarf",800],"nx-jersey-navidad":["pet-scarf",600],"nx-bufanda-navidad":["pet-scarf",400],"nx-corbata":["pet-scarf",300],"nx-collar-flores":["pet-scarf",350],"nx-medalla":["pet-scarf",500],"nx-bandana":["pet-scarf",300],"nx-capa-mago":["pet-scarf",800],"nx-cupula-navidad":["pet-dome",1500],"nx-cupula-estrellas":["pet-dome",0],"nx-cupula-neon":["pet-dome",600],"nx-cupula-oro":["pet-dome",900],"nx-cupula-arcade":["pet-dome",900],"nx-cupula-oceano":["pet-dome",1000],"nx-cupula-espacio":["pet-dome",1000],"nx-cupula-jardin":["pet-dome",800],"nx-cupula-playa":["pet-dome",800],"nx-cupula-halloween":["pet-dome",1000],"nx-cupula-leyenda":["pet-dome",0]};
+const EARNABLE = new Set(["av:rw-crown-neon","av:rw-ghost","av:rw-legend","av:rw-nexito","av:rw-xmas","bn-arcade","bn-comunidad","fr-gold","fr-legend","fr-mastery","fr-nexito","fr-silver","nx-aureola","nx-bufanda","nx-cupula-espacio","nx-cupula-estrellas","nx-cupula-leyenda","nx-reno","t-criminal","t-domao","t-este-tio","t-muy-bueno"]);
+const RETIRED_COSMETICS = {"nx-base-oro":"nx-cupula-oro","nx-base-arcade":"nx-cupula-arcade","nx-base-leyenda":"nx-cupula-leyenda","th-oro":1200,"th-nocturno":1200,"pt-rombos":600,"pt-estrellas":900,"sk-snake-gold":500,"sk-snake-ice":500,"sk-snake-lava":500,"sk-cards-indigo":400,"sk-cards-gold":400,"sk-cards-xmas":400,"sk-chess-wood":500,"sk-chess-ocean":500,"sk-tetris-pastel":500,"sk-tetris-neon":500,"t-pixel":250,"t-tahur":250,"t-cerebro":250,"t-campeon":0,"t-explorador":0,"t-coleccionista":0,"t-kamikaze":0,"t-insomne":0,"t-maratoniano":0,"t-buscador":0,"t-cazafantasmas":0,"t-leyenda":0,"t-veterano":0,"t-inseparables":0};
+const ROULETTE_TITLES = ["t-muy-bueno","t-domao","t-criminal","t-este-tio"];
 const DAILY_ROMBOS = 3000;
 // @cosmetics-end
 const COSMETIC_RE = /^(?:fr|t|th|pt|bn|sk|nx|av:rw)-[a-z0-9-]{1,40}$/;
-/** [tipo, precio] de un cosmético del catálogo (los títulos de Maestría t-master-<juego> son gratis), o null. */
+/** [tipo, precio] de un cosmético del catálogo, o null. */
 function cosmeticInfo(id) {
-    if (typeof id !== 'string') return null;
-    if (COSMETICS[id]) return COSMETICS[id];
-    return /^t-master-[a-z0-9]{1,24}$/.test(id) ? ['title', 0] : null;
+    return typeof id === 'string' && COSMETICS[id] ? COSMETICS[id] : null;
+}
+/** Giro de la Ruleta de títulos ({ at, id }) si es válido, o null. */
+function rouletteOf(v) {
+    return isObj(v) && ROULETTE_TITLES.includes(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null;
 }
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const dayNum = (k) => (DAY_RE.test(k || '') ? Math.floor(Date.parse(k + 'T00:00:00Z') / 864e5) : null);
@@ -407,12 +412,16 @@ function controlRewards(prev, next, now = Date.now()) {
     for (const id of converted) keep(id, 'migrated');
     let paid = fresh ? Infinity : Math.max(0, spent - pSpent);
     const via = isObj(nc.via) ? nc.via : {};
+    // Ruleta de títulos: un solo giro por cuenta. Si ya estaba guardado manda ése; si no, vale el que trae el cliente.
+    const spin = rouletteOf(p.roulette) || rouletteOf(n.roulette);
+    out.roulette = spin;
     for (const id of Array.isArray(nc.owned) ? nc.owned : []) {
         if (have.has(id) || typeof id !== 'string') continue;
         const info = cosmeticInfo(id);
         if (!info) continue;
+        if (ROULETTE_TITLES.includes(id) && (!spin || spin.id !== id)) { notes.push(`Título de la ruleta no justificado: ${id}`); continue; }
         if (fresh && !revoked.has(id)) { keep(id, 'migrated'); continue; }
-        const mustPay = revoked.has(id) || via[id] === 'shop' || !EARNABLE.has(id) && !/^t-master-/.test(id);
+        const mustPay = revoked.has(id) || via[id] === 'shop' || !EARNABLE.has(id);
         if (!mustPay) { keep(id, 'earned'); continue; }
         if (info[1] > 0 && paid >= info[1]) { paid -= info[1]; revoked.delete(id); keep(id, 'shop'); continue; }
         notes.push(`Cosmético sin pagar descartado: ${id}`);

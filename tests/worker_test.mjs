@@ -332,10 +332,10 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await save({ rombos: w.rombos - 900, earned: w.earned, spent: w.spent + 900, cosmetics: { owned: ['nx-gorra', 'nx-corona'], equipped: { 'pet-hat': 'nx-corona' }, via: { 'nx-corona': 'shop' } }, pet: pet(3, yest, 10) });
     c = readJson('users/cami/cosmetics.json'); w = readJson('users/cami/wallet.json');
     ok(c.owned.includes('nx-corona') && c.acquired['nx-corona'].via === 'shop' && c.equipped['pet-hat'] === 'nx-corona' && w.rombos === 6300 - 200 - 900 && !r.json.rewards, 'control: compra pagada aceptada (y sin correcciones)');
-    // Premio del pase con precio: se acepta sin pagarlo; equipado en el hueco equivocado: fuera
-    r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: { owned: ['nx-gorra', 'nx-corona', 'fr-neon'], equipped: { 'pet-hat': 'fr-neon', frame: 'fr-neon' } }, pet: pet(3, yest, 10) });
+    // Premio de rango con precio: se acepta sin pagarlo; equipado en el hueco equivocado: fuera
+    r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: { owned: ['nx-gorra', 'nx-corona', 'fr-gold'], equipped: { 'pet-hat': 'fr-gold', frame: 'fr-gold' } }, pet: pet(3, yest, 10) });
     c = readJson('users/cami/cosmetics.json');
-    ok(c.owned.includes('fr-neon') && c.equipped.frame === 'fr-neon' && c.equipped['pet-hat'] === undefined, 'control: premios sí; lo equipado tiene que ser de su tipo');
+    ok(c.owned.includes('fr-gold') && c.equipped.frame === 'fr-gold' && c.equipped['pet-hat'] === undefined, 'control: premios sí; lo equipado tiene que ser de su tipo');
     // Lo gastado no baja y los cosméticos no se pierden aunque el cliente no los mande
     r = await save({ rombos: 99999, earned: w.earned, spent: 0, cosmetics: { owned: [], equipped: {} }, pet: pet(3, yest, 10) });
     w = readJson('users/cami/wallet.json'); c = readJson('users/cami/cosmetics.json');
@@ -354,6 +354,19 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(Array.isArray(w.audit) && w.audit.length >= 4 && w.audit[0].by === 'control', 'control: registro de correcciones en wallet.json');
     r = await call('GET', '/api/session', null, cami);
     ok(r.json.data.rewards.rombos === w.rombos && r.json.data.rewards.cosmetics.owned.length === 3 && r.json.data.rewards.pet.streak.count === 4, 'session junta wallet + cosmetics + streak + rewards');
+    // Ruleta de títulos: un título de la ruleta sólo vale con su giro; el primer giro guardado no cambia
+    const base = () => ({ rombos: w.rombos, earned: w.earned, spent: w.spent, pet: pet(4, today, 11) });
+    const owned = () => readJson('users/cami/cosmetics.json').owned;
+    r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-criminal'], equipped: {} } });
+    ok(!owned().includes('t-criminal') && r.json.control.some(x => x.includes('ruleta')), 'ruleta: título sin giro descartado');
+    r = await save({ ...base(), roulette: { at: Date.now(), id: 't-muy-bueno' }, cosmetics: { owned: [...c.owned, 't-muy-bueno', 't-domao'], equipped: { title: 't-muy-bueno' } } });
+    ok(owned().includes('t-muy-bueno') && !owned().includes('t-domao') && readJson('users/cami/cosmetics.json').equipped.title === 't-muy-bueno', 'ruleta: el título del giro se acepta (y sólo ése)');
+    r = await save({ ...base(), roulette: { at: Date.now(), id: 't-este-tio' }, cosmetics: { owned: [...c.owned, 't-muy-bueno', 't-este-tio'], equipped: {} } });
+    ok(!owned().includes('t-este-tio') && readJson('users/cami/rewards.json').roulette.id === 't-muy-bueno', 'ruleta: no se puede volver a girar');
+    r = await save({ ...base(), roulette: null, cosmetics: { owned: [...c.owned], equipped: {} } });
+    ok(owned().includes('t-muy-bueno') && readJson('users/cami/rewards.json').roulette.id === 't-muy-bueno', 'ruleta: el giro y su título se conservan aunque el cliente no los mande');
+    r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-master-chess', 't-pixel'], equipped: {} } });
+    ok(!owned().includes('t-master-chess') && !owned().includes('t-pixel'), 'títulos retirados o de Maestría: fuera');
 }
 
 ok(readFileSync(new URL('../backend/worker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n').includes(cosmeticsBlock().replace(/\r\n/g, '\n')), 'catálogo de cosméticos del Worker al día con src/services/rewards.js');

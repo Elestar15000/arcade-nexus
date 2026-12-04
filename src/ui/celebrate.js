@@ -4,7 +4,7 @@
    · Épico: ventana con la insignia girando y la recompensa
    · Legendario: pantalla completa con confeti de la marca y
      botón «Compartir» (tarjeta PNG generada en un <canvas>)
-   También avisa de misiones completadas, niveles del pase,
+   También avisa de misiones completadas,
    cosméticos ganados y Maestrías.
    ============================================================ */
 (function () {
@@ -24,7 +24,6 @@
     }
     const rewardLine = (def) => {
         const bits = [`+${def.xp} XP`, `${diamond(13)} +${def.rombos}`];
-        const t = def.title && RW().item(def.title); if (t) bits.push(`Título «${esc(t.name)}»`);
         const it = def.reward && RW().item(def.reward); if (it) bits.push(esc(it.name));
         return bits.join(' · ');
     };
@@ -148,11 +147,19 @@
         if (inGame() && document.querySelector('.modal-result')) return;   // ya se ven en el modal de resultados
         done.forEach((m, i) => setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon">${diamond(22)}</span><div class="toast-body"><span class="toast-kicker">Misión ${esc(RW().TIER_LABEL[m.tier].toLowerCase())} completada</span><strong>${esc(m.text)}</strong><span class="toast-sub">+${RW().MISSION_ROMBOS[m.tier]} Rombos${m.food && Nexus.services.pet ? ` · +1 ${esc(Nexus.services.pet.FOOD[m.food].name.toLowerCase())} para ${esc(Nexus.services.pet.name())}` : ''}</span></div>`, { duration: 4000, className: 'toast-mission' }), i * 900));
     });
-    Nexus.bus.on('rewards:season', ({ level, item }) => setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon">${diamond(22)}</span><div class="toast-body"><span class="toast-kicker">Pase de batalla · nivel ${level}</span><strong>${item ? esc(item.name) : 'Nivel alcanzado'}</strong><span class="toast-sub">Míralo en Cosméticos · Pase de batalla</span></div>`, { duration: 4500, className: 'toast-season' }), 1200));
     Nexus.bus.on('rewards:mastery', ({ game }) => {
         const g = Nexus.games.registry.get(game);
         setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon big">${g ? esc(g.emoji) : '👑'}</span><div class="toast-body"><span class="toast-kicker">¡Maestría!</span><strong>${g ? esc(g.name) : ''}</strong><span class="toast-sub">Título «Maestro de ${g ? esc(g.name) : ''}», marco Maestría y 500 Rombos</span></div>`, { duration: 6000, className: 'toast-achievement rarity-legendary' }), 1800);
     });
+
+    // ── Títulos (insignia común: barra lateral, perfil, clasificaciones, tienda y ruleta) ──
+    /** Insignia de un título por id (o el objeto del catálogo). size: 'sm' | 'md' | 'lg'. '' si no existe. */
+    function titleChip(ref, size = 'md') {
+        const it = typeof ref === 'string' ? RW().item(ref) : ref;
+        if (!it || it.kind !== 'title') return '';
+        return `<span class="nx-title tone-${esc(it.tone || 'oro')} nx-title-${esc(size)}" title="Título: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆'}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
+    }
+    Nexus.ui.titleChip = titleChip;
 
     Nexus.ui.celebrate = { achievement, badge, burst, confetti, shareCard, rewardLine, diamond, RCOLOR };
 })();

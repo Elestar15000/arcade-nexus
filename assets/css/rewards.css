@@ -15,14 +15,102 @@
 .rw-wallet b, .rw-wallet .rw-amount { font-family: var(--font-title); font-size: 1.3em; }
 .rw-wallet small { color: var(--text-dim); font-size: .78em; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 
-/* ── Títulos ──────────────────────────────────────────────── */
-.rw-title-chip { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 2px 10px; border-radius: 99px; font-size: .74em; font-weight: 800; letter-spacing: .02em;
-    color: #141640; background: linear-gradient(90deg, #FFE680, #FFD43B 50%, #F2A900); box-shadow: 0 2px 10px rgba(var(--primary-rgb), .3); }
-.rw-title-chip::before { content: '◆'; font-size: .8em; }
-.rw-title-chip.sm { font-size: .66em; padding: 1px 8px; }
-.user-title { display: block; width: fit-content; margin: 1px 0 2px; padding: 0 8px; border-radius: 99px; font-size: .68em; font-weight: 800; color: #141640;
-    background: linear-gradient(90deg, #FFE680, #FFD43B); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* ── Títulos: insignia común (Nexus.ui.titleChip) ───────────
+   Cada título tiene su tono (--ta → --tb) e icono; brillo que
+   pasa cada pocos segundos y borde con degradado. */
+.nx-title { --ta: #FFE680; --tb: #F2A900; --tx: #1b1640; position: relative; display: inline-flex; align-items: center; gap: .45em; width: fit-content; max-width: 100%;
+    padding: .28em .85em .28em .3em; border-radius: 99px; font-family: var(--font-title, inherit); font-weight: 800; font-size: .8rem; line-height: 1.15; letter-spacing: .01em;
+    color: var(--tx); background: linear-gradient(100deg, var(--ta), var(--tb)); isolation: isolate; overflow: hidden; vertical-align: middle;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55) inset, 0 3px 12px -2px color-mix(in srgb, var(--tb) 65%, transparent), 0 1px 0 rgba(0, 0, 0, .25); }
+.nx-title::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .7) 45%, transparent 60%) no-repeat; background-size: 250% 100%; background-position: 160% 0;
+    animation: nx-title-shine 5.5s ease-in-out infinite; }
+@keyframes nx-title-shine { 0%, 70% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+.nx-title-ic { display: inline-grid; place-items: center; width: 1.75em; height: 1.75em; flex: none; border-radius: 50%; font-size: .95em;
+    color: var(--ta); background: rgba(20, 22, 64, .9); box-shadow: 0 0 0 2px rgba(255, 255, 255, .6), 0 2px 6px rgba(0, 0, 0, .3); }
+.nx-title-ic svg { width: 62%; height: 62%; }
+.nx-title-tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+.nx-title-sm { font-size: .68rem; padding: .2em .7em .2em .22em; gap: .38em; }
+.nx-title-sm .nx-title-ic { width: 1.6em; height: 1.6em; font-size: .9em; }
+.nx-title-lg { font-size: 1rem; padding: .32em 1.1em .32em .32em; }
+.nx-title.tone-oro { --ta: #FFE680; --tb: #F2A900; }
+.nx-title.tone-azul { --ta: #9CC3FF; --tb: #3460F0; --tx: #fff; }
+.nx-title.tone-menta { --ta: #9CF8D6; --tb: #12B386; --tx: #0b2b25; }
+.nx-title.tone-fuego { --ta: #FFC27A; --tb: #FF3D5A; --tx: #fff; }
+.nx-title.tone-violeta { --ta: #E0B8FF; --tb: #7B4DFF; --tx: #fff; }
+.nx-title.tone-azul .nx-title-tx, .nx-title.tone-fuego .nx-title-tx, .nx-title.tone-violeta .nx-title-tx { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+@media (prefers-reduced-motion: reduce) { .nx-title::after { animation: none; } }
+/* Compatibilidad con marcas antiguas */
+.rw-title-chip { display: inline-flex; padding: 2px 10px; border-radius: 99px; font-size: .74em; font-weight: 800; color: #141640; background: linear-gradient(90deg, #FFE680, #F2A900); }
+.user-title { display: block; max-width: 100%; margin: 3px 0 3px; line-height: 0; }
+.user-title .nx-title { max-width: 100%; }
 .user-title[hidden] { display: none; }
+.rw-prev.title { display: grid; place-items: center; padding: 0 8px; }
+.rw-prev.title .nx-title { max-width: 100%; }
+
+/* ── Ruleta de títulos (Tienda) ───────────────────────────── */
+.rl { position: relative; display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: clamp(18px, 4vw, 44px); align-items: center; margin: 0 0 26px;
+    padding: clamp(18px, 3vw, 30px); border-radius: 26px; overflow: hidden; isolation: isolate;
+    background: radial-gradient(120% 140% at 0% 0%, rgba(123, 77, 255, .35), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(255, 212, 59, .18), transparent 60%), linear-gradient(145deg, #1d1a5c, #12123a);
+    color: #fff; box-shadow: 0 18px 50px -20px rgba(43, 26, 140, .7), inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.rl-glow { position: absolute; z-index: -1; width: 420px; height: 420px; left: -60px; top: 50%; transform: translateY(-50%); border-radius: 50%;
+    background: conic-gradient(from 0deg, #FFD43B33, #7B4DFF44, #FF3D5A33, #12B38633, #FFD43B33); filter: blur(40px); animation: rl-spin 18s linear infinite; }
+@keyframes rl-spin { to { transform: translateY(-50%) rotate(360deg); } }
+.rl-wheel-wrap { position: relative; width: 100%; max-width: 320px; aspect-ratio: 1; margin: auto; padding-top: 10px; }
+.rl-wheel { width: 100%; height: 100%; border-radius: 50%; padding: 8px; background: radial-gradient(circle, #2a2470 60%, #141640 61%);
+    box-shadow: 0 0 0 6px #FFD43B, 0 0 0 10px #141640, 0 20px 40px -10px rgba(0, 0, 0, .6), 0 0 40px rgba(255, 212, 59, .35); will-change: transform; }
+.rl-svg { display: block; width: 100%; height: 100%; }
+.rl-seg-n { font: 800 15px var(--font-title, sans-serif); fill: rgba(20, 22, 64, .7); }
+.rl-pointer { position: absolute; z-index: 2; left: 50%; top: -6px; width: 34px; height: 42px; transform: translateX(-50%);
+    background: linear-gradient(#FFE680, #F2A900); clip-path: polygon(50% 100%, 0 0, 100% 0); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
+.rl:not(.used) .rl-wheel-wrap:hover .rl-wheel { animation: rl-tease 1.6s ease-in-out infinite; }
+@keyframes rl-tease { 50% { rotate: 6deg; } }
+.rl-kicker { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: .74rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+    color: #141640; background: #FFD43B; }
+.rl-info h3 { margin: 10px 0 6px; font-family: var(--font-title, inherit); font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.1; }
+.rl-info .muted { color: rgba(255, 255, 255, .72); }
+.rl-list { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 8px; }
+.rl-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 14px; background: rgba(255, 255, 255, .05); transition: background .2s, transform .2s; }
+.rl-list li.won { background: rgba(255, 212, 59, .16); box-shadow: inset 0 0 0 1.5px #FFD43B; transform: translateX(4px); }
+.rl.used .rl-list li:not(.won) { opacity: .5; }
+.rl-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: .75rem; font-weight: 800; background: rgba(255, 255, 255, .12); flex: none; }
+.rl-won { margin-left: auto; color: #FFD43B; font-size: .82rem; }
+.rl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.rl-acts .rw-ok { color: #9CF8D6; font-weight: 800; }
+.rl-spin { font-size: 1.05rem; padding: 12px 24px; animation: rl-pulse 1.8s ease-in-out infinite; }
+@keyframes rl-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 212, 59, .18), 0 0 30px rgba(255, 212, 59, .45); } }
+.rl.rl-win .rl-wheel { animation: rl-flash .9s ease-out 2; }
+@keyframes rl-flash { 50% { box-shadow: 0 0 0 6px #fff, 0 0 0 10px #141640, 0 0 60px rgba(255, 255, 255, .8); } }
+.rl-reveal-chip { display: grid; place-items: center; margin: 6px 0 12px; animation: rl-pop .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes rl-pop { from { transform: scale(.3); opacity: 0; } }
+.rw-earn-rl { color: var(--primary); font-weight: 800; text-decoration: none; }
+@media (max-width: 720px) {
+    .rl { grid-template-columns: 1fr; text-align: center; }
+    .rl-wheel-wrap { max-width: 250px; }
+    .rl-list li { text-align: left; }
+    .rl-acts { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .rl-glow, .rl-spin, .rl-wheel { animation: none !important; } }
+
+/* ── Pop-up de novedades ──────────────────────────────────── */
+.nx-news .nx-news-art { display: grid; place-items: center; width: 92px; height: 92px; margin: -4px auto 6px; border-radius: 50%; font-size: 46px;
+    background: conic-gradient(#FFD43B, #7B4DFF, #FF3D5A, #12B386, #FFD43B); box-shadow: 0 10px 30px -8px rgba(123, 77, 255, .6); }
+.nx-news .nx-news-art span { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: #141640; animation: rl-spin-ico 6s linear infinite; }
+@keyframes rl-spin-ico { to { transform: rotate(360deg); } }
+.nx-news .modal-title { text-align: center; }
+.nx-news .modal-text { text-align: center; }
+.nx-news-titles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 10px; }
+.nx-news-note { text-align: center; }
+
+/* ── Inicio: diapositiva de novedades ─────────────────────── */
+.nh-slide-news { --c: #7B4DFF; }
+.nh-news-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 14px; }
+.nh-wheel { position: relative; display: grid; place-items: center; width: clamp(120px, 18vw, 200px); aspect-ratio: 1; }
+.nh-wheel > b { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#FFD43B 0 25%, #12B386 0 50%, #FF3D5A 0 75%, #7B4DFF 0);
+    box-shadow: 0 0 0 6px #FFD43B, 0 0 0 10px rgba(20, 22, 64, .9), 0 20px 50px -10px rgba(0, 0, 0, .6); animation: rl-spin-ico 14s linear infinite; }
+.nh-wheel > span { position: relative; display: grid; place-items: center; width: 34%; aspect-ratio: 1; border-radius: 50%; font-size: clamp(22px, 3vw, 34px); background: #141640; box-shadow: 0 0 0 4px #FFD43B; }
+.nh-wheel > i { position: absolute; z-index: 1; top: -20px; left: 50%; width: 22px; height: 26px; transform: translateX(-50%); background: #FFD43B; clip-path: polygon(50% 100%, 0 0, 100% 0); filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+@media (prefers-reduced-motion: reduce) { .nh-wheel > b, .nx-news .nx-news-art span { animation: none; } }
 
 /* ── Marcos de avatar ─────────────────────────────────────── */
 .avatar.has-frame { overflow: visible; }
@@ -55,7 +143,7 @@
 /* ── Toasts y celebraciones ───────────────────────────────── */
 .toast-achievement.rarity-rare { box-shadow: 0 0 34px rgba(75, 141, 255, .55), var(--shadow-pop); }
 .toast-achievement .rw-badge { margin-right: 4px; }
-.toast-mission, .toast-season { border-color: rgba(var(--primary-rgb), .55); }
+.toast-mission { border-color: rgba(var(--primary-rgb), .55); }
 .rw-celebrate { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 16px; background: rgba(5, 6, 22, .78); backdrop-filter: blur(6px); opacity: 0; transition: opacity .25s; }
 .rw-celebrate.in { opacity: 1; }
 .rw-celebrate.is-legendary { background: radial-gradient(circle at 50% 40%, rgba(255, 212, 59, .25), rgba(5, 6, 22, .9) 60%); }
@@ -156,22 +244,6 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 .rw-prize.on { opacity: 1; border-color: var(--primary); }
 .rw-community p { margin-bottom: 10px; }
 
-/* Temporada */
-.rw-season-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center;
-    background: radial-gradient(ellipse 60% 120% at 0% 0%, rgba(var(--primary-rgb), .14), transparent 70%), var(--bg-surface); }
-.rw-season-head h3 { font-family: var(--font-title); font-size: 1.8em; font-weight: 900; }
-.rw-season-lv { display: flex; align-items: baseline; gap: 4px; }
-.rw-season-lv b { font-family: var(--font-title); font-size: 3em; font-weight: 900; color: var(--primary); line-height: 1; }
-.rw-season-bar, .rw-season-head > p { grid-column: 1 / -1; }
-.rw-season-bar { display: flex; align-items: center; gap: 12px; } .rw-season-bar .bar { flex: 1; } .rw-season-bar small { color: var(--text-muted); white-space: nowrap; }
-.rw-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.rw-tier { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px 12px; border-radius: 18px; text-align: center;
-    background: var(--bg-dark); border: 1px solid var(--panel-border); opacity: .75; }
-.rw-tier.got { opacity: 1; border-color: var(--success); }
-.rw-tier.next { opacity: 1; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(var(--primary-rgb), .3); }
-.rw-tier b { font-size: .84em; } .rw-tier small { color: var(--text-muted); font-size: .7em; }
-.rw-tier-n { position: absolute; top: 8px; left: 10px; font-family: var(--font-title); font-weight: 800; font-size: .8em; color: var(--text-muted); }
-.rw-check { position: absolute; top: 8px; right: 10px; font-style: normal; color: var(--success); font-weight: 900; }
 
 /* Tienda y colección */
 .rw-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
@@ -241,13 +313,13 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 .rk-player { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .rk-player:hover .player-name { color: var(--primary); }
 .rk-player .player-name { display: flex; flex-direction: column; }
-.rk-title { font-size: .72em; font-weight: 800; color: var(--primary); }
+.rk-title { display: block; margin-top: 2px; line-height: 0; }
 .rk-shows { display: inline-flex; gap: 2px; margin-left: 6px; }
 .rk-show { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; font-size: .78em; background: color-mix(in srgb, var(--rarity) 25%, var(--bg-darkest)); border: 1px solid var(--rarity); }
 .rk-cmp-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .rk-cmp-head > div { display: flex; flex-direction: column; gap: 4px; }
 
-@media (max-width: 900px) { .rw-missions { grid-template-columns: minmax(0, 1fr); } .rw-season-head { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .rw-missions { grid-template-columns: minmax(0, 1fr); } }
 /* Tienda y colección por familias (Jugador / Nexito) */
 .rw-shop-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .rw-family-title { display: flex; align-items: center; gap: 8px; margin: 26px 0 4px; font-family: var(--font-title); font-size: 1.25em; }

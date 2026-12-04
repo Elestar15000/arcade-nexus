@@ -67,7 +67,8 @@ Al guardar, el Worker compara lo que manda el navegador con lo que hay en el rep
   cosméticos retirados; el saldo siempre es ganado − gastado.
 - **Cosméticos**: sólo ids del catálogo (`node tools/cosmetics/sync.mjs` lo copia de `src/services/rewards.js`; `--check` comprueba
   que está al día). Un cosmético de pago nuevo tiene que estar pagado (lo gastado sube al menos su precio), salvo que también sea
-  premio (pase, rangos, logros, rachas, eventos). Lo que retira un administrador sólo vuelve comprándolo. Nunca se pierden
+  premio (rangos, logros, rachas, eventos). Los títulos de la Ruleta de títulos (`ROULETTE_TITLES`) sólo valen si coinciden con el
+  giro guardado (`rewards.roulette`, uno por cuenta: el primero que se guarda no cambia). Lo que retira un administrador sólo vuelve comprándolo. Nunca se pierden
   cosméticos por mandar datos viejos, y lo equipado tiene que ser propio y del tipo correcto.
 - **Racha de Nexito**: la racha y los días cuidados suben como mucho un día por cada día que avanza «último día», que no puede estar
   en el futuro; una racha más antigua (otro dispositivo) no pisa la guardada.

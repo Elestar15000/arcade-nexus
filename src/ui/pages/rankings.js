@@ -34,9 +34,8 @@
                 </div>`;
 
             const RW = Nexus.services.rewards, A = Nexus.services.achievements;
-            const titleOf = (id) => { const it = id && RW && RW.item(id); return it ? it.name : ''; };
             const showIcons = (ids) => (ids || []).map(id => A.get(id)).filter(Boolean).map(d => `<span class="rk-show rarity-${esc(d.rarity)}" title="${esc(d.name)}">${esc(d.icon)}</span>`).join('');
-            const who = (u, r) => `<button type="button" class="player rk-player" data-player="${esc(u.id)}" title="Comparar logros">${C.avatar(u, 'sm')}<span class="player-name">${esc(u.name)}${me && u.id === me.id ? ' <em>(tú)</em>' : ''}${r && r.title ? `<small class="rk-title">${esc(titleOf(r.title))}</small>` : ''}</span>${r ? `<span class="rk-shows">${showIcons(r.showcase)}</span>` : ''}</button>`;
+            const who = (u, r) => `<button type="button" class="player rk-player" data-player="${esc(u.id)}" title="Comparar logros">${C.avatar(u, 'sm')}<span class="player-name">${esc(u.name)}${me && u.id === me.id ? ' <em>(tú)</em>' : ''}${r && r.title ? `<small class="rk-title">${Nexus.ui.titleChip(r.title, 'sm')}</small>` : ''}</span>${r ? `<span class="rk-shows">${showIcons(r.showcase)}</span>` : ''}</button>`;
             const posCell = (pos) => `<td class="col-pos">${MEDALS[pos - 1] || pos}</td>`;
             const rowCls = (u) => (me && u.id === me.id ? ' class="me"' : '');
 
@@ -117,7 +116,7 @@
                 const onlyThem = A.all().filter(d => theirs.has(d.id) && !mine.has(d.id) && !d.hidden).slice(0, 6);
                 const body = document.createElement('div');
                 const pt = p.pet && !p.pet.hidden ? p.pet : null;
-                body.innerHTML = `${pt ? `<div class="rk-cmp-pet">${petArt(pt)}<span><b>${esc(pt.name || 'Nexito')} de ${esc(p.name)}</b><small>Racha de ${formatNumber(pt.count)} días · mejor ${formatNumber(pt.best)} · ${formatNumber(pt.days || 0)} días cuidados</small></span></div>` : ''}<div class="rk-cmp-head">${C.avatar(p, 'lg')}<div><b>${esc(p.name)}</b>${p.title ? `<span class="rw-title-chip">${esc(titleOf(p.title))}</span>` : ''}
+                body.innerHTML = `${pt ? `<div class="rk-cmp-pet">${petArt(pt)}<span><b>${esc(pt.name || 'Nexito')} de ${esc(p.name)}</b><small>Racha de ${formatNumber(pt.count)} días · mejor ${formatNumber(pt.best)} · ${formatNumber(pt.days || 0)} días cuidados</small></span></div>` : ''}<div class="rk-cmp-head">${C.avatar(p, 'lg')}<div><b>${esc(p.name)}</b>${p.title ? Nexus.ui.titleChip(p.title, 'md') : ''}
                         <small class="muted">${formatNumber(p.points || 0)} puntos · ${p.achievements} logros</small><span class="rk-shows">${showIcons(p.showcase)}</span></div></div>
                     <div class="table-wrap"><table class="table"><thead><tr><th>Juego</th><th class="num">Tú</th><th class="num">${esc(p.name)}</th><th class="num">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
                     ${onlyThem.length ? `<p class="small"><b>Tiene y tú no:</b> ${onlyThem.map(d => `${esc(d.icon)} ${esc(d.name)}`).join(' · ')}</p>` : ''}`;

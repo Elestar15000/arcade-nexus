@@ -16,7 +16,7 @@ Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejec
   segundo plano (se reintenta solo si no hay conexión; indicador de estado junto al avatar).
 - **Progreso por usuario**: XP, niveles y rangos, estadísticas por juego y modo, historial y la racha diaria de **Nexito**, la mascota. No hay exportación de datos.
 - **Logros 2.0**: 219 logros con escaleras Bronce → Nexus, secretos, de evento y Maestría por juego; rareza real (% de jugadores),
-  «Casi lo tienes», misiones diarias y semanales, **Rombos**, pase de batalla gratuito, tienda con todo el catálogo y cosméticos
+  «Casi lo tienes», misiones diarias y semanales, **Rombos**, Ruleta de títulos gratuita, tienda con todo el catálogo y cosméticos
   de jugador (marcos, títulos, fondos de perfil e iconos) y de Nexito (sombreros, accesorios, ropa y cúpulas). Ver [Logros y recompensas](#logros-y-recompensas).
 - **Rankings globales** (general, puntos de logro y por juego/modo/métrica) y comparación de logros con cualquier jugador.
 - **Estilo único**: el mismo aspecto para todos los usuarios (sin temas ni opciones de apariencia); sólo se respeta
@@ -57,7 +57,7 @@ web y en el Worker. Si una imagen todavía no existe se ve el rombo de Nexus sob
 `src/services/achievements.js` (logros) y `src/services/rewards.js` (todo lo demás). La interfaz son dos páginas, cada una
 con su acceso en el menú: **Logros** (`src/ui/pages/achievements.js`, estilos en `assets/css/achievements.css`: vista de
 logros en `#/achievements` y de misiones en `#/achievements/misiones`) y **Cosméticos**
-(`src/ui/pages/cosmetics.js`: Pase de batalla, Tienda y Colección; también desde el saldo de Rombos de la barra superior).
+(`src/ui/pages/cosmetics.js`: Tienda —con la Ruleta de títulos— y Colección; también desde el saldo de Rombos de la barra superior).
 Las celebraciones están en `src/ui/celebrate.js` y las ilustraciones de cabecera (trofeo, diana y cofre) en `src/ui/art.js`.
 La vista de logros filtra por Todos, Por categoría, Por rareza o Secretos y por estado; la de misiones tiene las pestañas
 Diarias (con la misión semanal y la recompensa destacada de la racha), Semanales y Especiales (meta de comunidad, fin de
@@ -72,15 +72,22 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   para seguirlo. Los logros de marca enseñan tu mejor intento.
 - **Secretos** (12): se ven como «???» con una pista hasta conseguirlos. **De evento**: sólo en sus fechas (Halloween
   25 oct – 2 nov, Navidad 20 dic – 6 ene) con premios exclusivos.
-- **Maestría**: todos los logros de un juego dan una corona en la biblioteca, 500 Rombos, el título «Maestro de …» y el
+- **Maestría**: todos los logros de un juego dan una corona en la biblioteca, 500 Rombos y el
   marco de maestría.
 - **Misiones**: 3 diarias (fácil, media, difícil; 20 / 40 / 70 Rombos) y 1 semanal (250), iguales para todos el mismo día. Se
   puede cambiar una al día. Cada misión da además una comida a Nexito, y las tres diarias rescatan su racha si está en peligro.
-- **Rombos**: la moneda, sólo cosmética. Se ganan con logros, misiones, rachas y temporada (×2 el fin de semana en logros y
+- **Rombos**: la moneda, sólo cosmética. Se ganan con logros, misiones y rachas (×2 el fin de semana en logros y
   misiones; tope de 3.000 al día). El saldo está en la barra superior.
-- **Pase de batalla**: una temporada de 6 semanas (la 1.ª empezó el 2 nov 2026), 30 niveles de 150 Rombos ganados, todos
-  gratuitos y con premio (no hay niveles premium). Meta de
-  comunidad: si entre todos se juegan 2.000 partidas, quien haya jugado esa temporada recibe un fondo y 300 Rombos.
+- **Títulos**: sólo hay cinco. **Estratega** (250 Rombos en la tienda) y cuatro exclusivos de la **Ruleta de títulos**: «Soy muy
+  bueno», «Está to domao'», «Es criminal» y «Lo que juega este tío». La ruleta está arriba de la Tienda y da **un giro gratis
+  por cuenta** (`rewards.spinRoulette()`, guardado en `rewards.roulette = { at, id }`; el Worker sólo acepta un título de la
+  ruleta y conserva el primer giro). Cada título tiene icono y color propios (`Nexus.ui.titleChip(id, 'sm'|'md'|'lg')`, estilos
+  `.nx-title` en `assets/css/rewards.css`), iguales en barra lateral, perfil, clasificaciones, tienda y colección. Los títulos
+  anteriores se retiraron (dic. 2026): los que se vendían se reembolsan (250 Rombos) y los ganados desaparecen.
+- **Novedades**: el anuncio sale en el carrusel de Inicio y, una vez por cuenta, en un pop-up al entrar (`rewards.NEWS`,
+  vistas en `rewards.news`).
+- **Sin pase de temporada**: se retiró. Sólo queda la **meta de comunidad** por periodos de 6 semanas: si entre todos se
+  juegan 2.000 partidas, quien haya jugado en ese periodo recibe un fondo y 300 Rombos.
 - **Cosméticos**: solo dos familias. **Jugador**: marco, título, fondo de perfil e icono de perfil. **Nexito**: sombreros,
   accesorios, ropa y cúpulas (cada cúpula incluye su pedestal; p. ej. la de Navidad con nieve, abeto, muñeco de nieve y pedestal-regalo).
   No hay temas de página ni aspectos de juegos: los antiguos se cambian por su cúpula equivalente o se reembolsan en Rombos al iniciar sesión.
@@ -92,7 +99,7 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 - **Servidor**: el Worker guarda los Rombos en `users/<nombre>/wallet.json`, los cosméticos (propios, equipados, origen) en
   `cosmetics.json`, Nexito y su racha en `streak.json` y el resto en `rewards.json`. Al guardar **controla** que los Rombos, las
   compras, lo equipado y la racha sean posibles frente a lo guardado y corrige lo que no (ver `backend/README.md`); el panel de
-  administración permite ajustar Rombos, cosméticos y racha de cada cuenta. Además pone topes (escaparate ≤ 3, nivel de pase ≤ 30) y
+  administración permite ajustar Rombos, cosméticos y racha de cada cuenta. Además pone topes (escaparate ≤ 3, un solo giro de la ruleta) y
   publica en el ranking sólo lo necesario: ids de logros (rareza real), puntos, escaparate, título, marco y partidas de la
   temporada.
 
@@ -114,8 +121,8 @@ quedándose con la mejor de las dos.
   tres (Feliz, Contento, Hambriento, Aburrido, Cansado, Dormido de 1:00 a 7:00, Descansado tras una pausa). Nunca muere ni
   enferma: lo peor es «un poco triste». Tras 45 min seguidos sugiere una pausa, sin bloquear nada.
 - **Evolución** por días cuidados en total (nunca retrocede): Huevo, Cría (3), Nexito (7), Nexito Pro (30), Nexito Dorado
-  (100) y Leyenda (365). **Hitos de racha**: 60 Rombos (3 días), 200 + bufanda (7), un escudo (14), 1.000 + cúpula (30), título
-  «Inseparables» y marco (100), avatar exclusivo y Cúpula Leyenda (365). Cada hito se cobra una sola vez.
+  (100) y Leyenda (365). **Hitos de racha**: 60 Rombos (3 días), 200 + bufanda (7), un escudo (14), 1.000 + cúpula (30), marco
+  (100), avatar exclusivo y Cúpula Leyenda (365). Cada hito se cobra una sola vez.
 - **Vestir**: sombrero, accesorio, ropa y cúpula. En «Vestir» solo aparece lo que ya tienes; el resto está en la Tienda.
 - **Logros**: escalera «Inseparables» (3, 7, 30, 100 y 365 días) y 3 secretos.
 - **Rankings**: pestaña «Rachas de Nexito»; al comparar con otro jugador se ve su Nexito. El perfil muestra el tuyo.

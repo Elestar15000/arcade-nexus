@@ -1,7 +1,8 @@
 /* ============================================================
    NEXUS ARCADE · ui/pages/home.js — Inicio del launcher
    Diseño corporativo (índigo + Arcade Yellow, Outfit/Inter):
-     · banner con carrusel: la marca (rombo 3D y «Explorar
+     · banner con carrusel: el anuncio de los nuevos títulos
+       (Ruleta de títulos), la marca (rombo 3D y «Explorar
        juegos»), el reto de hoy y tu último juego
      · «Tu progreso»: nivel con barra de XP y 4 contadores
      · Juegos destacados (fichas de colores), retos de hoy,
@@ -37,9 +38,11 @@
         </a>`;
     }
 
-    /** Diapositivas: la marca siempre primero; luego el reto pendiente y tu último juego (o uno sin estrenar). */
+    /** Diapositivas: el anuncio de los nuevos títulos, la marca, el reto pendiente y tu último juego (o uno sin estrenar). */
     function slides(data) {
         const P = Nexus.services.progress, out = [{ kind: 'brand' }];
+        const RW = Nexus.services.rewards;
+        if (RW && RW.data()) out.unshift({ kind: 'news', title: '¡Nuevos títulos!', ro: RW.roulette() });
         const pend = CO().dailies().find(d => !d.done);
         if (pend) out.push({ kind: 'game', g: pend.game, badge: '📅 Reto de hoy', title: pend.label, text: `${pend.name} · ${pend.text}`, href: pend.href, cta: 'Jugar el reto' });
         const last = data.history[0] && R().get(data.history[0].game);
@@ -55,6 +58,18 @@
     }
 
     function slideHtml(s, i) {
+        if (s.kind === 'news') return `
+            <article class="nh-slide nh-slide-news ${i === 0 ? 'on' : ''}" data-i="${i}"${i === 0 ? '' : ' aria-hidden="true"'}>
+                ${B().decor('hero')}
+                <div class="nh-slide-body">
+                    <span class="nh-badge">✨ Novedad · Títulos</span>
+                    <h2 class="nh-title">Nuevos títulos</h2>
+                    <p class="nh-text">${s.ro.used ? `Ya tienes «${esc(s.ro.item ? s.ro.item.name : '')}». Equípalo y presume en el perfil y las clasificaciones.` : 'Cuatro títulos exclusivos. Gira <b>gratis</b> la Ruleta de títulos de la Tienda (una vez por cuenta) y llévate uno.'}</p>
+                    <div class="nh-news-chips">${s.ro.items.map(it => Nexus.ui.titleChip(it, 'sm')).join('')}</div>
+                    <div class="nh-acts"><a class="nh-cta" href="#/cosmetics" data-roulette>${s.ro.used ? '🎖️ Ver mis títulos' : '🎡 Girar gratis'}</a></div>
+                </div>
+                <div class="nh-slide-art"><span class="nh-wheel" aria-hidden="true"><b></b><span>🎡</span><i></i></span></div>
+            </article>`;
         if (s.kind === 'brand') return `
             <article class="nh-slide nh-slide-brand ${i === 0 ? 'on' : ''}" data-i="${i}">
                 ${B().decor('hero')}
@@ -84,11 +99,11 @@
         <header class="nh-head"><h2><span class="nh-head-ic" aria-hidden="true">${icon}</span>${esc(title)}</h2>
             <span class="nh-head-tools">${extra}${link ? `<a class="nh-more" href="${esc(link)}">${esc(linkText || 'Ver todos')} ${B().icon('arrow', 16)}</a>` : ''}</span></header>`;
 
-    /** «Casi lo tienes» + misiones de hoy + temporada (sistema de logros y recompensas). */
+    /** «Casi lo tienes» + misiones de hoy + Ruleta de títulos (sistema de logros y recompensas). */
     function goals() {
         const A = Nexus.services.achievements, RW = Nexus.services.rewards;
         if (!RW || !RW.data()) return '';
-        const near = A.near(3), M = RW.missions(), s = RW.seasonState(), dia = Nexus.ui.celebrate.diamond;
+        const near = A.near(3), M = RW.missions(), ro = RW.roulette(), dia = Nexus.ui.celebrate.diamond;
         const bar = (p) => `<span class="nh-gbar"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`;
         return `<div class="nh-goals">
             <section class="nh-panel nh-goal">
@@ -104,8 +119,8 @@
                 ${head('📅', 'Misiones de hoy', '#/achievements/misiones', 'Ver todas')}
                 <ul class="nh-missions">${M.daily.map(m => `<li class="${m.done ? 'done' : ''}"><span class="nh-m-tier t-${esc(m.tier)}">${esc(RW.TIER_LABEL[m.tier])}</span>
                     <span class="nh-near-txt"><b>${esc(m.text)}</b>${bar(m.prog / m.n * 100)}</span><span class="nh-near-n">${m.done ? '✓' : `${dia(13)} ${RW.MISSION_ROMBOS[m.tier]}`}</span></li>`).join('')}</ul>
-                <a class="nh-season" href="#/cosmetics" data-cos-tab="pase">
-                    <span><b>Pase de batalla</b> · temporada ${s.id} · nivel ${s.level}/${s.max}</span>${bar(s.into / s.cost * 100)}
+                <a class="nh-season" href="#/cosmetics" data-roulette>
+                    <span>${ro.used ? `<b>Tu título</b> · ${Nexus.ui.titleChip(ro.item, 'sm')}` : '<b>🎡 Ruleta de títulos</b> · ¡tienes un giro gratis!'}</span>
                     <small>🔥 Racha de ${esc(Nexus.services.pet.name())}: ${Nexus.services.pet.streak().count} · ${dia(13)} ${formatNumber(RW.balance())} Rombos</small></a>
             </section>
         </div>`;
@@ -212,6 +227,10 @@
             // Una categoría abre la biblioteca con esa colección seleccionada
             $$('.nh-cat[data-col]', root).forEach(a => a.addEventListener('click', () => { Nexus.ui.gotoCollection = a.dataset.col; }));
             $$('[data-cos-tab]', root).forEach(a => a.addEventListener('click', () => { Nexus.ui.cosmeticsTab = a.dataset.cosTab; }));
+            $$('[data-roulette]', root).forEach(a => a.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (Nexus.services.rewards.roulette().used) { Nexus.ui.cosmeticsTab = 'coleccion'; location.hash = '#/cosmetics'; } else Nexus.ui.openRoulette();
+            }));
             $$('.nh-goal .nh-more', root).forEach((a, i) => a.addEventListener('click', () => { Nexus.ui.achievementsTab = i === 1 ? 'misiones' : 'logros'; }));
 
             // Carrusel del banner

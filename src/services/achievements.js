@@ -255,7 +255,7 @@
             ...counter(totalWins, 1) },
         { id: 'wins_25', name: 'Imparable', desc: 'Acumula 25 victorias.', icon: '🏆', rarity: 'rare',
             ...counter(totalWins, 25) },
-        { id: 'wins_100', name: 'Campeón', desc: 'Acumula 100 victorias.', icon: '👑', rarity: 'legendary', title: 't-campeon',
+        { id: 'wins_100', name: 'Campeón', desc: 'Acumula 100 victorias.', icon: '👑', rarity: 'legendary',
             ...counter(totalWins, 100) },
         { id: 'level_5', name: 'Subiendo', desc: 'Alcanza el nivel 5.', icon: '⬆️', rarity: 'common',
             ...counter((c) => c.data.xp.level, 5) },
@@ -274,7 +274,7 @@
             ...counter(petBest, 100) },
         { id: 'pet_365', name: 'Un año con Nexito', desc: 'Cuida a Nexito 365 días seguidos.', icon: '👑', rarity: 'legendary',
             ...counter(petBest, 365) },
-        { id: 'explorer', name: 'Explorador', desc: 'Juega a todos los juegos disponibles.', icon: '🧭', rarity: 'rare', title: 't-explorador',
+        { id: 'explorer', name: 'Explorador', desc: 'Juega a todos los juegos disponibles.', icon: '🧭', rarity: 'rare',
             progress: (c) => {
                 const games = Nexus.games.registry.available();
                 const done = games.filter(g => (c.data.stats[g.id] || {}).played > 0).length;
@@ -288,7 +288,7 @@
             test: (c) => !!c.event && new Date(c.event.at).getHours() < 5 },
         { id: 'hour_played', name: 'Una hora de diversión', desc: 'Acumula 1 hora de juego.', icon: '⏳', rarity: 'rare',
             ...counter((c) => Math.floor(c.data.meta.playTime / 60), 60) },
-        { id: 'collector', name: 'Coleccionista', desc: 'Desbloquea 10 logros.', icon: '🗂️', rarity: 'epic', meta: true, title: 't-coleccionista',
+        { id: 'collector', name: 'Coleccionista', desc: 'Desbloquea 10 logros.', icon: '🗂️', rarity: 'epic', meta: true,
             ...counter(() => Achievements.countUnlocked(), 10) },
         { id: 'collector_50', name: 'Vitrina llena', desc: 'Desbloquea 50 logros.', icon: '🏛️', rarity: 'legendary', meta: true, reward: 'fr-legend',
             ...counter(() => Achievements.countUnlocked(), 50) },
@@ -304,14 +304,14 @@
     const isNight = (at) => new Date(at).getHours() < 5;
     Achievements.register([
         { id: 'sx_kamikaze', name: 'Kamikaze', desc: 'Pierde en Snake en 3 segundos o menos.', hint: 'Las paredes también son tuyas', hidden: true,
-            icon: '💥', rarity: 'rare', title: 't-kamikaze',
+            icon: '💥', rarity: 'rare',
             test: (c) => !!c.event && c.event.game === 'snake' && !c.event.won && c.event.time <= 3 },
         { id: 'sx_self', name: 'Yo contra mí', desc: 'Bate tu propio récord en 3 juegos distintos el mismo día.', hint: 'El rival más duro', hidden: true,
             icon: '🪞', rarity: 'epic', test: (c) => (today(c).records || []).length >= 3 },
         { id: 'sx_night7', name: 'Noctámbulo de verdad', desc: 'Juega 7 noches distintas entre las 00:00 y las 05:00.', hint: 'Cuando todos duermen…', hidden: true,
-            icon: '🌙', rarity: 'epic', title: 't-insomne', test: (c) => (R(c).nights || []).length >= 7 },
+            icon: '🌙', rarity: 'epic', test: (c) => (R(c).nights || []).length >= 7 },
         { id: 'sx_marathon', name: 'Maratón', desc: 'Juega 25 partidas en un mismo día.', hint: 'Un día muy, muy largo', hidden: true,
-            icon: '🏃', rarity: 'epic', title: 't-maratoniano', test: (c) => (today(c).played || 0) >= 25 },
+            icon: '🏃', rarity: 'epic', test: (c) => (today(c).played || 0) >= 25 },
         { id: 'sx_allround', name: 'Todoterreno', desc: 'Juega a 8 juegos distintos en un mismo día.', hint: 'Un poco de todo', hidden: true,
             icon: '🧭', rarity: 'rare', test: (c) => (today(c).games || []).length >= 8 },
         { id: 'sx_comeback', name: 'Nunca te rindas', desc: 'Gana justo después de perder 10 partidas seguidas.', hint: 'Diez caídas, una victoria', hidden: true,
@@ -333,7 +333,7 @@
         { id: 'sx_pet_wake', name: 'Despertador', desc: 'Despierta a Nexito 10 veces.', hint: 'Zzz…', hidden: true,
             icon: '⏰', rarity: 'rare', test: (c) => (PET(c).stats || {}).wakes >= 10 },
         { id: 'sx_secrets', name: 'Buscador de secretos', desc: 'Descubre 5 logros secretos.', hint: 'Hay más de lo que se ve', hidden: true, meta: true,
-            icon: '🔮', rarity: 'legendary', reward: 'nx-aureola', title: 't-buscador',
+            icon: '🔮', rarity: 'legendary', reward: 'nx-aureola',
             test: () => defs.filter(d => d.hidden && d.id !== 'sx_secrets' && Achievements.isUnlocked(d.id)).length >= 5 }
     ]);
 
@@ -344,7 +344,7 @@
         { id: 'ev_halloween_5', name: 'Truco o trato', desc: 'Juega 5 partidas durante Halloween.', icon: '🎃', rarity: 'rare',
             window: { from: '10-25', to: '11-02', event: 'halloween' }, reward: 'av:rw-ghost', ...counter(evPlays('halloween'), 5) },
         { id: 'ev_halloween_pm', name: 'Noche de fantasmas', desc: 'Gana 3 partidas de Clásicos durante Halloween.', icon: '👻', rarity: 'epic',
-            window: { from: '10-25', to: '11-02', event: 'halloween' }, title: 't-cazafantasmas', ...counter(evWins('halloween', 'clasicos'), 3) },
+            window: { from: '10-25', to: '11-02', event: 'halloween' }, ...counter(evWins('halloween', 'clasicos'), 3) },
         { id: 'ev_xmas_10', name: 'Espíritu navideño', desc: 'Juega 10 partidas durante la Navidad.', icon: '🎁', rarity: 'rare',
             window: { from: '12-20', to: '01-06', event: 'navidad' }, reward: 'av:rw-xmas', ...counter(evPlays('navidad'), 10) },
         { id: 'ev_xmas_cards', name: 'Partida de Nochebuena', desc: 'Gana 3 partidas de Cartas durante la Navidad.', icon: '🃏', rarity: 'epic',

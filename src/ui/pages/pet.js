@@ -109,7 +109,7 @@
             };
             const dressPanel = () => {
                 const o = P().outfit();
-                return `<section class="nxt-panel"><h3><span>🎩</span>Vestir a ${esc(P().name())}<small>Se compran en la Tienda de Cosméticos, salen en el pase de batalla y algunos se ganan con la racha.</small></h3>
+                return `<section class="nxt-panel"><h3><span>🎩</span>Vestir a ${esc(P().name())}<small>Se compran en la Tienda de Cosméticos y algunos se ganan con la racha.</small></h3>
                     ${Object.entries(P().SLOTS).map(([slot, label]) => {
                         const items = RW().CATALOG.filter(c => c.kind === slot && RW().owns(c.id));
                         return `<div class="nxt-slot"><b>${esc(label)}</b><div class="nxt-wear">

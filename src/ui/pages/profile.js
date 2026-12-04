@@ -101,7 +101,7 @@
                         ${C.avatar(user, 'xl')}
                         <div class="profile-hero-info">
                             <h2>${esc(user.name)}</h2>
-                            ${RW && RW.title() ? `<span class="rw-title-chip">${esc(RW.title())}</span>` : ''}
+                            ${RW && RW.equipped('title') ? Nexus.ui.titleChip(RW.equipped('title'), 'lg') : ''}
                             <p class="muted">${esc(lv.rank.icon)} ${esc(lv.rank.name)} · Nivel ${lv.level} · Miembro desde ${esc(formatDate(user.createdAt))}</p>
                             ${C.progressBar(lv.pct)}
                             <small class="muted">${formatNumber(lv.xp)} / ${formatNumber(lv.next)} XP · ${formatNumber(lv.total)} XP totales · ${esc(formatDuration(data.meta.playTime))} jugados</small>

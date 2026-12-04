@@ -57,7 +57,7 @@ with sync_playwright() as p:
     for i in range(12): page.evaluate(PLAY, {'score': 100 + i})
     m = page.evaluate(f"{R}.missions()")
     check(any(x['prog'] > 0 or x['done'] for x in m['daily'] + [m['weekly']]), 'las misiones avanzan al jugar')
-    check(page.evaluate(f"{R}.data().season.played") == 13, 'partidas de temporada contadas')
+    check(page.evaluate(f"{R}.data().season.played") == 13, 'partidas del periodo de comunidad contadas')
     check(page.evaluate(f"{R}.data().rombos >= 0 && {R}.data().earned >= {R}.data().rombos"), 'saldo coherente (sin negativos)')
 
     # Reroll: una vez al día
@@ -75,17 +75,35 @@ with sync_playwright() as p:
     check(page.evaluate(f"{R}.balance()") == before - item['price'], 'el precio se descuenta')
     check(not page.evaluate(f"{R}.buy('{item['id']}').ok"), 'no se compra dos veces')
 
-    # Temporada: los Rombos ganados suben niveles y entregan premios
+    # Sin pase de temporada
     page.evaluate(f"{R}.earn(600, 'test')")
-    st = page.evaluate(f"{R}.seasonState()")
-    check(st['level'] >= 1 and st['max'] == 30, f"nivel de temporada {st['level']}/30")
+    check(page.evaluate(f"typeof {R}.seasonState === 'undefined' && !('SEASON_REWARDS' in {R}) && !('level' in {R}.data().season)"), 'pase de temporada retirado')
     check(page.evaluate(f"{R}.data().log.length") > 0, 'historial de movimientos')
 
+    # Títulos: sólo Estratega + los cuatro de la ruleta
+    names = page.evaluate(f"{R}.CATALOG.filter(c => c.kind === 'title').map(c => c.name)")
+    check(sorted(names) == sorted(['Estratega', 'Soy muy bueno', "Está to domao'", 'Es criminal', 'Lo que juega este tío']), f'catálogo de títulos {names}')
+    check(page.evaluate(f"{R}.item('t-estratega').price") == 250 and page.evaluate(f"{R}.ROULETTE.length") == 4, 'Estratega en la tienda y 4 en la ruleta')
+    check(page.evaluate("Nexus.services.achievements.all().every(d => !d.title)"), 'los logros ya no dan títulos')
+    # Migración: títulos retirados (reembolso de los que se vendían) y de Maestría
+    page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned.push('t-pixel', 't-campeon', 't-master-chess'); c.equipped.title = 't-pixel'; }})()")
+    b0 = page.evaluate(f"{R}.balance()")
+    page.evaluate(f"{R}.migrate()")
+    check(page.evaluate(f"!{R}.owns('t-pixel') && !{R}.owns('t-campeon') && !{R}.owns('t-master-chess') && !{R}.equipped('title')"), 'títulos retirados fuera (y desequipados)')
+    check(page.evaluate(f"{R}.balance()") == b0 + 250, 'reembolso del título que se vendía')
+
+    # Ruleta de títulos: un giro gratis, una sola vez
+    check(not page.evaluate(f"{R}.roulette().used"), 'ruleta sin girar')
+    sp = page.evaluate(f"{R}.spinRoulette(() => 0.6)")
+    check(sp['ok'] and sp['item']['id'] == 't-criminal' and page.evaluate(f"{R}.owns('t-criminal')"), 'la ruleta da un título')
+    check(not page.evaluate(f"{R}.spinRoulette().ok") and page.evaluate(f"{R}.roulette().id") == 't-criminal', 'sólo un giro por cuenta')
+    check(page.evaluate(f"{R}.balance()") == b0 + 250, 'la ruleta es gratis')
+
     # Cosméticos: título y marco equipables
-    page.evaluate(f"{R}.grant('t-cazafantasmas', 'test'); {R}.grant('fr-gold', 'test')")
-    page.evaluate(f"{R}.equip('title', 't-cazafantasmas'); {R}.equip('frame', 'fr-gold')")
+    page.evaluate(f"{R}.grant('fr-gold', 'test')")
+    page.evaluate(f"{R}.equip('title', 't-criminal'); {R}.equip('frame', 'fr-gold')")
     page.wait_for_timeout(200)
-    check(page.inner_text('#user-title').strip() != '', 'título visible bajo el nombre')
+    check(page.inner_text('#user-title').strip() == 'Es criminal' and page.locator('#user-title .nx-title.tone-fuego').count() == 1, 'título con su insignia bajo el nombre')
     check(page.locator('.sidebar .avatar.frame-fr-gold, #sidebar .avatar.frame-fr-gold').count() + page.locator('.avatar.frame-fr-gold').count() >= 1, 'marco dorado en el avatar')
     check(not page.evaluate(f"{R}.equip('frame', 'fr-legend')"), 'no se equipa lo que no se tiene')
 
@@ -145,13 +163,11 @@ with sync_playwright() as p:
     # Cosméticos: página propia con acceso en el menú lateral y en el de la cuenta
     check(page.locator('.sidebar [href="#/cosmetics"], #sidebar [href="#/cosmetics"], [data-route=cosmetics]').count() >= 1, 'acceso «Cosméticos» en el menú')
     page.click('#topbar-rombos'); page.wait_for_selector('.cos-page')
-    check(page.locator('.rw-tab').count() == 3, 'Cosméticos: Pase de batalla, Tienda y Colección')
-    for tab in ['pase', 'tienda', 'coleccion']:
+    check(page.locator('.rw-tab').count() == 2, 'Cosméticos: Tienda y Colección (sin pase)')
+    check(page.locator('.rl.used .rl-list li.won').count() == 1, 'ruleta ya girada en la tienda')
+    for tab in ['tienda', 'coleccion']:
         page.click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / f'rw_{tab}.png'), full_page=True)
-    page.click('.rw-tab[data-tab=pase]'); page.wait_for_timeout(200)
-    check(page.locator('.rw-tier').count() == 30, 'pase de batalla: 30 niveles')
-    check(page.locator('.rw-tier.big, .rw-tier.premium').count() == 0, 'pase sin niveles premium')
     page.click('.rw-tab[data-tab=tienda]'); page.wait_for_timeout(200)
     check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.CATALOG.length"), 'tienda: todos los cosméticos')
     page.click('[data-family=pet]'); page.wait_for_timeout(200)
@@ -190,7 +206,7 @@ with sync_playwright() as p:
         w = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         check(w <= 1, f'móvil {url}: sin scroll horizontal')
         page.screenshot(path=str(OUT / f"rw_m_{url.replace('/', '_')}.png"), full_page=True)
-    for route, tabs in [('cosmetics', ['pase', 'tienda', 'coleccion'])]:
+    for route, tabs in [('cosmetics', ['tienda', 'coleccion'])]:
         page.goto(URL + '#/' + route); page.wait_for_timeout(500)
         for tab in tabs:
             page.click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(200)

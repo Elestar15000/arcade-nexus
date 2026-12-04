@@ -5,12 +5,15 @@
        fines de semana dobles para logros y misiones)
      · Misiones: 3 diarias (fácil, media, difícil) + 1 semanal,
        iguales para todos (semilla de la fecha), con racha
-     · Temporada: 6 semanas, 30 niveles de 150 Rombos con premios
-     · Tienda semanal de cosméticos
+     · Tienda de cosméticos y Ruleta de títulos (gratis, una vez)
+     · Títulos: Estratega y los cuatro de la ruleta (Soy muy bueno,
+       Está to domao', Es criminal, Lo que juega este tío)
+     · Novedades: aviso único por cuenta (pop-up) de lo nuevo
      · Cosméticos: marcos de avatar, títulos, temas, efectos de
        fondo, fondos de perfil, aspectos en juegos y avatares
      · Recompensas de rango (cada 5 niveles), Maestría por juego,
        escaparate de logros, logro seguido y meta de comunidad
+       (por periodos de 6 semanas). Ya no hay pase de temporada.
    Todo es cosmético: nada da ventaja en las partidas.
    ============================================================ */
 (function () {
@@ -21,9 +24,7 @@
     const A = () => Nexus.services.achievements;
 
     const DAILY_CAP = 3000;            // Rombos máximos por día (salvo compras)
-    const LEVEL_COST = 150;            // Rombos de temporada por nivel del pase
-    const SEASON_LEVELS = 30;
-    const SEASON_DAYS = 42;
+    const SEASON_DAYS = 42;            // periodo de la meta de comunidad
     const SEASON_EPOCH = '2026-11-02'; // lunes en que empieza la temporada 1
     const COMMUNITY_GOAL = 2000;       // partidas entre todos por temporada
 
@@ -50,7 +51,8 @@
     // Solo dos familias:
     //   · Jugador: frame (marco) | title (título) | banner (fondo de perfil) | avatar (icono de perfil)
     //   · Nexito:  pet-hat (sombreros) | pet-glasses (accesorios) | pet-scarf (ropa) | pet-dome (cúpulas)
-    // price > 0 → se compra en la tienda; sin precio → se gana (logro, racha, pase, rango o evento).
+    // price > 0 → se compra en la tienda; sin precio → se gana (logro, racha, rango, evento o la ruleta).
+    // Los títulos llevan icon (nombre de Nexus.ui.icons) y tone (su color): Nexus.ui.titleChip.
     const C = (id, kind, name, desc, price = 0, extra = {}) => Object.assign({ id, kind, name, desc, price }, extra);
     const CATALOG = [
         // Jugador · Marcos
@@ -62,22 +64,12 @@
         C('fr-mastery', 'frame', 'Maestría', 'Corona dorada: completa un juego entero.'),
         C('fr-legend', 'frame', 'Leyenda', 'Consigue 50 logros.'),
         C('fr-nexito', 'frame', 'Nexito', 'Nexito asomado a tu avatar: 100 días de racha.'),
-        // Jugador · Títulos
-        C('t-estratega', 'title', 'Estratega', 'Piensa antes de mover.', 250),
-        C('t-pixel', 'title', 'Píxel perfecto', 'Para los amantes de lo retro.', 250),
-        C('t-tahur', 'title', 'Tahúr', 'Maestro de las cartas… y de los faroles.', 250),
-        C('t-cerebro', 'title', 'Cerebrito', 'Palabras, números y lógica.', 250),
-        C('t-campeon', 'title', 'Campeón', 'Consigue 100 victorias.'),
-        C('t-explorador', 'title', 'Explorador', 'Prueba todos los juegos.'),
-        C('t-coleccionista', 'title', 'Coleccionista', 'Desbloquea 10 logros.'),
-        C('t-kamikaze', 'title', 'Kamikaze', 'Logro secreto.'),
-        C('t-insomne', 'title', 'El Insomne', 'Logro secreto.'),
-        C('t-maratoniano', 'title', 'Maratoniano', 'Logro secreto.'),
-        C('t-buscador', 'title', 'Buscador de secretos', 'Descubre 5 logros secretos.'),
-        C('t-cazafantasmas', 'title', 'Cazafantasmas', 'Evento de Halloween.'),
-        C('t-leyenda', 'title', 'Leyenda', 'Rango Leyenda (nivel 30).'),
-        C('t-veterano', 'title', 'Veterano de temporada', 'Nivel 29 del pase de batalla.'),
-        C('t-inseparables', 'title', 'Inseparables', '100 días de racha con Nexito.'),
+        // Jugador · Títulos (Estratega en la tienda; los otros cuatro, sólo en la Ruleta de títulos)
+        C('t-estratega', 'title', 'Estratega', 'Piensa antes de mover.', 250, { icon: 'chessKnight', tone: 'azul' }),
+        C('t-muy-bueno', 'title', 'Soy muy bueno', 'Y lo sabes. Ruleta de títulos.', 0, { icon: 'crown', tone: 'oro', roulette: true }),
+        C('t-domao', 'title', 'Está to domao\'', 'Todo bajo control. Ruleta de títulos.', 0, { icon: 'gamepad', tone: 'menta', roulette: true }),
+        C('t-criminal', 'title', 'Es criminal', 'Lo tuyo debería ser ilegal. Ruleta de títulos.', 0, { icon: 'flame', tone: 'fuego', roulette: true }),
+        C('t-este-tio', 'title', 'Lo que juega este tío', 'Para quien no se cree lo que ve. Ruleta de títulos.', 0, { icon: 'rocket', tone: 'violeta', roulette: true }),
         // Jugador · Fondos de perfil
         C('bn-galaxia', 'banner', 'Galaxia', 'Fondo de perfil con nebulosas.', 350),
         C('bn-arcade', 'banner', 'Recreativa', 'Fondo de perfil con rejilla de neón.', 350),
@@ -90,9 +82,9 @@
         // Jugador · Iconos de perfil
         C('av:rw-pad-gold', 'avatar', 'Pad dorado', 'Icono exclusivo de mando dorado.', 800),
         C('av:rw-detective-gold', 'avatar', 'Detective de oro', 'Icono exclusivo.', 800),
-        C('av:rw-phoenix-gold', 'avatar', 'Fénix dorado', 'Nivel 15 del pase de batalla.'),
+        C('av:rw-phoenix-gold', 'avatar', 'Fénix dorado', 'Icono exclusivo de fénix.', 1200),
         C('av:rw-crown-neon', 'avatar', 'Reina neón', 'Rango nivel 20.'),
-        C('av:rw-nexo-gold', 'avatar', 'Nexo dorado', 'Nivel 30 del pase de batalla.'),
+        C('av:rw-nexo-gold', 'avatar', 'Nexo dorado', 'El rombo Nexus en oro.', 1500),
         C('av:rw-legend', 'avatar', 'Leyenda', 'Rango Leyenda (nivel 30).'),
         C('av:rw-ghost', 'avatar', 'Fantasma', 'Evento de Halloween.'),
         C('av:rw-xmas', 'avatar', 'Duende navideño', 'Evento de Navidad.'),
@@ -158,24 +150,21 @@
     // Cosméticos retirados (temas, efectos, aspectos de juegos, pedestales sueltos): se cambian o reembolsan una vez
     const RETIRED = { 'nx-base-oro': 'nx-cupula-oro', 'nx-base-arcade': 'nx-cupula-arcade', 'nx-base-leyenda': 'nx-cupula-leyenda',
         'th-oro': 1200, 'th-nocturno': 1200, 'pt-rombos': 600, 'pt-estrellas': 900, 'sk-snake-gold': 500, 'sk-snake-ice': 500, 'sk-snake-lava': 500,
-        'sk-cards-indigo': 400, 'sk-cards-gold': 400, 'sk-cards-xmas': 400, 'sk-chess-wood': 500, 'sk-chess-ocean': 500, 'sk-tetris-pastel': 500, 'sk-tetris-neon': 500 };
+        'sk-cards-indigo': 400, 'sk-cards-gold': 400, 'sk-cards-xmas': 400, 'sk-chess-wood': 500, 'sk-chess-ocean': 500, 'sk-tetris-pastel': 500, 'sk-tetris-neon': 500,
+        // Títulos retirados (dic. 2026): los que se vendían se reembolsan; los ganados desaparecen
+        't-pixel': 250, 't-tahur': 250, 't-cerebro': 250, 't-campeon': 0, 't-explorador': 0, 't-coleccionista': 0, 't-kamikaze': 0, 't-insomne': 0,
+        't-maratoniano': 0, 't-buscador': 0, 't-cazafantasmas': 0, 't-leyenda': 0, 't-veterano': 0, 't-inseparables': 0 };
+    /** Títulos que da la Ruleta de títulos (gratis, una vez por cuenta). */
+    const ROULETTE = CATALOG.filter(c => c.roulette).map(c => c.id);
+    /** Novedades que se anuncian una vez por cuenta (pop-up al entrar y banner de Inicio). */
+    // since: las cuentas creadas después ya nacen con la novedad (la ven en el banner de Inicio, sin pop-up).
+    const NEWS = [{ id: 'titulos-2026-12', kind: 'titles', since: Date.UTC(2026, 11, 4), title: '¡Nuevos títulos!', text: 'Llegan cuatro títulos nuevos. Gira gratis la Ruleta de títulos de la Tienda y llévate uno.', items: ROULETTE }];
 
-    /** Cosmético por id (los títulos de Maestría se crean al vuelo: t-master-<juego>). */
-    function item(id) {
-        if (BY_ID.has(id)) return BY_ID.get(id);
-        const m = /^t-master-([a-z0-9]+)$/.exec(id || '');
-        if (m) { const g = Nexus.games.registry.get(m[1]); return C(id, 'title', `Maestro de ${g ? g.name : m[1]}`, 'Maestría del juego.'); }
-        return null;
-    }
+    /** Cosmético por id. */
+    function item(id) { return BY_ID.get(id) || null; }
 
-    // ── Pase de temporada y rangos ──────────────────────────
-    const R = (n) => ({ rombos: n });
-    const SEASON_REWARDS = [
-        R(50), 'bn-galaxia', R(75), 't-estratega', 'nx-gorro-lana', 'nx-pajarita', 'fr-neon', R(100), 'nx-gafas-redondas', 'av:rw-pad-gold',
-        R(100), 'nx-fiesta', R(125), 't-pixel', 'av:rw-phoenix-gold', R(125), 'bn-aurora', R(150), 'bn-oro', 'nx-corbata',
-        'nx-cupula-neon', 'nx-cupula-jardin', R(175), 't-tahur', 'nx-vaquero', R(200), 'fr-diamond', R(200), 't-veterano', 'av:rw-nexo-gold'
-    ];
-    const RANK_REWARDS = { 5: ['fr-silver'], 10: ['bn-arcade'], 15: ['fr-gold'], 20: ['av:rw-crown-neon'], 25: ['nx-cupula-espacio'], 30: ['av:rw-legend', 't-leyenda'] };
+    // ── Rangos ──────────────────────────────────────────────
+    const RANK_REWARDS = { 5: ['fr-silver'], 10: ['bn-arcade'], 15: ['fr-gold'], 20: ['av:rw-crown-neon'], 25: ['nx-cupula-espacio'], 30: ['av:rw-legend'] };
 
     // ── Misiones ────────────────────────────────────────────
     const isDailyMode = (e) => /diari|daily|phrase|frase/.test(e.mode || '');
@@ -210,14 +199,14 @@
     const STREAK_PRIZES = { 3: 60, 7: 200, 30: 1000 };
 
     const Rewards = {
-        CATALOG, KINDS, GROUPS, SEASON_REWARDS, RANK_REWARDS, LEVEL_COST, SEASON_LEVELS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
+        CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
         item, seasonOf, weekKey, isWeekend,
 
         data() { const d = U().data(); return d ? d.rewards : null; },
         balance() { const r = this.data(); return r ? r.rombos : 0; },
 
         // ── Rombos ──────────────────────────────────────────
-        /** Suma Rombos. opts: { double } (fin de semana ×2), { season:false } (no cuenta para el pase), { silent } */
+        /** Suma Rombos. opts: { double } (fin de semana ×2), { silent } */
         earn(n, why, opts = {}) {
             const r = this.data(); if (!r || !(n > 0)) return 0;
             const today = keyOf();
@@ -228,7 +217,6 @@
             r.rombos += n; r.earned += n; r.day.earned += n;
             r.log.unshift({ at: Date.now(), n, why: String(why || '').slice(0, 60) });
             if (r.log.length > 30) r.log.length = 30;
-            if (opts.season !== false) { this.ensureSeason(); r.season.earned += n; this._seasonLevels(); }
             Nexus.bus.emit('rewards:change', { kind: 'rombos', n, why });
             return n;
         },
@@ -246,7 +234,7 @@
         /** Da un cosmético (o Rombos si es { rombos }). Devuelve el objeto ganado o null si ya se tenía. */
         grant(reward, why) {
             const r = this.data(); if (!r || !reward) return null;
-            if (typeof reward === 'object' && reward.rombos) { this.earn(reward.rombos, why, { season: false }); return { kind: 'rombos', n: reward.rombos, name: `${reward.rombos} Rombos` }; }
+            if (typeof reward === 'object' && reward.rombos) { this.earn(reward.rombos, why); return { kind: 'rombos', n: reward.rombos, name: `${reward.rombos} Rombos` }; }
             const it = item(reward);
             if (!it || r.cosmetics.owned.includes(it.id)) return null;
             r.cosmetics.owned.push(it.id);
@@ -275,12 +263,16 @@
             const r = this.data(); if (!r) return false;
             const c = r.cosmetics, eq = c.equipped; let changed = false;
             for (const id of c.owned.slice()) {
+                // Los títulos de Maestría (t-master-<juego>) también se retiraron
+                if (/^t-master-/.test(id)) { c.owned.splice(c.owned.indexOf(id), 1); changed = true; continue; }
                 if (!(id in RETIRED)) continue;
                 c.owned.splice(c.owned.indexOf(id), 1); changed = true;
                 const to = RETIRED[id];
                 if (typeof to === 'string') { if (!c.owned.includes(to)) c.owned.push(to); if (eq['pet-base'] === id && !eq['pet-dome']) eq['pet-dome'] = to; }
-                else { r.rombos += to; r.earned += to; r.log.unshift({ at: Date.now(), n: to, why: 'Reembolso: cosmético retirado' }); }
+                else if (to > 0) { r.rombos += to; r.earned += to; r.log.unshift({ at: Date.now(), n: to, why: 'Reembolso: cosmético retirado' }); }
             }
+            // Del pase de temporada retirado sólo queda el periodo de la meta de comunidad
+            if (r.season && ('earned' in r.season || 'level' in r.season)) { r.season = { id: r.season.id | 0, played: r.season.played | 0 }; changed = true; }
             for (const k of Object.keys(eq)) if (!KINDS[k] || (eq[k] && (!c.owned.includes(eq[k]) || (item(eq[k]) || {}).kind !== k))) { delete eq[k]; changed = true; }
             if (r.log.length > 30) r.log.length = 30;
             return changed;
@@ -290,7 +282,6 @@
         onAchievement(def) {
             const r = this.data(); if (r) r.points = A().points();
             this.earn(def.rombos, `Logro: ${def.name}`, { double: true });
-            if (def.title) this.grant(def.title, def.name);
             if (def.reward) this.grant(def.reward, def.name);
         },
         checkMastery(unlocked) {
@@ -300,7 +291,7 @@
                 if (r.mastery[g] || !A().mastery(g).done) continue;
                 r.mastery[g] = Date.now();
                 this.earn(500, `Maestría: ${(Nexus.games.registry.get(g) || {}).name || g}`, { double: false });
-                this.grant('t-master-' + g, 'Maestría'); this.grant('fr-mastery', 'Maestría');
+                this.grant('fr-mastery', 'Maestría');
                 Nexus.bus.emit('rewards:mastery', { game: g });
             }
         },
@@ -315,28 +306,41 @@
             return got;
         },
 
-        // ── Temporada ───────────────────────────────────────
+        // ── Periodo de la meta de comunidad (6 semanas) ─────
         ensureSeason() {
             const r = this.data(); if (!r) return null;
             const s = seasonOf();
-            if (r.season.id !== s.id) r.season = { id: s.id, earned: 0, level: 0, played: 0 };
+            if (!r.season || r.season.id !== s.id) r.season = { id: s.id, played: 0 };
             return s;
         },
-        _seasonLevels() {
-            const r = this.data();
-            const lv = Math.min(SEASON_LEVELS, Math.floor(r.season.earned / LEVEL_COST));
-            while (r.season.level < lv) {
-                r.season.level++;
-                const reward = SEASON_REWARDS[r.season.level - 1];
-                const it = this.grant(reward, `Temporada ${r.season.id} · nivel ${r.season.level}`);
-                Nexus.bus.emit('rewards:season', { level: r.season.level, item: it });
-            }
+
+        // ── Ruleta de títulos ───────────────────────────────
+        /** { used, id, item }: si ya se giró (una vez por cuenta) y qué título tocó. */
+        roulette() {
+            const r = this.data(), ro = r && r.roulette && r.roulette.id ? r.roulette : null;
+            return { used: !!ro, id: ro ? ro.id : '', item: ro ? item(ro.id) : null, items: ROULETTE.map(item) };
         },
-        seasonState() {
-            const s = this.ensureSeason() || seasonOf(); const r = this.data() || { season: { earned: 0, level: 0 } };
-            const into = r.season.level >= SEASON_LEVELS ? LEVEL_COST : r.season.earned - r.season.level * LEVEL_COST;
-            return Object.assign({}, s, { level: r.season.level, earned: r.season.earned, into, cost: LEVEL_COST, max: SEASON_LEVELS });
+        /** Gira la ruleta (gratis, una sola vez): da uno de los cuatro títulos al azar. */
+        spinRoulette(rand = Math.random) {
+            const r = this.data(); if (!r) return { ok: false, error: 'Inicia sesión para girar la ruleta.' };
+            if (r.roulette && r.roulette.id) return { ok: false, error: 'Ya has girado la ruleta.', item: item(r.roulette.id) };
+            const index = Math.min(ROULETTE.length - 1, Math.floor(rand() * ROULETTE.length));
+            const id = ROULETTE[index];
+            r.roulette = { at: Date.now(), id };
+            const it = this.grant(id, 'Ruleta de títulos') || item(id);
+            U().saveData();
+            Nexus.bus.emit('rewards:change', { kind: 'roulette' });
+            return { ok: true, item: it, index };
         },
+
+        // ── Novedades ───────────────────────────────────────
+        /** Novedades que esta cuenta aún no ha visto. */
+        unseenNews() {
+            const r = this.data(), u = U().current(); if (!r) return [];
+            const seen = r.news || [], born = (u && u.createdAt) || 0;
+            return NEWS.filter(n => !seen.includes(n.id) && !(born && born > n.since));
+        },
+        markNews(id) { const r = this.data(); if (!r) return; r.news = (r.news || []).filter(x => x !== id).concat(id).slice(-20); U().saveData(); },
 
         // ── Tienda ──────────────────────────────────────────
         /** La tienda muestra siempre todo el catálogo (lo que no tiene precio indica cómo se consigue). */
@@ -434,7 +438,7 @@
                 ev.at = e.at; ev.played++;
                 if (e.won) { const col = colOf(e); ev.wins[col] = (ev.wins[col] || 0) + 1; }
             }
-            // Temporada
+            // Partidas del periodo (meta de comunidad)
             this.ensureSeason(); r.season.played++;
             // Misiones
             this.ensureMissions();
@@ -467,13 +471,13 @@
             const r = this.data(), s = seasonOf();
             const reached = total >= COMMUNITY_GOAL;
             if (reached && r && r.season.played > 0 && !r.community.includes(s.id)) {
-                r.community.push(s.id); this.grant('bn-comunidad', 'Meta de comunidad'); this.earn(300, 'Meta de comunidad', { season: false });
+                r.community.push(s.id); this.grant('bn-comunidad', 'Meta de comunidad'); this.earn(300, 'Meta de comunidad');
                 U().saveData();
             }
             return { total, goal: COMMUNITY_GOAL, reached, season: s.id };
         },
 
-        /** Al iniciar sesión: renueva misiones/temporada, entrega rangos pendientes y aplica los cosméticos. */
+        /** Al iniciar sesión: renueva misiones y el periodo de comunidad, entrega rangos pendientes y aplica los cosméticos. */
         sync() {
             const r = this.data(); if (!r) return;
             r.points = A().points();

@@ -39,7 +39,7 @@
         { days: 7, rombos: 200, items: ['nx-bufanda'] },
         { days: 14, shield: 1 },
         { days: 30, rombos: 1000, items: ['nx-cupula-estrellas'] },
-        { days: 100, items: ['t-inseparables', 'fr-nexito'] },
+        { days: 100, items: ['fr-nexito'] },
         { days: 365, items: ['av:rw-nexito', 'nx-cupula-leyenda'] }
     ];
     /** Comidas: las cuatro primeras se ganan con misiones; los caprichos se compran con Rombos. */

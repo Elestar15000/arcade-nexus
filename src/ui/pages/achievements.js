@@ -9,7 +9,7 @@
      · #/achievements/misiones  Misiones: cabecera con diana y
        cofre, pestañas Diarias · Semanales · Especiales (racha,
        recompensa destacada, meta de comunidad y eventos)
-   El pase de batalla, la tienda y la colección están en
+   La Ruleta de títulos, la tienda y la colección están en
    ui/pages/cosmetics.js (página «Cosméticos»).
    ============================================================ */
 (function () {
