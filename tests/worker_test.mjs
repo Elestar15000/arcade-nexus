@@ -1,5 +1,5 @@
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
-import worker, { NexusRelay, topicMatch, RELAY } from '../backend/worker.js';
+import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog } from '../backend/worker.js';
 
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -367,6 +367,34 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(owned().includes('t-muy-bueno') && readJson('users/cami/rewards.json').roulette.id === 't-muy-bueno', 'ruleta: el giro y su título se conservan aunque el cliente no los mande');
     r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-master-chess', 't-pixel'], equipped: {} } });
     ok(!owned().includes('t-master-chess') && !owned().includes('t-pixel'), 'títulos retirados o de Maestría: fuera');
+
+    // ── Catálogo editable (catalog.json, panel de administración) ──
+    const bad1 = sanitizeCatalog({ items: { 'fr-x': { kind: 'frame', price: 5 }, 'bn-y': { kind: 'frame', name: 'Y', colors: ['#000000', '#111111', '#222222'] }, 'av:rw-z': { kind: 'avatar', name: 'Z', image: 'javascript:alert(1)' } } });
+    ok(bad1.errors.length === 3 && !Object.keys(bad1.catalog.items).length, 'catálogo: sin nombre, prefijo de otro tipo o imagen no válida → rechazado');
+    let threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: { 't-x': { kind: 'title' } } } }); } catch (e) { threw = e.status; }
+    ok(threw === 400, 'panel: catálogo no válido → 400');
+    const IMG = 'data:image/png;base64,iVBORw0KGgo=';
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { note: 'prueba', catalog: { items: {
+        'nx-gorra': { price: 5, name: 'Gorra Nexus' },
+        'fr-rubi': { kind: 'frame', name: 'Rubí', price: 300, colors: ['#ff0044', '#550011', '#ff6688'] },
+        'av:rw-pirata': { kind: 'avatar', name: 'Pirata', image: IMG },
+        't-crack': { kind: 'title', name: 'Crack', price: 100, icon: 'star', colors: ['#00ffaa', '#0066ff'] } }, retired: { 'nx-corona': 77 } } });
+    const pub = (await call('GET', '/api/catalog')).json;
+    ok(pub.items['fr-rubi'] && pub.items['nx-gorra'].price === 5 && pub.retired['nx-corona'] === 77 && readJson('catalog.json').by === 'Jefe', 'catálogo guardado en catalog.json y servido en /api/catalog');
+    ok(readJson('admin.json').log.some((l) => l.action === 'catalog'), 'el cambio de catálogo queda en el registro del panel');
+    const cw = readJson('users/cami/wallet.json'), co = readJson('users/cami/cosmetics.json').owned;
+    r = await save({ rombos: cw.rombos, earned: cw.earned, spent: cw.spent, pet: pet(4, today, 11), cosmetics: { owned: [...co, 'fr-rubi', 't-crack'], equipped: {} } });
+    ok(!owned().includes('fr-rubi') && !owned().includes('nx-corona'), 'catálogo: un cosmético nuevo de pago sin pagar no entra; uno retirado sale');
+    const cw2 = readJson('users/cami/wallet.json');
+    r = await save({ rombos: cw2.rombos - 300, earned: cw2.earned, spent: cw2.spent + 300, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'fr-rubi'], equipped: { frame: 'fr-rubi' } } });
+    const cw3 = readJson('users/cami/wallet.json');
+    ok(owned().includes('fr-rubi') && cw3.spent === cw2.spent + 300, 'catálogo: con el precio nuevo pagado, entra');
+    r = await call('PATCH', '/api/profile', { avatar: 'rw-pirata' }, cami);
+    ok(r.json.user && r.json.user.avatar === 'rw-pirata', 'catálogo: los avatares nuevos son ids válidos');
+    const g = await localAdmin(env, 'Jefe', '/api/admin/rewards', 'POST', { name: 'cami', op: 'grant', id: 'av:rw-pirata', reason: 'regalo' });
+    ok(g[1].rewards.owned.some((x) => x.id === 'av:rw-pirata'), 'panel: dar un cosmético nuevo del catálogo');
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: {}, retired: {} } });
+    ok(!(await call('GET', '/api/catalog')).json.items['fr-rubi'], 'catálogo: se puede volver al catálogo base');
 }
 
 ok(readFileSync(new URL('../backend/worker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n').includes(cosmeticsBlock().replace(/\r\n/g, '\n')), 'catálogo de cosméticos del Worker al día con src/services/rewards.js');

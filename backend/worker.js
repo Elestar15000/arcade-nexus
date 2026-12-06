@@ -15,6 +15,8 @@
          streak.json                  Nexito y su racha
          rewards.json                 el resto: misiones, temporada, escaparate…
      leaderboard.json                 resumen público de cada jugador
+     catalog.json                     cambios del catálogo de cosméticos hechos desde el panel
+                                      (precios, nombres, novedades, retirados): ver sanitizeCatalog
      admin.json                       estado de administración: mantenimiento, cuentas
                                       suspendidas, pop-ups enviados y registro de acciones
    Sólo se reescriben los archivos que cambian (se compara el sha de Git).
@@ -46,7 +48,7 @@ const AVATAR_LEGACY = {"🎮": "nx-gamepad", "🕹": "ar-joystick", "👾": "ar-
 /** Id de avatar válido para cualquier valor: id del catálogo, emoji de la versión anterior o nada. */
 function avatarId(v) {
     if (typeof v !== 'string') return AVATAR_DEFAULT;
-    if (AVATAR_IDS.has(v)) return v;
+    if (AVATAR_IDS.has(v) || CAT.avatars.has(v)) return v;
     return AVATAR_LEGACY[v.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || AVATAR_DEFAULT;
 }
 const KEY_RE = /^[a-z0-9_-]{1,24}$/;
@@ -342,9 +344,103 @@ const ROULETTE_TITLES = ["t-muy-bueno","t-domao","t-criminal","t-este-tio"];
 const DAILY_ROMBOS = 3000;
 // @cosmetics-end
 const COSMETIC_RE = /^(?:fr|t|th|pt|bn|sk|nx|av:rw)-[a-z0-9-]{1,40}$/;
-/** [tipo, precio] de un cosmético del catálogo, o null. */
+/** [tipo, precio] de un cosmético del catálogo (con los cambios de catalog.json), o null. */
 function cosmeticInfo(id) {
-    return typeof id === 'string' && COSMETICS[id] ? COSMETICS[id] : null;
+    return typeof id === 'string' && Object.prototype.hasOwnProperty.call(CAT.info, id) ? CAT.info[id] : null;
+}
+
+// ── Catálogo editable (catalog.json del repo de datos) ──────
+/*
+ * El catálogo base vive en el código (src/services/rewards.js → bloque @cosmetics). Desde el panel de
+ * administración se guardan sólo los CAMBIOS en catalog.json:
+ *   { v: 1, updatedAt, by,
+ *     items:   { "<id>": { kind, name, desc, price, shop, …estilo } }   ← cambia uno existente o añade uno nuevo
+ *     retired: { "<id>": "<id que lo sustituye>" | <Rombos de reembolso> } }
+ * Estilo de los nuevos (todo validado aquí y en el navegador):
+ *   title  → icon (icono de la web), tone (oro|azul|menta|fuego|violeta) o colors [#a, #b]
+ *   frame  → colors [anillo, contorno, brillo]
+ *   banner → colors [#a, #b, #c] + pattern (linear|radial|aurora)
+ *   avatar → image (data:image/… o https://…)  ·  id "av:rw-<nombre>"
+ *   pet-hat | pet-glasses | pet-scarf → image (+ fit {x, y, s}: ajuste fino)
+ *   pet-dome → colors [cristal, cristal interior, pedestal, pedestal claro, aro] (+ image de fondo)
+ * El Worker lo lee (caché de 60 s), lo usa para el control de cosméticos y lo sirve en GET /api/catalog.
+ */
+const CATALOG_FILE = 'catalog.json';
+const CATALOG_TTL = 60000;
+const CATALOG_KINDS = { frame: 'fr-', title: 't-', banner: 'bn-', avatar: 'av:rw-', 'pet-hat': 'nx-', 'pet-glasses': 'nx-', 'pet-scarf': 'nx-', 'pet-dome': 'nx-' };
+const TITLE_TONES = ['oro', 'azul', 'menta', 'fuego', 'violeta'];
+const BANNER_PATTERNS = ['linear', 'radial', 'aurora'];
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const ICON_RE = /^[a-zA-Z][a-zA-Z0-9]{1,30}$/;
+const IMAGE_RE = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
+const MAX_IMAGE = 200000;
+const CATALOG_MAX_ITEMS = 300;
+
+/** catalog.json saneado (también es la validación del panel). base: { id: [tipo, precio] } del código. */
+function sanitizeCatalog(j, base = COSMETICS) {
+    j = isObj(j) ? j : {};
+    const items = {}, retired = {}, errors = [];
+    const inItems = isObj(j.items) ? j.items : {};
+    for (const id of Object.keys(inItems).slice(0, CATALOG_MAX_ITEMS)) {
+        const x = isObj(inItems[id]) ? inItems[id] : {}, isBase = Object.prototype.hasOwnProperty.call(base, id);
+        const kind = isBase ? base[id][0] : x.kind;
+        if (!CATALOG_KINDS[kind] || !COSMETIC_RE.test(id) || !id.startsWith(CATALOG_KINDS[kind]) || (!isBase && RETIRED_COSMETICS[id] !== undefined)) { errors.push(`${id}: id o tipo no válido`); continue; }
+        const o = { kind };
+        const name = cleanText(x.name, 40), desc = cleanText(x.desc, 160);
+        if (name) o.name = name; else if (!isBase) { errors.push(`${id}: falta el nombre`); continue; }
+        if (desc) o.desc = desc;
+        if (x.price !== undefined && x.price !== null && x.price !== '') o.price = Math.min(100000, clampInt(x.price, 100000));
+        else if (!isBase) o.price = 0;
+        if (x.shop === false) o.shop = false;
+        const colors = Array.isArray(x.colors) ? x.colors.filter((c) => typeof c === 'string' && HEX_RE.test(c)).slice(0, 5) : [];
+        if (kind === 'title') {
+            if (typeof x.icon === 'string' && ICON_RE.test(x.icon)) o.icon = x.icon;
+            if (TITLE_TONES.includes(x.tone)) o.tone = x.tone;
+            if (colors.length >= 2) o.colors = colors.slice(0, 2);
+        } else if (!isBase) {
+            const need = { frame: 3, banner: 2, 'pet-dome': 5 }[kind] || 0;
+            if (need) { if (colors.length < need) { errors.push(`${id}: faltan colores`); continue; } o.colors = colors.slice(0, kind === 'banner' ? 3 : need); }
+            if (kind === 'banner') o.pattern = BANNER_PATTERNS.includes(x.pattern) ? x.pattern : 'linear';
+            const img = typeof x.image === 'string' && x.image.length <= MAX_IMAGE && IMAGE_RE.test(x.image) ? x.image : '';
+            if (img) o.image = img;
+            else if (kind === 'avatar' || ['pet-hat', 'pet-glasses', 'pet-scarf'].includes(kind)) { errors.push(`${id}: falta la imagen`); continue; }
+            if (isObj(x.fit)) o.fit = { x: Math.max(-60, Math.min(60, Number(x.fit.x) || 0)), y: Math.max(-60, Math.min(60, Number(x.fit.y) || 0)), s: Math.max(.3, Math.min(3, Number(x.fit.s) || 1)) };
+        }
+        items[id] = o;
+    }
+    const inRet = isObj(j.retired) ? j.retired : {};
+    for (const id of Object.keys(inRet).slice(0, CATALOG_MAX_ITEMS)) {
+        const v = inRet[id];
+        if (!COSMETIC_RE.test(id) || !(Object.prototype.hasOwnProperty.call(base, id) || items[id])) continue;
+        if (typeof v === 'string' && v !== id && (Object.prototype.hasOwnProperty.call(base, v) || items[v]) && inRet[v] === undefined) retired[id] = v;
+        else if (typeof v === 'number' || /^\d+$/.test(String(v))) retired[id] = Math.min(100000, clampInt(v, 100000));
+    }
+    for (const id of Object.keys(retired)) delete items[id];     // lo retirado no se vende ni se usa
+    return { catalog: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), items, retired }, errors };
+}
+/** Tablas del control con los cambios aplicados. */
+function buildCat(over) {
+    const info = { ...COSMETICS }, earn = new Set(EARNABLE), retired = { ...RETIRED_COSMETICS }, avatars = new Set();
+    const items = (over && over.items) || {}, ret = (over && over.retired) || {};
+    for (const [id, x] of Object.entries(items)) {
+        const baseItem = Object.prototype.hasOwnProperty.call(COSMETICS, id);
+        info[id] = [baseItem ? COSMETICS[id][0] : x.kind, x.price !== undefined ? x.price : (baseItem ? COSMETICS[id][1] : 0)];
+        if (x.kind === 'avatar') avatars.add(id.slice(3));
+    }
+    for (const [id, v] of Object.entries(ret)) { retired[id] = v; delete info[id]; earn.delete(id); }
+    return { info, earn, retired, avatars, public: over || { v: 1, updatedAt: 0, items: {}, retired: {} } };
+}
+let CAT = buildCat(null);
+let catalogState = null;       // { at, sha }
+/** Lee catalog.json (como mucho cada 60 s). Si falla, sigue con el último bueno. */
+async function loadCatalog(env, fresh = false) {
+    if (!fresh && catalogState && Date.now() - catalogState.at < CATALOG_TTL) return catalogState;
+    try {
+        const f = await getFile(env, CATALOG_FILE);
+        if (!catalogState || !f || f.sha !== catalogState.sha) CAT = buildCat(f ? sanitizeCatalog(f.json).catalog : null);
+        catalogState = { at: Date.now(), sha: f ? f.sha : null };
+    } catch (e) { if (!catalogState) throw e; catalogState.at = Date.now() - CATALOG_TTL / 2; }
+    return catalogState;
 }
 /** Giro de la Ruleta de títulos ({ at, id }) si es válido, o null. */
 function rouletteOf(v) {
@@ -378,7 +474,7 @@ function controlRewards(prev, next, now = Date.now()) {
     let refund = 0;
     const converted = [];
     for (const id of prevOwnedRaw) {
-        const to = RETIRED_COSMETICS[id];
+        const to = CAT.retired[id];
         if (typeof to === 'number') refund += to; else if (typeof to === 'string') converted.push(to);
     }
 
@@ -408,7 +504,7 @@ function controlRewards(prev, next, now = Date.now()) {
     const owned = [];
     const have = new Set();
     const keep = (id, via) => { if (have.has(id) || !cosmeticInfo(id)) return; have.add(id); owned.push(id); if (!acquired[id]) acquired[id] = { at: now, via }; };
-    for (const id of prevOwnedRaw) if (!RETIRED_COSMETICS[id]) keep(id, 'migrated');
+    for (const id of prevOwnedRaw) if (CAT.retired[id] === undefined) keep(id, 'migrated');
     for (const id of converted) keep(id, 'migrated');
     let paid = fresh ? Infinity : Math.max(0, spent - pSpent);
     const via = isObj(nc.via) ? nc.via : {};
@@ -421,7 +517,7 @@ function controlRewards(prev, next, now = Date.now()) {
         if (!info) continue;
         if (ROULETTE_TITLES.includes(id) && (!spin || spin.id !== id)) { notes.push(`Título de la ruleta no justificado: ${id}`); continue; }
         if (fresh && !revoked.has(id)) { keep(id, 'migrated'); continue; }
-        const mustPay = revoked.has(id) || via[id] === 'shop' || !EARNABLE.has(id);
+        const mustPay = revoked.has(id) || via[id] === 'shop' || !CAT.earn.has(id);
         if (!mustPay) { keep(id, 'earned'); continue; }
         if (info[1] > 0 && paid >= info[1]) { paid -= info[1]; revoked.delete(id); keep(id, 'shop'); continue; }
         notes.push(`Cosmético sin pagar descartado: ${id}`);
@@ -843,7 +939,7 @@ function rewardsView(rw) {
         equipped: isObj(c.equipped) ? c.equipped : {}, revoked: Array.isArray(c.revoked) ? c.revoked : [],
         streak: { name: typeof pet.name === 'string' ? pet.name : 'Nexito', count: clampInt(s.count, 4000), best: clampInt(s.best, 4000), last: day(s.last),
             shields: clampInt(s.shields, 3), caredDays: clampInt(pet.caredDays, 4000), danger: day(s.danger) },
-        catalog: Object.keys(COSMETICS).length
+        catalog: Object.keys(CAT.info).length
     };
 }
 /** Ajuste de un administrador sobre las recompensas guardadas (no pasa por el control: lo decide el administrador). */
@@ -901,7 +997,11 @@ function adminRewardsOp(rw, body, by, now = Date.now()) {
 const cleanText = (v, max) => String(typeof v === 'string' ? v : '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
 
 async function adminRoute(env, tok, pathname, method, body, url) {
-    const by = await requireAdmin(env, tok);
+    return adminOps(env, await requireAdmin(env, tok), pathname, method, body, url);
+}
+/** Acciones del panel ya autorizadas (by = administrador). También las usa el panel de escritorio (nexus-admin). */
+async function adminOps(env, by, pathname, method, body, url) {
+    await loadCatalog(env);
 
     if (pathname === '/api/admin/overview' && method === 'GET') {
         const [dirs, lb, st] = await Promise.all([listDirs(env, 'users'), getFile(env, 'leaderboard.json'), readAdmin(env, true)]);
@@ -999,6 +1099,27 @@ async function adminRoute(env, tok, pathname, method, body, url) {
         return [200, { ok: true }];
     }
 
+    if (pathname === '/api/admin/catalog' && method === 'GET') {
+        const f = await getFile(env, CATALOG_FILE);
+        return [200, { catalog: sanitizeCatalog(f && f.json).catalog, base: COSMETICS, earnable: [...EARNABLE], retiredBase: RETIRED_COSMETICS, kinds: CATALOG_KINDS, tones: TITLE_TONES, patterns: BANNER_PATTERNS }];
+    }
+
+    if (pathname === '/api/admin/catalog' && method === 'POST') {
+        const { catalog, errors } = sanitizeCatalog(body.catalog);
+        if (errors.length) throw new HttpError(400, 'Catálogo no válido: ' + errors.slice(0, 6).join(' · '));
+        if (serialize(catalog).length > 900000) throw new HttpError(413, 'El catálogo es demasiado grande (reduce las imágenes).');
+        const note = cleanText(body.note, 160) || 'catálogo actualizado';
+        catalog.updatedAt = Date.now(); catalog.by = by;
+        for (let attempt = 0; attempt < 5; attempt++) {
+            const f = await getFile(env, CATALOG_FILE);
+            try { await putFile(env, CATALOG_FILE, catalog, f ? f.sha : null, `catálogo: ${note} (${by})`); break; }
+            catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
+        }
+        await loadCatalog(env, true);
+        await mutateAdmin(env, (j) => logAction(j, by, 'catalog', '', note), 'catálogo');
+        return [200, { ok: true, catalog: CAT.public }];
+    }
+
     if (pathname === '/api/admin/maintenance' && method === 'POST') {
         const on = !!body.on, message = cleanText(body.message, 300);
         const j = await mutateAdmin(env, (x) => {
@@ -1028,6 +1149,10 @@ async function route(request, env, url, body) {
     if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) throw new HttpError(500, 'Servidor mal configurado.');
 
     if (pathname === '/api/health' && method === 'GET') return [200, { ok: true }];
+    await loadCatalog(env);
+
+    // Cambios del catálogo de cosméticos (la web los aplica sobre el suyo)
+    if (pathname === '/api/catalog' && method === 'GET') return [200, CAT.public, { 'Cache-Control': 'public, max-age=60' }];
 
     if (pathname === '/api/status' && method === 'GET') {
         const st = await readAdmin(env);
@@ -1354,6 +1479,10 @@ function allowedOrigin(env, origin) {
     if (list.includes('*')) return '*';
     return list.includes(origin) ? origin : null;
 }
+
+/** Para el panel de escritorio (nexus-admin): acciones de administración sin sesión web y validación del catálogo. */
+export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('http://local' + pathname)) => adminOps(env, by, pathname, method, body, url);
+export { sanitizeCatalog, summarize, CATALOG_KINDS, TITLE_TONES, BANNER_PATTERNS };
 
 export default {
     async fetch(request, env) {

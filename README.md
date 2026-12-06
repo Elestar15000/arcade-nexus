@@ -86,6 +86,10 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   anteriores se retiraron (dic. 2026): los que se vendían se reembolsan (250 Rombos) y los ganados desaparecen.
 - **Novedades**: el anuncio sale en el carrusel de Inicio y, una vez por cuenta, en un pop-up al entrar (`rewards.NEWS`,
   vistas en `rewards.news`).
+- **Catálogo editable**: precios, nombres, novedades y retirados de cosméticos se cambian desde el panel de escritorio
+  (`nexus-admin`, fuera de la web) y se guardan en `catalog.json` del repo de datos; el Worker los sirve en `/api/catalog` y la
+  web los aplica sola (`rewards.applyCatalog`; estilos, avatares y prendas nuevas en `celebrate.js`, `avatars.add`,
+  `art.nexito.register`).
 - **Sin pase de temporada**: se retiró. Sólo queda la **meta de comunidad** por periodos de 6 semanas: si entre todos se
   juegan 2.000 partidas, quien haya jugado en ese periodo recibe un fondo y 300 Rombos.
 - **Cosméticos**: solo dos familias. **Jugador**: marco, título, fondo de perfil e icono de perfil. **Nexito**: sombreros,

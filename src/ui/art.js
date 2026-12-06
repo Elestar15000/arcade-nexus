@@ -377,6 +377,24 @@
     /** Cúpulas disponibles (para la tienda y los tests). */
     nexito.DOMES = Object.keys(DOMES).filter(Boolean);
     nexito.HATS = Object.keys(HATS); nexito.GLASSES = Object.keys(GLASSES); nexito.WEAR = Object.keys(SCARF);
+    /** Prenda o cúpula nueva del catálogo editable: imagen encajada en su hueco (fit: ajuste fino) o colores de cúpula. */
+    const SLOT = { 'pet-hat': [70, 6, 100, 84], 'pet-glasses': [62, 100, 116, 56], 'pet-scarf': [74, 148, 92, 60] };
+    const IMG_OK = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
+    nexito.register = (it) => {
+        if (!it || !it.id) return;
+        if (SLOT[it.kind] && it.image && IMG_OK.test(it.image)) {
+            const [x, y, w, h] = SLOT[it.kind], f = it.fit || {}, s = f.s || 1;
+            const cx = x + w / 2 + (f.x || 0), cy = y + h / 2 + (f.y || 0);
+            const svg = `<image href="${it.image}" x="${cx - w * s / 2}" y="${cy - h * s / 2}" width="${w * s}" height="${h * s}" preserveAspectRatio="xMidYMid meet"/>`;
+            if (it.kind === 'pet-hat') HATS[it.id] = svg;
+            else if (it.kind === 'pet-glasses') GLASSES[it.id] = svg;
+            else SCARF[it.id] = svg;
+        } else if (it.kind === 'pet-dome' && Array.isArray(it.colors) && it.colors.length >= 5) {
+            const [g, gi, b, bl, ring] = it.colors;
+            const back = it.image && IMG_OK.test(it.image) ? () => `<image href="${it.image}" x="252" y="500" width="1076" height="900" preserveAspectRatio="xMidYMid slice"/>` : null;
+            DOMES[it.id] = { G: [g, g, gi, gi], B: [b, bl, ring, ring, b], ...(back ? { back } : {}) };
+        }
+    };
 
 
     Nexus.ui.art = { trophy, target, chest, nexito };

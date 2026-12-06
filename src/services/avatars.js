@@ -6,6 +6,8 @@
    · url(id, 256|512)                     → ruta del PNG
    · isValid(id), fromLegacy(emoji)
    · isUnlocked(avatar)                   → para avatares de recompensa (campo `unlock`)
+   · add({ id, name, src })               → avatar de recompensa nuevo del catálogo editable
+                                            (panel de administración; imagen en `src`)
    ============================================================ */
 (function () {
     'use strict';
@@ -43,9 +45,18 @@
         /** Entrada del catálogo para cualquier valor (nunca null). */
         info: (value) => BY_ID.get(Avatars.resolve(value)) || BY_ID.get(M.default),
 
+        add({ id, name, src }) {
+            if (!ID_RE.test(id || '') || !src) return null;
+            const col = COLS.get('recompensas') || {};
+            const a = Object.freeze({ id, name: name || id, collection: 'recompensas', collectionName: col.name || 'Recompensas', accent: col.accent || '#FFD43B', tags: [], src, unlock: { reward: 'av:' + id } });
+            if (!BY_ID.has(id) || BY_ID.get(id).src) { BY_ID.set(id, a); if (!M.avatars.some(x => x.id === id)) M.avatars.push({ id, collection: 'recompensas', name: a.name, src, unlock: a.unlock }); }
+            return a;
+        },
+
         url(value, size = 256) {
             const a = Avatars.info(value);
             if (!a) return '';
+            if (a.src) return a.src;
             const s = size > 256 ? 512 : 256;
             return `${M.base}${a.collection}/${a.id}-${s}.png`;
         },

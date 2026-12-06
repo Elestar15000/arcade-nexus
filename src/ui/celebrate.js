@@ -157,9 +157,44 @@
     function titleChip(ref, size = 'md') {
         const it = typeof ref === 'string' ? RW().item(ref) : ref;
         if (!it || it.kind !== 'title') return '';
-        return `<span class="nx-title tone-${esc(it.tone || 'oro')} nx-title-${esc(size)}" title="Título: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆'}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
+        const cc = Array.isArray(it.colors) && it.colors.length >= 2 && it.colors.every(c => /^#[0-9a-fA-F]{6}$/.test(c)) ? it.colors : null;
+        const style = cc ? ` style="--ta:${cc[0]};--tb:${cc[1]};--tx:${lum(cc[0], cc[1]) > .6 ? '#1b1640' : '#fff'}"` : '';
+        return `<span class="nx-title tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}"${style} title="Título: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆'}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
     }
     Nexus.ui.titleChip = titleChip;
+    /** Luminosidad media (0-1) de dos colores #rrggbb. */
+    function lum(...cs) {
+        const v = cs.map(c => { const n = parseInt(c.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; });
+        return v.reduce((a, b) => a + b, 0) / v.length;
+    }
+
+    // ── Cosméticos nuevos del catálogo editable: estilos, avatares y prendas de Nexito ──
+    const HEX = /^#[0-9a-fA-F]{6}$/;
+    function paintCatalog() {
+        const RWs = Nexus.services.rewards; if (!RWs) return;
+        const css = [];
+        for (const it of RWs.CATALOG) {
+            const c = (it.colors || []).filter(x => HEX.test(x)), id = String(it.id).replace(/[^a-z0-9-]/g, '');
+            if (it.kind === 'frame' && it.custom && c.length >= 3) {
+                css.push(`.avatar.frame-${id}::after{inset:-6px;background:conic-gradient(from 0deg,${c[0]},${c[1]},${c[2]},${c[0]});-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));filter:drop-shadow(0 0 6px ${c[0]}aa);animation:rw-spin 6s linear infinite}`);
+            } else if (it.kind === 'banner' && it.custom && c.length >= 2) {
+                const [a, b, d = c[1]] = c;
+                const bg = it.pattern === 'radial' ? `radial-gradient(circle at 30% 25%,${b},${a} 72%)`
+                    : it.pattern === 'aurora' ? `radial-gradient(ellipse at 25% 20%,${b}99,transparent 55%),radial-gradient(ellipse at 75% 45%,${d}88,transparent 60%),${a}`
+                    : `linear-gradient(135deg,${a},${b}${c[2] ? ',' + c[2] : ''})`;
+                css.push(`.b-${id}{background:${bg}!important}`);
+            } else if (it.kind === 'avatar' && it.custom && it.image && Nexus.services.avatars) {
+                Nexus.services.avatars.add({ id: it.id.slice(3), name: it.name, src: it.image });
+            } else if (/^pet-/.test(it.kind) && it.custom && Nexus.ui.art && Nexus.ui.art.nexito.register) {
+                Nexus.ui.art.nexito.register(it);
+            }
+        }
+        let el = document.getElementById('nx-catalog-css');
+        if (!el) { el = document.createElement('style'); el.id = 'nx-catalog-css'; document.head.appendChild(el); }
+        el.textContent = css.join('\n');
+    }
+    Nexus.bus.on('rewards:catalog', () => paintCatalog());
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintCatalog); else setTimeout(paintCatalog, 0);
 
     Nexus.ui.celebrate = { achievement, badge, burst, confetti, shareCard, rewardLine, diamond, RCOLOR };
 })();

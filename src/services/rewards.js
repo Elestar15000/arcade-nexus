@@ -347,7 +347,7 @@
         shopItems() { return CATALOG.slice(); },
         buy(id) {
             const it = item(id), r = this.data();
-            if (!it || !r || !it.price || this.owns(id)) return { ok: false, error: this.owns(id) ? 'Ya lo tienes.' : 'No está a la venta.' };
+            if (!it || !r || !it.price || it.shop === false || this.owns(id)) return { ok: false, error: this.owns(id) ? 'Ya lo tienes.' : 'No está a la venta.' };
             if (r.rombos < it.price) return { ok: false, error: `Te faltan ${it.price - r.rombos} Rombos.` };
             this.spend(it.price, `Tienda: ${it.name}`);
             this.grant(id, 'Tienda');
@@ -485,6 +485,74 @@
             this.ensureMissions(); this.ensureSeason(); this.checkRanks();
         }
     };
+
+    // ── Catálogo editable desde el panel (catalog.json del repo de datos, servido por el Worker) ──
+    // Cambia nombre, descripción, precio o venta de los existentes, añade nuevos (con su estilo) y retira.
+    const BASE = new Map(CATALOG.map(c => [c.id, Object.assign({}, c)]));
+    const BASE_RETIRED = Object.assign({}, RETIRED);
+    const PREFIX = { frame: 'fr-', title: 't-', banner: 'bn-', avatar: 'av:rw-', 'pet-hat': 'nx-', 'pet-glasses': 'nx-', 'pet-scarf': 'nx-', 'pet-dome': 'nx-' };
+    const HEX = /^#[0-9a-fA-F]{6}$/, IMG = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
+    const CAT_KEY = 'nexus:catalog';
+    let catalogApplied = '';
+    /** Aplica los cambios del catálogo (mismo saneado básico que el Worker). Devuelve true si algo cambió. */
+    function applyCatalog(over) {
+        over = over && typeof over === 'object' ? over : {};
+        const sig = JSON.stringify(over);
+        if (sig === catalogApplied) return false;
+        catalogApplied = sig;
+        const items = over.items && typeof over.items === 'object' ? over.items : {}, ret = over.retired && typeof over.retired === 'object' ? over.retired : {};
+        const list = [...BASE.values()].map(c => Object.assign({}, c));
+        const byId = new Map(list.map(c => [c.id, c]));
+        for (const [id, x] of Object.entries(items)) {
+            if (!x || typeof x !== 'object') continue;
+            const base = byId.get(id), kind = base ? base.kind : x.kind;
+            if (!PREFIX[kind] || !String(id).startsWith(PREFIX[kind])) continue;
+            const o = base || { id, kind, name: '', desc: '', price: 0, custom: true };
+            if (typeof x.name === 'string' && x.name) o.name = x.name.slice(0, 40);
+            if (typeof x.desc === 'string') o.desc = x.desc.slice(0, 160);
+            if (Number.isFinite(x.price)) o.price = Math.max(0, Math.floor(x.price));
+            if (x.shop === false) o.shop = false;
+            if (typeof x.icon === 'string' && /^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(x.icon)) o.icon = x.icon;
+            if (typeof x.tone === 'string' && /^[a-z]{2,12}$/.test(x.tone)) o.tone = x.tone;
+            const colors = Array.isArray(x.colors) ? x.colors.filter(c => HEX.test(c)) : [];
+            if (colors.length) o.colors = colors.slice(0, 5);
+            if (typeof x.pattern === 'string' && /^[a-z]{2,12}$/.test(x.pattern)) o.pattern = x.pattern;
+            if (typeof x.image === 'string' && IMG.test(x.image)) o.image = x.image;
+            if (x.fit && typeof x.fit === 'object') o.fit = { x: +x.fit.x || 0, y: +x.fit.y || 0, s: +x.fit.s || 1 };
+            if (!base) { if (!o.name) continue; list.push(o); byId.set(id, o); }
+        }
+        for (const k of Object.keys(RETIRED)) delete RETIRED[k];
+        Object.assign(RETIRED, BASE_RETIRED);
+        for (const [id, v] of Object.entries(ret)) {
+            if (!byId.has(id)) continue;
+            RETIRED[id] = typeof v === 'string' ? v : Math.max(0, Math.floor(+v || 0));
+            list.splice(list.indexOf(byId.get(id)), 1); byId.delete(id);
+        }
+        CATALOG.length = 0; CATALOG.push(...list);
+        BY_ID.clear(); for (const c of list) BY_ID.set(c.id, c);
+        Nexus.bus.emit('rewards:catalog', { items: list.filter(c => c.custom || c.colors || c.image) });
+        return true;
+    }
+    Rewards.applyCatalog = (over, { save = true } = {}) => {
+        if (!applyCatalog(over)) return false;
+        try { if (save && typeof localStorage !== 'undefined') localStorage.setItem(CAT_KEY, JSON.stringify(over || {})); } catch (e) { /* lleno o privado */ }
+        if (Rewards.data()) { if (Rewards.migrate()) U().saveData(); }
+        Nexus.bus.emit('rewards:change', { kind: 'catalog' });
+        return true;
+    };
+    /** Pide al Worker los cambios del catálogo (al arrancar y cada 10 min). Sin servidor, queda el de la web. */
+    Rewards.loadCatalog = async () => {
+        const cfg = (typeof window !== 'undefined' && window.NEXUS_CONFIG) || {};
+        const API = String(cfg.API_URL || '').trim().replace(/\/+$/, '');
+        if (!API || typeof fetch === 'undefined') return false;
+        try { const res = await fetch(API + '/api/catalog'); if (res.ok) return Rewards.applyCatalog(await res.json()); } catch (e) { /* sin conexión */ }
+        return false;
+    };
+    if (typeof localStorage !== 'undefined') {
+        try { const c = JSON.parse(localStorage.getItem(CAT_KEY) || 'null'); if (c) applyCatalog(c); } catch (e) { /* caché dañada */ }
+        setTimeout(() => Rewards.loadCatalog(), 0);
+        setInterval(() => Rewards.loadCatalog(), 10 * 60 * 1000);
+    }
 
     Nexus.services.rewards = Rewards;
     Nexus.bus.on('user:login', () => setTimeout(() => Rewards.sync(), 0));

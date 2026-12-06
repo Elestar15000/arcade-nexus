@@ -56,6 +56,7 @@ users/
     streak.json           Nexito: racha (actual, mejor, último día, escudos, hitos), días cuidados, comida y ajustes
     rewards.json          el resto de recompensas: misiones, temporada, escaparate, rangos, eventos…
 leaderboard.json          resumen público de todos los jugadores (ranking)
+catalog.json              cambios del catálogo de cosméticos hechos desde el panel de escritorio (precios, novedades, retirados)
 admin.json                mantenimiento, suspensiones, pop-ups enviados (y si se leyeron) y registro del panel
 ```
 En cada guardado sólo se reescriben los archivos cuyo contenido cambió. Las cuentas antiguas con todo en `rewards.json` se
@@ -75,6 +76,15 @@ Al guardar, el Worker compara lo que manda el navegador con lo que hay en el rep
 
 Si corrige algo (o el administrador ajustó la cuenta), la respuesta de `PUT /api/data` trae `rewards` y `control` y el navegador
 adopta esas recompensas. Las correcciones y los ajustes quedan en `wallet.json` (`audit`).
+
+**Catálogo editable** (`catalog.json`): el catálogo base sigue en el código (`src/services/rewards.js` → bloque `@cosmetics`),
+y encima se aplican los cambios guardados desde el panel: precio, nombre, descripción o venta de los existentes, cosméticos
+nuevos (con su estilo o imagen) y retirados (reembolso o sustituto). El Worker lo valida (`sanitizeCatalog`), lo relee cada
+60 s, lo usa en el control de arriba y lo sirve en `GET /api/catalog`; la web lo aplica al arrancar y cada 10 minutos.
+Se edita con el **panel de escritorio** (`nexus-admin`, aparte de la web) o con `POST /api/admin/catalog`.
+
+**Panel de escritorio** (`nexus-admin`): ejecuta este mismo `worker.js` en tu ordenador sobre una copia local (git clone)
+del repo de datos y sube cada cambio con `git push` (exporta `localAdmin` para eso). Ver su README.
 
 **Panel de administración** (`POST /api/admin/rewards`, ficha de la cuenta): sumar o quitar Rombos con motivo, dar o retirar
 cosméticos y fijar la racha y los escudos de Nexito. Cada ajuste queda en el registro del panel y en el de la cuenta. Si hubiera cuentas creadas con una versión anterior
