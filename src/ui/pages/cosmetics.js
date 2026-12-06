@@ -199,6 +199,7 @@
             const onChange = () => { if (root.isConnected && !spinning) draw(); };
             Nexus.bus.on('rewards:change', onChange);
             draw();
+            RW().loadCatalog(true);       // al abrir la tienda: ¿hay novedades en la base de datos?
             if (focusRoulette) setTimeout(() => { const s = root.querySelector('#ruleta'); if (s) s.scrollIntoView({ block: 'center' }); }, 60);
             return () => { Nexus.bus.off && Nexus.bus.off('rewards:change', onChange); };
         }

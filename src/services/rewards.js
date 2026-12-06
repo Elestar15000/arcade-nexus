@@ -409,7 +409,7 @@
     /** Aplica un catálogo { items:[…], retired:{…}, svg:{id: texto} } (el de la base de datos). */
     function applyBundle(b) {
         if (!b || typeof b !== 'object' || !Array.isArray(b.items) || !b.items.length) return false;
-        const sig = (b.updatedAt || 0) + ':' + b.items.length + ':' + JSON.stringify(b.items).length + ':' + Object.keys(b.svg || {}).length;
+        const sig = b.version || ((b.updatedAt || 0) + ':' + b.items.length + ':' + JSON.stringify(b.items).length + ':' + JSON.stringify(b.svg || {}).length);
         if (sig === loadedSig) return false;
         loadedSig = sig;
         const list = [];
@@ -450,13 +450,33 @@
         Nexus.bus.emit('rewards:change', { kind: 'catalog' });
         return true;
     };
-    /** Pide el catálogo a la base de datos (vía Worker) al arrancar y cada 10 min. */
-    Rewards.loadCatalog = async () => {
+    /**
+     * Pide el catálogo a la base de datos (vía Worker) sólo si hace falta: se guarda en este navegador con su versión
+     * y se comprueba una vez por sesión (y cada 30 min con la web abierta) mandando ?v=<versión>; si no cambió, el
+     * servidor responde { unchanged } y no se descarga nada. force: comprobar ya (p. ej. al abrir la tienda).
+     */
+    const CHECK_KEY = 'nexus:cosmetics:checked', CHECK_EVERY = 30 * 60 * 1000;
+    let checking = null;
+    Rewards.loadCatalog = (force = false) => {
         const cfg = (typeof window !== 'undefined' && window.NEXUS_CONFIG) || {};
         const API = String(cfg.API_URL || '').trim().replace(/\/+$/, '');
-        if (!API || typeof fetch === 'undefined') return false;
-        try { const res = await fetch(API + '/api/cosmetics'); if (res.ok) return Rewards.applyBundle(await res.json()); } catch (e) { /* sin conexión */ }
-        return false;
+        if (!API || typeof fetch === 'undefined') return Promise.resolve(false);
+        let last = 0;
+        try { last = +sessionStorage.getItem(CHECK_KEY) || 0; } catch (e) { /* sin sessionStorage */ }
+        if (!force && Date.now() - last < CHECK_EVERY) return Promise.resolve(false);
+        if (force && Date.now() - last < 60000) return Promise.resolve(false);
+        if (checking) return checking;
+        const have = loadedSig && !loadedSig.includes(':') ? loadedSig : '';
+        checking = (async () => {
+            try {
+                const res = await fetch(API + '/api/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''));
+                if (!res.ok) return false;
+                const j = await res.json();
+                try { sessionStorage.setItem(CHECK_KEY, String(Date.now())); } catch (e) { /* sin sessionStorage */ }
+                return j.unchanged ? false : Rewards.applyBundle(j);
+            } catch (e) { return false; } finally { checking = null; }
+        })();
+        return checking;
     };
     // Arranque: última copia recibida de la base de datos → si no hay, la copia de respaldo de la web
     {
@@ -466,7 +486,7 @@
         if (!applyBundle(cached)) applyBundle(backup);
         if (typeof localStorage !== 'undefined') {
             setTimeout(() => Rewards.loadCatalog(), 0);
-            setInterval(() => Rewards.loadCatalog(), 10 * 60 * 1000);
+            setInterval(() => Rewards.loadCatalog(), 5 * 60 * 1000);
         }
     }
 

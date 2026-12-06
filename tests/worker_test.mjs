@@ -381,6 +381,8 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(sd[1].items === B.items.length && sd[1].svg === Object.keys(B.svg).length && readJson('cosmetics/catalog.json').items.length === B.items.length, `volcado: ${B.items.length} cosméticos y ${Object.keys(B.svg).length} SVG en la base de datos`);
     ok(files.has('cosmetics/svg/nx-gorra.svg') && Buffer.from(files.get('cosmetics/svg/nx-gorra.svg').content, 'base64').toString().startsWith('<svg'), 'cada dibujo es un archivo .svg');
     let pub = (await call('GET', '/api/cosmetics')).json;
+    ok(files.has('cosmetics/bundle.json') && Object.keys(readJson('cosmetics/bundle.json').svg).length === Object.keys(B.svg).length, 'bundle.json: catálogo y dibujos juntos (1 lectura para servir la web)');
+    ok(pub.version && (await call('GET', '/api/cosmetics?v=' + encodeURIComponent(pub.version))).json.unchanged === true, '?v=<versión que ya tiene la web> → { unchanged } sin descargar nada');
     ok(pub.items.length === B.items.length && pub.svg['nx-cupula-navidad'] && pub.items.find((x) => x.id === 'fr-fire').css.includes('.frame-fr-fire'), '/api/cosmetics: fichas, CSS y SVG desde la base de datos');
     r = await save({ ...base(), cosmetics: { owned: owned(), equipped: {} } });
     ok(JSON.stringify(owned()) === JSON.stringify(ownedBefore), 'los jugadores conservan sus cosméticos tras el volcado');
@@ -401,6 +403,13 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     pub = (await call('GET', '/api/cosmetics')).json;
     ok(pub.items.find((x) => x.id === 'nx-gorra').price === 5 && pub.svg['nx-casco'] && !pub.svg['nx-cupula-neon'] && pub.retired['nx-corona'] === 77 && readJson('cosmetics/catalog.json').by === 'Jefe', 'cambios guardados en la base de datos (ficha, SVG nuevo, SVG quitado, retirado)');
     ok(!files.has('cosmetics/svg/nx-cupula-neon.svg') && files.has('cosmetics/svg/nx-casco.svg'), 'los .svg se crean y se borran en cosmetics/svg/');
+    ok(pub.version && readJson('cosmetics/bundle.json').svg['nx-casco'] && !readJson('cosmetics/bundle.json').svg['nx-cupula-neon'], 'bundle.json al día tras guardar (versión nueva)');
+    const rb = await localAdmin(env, 'Jefe', '/api/admin/catalog/rebuild', 'POST', {});
+    ok(rb[1].svg === Object.keys(readJson('cosmetics/bundle.json').svg).length && rb[1].items === items.length, 'regenerar bundle.json desde catalog.json + svg/');
+    const AV = 'data:image/png;base64,iVBORw0KGgoAAAA=';
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 'av:rw-crown-neon' ? { ...x, image: AV } : x.id === 'nx-gorra' ? { ...x, name: 'Gorra nueva' } : x)), retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-gorra': HAT } });
+    pub = (await call('GET', '/api/cosmetics')).json;
+    ok(pub.items.find((x) => x.id === 'av:rw-crown-neon').image === AV && pub.svg['nx-gorra'].includes('M90 80h60') && pub.items.find((x) => x.id === 'nx-gorra').name === 'Gorra nueva', 'existentes: se cambia todo (ficha, SVG y PNG del icono)');
     ok(readJson('admin.json').log.some((l) => l.action === 'catalog'), 'el cambio de catálogo queda en el registro del panel');
     const cw = readJson('users/cami/wallet.json'), co = owned();
     r = await save({ rombos: cw.rombos, earned: cw.earned, spent: cw.spent, pet: pet(4, today, 11), cosmetics: { owned: [...co, 'fr-rubi', 't-crack'], equipped: {} } });

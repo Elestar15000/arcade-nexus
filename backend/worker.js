@@ -564,28 +564,48 @@ async function loadCatalog(env, fresh = false) {
 }
 
 // ── Catálogo completo para la web (fichas + dibujos SVG) ──
-const svgCache = new Map();    // sha → texto
-let bundleState = null;        // { key, at, json }
-/** { v, updatedAt, items, retired, svg: { id: texto } } o null si la base de datos aún no tiene catálogo. */
-async function cosmeticsBundle(env) {
-    const st = await loadCatalog(env);
+/*
+ * cosmetics/bundle.json = catálogo + todos los SVG en un solo archivo (lo escribe el panel al guardar; no se edita a mano).
+ * Así servir /api/cosmetics cuesta 1-2 lecturas a GitHub y no una por dibujo (Cloudflare limita las subpeticiones).
+ * La web manda ?v=<versión que ya tiene>: si no ha cambiado se responde { unchanged: true } (unos bytes).
+ */
+const BUNDLE_FILE = 'cosmetics/bundle.json';
+let bundleState = null;        // { at, key, json }
+/** { v, version, updatedAt, items, retired, svg } o null si la base de datos aún no tiene catálogo. */
+async function cosmeticsBundle(env, fresh = false) {
+    const st = await loadCatalog(env, fresh);
     if (!st.cat) return null;
-    const files = (await listDir(env, SVG_DIR)) || [];
-    const key = st.sha + ':' + files.map((f) => f.name + '=' + f.sha).join(',');
-    if (bundleState && bundleState.key === key) return bundleState.json;
+    if (!fresh && bundleState && bundleState.cat === st.sha && Date.now() - bundleState.at < CATALOG_TTL) return bundleState.json;
+    const f = await getFile(env, BUNDLE_FILE);
+    const b = f && isObj(f.json) ? f.json : {};
     const wanted = new Set(st.cat.items.filter((x) => x.svg).map((x) => x.id));
     const svg = {};
-    await Promise.all(files.map(async (f) => {
-        const id = f.name.replace(/\.svg$/, '');
-        if (!wanted.has(id) || !f.name.endsWith('.svg')) return;
-        let text = svgCache.get(f.sha);
-        if (text === undefined) { text = await getBlobText(env, f.sha); if (text !== null) svgCache.set(f.sha, text); }
-        if (text && !svgProblem(text)) svg[id] = text;
-    }));
-    if (svgCache.size > 600) svgCache.clear();
-    const json = { v: 2, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg };
-    bundleState = { key, json };
+    for (const [id, text] of Object.entries(isObj(b.svg) ? b.svg : {})) if (wanted.has(id) && typeof text === 'string' && !svgProblem(text)) svg[id] = text;
+    const version = `${st.sha.slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
+    const json = { v: 2, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg };
+    bundleState = { at: Date.now(), cat: st.sha, json };
     return json;
+}
+/** Escribe bundle.json con el catálogo y sus dibujos. */
+async function writeBundle(env, cat, svg, by) {
+    const text = serialize({ v: 2, src: await blobSha(serialize(cat)), updatedAt: cat.updatedAt, items: cat.items, retired: cat.retired, svg });
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const files = (await listDir(env, 'cosmetics')) || [];
+        const cur = files.find((x) => x.name === 'bundle.json');
+        try { await putText(env, BUNDLE_FILE, text, cur ? cur.sha : null, `catálogo para la web (${by})`); break; }
+        catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
+    }
+    bundleState = null;
+}
+/** Dibujos actuales: los del bundle y, si falta alguno, leído de cosmetics/svg/ (sólo panel: muchas lecturas). */
+async function currentSvgs(env, ids, files) {
+    const f = await getFile(env, BUNDLE_FILE), out = {};
+    const have = f && isObj(f.json) && isObj(f.json.svg) ? f.json.svg : {};
+    for (const id of ids) {
+        if (typeof have[id] === 'string' && files.get(id) && files.get(id) === await blobSha(have[id])) out[id] = have[id];
+        else if (files.has(id)) { const text = await getBlobText(env, files.get(id)); if (text) out[id] = text; }
+    }
+    return out;
 }
 
 /** Giro de la Ruleta de títulos ({ at, id }) si es válido, o null. */
@@ -1249,13 +1269,28 @@ async function adminOps(env, by, pathname, method, body, url) {
     if (pathname === '/api/admin/catalog' && method === 'GET') {
         const st = await loadCatalog(env, true);
         const out = { source: CAT.source, kinds: CATALOG_KINDS, tones: TITLE_TONES, patterns: BANNER_PATTERNS };
-        if (st.cat) { const b = await cosmeticsBundle(env); out.catalog = { items: st.cat.items, retired: st.cat.retired, updatedAt: st.cat.updatedAt, by: st.cat.by }; out.svg = b ? b.svg : {}; }
+        if (st.cat) {
+            const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
+            out.catalog = { items: st.cat.items, retired: st.cat.retired, updatedAt: st.cat.updatedAt, by: st.cat.by };
+            out.svg = await currentSvgs(env, st.cat.items.filter((x) => x.svg).map((x) => x.id), files);
+        }
         else {
             const old = await getFile(env, LEGACY_CATALOG);
             out.legacy = old ? legacyOverlay(old.json) : { items: {}, retired: {} };
             out.known = Object.fromEntries(Object.entries(CAT.info));
         }
         return [200, out];
+    }
+
+    // Rehace cosmetics/bundle.json desde catalog.json y cosmetics/svg/ (p. ej. tras editar algo a mano en GitHub)
+    if (pathname === '/api/admin/catalog/rebuild' && method === 'POST') {
+        const st = await loadCatalog(env, true);
+        if (!st.cat) throw new HttpError(409, 'La base de datos aún no tiene el catálogo: vuélcalo primero.');
+        const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
+        const ids = st.cat.items.filter((x) => x.svg && files.has(x.id)).map((x) => x.id), svg = {};
+        for (const id of ids) { const text = await getBlobText(env, files.get(id)); if (text && !svgProblem(text)) svg[id] = text; }
+        await writeBundle(env, st.cat, svg, by);
+        return [200, { ok: true, items: st.cat.items.length, svg: Object.keys(svg).length }];
     }
 
     if (pathname === '/api/admin/catalog' && method === 'POST') {
@@ -1295,6 +1330,11 @@ async function adminOps(env, by, pathname, method, body, url) {
             catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
         }
         if (seed) { const old = await getFile(env, LEGACY_CATALOG); if (old) await deleteFile(env, LEGACY_CATALOG, old.sha, `catálogo antiguo: pasa a cosmetics/ (${by})`); }
+        // Todo junto para la web: dibujos sin cambios (del bundle anterior o de su .svg) + los nuevos
+        const keepIds = [...svgIds].filter((id) => !writes.has(id));
+        const svgAll = { ...(keepIds.length ? await currentSvgs(env, keepIds, files) : {}) };
+        for (const [id, text] of writes) svgAll[id] = text;
+        await writeBundle(env, catalog, svgAll, by);
         catalogState = null; bundleState = null;
         await loadCatalog(env, true);
         await mutateAdmin(env, (j) => logAction(j, by, 'catalog', '', note), 'catálogo');
@@ -1336,6 +1376,8 @@ async function route(request, env, url, body) {
     if ((pathname === '/api/cosmetics' || pathname === '/api/catalog') && method === 'GET') {
         const b = await cosmeticsBundle(env);
         if (!b) return [404, { error: 'La base de datos aún no tiene el catálogo de cosméticos.' }];
+        // La web dice qué versión tiene: si es la misma, no se manda nada más
+        if (url.searchParams.get('v') === b.version) return [200, { v: 2, version: b.version, unchanged: true }, { 'Cache-Control': 'public, max-age=60' }];
         return [200, b, { 'Cache-Control': 'public, max-age=60' }];
     }
 

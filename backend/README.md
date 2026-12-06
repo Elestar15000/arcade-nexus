@@ -60,6 +60,7 @@ cosmetics/
     catalog.json          TODOS los cosméticos: ficha de cada uno (tipo, nombre, descripción, precio, venta, premio, ruleta,
                           estilo: icono/color de títulos, CSS de marcos y fondos, colores de cúpulas…) y los retirados
     svg/<id>.svg          dibujo de cada sombrero, accesorio, ropa y cúpula de Nexito
+    bundle.json           todo lo anterior junto (lo escribe el panel al guardar; es lo que se sirve a la web)
 admin.json                mantenimiento, suspensiones, pop-ups enviados (y si se leyeron) y registro del panel
 ```
 En cada guardado sólo se reescriben los archivos cuyo contenido cambió. Las cuentas antiguas con todo en `rewards.json` se
@@ -82,8 +83,10 @@ adopta esas recompensas. Las correcciones y los ajustes quedan en `wallet.json` 
 
 **Cosméticos en la base de datos** (`cosmetics/`): no están en el código. El Worker lee `cosmetics/catalog.json` (validado por
 `sanitizeCatalog`; los SVG por `svgProblem` y el CSS por `cssProblem`: nada de scripts, eventos, enlaces externos ni reglas de
-otras clases), lo relee cada 60 s, lo usa en el control de arriba y lo sirve entero (fichas + SVG) en **`GET /api/cosmetics`**.
-La web lo aplica al arrancar y cada 10 minutos (`rewards.applyBundle`); sin servidor usa su copia de respaldo
+otras clases), lo relee cada 60 s, lo usa en el control de arriba y lo sirve entero (fichas + SVG, desde `bundle.json`: una sola
+lectura a GitHub, porque Cloudflare limita las subpeticiones) en **`GET /api/cosmetics`**, con una `version`. La web lo guarda
+con su versión y lo comprueba una vez por sesión, cada 30 min y al abrir la tienda con `?v=<versión>`: si no cambió, la respuesta
+es `{ unchanged: true }` (`rewards.loadCatalog`, `rewards.applyBundle`); sin servidor usa su copia de respaldo
 `assets/cosmetics/catalog.js`. Lo que tiene cada jugador y lo que lleva puesto sigue en `users/<nombre>/cosmetics.json`
 (`owned`, `equipped`). Se edita con el **panel de escritorio** o con `POST /api/admin/catalog` (`{ catalog: { items, retired },
 svg: { id: texto | null } }`): no se puede borrar un cosmético que existe, hay que retirarlo (reembolso o sustituto).

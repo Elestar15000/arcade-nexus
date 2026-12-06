@@ -87,7 +87,8 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 - **Novedades**: el anuncio sale en el carrusel de Inicio y, una vez por cuenta, en un pop-up al entrar (`rewards.NEWS`,
   vistas en `rewards.news`).
 - **Cosméticos en la base de datos**: todos los cosméticos están en el repo de datos (`cosmetics/catalog.json` con la ficha de
-  cada uno y `cosmetics/svg/<id>.svg` con los dibujos de Nexito); el Worker los sirve en `/api/cosmetics` y la web los aplica
+  cada uno y `cosmetics/svg/<id>.svg` con los dibujos de Nexito; `cosmetics/bundle.json` los junta); el Worker los sirve en
+  `/api/cosmetics` y la web los guarda con su versión y sólo vuelve a preguntar una vez por sesión (o al abrir la tienda); los aplica
   (`rewards.applyBundle`; CSS de marcos y fondos, avatares y dibujos de Nexito en `celebrate.js`, `avatars.add`,
   `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
   jugador: `users/<nombre>/cosmetics.json`. Se gestionan desde el panel de escritorio (`nexus-admin`).

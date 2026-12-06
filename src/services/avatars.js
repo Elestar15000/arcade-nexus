@@ -49,8 +49,12 @@
             if (!ID_RE.test(id || '') || !src) return null;
             const col = COLS.get('recompensas') || {};
             const a = Object.freeze({ id, name: name || id, collection: 'recompensas', collectionName: col.name || 'Recompensas', accent: col.accent || '#FFD43B', tags: [], src, unlock: { reward: 'av:' + id } });
-            if (!BY_ID.has(id) || BY_ID.get(id).src) { BY_ID.set(id, a); if (!M.avatars.some(x => x.id === id)) M.avatars.push({ id, collection: 'recompensas', name: a.name, src, unlock: a.unlock }); }
-            return a;
+            // También sustituye la imagen de un icono que ya existe (se cambió su PNG desde el panel)
+            const prev = BY_ID.get(id), entry = prev ? Object.freeze({ ...prev, name: name || prev.name, src }) : a;
+            BY_ID.set(id, entry);
+            const i = M.avatars.findIndex(x => x.id === id);
+            if (i >= 0) M.avatars[i] = { ...M.avatars[i], src }; else M.avatars.push({ id, collection: 'recompensas', name: a.name, src, unlock: a.unlock });
+            return entry;
         },
 
         url(value, size = 256) {
