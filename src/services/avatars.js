@@ -6,6 +6,10 @@
    · url(id, 256|512)                     → ruta del PNG
    · isValid(id), fromLegacy(emoji)
    · isUnlocked(avatar)                   → para avatares de recompensa (campo `unlock`)
+   · applyDb({ default, collections, avatars }) → los iconos de perfil de la BASE DE DATOS
+                                            (avatars/catalog.json del repo de datos, vía el catálogo
+                                            de cosméticos): nombres, colecciones, ocultos, nuevos y
+                                            PNG subidos desde el panel (se sirven en /api/avatars/<id>.png)
    · add({ id, name, src })               → avatar de recompensa nuevo del catálogo editable
                                             (panel de administración; imagen en `src`)
    ============================================================ */
@@ -16,7 +20,9 @@
     const ID_RE = /^[a-z]{2}-[a-z0-9-]{2,24}$/;
     const noVS = (s) => String(s).replace(/[️\u{1F3FB}-\u{1F3FF}]/gu, '');
 
-    const COLS = new Map(M.collections.map(c => [c.id, c]));
+    let COLS = new Map(M.collections.map(c => [c.id, c]));
+    /** Carpeta original de cada PNG de la web (si en la base de datos se mueve de colección, el archivo sigue ahí). */
+    const ORIG_COL = new Map(M.avatars.map(a => [a.id, a.collection]));
     const BY_ID = new Map();
     for (const a of M.avatars) {
         const col = COLS.get(a.collection) || {};
@@ -32,7 +38,7 @@
         manifest: M,
 
         list: () => Array.from(BY_ID.values()),
-        collections: () => M.collections.map(c => Object.assign({}, c, { avatars: Avatars.list().filter(a => a.collection === c.id) })),
+        collections: () => M.collections.map(c => Object.assign({}, c, { avatars: Avatars.list().filter(a => a.collection === c.id && !a.hidden) })),
         get: (id) => BY_ID.get(id) || null,
         isValid: (id) => typeof id === 'string' && BY_ID.has(id),
         fromLegacy: (emoji) => LEGACY.get(noVS(emoji || '')) || null,
@@ -57,12 +63,39 @@
             return entry;
         },
 
+        /**
+         * Iconos de perfil de la base de datos. Sustituye los de serie (manifest.js) y mantiene los de recompensa
+         * (colección «recompensas», que van con el catálogo de cosméticos). img = sha del PNG subido desde el panel.
+         */
+        applyDb(db) {
+            if (!db || !Array.isArray(db.avatars) || !db.avatars.length) return false;
+            const rewards = M.avatars.filter(a => a.collection === 'recompensas');
+            const cols = (Array.isArray(db.collections) && db.collections.length ? db.collections : M.collections).filter(c => c && c.id);
+            if (!cols.some(c => c.id === 'recompensas')) { const rc = M.collections.find(c => c.id === 'recompensas'); if (rc) cols.push(rc); }
+            M.collections = cols;
+            COLS = new Map(cols.map(c => [c.id, c]));
+            const list = db.avatars.filter(a => a && ID_RE.test(a.id || '') && a.collection !== 'recompensas').map(a => ({ id: a.id, collection: a.collection, name: a.name || a.id, tags: Array.isArray(a.tags) ? a.tags : [], ...(a.hidden ? { hidden: true } : {}), ...(a.img ? { img: a.img } : {}) }));
+            M.avatars = list.concat(rewards.filter(r => !list.some(a => a.id === r.id)));
+            const keepSrc = new Map([...BY_ID.values()].filter(a => a.src).map(a => [a.id, a.src]));
+            BY_ID.clear();
+            for (const a of M.avatars) {
+                const col = COLS.get(a.collection) || {};
+                BY_ID.set(a.id, Object.freeze(Object.assign({ accent: col.accent || '#FFD43B', tags: [] }, a, { collectionName: col.name || a.collection }, keepSrc.has(a.id) ? { src: keepSrc.get(a.id) } : {})));
+            }
+            if (db.default && BY_ID.has(db.default)) { M.default = db.default; Avatars.DEFAULT = db.default; }
+            return true;
+        },
+
         url(value, size = 256) {
             const a = Avatars.info(value);
             if (!a) return '';
             if (a.src) return a.src;
+            if (a.img) {
+                const API = String(((typeof window !== 'undefined' && window.NEXUS_CONFIG) || {}).API_URL || '').trim().replace(/\/+$/, '');
+                if (API) return `${API}/api/avatars/${a.id}.png?v=${a.img}`;
+            }
             const s = size > 256 ? 512 : 256;
-            return `${M.base}${a.collection}/${a.id}-${s}.png`;
+            return `${M.base}${ORIG_COL.get(a.id) || a.collection}/${a.id}-${s}.png`;
         },
 
         /** ¿Puede elegirlo el jugador actual? (los que no tienen `unlock` siempre) */

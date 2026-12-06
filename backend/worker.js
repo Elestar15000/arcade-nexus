@@ -23,16 +23,15 @@
    Sólo WebCrypto + fetch, sin dependencias.
    Variables: GITHUB_REPO ("owner/repo"), GITHUB_BRANCH, ALLOWED_ORIGIN,
               ADMIN_USERS (cuentas administradoras, separadas por comas)
-   Secrets:   GITHUB_TOKEN, SESSION_SECRET, ADMIN_KEY (clave de alta: sólo para vincular
-              Google Authenticator a una cuenta administradora; el acceso diario pide
-              contraseña + código temporal de 6 cifras)
+   Secrets:   GITHUB_TOKEN, SESSION_SECRET
+   Administración: NO hay panel en la web. Se gestiona con el panel de escritorio
+   (nexus-admin), que ejecuta este archivo en local sobre una copia del repo de datos.
    ============================================================ */
 
 const PBKDF2_ITER = 100000;          // máximo permitido en Workers
 const TOKEN_TTL = 30 * 24 * 3600 * 1000;
 const MAX_DATA_BYTES = 256 * 1024;
 const LB_TTL = 20000;
-const ADMIN_TTL = 30 * 60 * 1000;   // sesión de administrador: 30 minutos
 const ADMIN_FILE = 'admin.json';
 const ADMIN_CACHE_MS = 15000;
 const MSG_KINDS = ['info', 'warn', 'alert'];
@@ -47,9 +46,14 @@ const AVATAR_LEGACY = {"🎮": "nx-gamepad", "🕹": "ar-joystick", "👾": "ar-
 // @avatars-end
 /** Id de avatar válido para cualquier valor: id del catálogo, emoji de la versión anterior o nada. */
 function avatarId(v) {
-    if (typeof v !== 'string') return AVATAR_DEFAULT;
-    if (AVATAR_IDS.has(v) || CAT.avatars.has(v)) return v;
-    return AVATAR_LEGACY[v.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || AVATAR_DEFAULT;
+    const def = AV.db && AV.default ? AV.default : AVATAR_DEFAULT;
+    if (typeof v !== 'string') return def;
+    if (AV.db) {
+        // Iconos de la base de datos (avatars/catalog.json) + los de recompensa (rw-*, catálogo de cosméticos)
+        if (AV.ids.has(v) || CAT.avatars.has(v) || (v.startsWith('rw-') && AVATAR_IDS.has(v))) return v;
+        if (AV.retired[v] && AV.ids.has(AV.retired[v])) return AV.retired[v];
+    } else if (AVATAR_IDS.has(v) || CAT.avatars.has(v)) return v;
+    return AVATAR_LEGACY[v.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || def;
 }
 const KEY_RE = /^[a-z0-9_-]{1,24}$/;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -97,9 +101,8 @@ async function hmacKey(env) {
     if (!env.SESSION_SECRET) throw new HttpError(500, 'Servidor mal configurado.');
     return crypto.subtle.importKey('raw', enc.encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
-async function signToken(env, rec, admin = false) {
-    const body = { u: rec.id, n: rec.name.toLowerCase(), v: rec.tokenVersion, exp: Date.now() + (admin ? ADMIN_TTL : TOKEN_TTL) };
-    if (admin) body.adm = 1;
+async function signToken(env, rec) {
+    const body = { u: rec.id, n: rec.name.toLowerCase(), v: rec.tokenVersion, exp: Date.now() + TOKEN_TTL };
     const payload = b64url(enc.encode(JSON.stringify(body)));
     const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(payload)));
     return payload + '.' + b64url(sig);
@@ -211,14 +214,16 @@ async function listDirs(env, path) {
 /** Crea (sha=null) o actualiza. Lanza Conflict si el sha no coincide / ya existe. */
 const serialize = (obj) => JSON.stringify(obj, null, 2) + '\n';
 /** sha de blob de Git (el que devuelve GitHub) de un texto: permite saber si un archivo cambió sin leerlo. */
-async function blobSha(text) {
-    const body = enc.encode(text), head = enc.encode(`blob ${body.length}\0`);
+async function blobSha(text) { return blobShaBytes(enc.encode(text)); }
+async function blobShaBytes(body) {
+    const head = enc.encode(`blob ${body.length}\0`);
     const all = new Uint8Array(head.length + body.length); all.set(head); all.set(body, head.length);
     return hex(new Uint8Array(await crypto.subtle.digest('SHA-1', all)));
 }
 async function putFile(env, path, obj, sha, message) { return putText(env, path, serialize(obj), sha, message); }
-async function putText(env, path, text, sha, message) {
-    const body = { message, content: toB64(enc.encode(text)), branch: env.GITHUB_BRANCH || 'main' };
+async function putText(env, path, text, sha, message) { return putB64(env, path, toB64(enc.encode(text)), sha, message); }
+async function putB64(env, path, content, sha, message) {
+    const body = { message, content, branch: env.GITHUB_BRANCH || 'main' };
     if (sha) body.sha = sha;
     const res = await gh(env, 'PUT', path, body);
     if (res.status === 409 || res.status === 422 || (sha && res.status === 404)) {
@@ -563,6 +568,80 @@ async function loadCatalog(env, fresh = false) {
     return catalogState;
 }
 
+// ── Iconos de perfil de serie en la BASE DE DATOS (avatars/) ──
+/*
+ *   avatars/catalog.json   { v: 1, updatedAt, by, default, collections: [{ id, prefix, name, accent, desc }],
+ *                            avatars: [{ id, collection, name, tags, hidden?, img? }], retired: { id: id que lo sustituye } }
+ *   avatars/img/<id>.png   PNG subido desde el panel (img = su sha). Sin img, la web usa su PNG de assets/avatars.
+ * Los de recompensa (rw-*) siguen en el catálogo de cosméticos. Mientras no exista avatars/catalog.json valen los de
+ * la web (AVATAR_IDS). Los PNG se sirven en GET /api/avatars/<id>.png?v=<sha> (caché larga).
+ */
+const AVATARS_FILE = 'avatars/catalog.json';
+const AV_IMG_DIR = 'avatars/img';
+const AV_ID_RE = /^[a-z]{2}-[a-z0-9-]{2,24}$/;
+const AV_IMG_RE = /^data:image\/(png|webp);base64,([A-Za-z0-9+/]+=*)$/;
+let AV = { db: false, ids: new Set(), img: {}, retired: {}, default: '' };
+let avatarsState = null;
+async function loadAvatars(env, fresh = false) {
+    if (!fresh && avatarsState && Date.now() - avatarsState.at < CATALOG_TTL) return avatarsState;
+    try {
+        const f = await getFile(env, AVATARS_FILE);
+        if (!avatarsState || (f ? f.sha : null) !== avatarsState.sha) {
+            const cat = f ? sanitizeAvatars(f.json).catalog : null;
+            AV = cat ? { db: true, ids: new Set(cat.avatars.map((a) => a.id)), img: Object.fromEntries(cat.avatars.filter((a) => a.img).map((a) => [a.id, a.img])), retired: cat.retired, default: cat.default } : { db: false, ids: new Set(), img: {}, retired: {}, default: '' };
+            avatarsState = { at: Date.now(), sha: f ? f.sha : null, cat };
+        } else avatarsState.at = Date.now();
+    } catch (e) { if (!avatarsState) throw e; avatarsState.at = Date.now() - CATALOG_TTL / 2; }
+    return avatarsState;
+}
+/** Catálogo de iconos saneado. prev: el anterior (no se borra ninguno: se retira con un sustituto). */
+function sanitizeAvatars(j, { prev = null } = {}) {
+    j = isObj(j) ? j : {};
+    const errors = [], collections = [], avatars = [], seen = new Set();
+    for (const c of Array.isArray(j.collections) ? j.collections.slice(0, 40) : []) {
+        if (!isObj(c) || !/^[a-z]{2,16}$/.test(c.id || '') || collections.some((x) => x.id === c.id)) { errors.push(`colección ${c && c.id}: id no válido o repetido`); continue; }
+        collections.push({ id: c.id, prefix: /^[a-z]{2}$/.test(c.prefix || '') ? c.prefix : c.id.slice(0, 2), name: cleanText(c.name, 30) || c.id, accent: HEX_RE.test(c.accent || '') ? c.accent : '#FFD43B', desc: cleanText(c.desc, 80) });
+    }
+    for (const a of Array.isArray(j.avatars) ? j.avatars.slice(0, 600) : []) {
+        const id = isObj(a) ? String(a.id || '') : '';
+        if (!AV_ID_RE.test(id) || seen.has(id)) { errors.push(`${id || '(sin id)'}: id no válido o repetido`); continue; }
+        if (id.startsWith('rw-') || a.collection === 'recompensas') { errors.push(`${id}: los de recompensa van en el catálogo de cosméticos`); continue; }
+        if (!collections.some((c) => c.id === a.collection)) { errors.push(`${id}: la colección ${a.collection} no existe`); continue; }
+        const name = cleanText(a.name, 30);
+        if (!name) { errors.push(`${id}: falta el nombre`); continue; }
+        seen.add(id);
+        const o = { id, collection: a.collection, name, tags: (Array.isArray(a.tags) ? a.tags : []).map((x) => cleanText(x, 20)).filter(Boolean).slice(0, 8) };
+        if (a.hidden === true) o.hidden = true;
+        if (typeof a.img === 'string' && /^[0-9a-f]{40}$/.test(a.img)) o.img = a.img;
+        avatars.push(o);
+    }
+    const retired = {};
+    for (const [id, v] of Object.entries(isObj(j.retired) ? j.retired : {})) {
+        if (!AV_ID_RE.test(id)) continue;
+        if (seen.has(id)) { errors.push(`${id}: está retirado y a la vez en la lista`); continue; }
+        if (typeof v === 'string' && seen.has(v)) retired[id] = v; else errors.push(`${id}: elige por cuál se cambia`);
+    }
+    if (prev && Array.isArray(prev.avatars)) for (const a of prev.avatars) if (!seen.has(a.id) && !retired[a.id]) errors.push(`${a.id}: no se puede borrar un icono que ya existe; retíralo (con otro que lo sustituya)`);
+    let def = typeof j.default === 'string' ? j.default : '';
+    if (!avatars.some((a) => a.id === def && !a.hidden)) { if (avatars.length) errors.push('el icono por defecto tiene que existir y no estar oculto'); def = (avatars.find((a) => !a.hidden) || {}).id || ''; }
+    if (!avatars.length) errors.push('no hay ningún icono');
+    return { catalog: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), default: def, collections, avatars, retired }, errors };
+}
+/** PNG de un icono subido desde el panel (bytes + tipo), por su sha. */
+const avImgCache = new Map();
+async function avatarImage(env, sha) {
+    if (avImgCache.has(sha)) return avImgCache.get(sha);
+    let res;
+    try { res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${sha}`, { headers: GH_HEADERS(env) }); } catch (e) { return null; }
+    if (!res.ok) return null;
+    const bytes = fromB64(String((await res.json()).content || '').replace(/\s/g, ''));
+    const type = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png' : bytes[8] === 0x57 && bytes[9] === 0x45 ? 'image/webp' : 'application/octet-stream';
+    const out = { bytes, type };
+    if (avImgCache.size > 80) avImgCache.clear();
+    avImgCache.set(sha, out);
+    return out;
+}
+
 // ── Catálogo completo para la web (fichas + dibujos SVG) ──
 /*
  * cosmetics/bundle.json = catálogo + todos los SVG en un solo archivo (lo escribe el panel al guardar; no se edita a mano).
@@ -582,13 +661,15 @@ async function cosmeticsBundle(env, fresh = false) {
     const svg = {};
     for (const [id, text] of Object.entries(isObj(b.svg) ? b.svg : {})) if (wanted.has(id) && typeof text === 'string' && !svgProblem(text)) svg[id] = text;
     const version = `${st.sha.slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
-    const json = { v: 2, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg };
+    const json = { v: 2, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg, ...(isObj(b.avatars) ? { avatars: b.avatars } : {}) };
     bundleState = { at: Date.now(), cat: st.sha, json };
     return json;
 }
 /** Escribe bundle.json con el catálogo y sus dibujos. */
 async function writeBundle(env, cat, svg, by) {
-    const text = serialize({ v: 2, src: await blobSha(serialize(cat)), updatedAt: cat.updatedAt, items: cat.items, retired: cat.retired, svg });
+    const av = await getFile(env, AVATARS_FILE);
+    const avatars = av ? sanitizeAvatars(av.json).catalog : null;
+    const text = serialize({ v: 2, src: await blobSha(serialize(cat)), updatedAt: cat.updatedAt, items: cat.items, retired: cat.retired, svg, ...(avatars ? { avatars: { default: avatars.default, collections: avatars.collections, avatars: avatars.avatars } } : {}) });
     for (let attempt = 0; attempt < 5; attempt++) {
         const files = (await listDir(env, 'cosmetics')) || [];
         const cur = files.find((x) => x.name === 'bundle.json');
@@ -950,8 +1031,7 @@ function normalizeAdmin(j) {
         maintenance: isObj(j.maintenance) ? j.maintenance : { on: false, message: '', since: 0, by: '' },
         suspended: isObj(j.suspended) ? j.suspended : {},
         messages: isObj(j.messages) ? j.messages : {},
-        log: Array.isArray(j.log) ? j.log : [],
-        totpLast: isObj(j.totpLast) ? j.totpLast : {}      // último intervalo de Google Authenticator usado por cada admin (anti-reutilización)
+        log: Array.isArray(j.log) ? j.log : []
     };
 }
 let adminCache = null;     // { json, sha, at }
@@ -984,86 +1064,6 @@ const logAction = (json, by, action, target, detail) => {
     json.log.unshift({ at: Date.now(), by, action, target: target || '', detail: detail ? String(detail).slice(0, 300) : '' });
     json.log = json.log.slice(0, 200);
 };
-// ── Google Authenticator (TOTP, RFC 6238: HMAC-SHA1, 30 s, 6 cifras) ──
-const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-function b32encode(bytes) {
-    let bits = 0, val = 0, out = '';
-    for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }
-    if (bits > 0) out += B32[(val << (5 - bits)) & 31];
-    return out;
-}
-function b32decode(str) {
-    const clean = String(str || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
-    let bits = 0, val = 0; const out = [];
-    for (const ch of clean) { val = (val << 5) | B32.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
-    return new Uint8Array(out);
-}
-const TOTP_STEP = 30;
-async function hotp(secretBytes, counter) {
-    const key = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-    const msg = new Uint8Array(8);
-    let c = counter;
-    for (let i = 7; i >= 0; i--) { msg[i] = c & 255; c = Math.floor(c / 256); }
-    const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
-    const o = h[19] & 15;
-    const n = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
-    return String(n % 1000000).padStart(6, '0');
-}
-/** Comprueba un código (±1 intervalo por desfase de reloj). → intervalo usado o -1. */
-async function totpCheck(secretB32, code, now = Date.now()) {
-    code = String(code || '').replace(/\s/g, '');
-    if (!/^\d{6}$/.test(code)) return -1;
-    const secret = b32decode(secretB32), t = Math.floor(now / 1000 / TOTP_STEP);
-    let hit = -1;
-    for (const d of [-1, 0, 1]) if (timingSafeEqual(enc.encode(await hotp(secret, t + d)), enc.encode(code))) hit = t + d;
-    return hit;
-}
-/** Cifra/descifra el secreto TOTP antes de guardarlo en el repo (AES-GCM con clave derivada de SESSION_SECRET). */
-async function totpKey(env) {
-    const raw = await crypto.subtle.digest('SHA-256', enc.encode('nexus-totp:' + env.SESSION_SECRET));
-    return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-async function sealTotp(env, secretB32) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await totpKey(env), enc.encode(secretB32)));
-    return { iv: toB64(iv), ct: toB64(ct), at: Date.now() };
-}
-async function openTotp(env, sealed) {
-    try { return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(sealed.iv) }, await totpKey(env), fromB64(sealed.ct))); }
-    catch (e) { return null; }
-}
-const totpUri = (name, secret) => `otpauth://totp/${encodeURIComponent('Nexus Arcade:' + name)}?secret=${secret}&issuer=${encodeURIComponent('Nexus Arcade')}&algorithm=SHA1&digits=6&period=${TOTP_STEP}`;
-/** Token firmado (10 min) que lleva el secreto nuevo entre «generar» y «confirmar» sin guardarlo aún. */
-async function signSetup(env, payload) {
-    const body = b64url(enc.encode(JSON.stringify({ ...payload, exp: Date.now() + 10 * 60 * 1000, k: 'totp-setup' })));
-    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('setup.' + body)));
-    return body + '.' + b64url(sig);
-}
-async function readSetup(env, token) {
-    const [body, sig] = String(token || '').split('.');
-    const bad = new HttpError(400, 'La configuración ha caducado. Vuelve a empezar.');
-    if (!body || !sig) throw bad;
-    const expect = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('setup.' + body)));
-    if (!timingSafeEqual(expect, unb64url(sig))) throw bad;
-    let p; try { p = JSON.parse(dec.decode(unb64url(body))); } catch (e) { throw bad; }
-    if (p.k !== 'totp-setup' || !(p.exp > Date.now())) throw bad;
-    return p;
-}
-
-async function adminKeyOk(env, key) {
-    const a = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(env.ADMIN_KEY || ''))));
-    const b = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(key || ''))));
-    return timingSafeEqual(a, b) && !!env.ADMIN_KEY;
-}
-/** Comprueba que el token es de administrador y que la cuenta sigue siéndolo. Devuelve su nombre. */
-async function requireAdmin(env, tok) {
-    if (!tok.adm || !isAdminName(env, tok.n)) throw new HttpError(403, 'Hace falta una sesión de administrador.', { code: 'admin_required' });
-    const u = await openUser(env, tok.n);
-    if (!u) throw new HttpError(401, 'Sesión de administrador no válida.');
-    await loadAccount(env, u);
-    if (u.account.id !== tok.u || u.account.tokenVersion !== tok.v) throw new HttpError(401, 'Sesión de administrador no válida.');
-    return u.account.name;
-}
 /** Abre la cuenta objetivo de una acción de administración (nunca otra cuenta administradora). */
 async function targetUser(env, name, allowAdmin = false) {
     const u = await openUser(env, String(name || ''));
@@ -1162,12 +1162,13 @@ function adminRewardsOp(rw, body, by, now = Date.now()) {
 
 const cleanText = (v, max) => String(typeof v === 'string' ? v : '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
 
-async function adminRoute(env, tok, pathname, method, body, url) {
-    return adminOps(env, await requireAdmin(env, tok), pathname, method, body, url);
-}
-/** Acciones del panel ya autorizadas (by = administrador). También las usa el panel de escritorio (nexus-admin). */
+/**
+ * Acciones de administración. Ya NO hay panel en la web ni rutas /api/admin/* por HTTP: sólo las usa el panel de
+ * escritorio (nexus-admin), que ejecuta este archivo en el ordenador del administrador sobre su copia del repo de datos
+ * (export localAdmin). by = nombre del administrador.
+ */
 async function adminOps(env, by, pathname, method, body, url) {
-    await loadCatalog(env);
+    await Promise.all([loadCatalog(env), loadAvatars(env)]);
 
     if (pathname === '/api/admin/overview' && method === 'GET') {
         const [dirs, lb, st] = await Promise.all([listDirs(env, 'users'), getFile(env, 'leaderboard.json'), readAdmin(env, true)]);
@@ -1193,7 +1194,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const a = u.account, d = u.data, st = await readAdmin(env);
         return [200, {
             account: { id: a.id, name: a.name, avatar: avatarId(a.avatar), color: a.color, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || null,
-                admin: isAdminName(env, a.name), totp: !!a.totp, suspended: activeSusp(a.suspended) },
+                admin: isAdminName(env, a.name), suspended: activeSusp(a.suspended) },
             updatedAt: u.updatedAt,
             data: { xp: d.xp, meta: d.meta, stats: d.stats, achievements: d.achievements, history: d.history.slice(0, 40) },
             rewards: rewardsView(d.rewards),
@@ -1280,6 +1281,59 @@ async function adminOps(env, by, pathname, method, body, url) {
             out.known = Object.fromEntries(Object.entries(CAT.info));
         }
         return [200, out];
+    }
+
+    // Iconos de perfil de serie (avatars/)
+    if (pathname === '/api/admin/avatars' && method === 'GET') {
+        const st = await loadAvatars(env, true);
+        return [200, { source: st.cat ? 'db' : 'web', catalog: st.cat, cosmetics: !!(await loadCatalog(env)).cat }];
+    }
+    if (pathname === '/api/admin/avatars' && method === 'POST') {
+        const st = await loadAvatars(env, true);
+        const seed = body.seed === true;
+        if (!st.cat && !seed) throw new HttpError(409, 'La base de datos aún no tiene los iconos: vuélcalos primero.');
+        if (st.cat && seed) throw new HttpError(409, 'Los iconos ya están en la base de datos.');
+        const files = new Map(((await listDir(env, AV_IMG_DIR)) || []).map((f) => [f.name.replace(/\.png$/, ''), f.sha]));
+        const imgs = isObj(body.images) ? body.images : {};
+        const cat0 = isObj(body.catalog) ? body.catalog : {};
+        const list = Array.isArray(cat0.avatars) ? cat0.avatars.map((a) => (isObj(a) ? { ...a } : a)) : [];
+        const uploads = [];
+        for (const a of list) {
+            if (!isObj(a) || !AV_ID_RE.test(a.id || '')) continue;
+            const v = imgs[a.id];
+            if (typeof v === 'string') {
+                const m = v.length <= 400000 && AV_IMG_RE.exec(v);
+                if (!m) throw new HttpError(400, `Imagen de ${a.id} no válida (PNG o WebP de menos de 300 KB).`);
+                const bytes = fromB64(m[2]);
+                a.img = await blobShaBytes(bytes);
+                uploads.push([a.id, m[2], a.img]);
+            } else if (v === null) delete a.img;
+            else if (a.img && files.get(a.id) !== a.img) delete a.img;       // sin archivo, sin imagen
+        }
+        const { catalog, errors } = sanitizeAvatars({ ...cat0, avatars: list }, { prev: st.cat });
+        if (errors.length) throw new HttpError(400, 'Iconos no válidos: ' + errors.slice(0, 6).join(' · '));
+        catalog.updatedAt = Date.now(); catalog.by = by;
+        for (const [id, b64, sha] of uploads) {
+            if (files.get(id) === sha) continue;
+            try { await putB64(env, `${AV_IMG_DIR}/${id}.png`, b64, files.get(id) || null, `icono ${id}: imagen (${by})`); }
+            catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        }
+        const withImg = new Set(catalog.avatars.filter((a) => a.img).map((a) => a.id));
+        for (const [id, sha] of files) if (!withImg.has(id)) await deleteFile(env, `${AV_IMG_DIR}/${id}.png`, sha, `icono ${id}: sin imagen propia (${by})`);
+        for (let attempt = 0; attempt < 5; attempt++) {
+            const f = await getFile(env, AVATARS_FILE);
+            try { await putFile(env, AVATARS_FILE, catalog, f ? f.sha : null, `iconos de perfil: ${cleanText(body.note, 120) || (seed ? 'volcado inicial' : 'cambios')} (${by})`); break; }
+            catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
+        }
+        avatarsState = null; await loadAvatars(env, true);
+        // La web los recibe con el catálogo de cosméticos (bundle.json)
+        const cst = await loadCatalog(env, true);
+        if (cst.cat) {
+            const sfiles = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
+            await writeBundle(env, cst.cat, await currentSvgs(env, cst.cat.items.filter((x) => x.svg).map((x) => x.id), sfiles), by);
+        }
+        await mutateAdmin(env, (j) => logAction(j, by, 'avatars', '', cleanText(body.note, 120) || (seed ? 'volcado inicial de iconos' : 'iconos de perfil')), 'iconos');
+        return [200, { ok: true, avatars: catalog.avatars.length, images: withImg.size, bundle: !!cst.cat }];
     }
 
     // Rehace cosmetics/bundle.json desde catalog.json y cosmetics/svg/ (p. ej. tras editar algo a mano en GitHub)
@@ -1370,7 +1424,7 @@ async function route(request, env, url, body) {
     if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) throw new HttpError(500, 'Servidor mal configurado.');
 
     if (pathname === '/api/health' && method === 'GET') return [200, { ok: true }];
-    await loadCatalog(env);
+    await Promise.all([loadCatalog(env), loadAvatars(env)]);
 
     // Catálogo de cosméticos de la base de datos (fichas + dibujos SVG)
     if ((pathname === '/api/cosmetics' || pathname === '/api/catalog') && method === 'GET') {
@@ -1384,57 +1438,6 @@ async function route(request, env, url, body) {
     if (pathname === '/api/status' && method === 'GET') {
         const st = await readAdmin(env);
         return [200, { maintenance: publicMaint(st.json.maintenance) }, { 'Cache-Control': 'no-store' }];
-    }
-
-    // Acceso al panel: contraseña + código de 6 cifras de Google Authenticator (de un solo uso)
-    if (pathname === '/api/admin/login' && method === 'POST') {
-        rateLimit('adm:' + ip, 5);
-        if (!adminNames(env).length) throw new HttpError(503, 'El panel de administración no está configurado en el servidor.');
-        const denied = new HttpError(401, 'Credenciales de administrador no válidas.');
-        const name = typeof body.name === 'string' ? body.name : '';
-        rateLimit('admn:' + name.toLowerCase(), 8);
-        const u = isAdminName(env, name) ? await openUser(env, name) : null;
-        if (u) await loadAccount(env, u);
-        const pwOk = await checkPassword(u && u.account, body.password);     // hashea siempre (mismo tiempo)
-        if (!pwOk || !u) throw denied;
-        if (!u.account.totp) throw new HttpError(403, 'Esta cuenta aún no tiene Google Authenticator. Configúralo primero.', { code: 'totp_setup' });
-        const secret = await openTotp(env, u.account.totp);
-        if (!secret) throw new HttpError(403, 'No se pudo leer tu Google Authenticator (¿ha cambiado SESSION_SECRET?). Vuelve a configurarlo.', { code: 'totp_setup' });
-        const step = await totpCheck(secret, body.code);
-        if (step < 0) throw new HttpError(401, 'Código de Google Authenticator incorrecto o caducado.', { code: 'totp_bad' });
-        // Cada código sólo vale una vez: se guarda el último intervalo usado
-        await mutateAdmin(env, (j) => {
-            j.totpLast = isObj(j.totpLast) ? j.totpLast : {};
-            if ((j.totpLast[u.lname] || 0) >= step) throw new HttpError(401, 'Ese código ya se ha usado. Espera al siguiente.', { code: 'totp_bad' });
-            j.totpLast[u.lname] = step;
-            logAction(j, u.account.name, 'login');
-        }, `acceso de ${u.lname}`);
-        return [200, { token: await signToken(env, u.account, true), admin: { name: u.account.name, avatar: avatarId(u.account.avatar) }, expiresAt: Date.now() + ADMIN_TTL }];
-    }
-
-    // Vincular Google Authenticator: contraseña + clave de alta (ADMIN_KEY) → secreto nuevo y QR; se confirma con un código
-    if (pathname === '/api/admin/totp/setup' && method === 'POST') {
-        rateLimit('adm:' + ip, 5);
-        if (!env.ADMIN_KEY || !adminNames(env).length) throw new HttpError(503, 'Falta la clave de alta (ADMIN_KEY) en el servidor para vincular Google Authenticator.');
-        const denied = new HttpError(401, 'Cuenta, contraseña o clave de alta no válidas.');
-        const name = typeof body.name === 'string' ? body.name : '';
-        const u = isAdminName(env, name) ? await openUser(env, name) : null;
-        if (u) await loadAccount(env, u);
-        const pwOk = await checkPassword(u && u.account, body.password);
-        if (!(await adminKeyOk(env, body.key)) || !pwOk || !u) throw denied;
-        const secret = b32encode(crypto.getRandomValues(new Uint8Array(20)));
-        return [200, { secret, uri: totpUri(u.account.name, secret), setupToken: await signSetup(env, { n: u.lname, s: secret, v: u.account.tokenVersion }), replaces: !!u.account.totp }];
-    }
-    if (pathname === '/api/admin/totp/enable' && method === 'POST') {
-        rateLimit('adm:' + ip, 8);
-        const p = await readSetup(env, body.setupToken);
-        if (!isAdminName(env, p.n)) throw new HttpError(403, 'Esa cuenta no es administradora.');
-        const step = await totpCheck(p.s, body.code);
-        if (step < 0) throw new HttpError(400, 'El código no coincide. Comprueba la hora del móvil y escribe el código que se ve ahora.', { code: 'totp_bad' });
-        const sealed = await sealTotp(env, p.s);
-        const u = await mutateAccount(env, p.n, (a) => { if (a.tokenVersion !== p.v) throw new HttpError(400, 'La cuenta ha cambiado. Vuelve a empezar.'); a.totp = sealed; }, 'google authenticator', true);
-        await mutateAdmin(env, (j) => { j.totpLast[u.lname] = step; logAction(j, u.account.name, 'totp-setup'); }, `authenticator de ${u.lname}`);     // el código de confirmación ya no sirve para entrar
-        return [200, { ok: true }];
     }
 
     if (pathname === '/api/leaderboard' && method === 'GET') {
@@ -1481,9 +1484,9 @@ async function route(request, env, url, body) {
     }
 
     // A partir de aquí se exige sesión
+    if (pathname.startsWith('/api/admin/')) throw new HttpError(404, 'El panel de administración está en el panel de escritorio (nexus-admin).');
     const tok = await readToken(env, request);
-    if (pathname.startsWith('/api/admin/')) return adminRoute(env, tok, pathname, method, body, url);
-    if (tok.adm) throw new HttpError(401, 'Sesión no válida o caducada.');     // un token de administrador no sirve como sesión de juego
+    if (tok.adm) throw new HttpError(401, 'Sesión no válida o caducada.');     // tokens antiguos del panel web: ya no valen
 
     // Avisos para el jugador: mantenimiento, pop-ups pendientes y suspensión (sólo lee admin.json, en caché)
     if (pathname === '/api/notices' && method === 'GET') {
@@ -1709,7 +1712,7 @@ function allowedOrigin(env, origin) {
 
 /** Para el panel de escritorio (nexus-admin): acciones de administración sin sesión web y validación del catálogo. */
 export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('http://local' + pathname)) => adminOps(env, by, pathname, method, body, url);
-export { sanitizeCatalog, svgProblem, cssProblem, summarize, CATALOG_KINDS, TITLE_TONES, BANNER_PATTERNS };
+export { sanitizeCatalog, sanitizeAvatars, svgProblem, cssProblem, summarize, CATALOG_KINDS, TITLE_TONES, BANNER_PATTERNS };
 
 export default {
     async fetch(request, env) {
@@ -1719,6 +1722,22 @@ export default {
             if (!env.RELAY) return new Response('Retransmisor no configurado (falta el Durable Object RELAY en wrangler.toml)', { status: 404 });
             if (!relayOrigin(env, origin)) return new Response('Origen no permitido', { status: 403 });
             return env.RELAY.get(env.RELAY.idFromName('global')).fetch(request);
+        }
+        // PNG de los iconos de perfil subidos desde el panel (versionados por sha: caché de un año)
+        const avm = new URL(request.url).pathname.match(/^\/api\/avatars\/([a-z]{2}-[a-z0-9-]{2,24})\.png$/);
+        if (avm && request.method === 'GET') {
+            try {
+                const cache = typeof caches !== 'undefined' ? caches.default : null;
+                const hit = cache ? await cache.match(request) : null;
+                if (hit) return hit;
+                await loadAvatars(env);
+                const sha = AV.img[avm[1]];
+                const img = sha ? await avatarImage(env, sha) : null;
+                if (!img) return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+                const res = new Response(img.bytes, { headers: { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' } });
+                if (cache) await cache.put(request, res.clone());
+                return res;
+            } catch (e) { return new Response('Error', { status: 502 }); }
         }
         const allow = origin ? allowedOrigin(env, origin) : null;
         // Date expuesta: el cliente usa la hora del servidor para Nexito (el reloj del dispositivo se puede adelantar)

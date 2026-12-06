@@ -1,19 +1,20 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
 import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem } from '../backend/worker.js';
 import { readBackup } from '../tools/cosmetics/db.mjs';
+/** Acción del panel de escritorio (localAdmin) con la forma de una respuesta HTTP. */
+async function acall(method, path, body = {}) {
+    const url = new URL('http://local' + path);
+    try { const [status, json] = await localAdmin(env, 'Jefe', url.pathname, method, body || {}, url); return { status, json }; }
+    catch (e) { if (e && e.status) return { status: e.status, json: { error: e.message } }; throw e; }
+}
 
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { build as cosmeticsBlock } from '../tools/cosmetics/sync.mjs';
 // Código TOTP como Google Authenticator (RFC 6238)
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-function totp(secret, at = Date.now(), skew = 0) {
-    let bits = 0, val = 0; const key = [];
-    for (const ch of secret) { val = (val << 5) | B32.indexOf(ch); bits += 5; if (bits >= 8) { key.push((val >>> (bits - 8)) & 255); bits -= 8; } }
-    const ctr = Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(Math.floor(at / 30000) + skew));
-    const h = createHmac('sha1', Buffer.from(key)).update(ctr).digest(), o = h[19] & 15;
-    return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
-}
 const files = new Map();            // path -> {content(b64), sha}  (sha = sha de blob de Git, como GitHub)
 let forceConflicts = 0, puts = [];
 // Como el GitHub real: tras escribir, las lecturas de /contents pueden devolver la versión anterior un rato
@@ -58,7 +59,7 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const readJson = (path) => JSON.parse(Buffer.from(files.get(path).content, 'base64').toString('utf8'));
 
-const env = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SESSION_SECRET: 'secreto-de-prueba', ALLOWED_ORIGIN: 'https://yo.github.io', ADMIN_USERS: 'Jefe', ADMIN_KEY: 'llave-maestra' };
+const env = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SESSION_SECRET: 'secreto-de-prueba', ALLOWED_ORIGIN: 'https://yo.github.io', ADMIN_USERS: 'Jefe' };
 const O = 'https://yo.github.io';
 const call = async (method, path, body, token, origin = O) => {
     const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.1.1.' + Math.floor(Math.random() * 250) };
@@ -207,55 +208,30 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(jefe.user.admin === true, 'la cuenta de ADMIN_USERS se marca como administradora');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(!r.json.user.admin, 'una cuenta normal no es administradora');
     const anaTok = r.json.token;
-    r = await call('POST', '/api/admin/login', { name: 'Jefe', password: 'clave-jefe', code: '123456' });
-    ok(r.status === 403 && r.json.code === 'totp_setup', 'admin: sin Google Authenticator vinculado no se puede entrar');
-    r = await call('POST', '/api/admin/totp/setup', { name: 'jefe', password: 'clave-jefe', key: 'otra' }); ok(r.status === 401, 'authenticator: vincular exige la clave de alta');
-    r = await call('POST', '/api/admin/totp/setup', { name: 'jefe', password: 'mal', key: 'llave-maestra' }); ok(r.status === 401, 'authenticator: vincular exige la contraseña');
-    r = await call('POST', '/api/admin/totp/setup', { name: 'ana_01', password: 'secreta1', key: 'llave-maestra' }); ok(r.status === 401, 'authenticator: una cuenta normal no puede vincularlo');
-    r = await call('POST', '/api/admin/totp/setup', { name: 'Jefe', password: 'clave-jefe', key: 'llave-maestra' });
-    ok(r.status === 200 && /^[A-Z2-7]{32}$/.test(r.json.secret) && r.json.uri.startsWith('otpauth://totp/Nexus%20Arcade%3AJefe?secret=' + r.json.secret), 'authenticator: genera un secreto y el enlace otpauth para el QR');
-    const sec = r.json.secret, setupToken = r.json.setupToken;
-    ok(!JSON.stringify(readJson('users/jefe/account.json')).includes('totp'), 'authenticator: nada se guarda hasta confirmar con un código');
-    r = await call('POST', '/api/admin/totp/enable', { setupToken, code: '000000' === totp(sec) ? '111111' : '000000' }); ok(r.status === 400, 'authenticator: confirmar con un código erróneo falla');
-    r = await call('POST', '/api/admin/totp/enable', { setupToken: setupToken.slice(0, -1) + (setupToken.endsWith('A') ? 'B' : 'A'), code: totp(sec) }); ok(r.status === 400, 'authenticator: token de alta manipulado → rechazado');
-    const enableCode = totp(sec);
-    r = await call('POST', '/api/admin/totp/enable', { setupToken, code: enableCode }); ok(r.status === 200, 'authenticator: vinculado con el primer código');
-    const acc = readJson('users/jefe/account.json');
-    ok(acc.totp && acc.totp.ct && !JSON.stringify(acc).includes(sec), 'authenticator: el secreto se guarda cifrado (no en claro)');
-    r = await call('POST', '/api/admin/login', { name: 'jefe', password: 'mal', code: totp(sec) }); ok(r.status === 401, 'admin: contraseña errónea → 401');
-    r = await call('POST', '/api/admin/login', { name: 'jefe', password: 'clave-jefe', code: '12345' }); ok(r.status === 401 && r.json.code === 'totp_bad', 'admin: código mal formado → 401');
-    r = await call('POST', '/api/admin/login', { name: 'jefe', password: 'clave-jefe', code: totp(sec, Date.now(), -3) }); ok(r.status === 401, 'admin: un código de hace minuto y medio ya no vale');
-    r = await call('POST', '/api/admin/login', { name: 'ana_01', password: 'secreta1', code: totp(sec) }); ok(r.status === 401, 'admin: una cuenta no administradora no entra aunque tenga un código');
-    r = await call('GET', '/api/admin/overview', null, anaTok); ok(r.status === 403, 'admin: un token normal no abre el panel');
-    r = await call('POST', '/api/admin/login', { name: 'Jefe', password: 'clave-jefe', code: enableCode });
-    ok(r.status === 401, 'admin: el código usado para vincular no sirve para entrar');
-    r = await call('POST', '/api/admin/login', { name: 'Jefe', password: 'clave-jefe', code: totp(sec, Date.now(), 1) });
-    const firstAdm = r.json.token;
-    ok(r.status === 200 && r.json.token && r.json.expiresAt - Date.now() <= 30 * 60000 + 1000, 'admin: acceso con contraseña + código de Google Authenticator (sesión de 30 min)');
-    r = await call('POST', '/api/admin/login', { name: 'Jefe', password: 'clave-jefe', code: totp(sec, Date.now(), 1) }); ok(r.status === 401, `admin: el mismo código no se puede usar dos veces (${r.status} ${r.json.error})`);
-    r = await call('POST', '/api/admin/login', { name: 'Jefe', password: 'clave-jefe', key: 'llave-maestra' }); ok(r.status === 401, 'admin: la clave de alta ya no sirve para entrar');
-    const adm = firstAdm;
-    r = await call('GET', '/api/session', null, adm); ok(r.status === 401, 'admin: el token de administrador no sirve como sesión de juego');
-    r = await call('GET', '/api/admin/overview', null, adm);
+    // Ya no hay panel web: /api/admin/* por HTTP no existe; las acciones se ejecutan con localAdmin (panel de escritorio)
+    r = await call('POST', '/api/admin/login', { name: 'Jefe', password: 'clave-jefe', code: '123456' }); ok(r.status === 404, 'sin panel web: /api/admin/login no existe');
+    r = await call('GET', '/api/admin/overview', null, jefe.token); ok(r.status === 404, 'sin panel web: ni con la sesión de un administrador');
+    const adm = 'local';
+    r = await acall('GET', '/api/admin/overview');
     ok(r.status === 200 && r.json.users.length === 2 && r.json.users.find(u => u.lname === 'ana_01').level === 3 && r.json.users.find(u => u.lname === 'jefe').admin, 'admin: lista de cuentas con estadísticas');
     ok(!JSON.stringify(r.json).includes('"hash"') && !JSON.stringify(r.json).includes('salt'), 'admin: la lista no expone credenciales');
-    r = await call('GET', '/api/admin/user?name=ana_01', null, adm);
+    r = await acall('GET', '/api/admin/user?name=ana_01');
     ok(r.status === 200 && r.json.account.lastLoginAt > 0 && r.json.data.stats.snake && !JSON.stringify(r.json).includes('salt'), 'admin: ficha de una cuenta con sus estadísticas');
     // Control de Rombos, cosméticos y racha desde el panel
     ok(r.json.rewards && Array.isArray(r.json.rewards.owned) && r.json.rewards.streak && r.json.rewards.owned.some(o => o.id === 'nx-gorra'), 'admin: la ficha trae Rombos, cosméticos y racha');
     const rw0 = r.json.rewards;
-    r = await call('POST', '/api/admin/rewards', { name: 'ana_01', op: 'rombos', amount: 500, reason: 'compensación' }, adm);
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'rombos', amount: 500, reason: 'compensación' });
     ok(r.status === 200 && r.json.rewards.rombos === rw0.rombos + 500 && r.json.rewards.earned === rw0.earned + 500, 'admin: suma Rombos (cuentan como ganados)');
-    r = await call('POST', '/api/admin/rewards', { name: 'ana_01', op: 'rombos', amount: -999999 }, adm);
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'rombos', amount: -999999 });
     ok(r.status === 200 && r.json.rewards.rombos === 0 && r.json.rewards.spent === r.json.rewards.earned, 'admin: quita Rombos sin bajar de 0 (cuentan como gastados)');
-    r = await call('POST', '/api/admin/rewards', { name: 'ana_01', op: 'grant', id: 'nx-corona' }, adm);
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'grant', id: 'nx-corona' });
     ok(r.status === 200 && r.json.rewards.owned.find(o => o.id === 'nx-corona').via === 'admin', 'admin: da un cosmético');
-    r = await call('POST', '/api/admin/rewards', { name: 'ana_01', op: 'grant', id: 'nx-nada' }, adm); ok(r.status === 400, 'admin: cosmético inexistente → 400');
-    r = await call('POST', '/api/admin/rewards', { name: 'ana_01', op: 'revoke', id: 'nx-gorra' }, adm);
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'grant', id: 'nx-nada' }); ok(r.status === 400, 'admin: cosmético inexistente → 400');
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'revoke', id: 'nx-gorra' });
     ok(r.status === 200 && !r.json.rewards.owned.some(o => o.id === 'nx-gorra') && r.json.rewards.equipped['pet-hat'] === '', 'admin: retira un cosmético (y lo desequipa)');
-    r = await call('POST', '/api/admin/rewards', { name: 'ana_01', op: 'streak', count: 1, shields: 2 }, adm);
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'streak', count: 1, shields: 2 });
     ok(r.status === 200 && r.json.rewards.streak.count === 1 && r.json.rewards.streak.shields === 2, 'admin: fija la racha y los escudos de Nexito');
-    r = await call('POST', '/api/admin/rewards', { name: 'jefe2', op: 'rombos', amount: 5 }, adm); ok(r.status === 404, 'admin: cuenta inexistente → 404');
+    r = await acall('POST', '/api/admin/rewards', { name: 'jefe2', op: 'rombos', amount: 5 }); ok(r.status === 404, 'admin: cuenta inexistente → 404');
     // El jugador vuelve a mandar sus datos viejos: el servidor mantiene el ajuste del administrador
     {
         const s = (await call('GET', '/api/session', null, anaTok)).json.data.rewards;
@@ -266,48 +242,46 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
         ok(r.status === 200 && back && back.rombos === 0 && !back.cosmetics.owned.includes('nx-gorra') && back.cosmetics.owned.includes('nx-corona') && back.pet.streak.count === 1 && r.json.control.length >= 2,
             'control: los datos viejos del cliente no deshacen el ajuste (saldo, cosmético retirado y racha) ' + JSON.stringify([r.status, back && back.rombos, back && back.cosmetics.owned, back && back.pet.streak, r.json.control]));
     }
-    r = await call('GET', '/api/admin/overview', null, adm);
+    r = await acall('GET', '/api/admin/overview');
     ok(r.json.log.some(l => l.action === 'rewards' && l.target === 'Ana_01'), 'admin: los ajustes quedan en el registro');
     // Pop-ups
-    r = await call('POST', '/api/admin/message', { to: ['ana_01', 'nadie'], title: 'Hola', body: 'x' }, adm); ok(r.status === 400, 'admin: pop-up a una cuenta inexistente → 400');
-    r = await call('POST', '/api/admin/message', { to: ['Ana_01'], title: 'Aviso', body: 'Mañana hay torneo', kind: 'warn' }, adm); ok(r.status === 200 && r.json.sent === 1, 'admin: envía un pop-up');
+    r = await acall('POST', '/api/admin/message', { to: ['ana_01', 'nadie'], title: 'Hola', body: 'x' }); ok(r.status === 400, 'admin: pop-up a una cuenta inexistente → 400');
+    r = await acall('POST', '/api/admin/message', { to: ['Ana_01'], title: 'Aviso', body: 'Mañana hay torneo', kind: 'warn' }); ok(r.status === 200 && r.json.sent === 1, 'admin: envía un pop-up');
     r = await call('GET', '/api/notices', null, anaTok); ok(r.status === 200 && r.json.messages.length === 1 && r.json.messages[0].title === 'Aviso' && !r.json.maintenance.on, 'el jugador recibe el pop-up');
     const mid = r.json.messages[0].id;
     r = await call('POST', '/api/notices/ack', { ids: [mid] }, anaTok); ok(r.status === 200, 'el jugador marca el pop-up como leído');
     r = await call('GET', '/api/notices', null, anaTok); ok(r.json.messages.length === 0, 'un pop-up leído no se repite');
-    r = await call('GET', '/api/admin/overview', null, adm); ok(r.json.messages[0].readAt > 0, 'admin: ve que el pop-up se leyó');
+    r = await acall('GET', '/api/admin/overview'); ok(r.json.messages[0].readAt > 0, 'admin: ve que el pop-up se leyó');
     ok(readJson('admin.json').messages.ana_01.length === 1, 'los pop-ups se guardan en admin.json');
     // Mantenimiento
-    r = await call('POST', '/api/admin/maintenance', { on: true, message: 'Volvemos a las 18:00' }, adm); ok(r.status === 200 && r.json.maintenance.on, 'admin: activa el mantenimiento');
+    r = await acall('POST', '/api/admin/maintenance', { on: true, message: 'Volvemos a las 18:00' }); ok(r.status === 200 && r.json.maintenance.on, 'admin: activa el mantenimiento');
     r = await call('GET', '/api/status'); ok(r.json.maintenance.on && r.json.maintenance.message === 'Volvemos a las 18:00' && !r.json.maintenance.by, 'estado público: mantenimiento activo (sin datos del admin)');
     r = await call('GET', '/api/notices', null, anaTok); ok(r.json.maintenance.on, 'los jugadores conectados reciben el mantenimiento');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.status === 503 && r.json.code === 'maintenance', 'en mantenimiento un jugador no puede entrar');
     r = await call('POST', '/api/register', { name: 'Nuevo', password: 'secreta1' }); ok(r.status === 503, 'en mantenimiento no se pueden crear cuentas');
     r = await call('POST', '/api/login', { name: 'jefe', password: 'clave-jefe' }); ok(r.status === 200, 'en mantenimiento el administrador sí entra');
-    r = await call('POST', '/api/admin/maintenance', { on: false }, adm); r = await call('GET', '/api/status'); ok(!r.json.maintenance.on, 'admin: desactiva el mantenimiento');
+    r = await acall('POST', '/api/admin/maintenance', { on: false }); r = await call('GET', '/api/status'); ok(!r.json.maintenance.on, 'admin: desactiva el mantenimiento');
     // Suspensión
-    r = await call('POST', '/api/admin/suspend', { name: 'jefe', reason: 'x' }, adm); ok(r.status === 403, 'admin: no se puede suspender a un administrador');
-    r = await call('POST', '/api/admin/suspend', { name: 'ana_01', reason: 'Trampas', days: 7 }, adm); ok(r.status === 200 && r.json.suspended.until > Date.now(), 'admin: suspende 7 días');
+    r = await acall('POST', '/api/admin/suspend', { name: 'jefe', reason: 'x' }); ok(r.status === 403, 'admin: no se puede suspender a un administrador');
+    r = await acall('POST', '/api/admin/suspend', { name: 'ana_01', reason: 'Trampas', days: 7 }); ok(r.status === 200 && r.json.suspended.until > Date.now(), 'admin: suspende 7 días');
     r = await call('GET', '/api/session', null, anaTok); ok(r.status === 403 && r.json.code === 'suspended' && r.json.reason === 'Trampas', 'la sesión abierta de una cuenta suspendida se corta (403 suspended)');
     r = await call('PUT', '/api/data', { data: data(1) }, anaTok); ok(r.status === 403, 'una cuenta suspendida no puede guardar');
     r = await call('GET', '/api/notices', null, anaTok); ok(r.json.suspended && r.json.suspended.reason === 'Trampas', 'los avisos informan de la suspensión');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.status === 403 && /suspendida/.test(r.json.error) && /Trampas/.test(r.json.error), 'una cuenta suspendida no puede iniciar sesión');
-    r = await call('GET', '/api/admin/overview', null, adm); ok(r.json.users.find(u => u.lname === 'ana_01').suspended.reason === 'Trampas', 'admin: la lista marca la cuenta suspendida');
-    r = await call('POST', '/api/admin/unsuspend', { name: 'ana_01' }, adm); ok(r.status === 200, 'admin: reactiva la cuenta');
+    r = await acall('GET', '/api/admin/overview'); ok(r.json.users.find(u => u.lname === 'ana_01').suspended.reason === 'Trampas', 'admin: la lista marca la cuenta suspendida');
+    r = await acall('POST', '/api/admin/unsuspend', { name: 'ana_01' }); ok(r.status === 200, 'admin: reactiva la cuenta');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.status === 200, 'la cuenta reactivada vuelve a entrar');
     r = await call('GET', '/api/session', null, anaTok); ok(r.status === 401, 'las sesiones de antes de suspender siguen cerradas');
     // Eliminación
     await call('POST', '/api/register', { name: 'Borrable', password: 'secreta1' });
-    r = await call('POST', '/api/admin/delete', { name: 'borrable', confirm: 'otro' }, adm); ok(r.status === 400, 'admin: borrar exige confirmar con el nombre');
-    r = await call('POST', '/api/admin/delete', { name: 'jefe', confirm: 'jefe' }, adm); ok(r.status === 403, 'admin: no se puede borrar a un administrador');
-    r = await call('POST', '/api/admin/delete', { name: 'borrable', confirm: 'Borrable' }, adm);
+    r = await acall('POST', '/api/admin/delete', { name: 'borrable', confirm: 'otro' }); ok(r.status === 400, 'admin: borrar exige confirmar con el nombre');
+    r = await acall('POST', '/api/admin/delete', { name: 'jefe', confirm: 'jefe' }); ok(r.status === 403, 'admin: no se puede borrar a un administrador');
+    r = await acall('POST', '/api/admin/delete', { name: 'borrable', confirm: 'Borrable' });
     ok(r.status === 200 && ![...files.keys()].some(k => k.startsWith('users/borrable/')), 'admin: elimina la cuenta y su carpeta');
     r = await call('GET', '/api/leaderboard'); ok(!r.json.players.some(p => p.name === 'Borrable'), 'admin: la cuenta eliminada sale del ranking');
-    r = await call('GET', '/api/admin/overview', null, adm);
+    r = await acall('GET', '/api/admin/overview');
     const acts = r.json.log.map(l => l.action);
-    ok(['login', 'message', 'maintenance-on', 'maintenance-off', 'suspend', 'unsuspend', 'delete'].every(a => acts.includes(a)), 'admin: registro de acciones');
-    const fake = Buffer.from(JSON.stringify({ u: 'x', n: 'jefe', v: 1, adm: 1, exp: Date.now() + 1e6 })).toString('base64url');
-    r = await call('GET', '/api/admin/overview', null, fake + '.' + adm.split('.')[1]); ok(r.status === 401, 'admin: token de administrador falsificado → 401');
+    ok(['message', 'maintenance-on', 'maintenance-off', 'suspend', 'unsuspend', 'delete'].every(a => acts.includes(a)), 'admin: registro de acciones');
 }
 
 // ── Control de Rombos, cosméticos y racha al guardar (users/<nombre>/wallet.json, cosmetics.json, streak.json) ──
@@ -410,6 +384,41 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 'av:rw-crown-neon' ? { ...x, image: AV } : x.id === 'nx-gorra' ? { ...x, name: 'Gorra nueva' } : x)), retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-gorra': HAT } });
     pub = (await call('GET', '/api/cosmetics')).json;
     ok(pub.items.find((x) => x.id === 'av:rw-crown-neon').image === AV && pub.svg['nx-gorra'].includes('M90 80h60') && pub.items.find((x) => x.id === 'nx-gorra').name === 'Gorra nueva', 'existentes: se cambia todo (ficha, SVG y PNG del icono)');
+
+    // ── Iconos de perfil de serie en la base de datos (avatars/) ──
+    let av = await acall('GET', '/api/admin/avatars');
+    ok(av.status === 200 && av.json.source === 'web', 'iconos: antes del volcado salen de la web');
+    ok((await acall('POST', '/api/admin/avatars', { catalog: {} })).status === 409, 'iconos: sin volcar no se pueden editar');
+    const mctx = { window: { Nexus: { data: {} } } }; mctx.Nexus = mctx.window.Nexus;
+    vm.runInNewContext(fs.readFileSync(new URL('../assets/avatars/manifest.js', import.meta.url), 'utf8'), mctx);
+    const MF = mctx.window.Nexus.data.avatars;
+    const seedAv = { default: MF.default, collections: MF.collections.filter((c) => c.id !== 'recompensas'), avatars: MF.avatars.filter((a) => a.collection !== 'recompensas').map((a) => ({ id: a.id, collection: a.collection, name: a.name, tags: a.tags || [] })), retired: {} };
+    r = await acall('POST', '/api/admin/avatars', { seed: true, catalog: seedAv });
+    ok(r.status === 200 && readJson('avatars/catalog.json').avatars.length === seedAv.avatars.length && readJson('cosmetics/bundle.json').avatars.avatars.length === seedAv.avatars.length, `iconos: ${seedAv.avatars.length} volcados a avatars/catalog.json (y a bundle.json para la web)`);
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const cat2 = readJson('avatars/catalog.json');
+    cat2.collections.push({ id: 'deportes', prefix: 'de', name: 'Deportes', accent: '#22c55e', desc: '' });
+    cat2.avatars.push({ id: 'de-balon', collection: 'deportes', name: 'Balón', tags: ['fútbol'] });
+    cat2.avatars = cat2.avatars.filter((a) => a.id !== 'fa-frog'); cat2.retired = { 'fa-frog': 'fa-fox' };
+    cat2.avatars.find((a) => a.id === 'nx-gem').hidden = true;
+    r = await acall('POST', '/api/admin/avatars', { catalog: { ...cat2, avatars: cat2.avatars.filter((a) => a.id !== 'nx-star') } });
+    ok(r.status === 400 && /nx-star.*retíralo/.test(r.json.error), 'iconos: no se borra uno que existe (se retira)');
+    r = await acall('POST', '/api/admin/avatars', { catalog: cat2, images: { 'de-balon': PNG, 'nx-nexo': PNG }, note: 'deportes' });
+    const dbAv = readJson('avatars/catalog.json');
+    ok(r.status === 200 && files.has('avatars/img/de-balon.png') && files.has('avatars/img/nx-nexo.png') && dbAv.avatars.find((a) => a.id === 'nx-nexo').img, 'iconos: PNG nuevos y cambiados en avatars/img/');
+    const imgRes = await worker.fetch(new Request('https://api.test/api/avatars/de-balon.png?v=' + dbAv.avatars.find((a) => a.id === 'de-balon').img), env);
+    const bytes = new Uint8Array(await imgRes.arrayBuffer());
+    ok(imgRes.status === 200 && imgRes.headers.get('Content-Type') === 'image/png' && bytes[1] === 0x50 && /immutable/.test(imgRes.headers.get('Cache-Control')), 'GET /api/avatars/<id>.png sirve el PNG (caché larga)');
+    r = await call('PATCH', '/api/profile', { avatar: 'de-balon' }, cami);
+    ok(r.json.user && r.json.user.avatar === 'de-balon', 'iconos: los nuevos de la base de datos se pueden elegir');
+    r = await call('PATCH', '/api/profile', { avatar: 'fa-frog' }, cami);
+    ok(r.json.user && r.json.user.avatar === 'fa-fox', 'iconos: uno retirado pasa al que lo sustituye');
+    r = await acall('POST', '/api/admin/avatars', { catalog: { ...dbAv, avatars: dbAv.avatars.map((a) => (a.id === 'nx-nexo' ? { ...a, hidden: true } : a)) } });
+    ok(r.status === 400 && /por defecto/.test(r.json.error), 'iconos: el de por defecto no puede ocultarse');
+    r = await acall('POST', '/api/admin/avatars', { catalog: dbAv, images: { 'nx-nexo': null } });
+    ok(r.status === 200 && !files.has('avatars/img/nx-nexo.png') && !readJson('avatars/catalog.json').avatars.find((a) => a.id === 'nx-nexo').img, 'iconos: quitar el PNG propio (vuelve el de la web)');
+    pub = (await call('GET', '/api/cosmetics')).json;
+    ok(pub.avatars && pub.avatars.avatars.find((a) => a.id === 'de-balon').img && pub.avatars.avatars.find((a) => a.id === 'nx-gem').hidden, '/api/cosmetics lleva los iconos de la base de datos a la web');
     ok(readJson('admin.json').log.some((l) => l.action === 'catalog'), 'el cambio de catálogo queda en el registro del panel');
     const cw = readJson('users/cami/wallet.json'), co = owned();
     r = await save({ rombos: cw.rombos, earned: cw.earned, spent: cw.spent, pet: pet(4, today, 11), cosmetics: { owned: [...co, 'fr-rubi', 't-crack'], equipped: {} } });

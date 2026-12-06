@@ -438,6 +438,8 @@
         for (const [id, v] of Object.entries(b.retired || {})) RETIRED[id] = typeof v === 'string' ? v : Math.max(0, Math.floor(+v || 0));
         ROULETTE.length = 0; ROULETTE.push(...list.filter(c => c.roulette).map(c => c.id));
         SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);
+        // Iconos de perfil de serie (también en la base de datos: avatars/catalog.json)
+        if (b.avatars && Nexus.services.avatars && Nexus.services.avatars.applyDb) Nexus.services.avatars.applyDb(b.avatars);
         Nexus.bus.emit('rewards:catalog', { count: list.length });
         return true;
     }

@@ -65,7 +65,6 @@
                                 <div class="auth-status" id="au-status" data-state="${blocked ? 'offline' : remote ? 'checking' : 'local'}">${blocked
                                     ? 'Servidor de cuentas no configurado: sólo se puede entrar con cuentas del repositorio de datos (ver backend/README.md).'
                                     : remote ? 'Conectando con el servidor…' : 'Modo local de desarrollo: las cuentas se guardan sólo en este navegador'}</div>
-                                <button type="button" class="auth-admin-link" id="au-admin">🛡️ Panel de administración</button>
                                 <p class="auth-legal"><a href="#" data-legal="privacy">Política de privacidad</a> · <a href="#" data-legal="terms">Términos y condiciones</a></p>
                             </div>
                         </div>
@@ -136,7 +135,6 @@
                     bar.dataset.level = lv; txt.textContent = STRENGTH_TEXT[lv];
                 });
             }
-            $('#au-admin', el).addEventListener('click', () => Nexus.ui.admin.openStandalone());
             $('#auth-form', el).addEventListener('submit', (e) => { e.preventDefault(); this.submit(); });
             el.querySelectorAll('[data-legal]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); Nexus.ui.legal.open(a.dataset.legal); }));
         },

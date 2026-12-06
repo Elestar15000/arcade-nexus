@@ -16,7 +16,7 @@ window.NEXUS_CONFIG = {
     // Panel de administración en MODO LOCAL (sólo desarrollo, sin API_URL). Con servidor se configura en el Worker
     // (ADMIN_USERS y ADMIN_KEY, ver backend/README.md), nunca aquí.
     // (key = clave de alta para vincular Google Authenticator; luego se entra con los códigos de la app)
-    // , LOCAL_ADMIN: { users: ['TuCuenta'], key: 'clave-de-pruebas' }
+    // , LOCAL_ADMIN: { users: ['TuCuenta'] }   // sólo modo local: cuentas que no ven la pantalla de mantenimiento
 
     // Multijugador (opcional). Por defecto se usan brokers MQTT públicos y STUN de Google/Cloudflare.
     // Si muchos jugadores no logran conexión directa, añade un servidor TURN en ICE_SERVERS.

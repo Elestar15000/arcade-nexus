@@ -103,7 +103,6 @@
 .auth-status[data-state="local"]::before { background: var(--warning); }
 .auth-status[data-state="checking"]::before { animation: pulse-glow 1s ease-in-out infinite; }
 .auth-warning { margin-top: 12px; color: var(--warning); font-size: .84em; text-align: center; }
-.auth-screen .auth-admin-link { margin-top: 6px; }
 
 @media (max-width: 900px) {
     .auth-layout { grid-template-columns: minmax(0, 1fr); gap: 26px; align-items: start; padding: 28px 16px 36px; max-width: 520px; }

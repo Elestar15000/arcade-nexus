@@ -28,7 +28,6 @@
             this.every = B().kind === 'local' ? 4000 : 60000;
             Nexus.bus.on('user:login', () => setTimeout(() => this.check(), 300));
             Nexus.bus.on('user:logout', () => { this.queue = []; setTimeout(() => this.check(), 300); });
-            Nexus.bus.on('admin:session', () => this.paint());
             document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
             window.addEventListener('online', () => this.check());
             setInterval(() => { if (!document.hidden) this.check(); }, this.every);
@@ -51,8 +50,8 @@
             } finally { this.busy = false; }
         },
 
-        /** Los administradores (cuenta o sesión del panel) ven una franja en vez de la pantalla bloqueante. */
-        exempt() { return U().isAdmin() || !!(Nexus.ui.admin && Nexus.ui.admin.hasSession()); },
+        /** Las cuentas administradoras ven una franja en vez de la pantalla bloqueante. */
+        exempt() { return U().isAdmin(); },
 
         setMaintenance(m) {
             const was = this.maintenance.on;
@@ -83,11 +82,9 @@
                         <p class="maint-meta"><span class="maint-pulse"></span>${since ? `Desde ${esc(since)} · ` : ''}la página se abrirá sola cuando terminemos</p>
                         <div class="maint-actions">
                             <button type="button" class="btn btn-primary" data-maint="retry">🔄 Comprobar ahora</button>
-                            <button type="button" class="btn btn-ghost btn-sm maint-admin" data-maint="admin">🛡️ Acceso de administrador</button>
                         </div>
                     </div>`;
                 screen.querySelector('[data-maint=retry]').addEventListener('click', (e) => { e.currentTarget.classList.add('is-loading'); this.check(); });
-                screen.querySelector('[data-maint=admin]').addEventListener('click', () => Nexus.ui.admin.openStandalone());
             } else {
                 if (screen) screen.remove();
                 if (m.on && exempt) {
@@ -95,9 +92,7 @@
                         band = document.createElement('div'); band.id = 'maint-band'; band.className = 'maint-band'; band.setAttribute('role', 'status');
                         document.body.appendChild(band);
                     }
-                    band.innerHTML = `🛠️ <b>Mantenimiento activo</b><span>Los jugadores ven la pantalla de mantenimiento${m.message ? ': «' + esc(m.message) + '»' : ''}.</span>
-                        <button type="button" data-band="admin">Gestionar</button>`;
-                    band.querySelector('[data-band]').addEventListener('click', () => Nexus.ui.admin.goto('maintenance'));
+                    band.innerHTML = `🛠️ <b>Mantenimiento activo</b><span>Los jugadores ven la pantalla de mantenimiento${m.message ? ': «' + esc(m.message) + '»' : ''}. Se quita desde el panel de escritorio.</span>`;
                 } else if (band) band.remove();
             }
         },

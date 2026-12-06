@@ -11,7 +11,6 @@ ADMIN_USERS = ""            # cuentas administradoras, p. ej. "TuCuenta,OtraCuen
 # Secrets (NO van aquí; se crean con `wrangler secret put`):
 #   GITHUB_TOKEN   token fine-grained con Contents: Read and write sólo sobre el repo de datos
 #   SESSION_SECRET cadena aleatoria larga (p. ej. `openssl rand -hex 32`)
-#   ADMIN_KEY      clave de alta: sólo para vincular Google Authenticator a una cuenta administradora
 
 # Retransmisor del multijugador (/rt): WebSocket por el puerto 443 para redes que bloquean los brokers públicos
 # (universidades, eduroam…). Durable Object con SQLite: disponible en el plan gratuito de Workers.

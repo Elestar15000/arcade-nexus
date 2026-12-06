@@ -473,43 +473,25 @@ Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.j
 - **Logros** (12): ganar en cada nivel, ganar a 6, comer una y cinco fichas en una partida, ganar sin que te coman, ganar antes de
   que ningún rival meta ficha, tres 6 seguidos, jugar y ganar online y 10 victorias.
 
-## Panel de administración
+## Administración: sólo en el panel de escritorio
 
-Una o varias cuentas pueden ser **administradoras**. Desde el panel de control (`🛡️ Administración` en la barra lateral, o
-«🛡️ Panel de administración» en la pantalla de acceso y en la de mantenimiento) pueden:
+La web **no tiene panel de administración** (ni rutas `/api/admin/*` en el Worker). Todo se gestiona con el **panel de
+escritorio** `nexus-admin`, que va aparte de la web: se ejecuta en el ordenador del administrador sobre una copia local
+(git clone) del repo de datos, usa el mismo `backend/worker.js` (export `localAdmin`) y sube cada cambio con `git push`.
+Ver el README de `nexus-admin`. Desde ahí se puede:
 
-- **Ver cuentas y estadísticas**: resumen global (cuentas, suspendidas, partidas, % de victorias, XP, nivel medio, logros, pop-ups sin
-  leer, juegos más jugados y top de XP), tabla de cuentas con búsqueda, filtros y orden, y la **ficha** de cada cuenta (alta, último
-  inicio de sesión, última sincronización, días y racha, tiempo jugado, estadísticas por juego, últimas partidas y pop-ups recibidos).
-- **Suspender / reactivar** una cuenta (1, 7 o 30 días o indefinida, con motivo). Se cierran al momento todas sus sesiones, no puede
-  volver a entrar ni guardar, y el jugador ve el motivo y la fecha de fin. Las suspensiones temporales caducan solas.
-- **Eliminar** una cuenta (hay que escribir su nombre para confirmar): se borra su carpeta y su puesto en el ranking.
-- **Enviar pop-ups** a cuentas concretas (o a varias seleccionadas, o a todas), de tipo aviso, importante o urgente, con vista previa.
-  Al jugador le aparece en menos de un minuto si está conectado, o al entrar; al cerrarlo queda como leído y el panel lo muestra.
-  Los pendientes se pueden retirar.
-- **Mantenimiento**: con un clic todas las cuentas ven una **pantalla fija que no se puede cerrar** con el mensaje que pongas; mientras
-  dure no se puede iniciar sesión ni crear cuentas. Se quita sola en cuanto se desactiva. Los administradores ven sólo una franja.
-- **Registro** de todos los accesos y acciones del panel.
+- **Resumen**: cuentas, suspendidas, partidas, % de victorias, XP, nivel medio, logros, pop-ups sin leer, juegos más jugados y
+  top de XP.
+- **Jugadores**: tabla con búsqueda, filtros y orden, y la **ficha** de cada cuenta (alta, último acceso, progreso, estadísticas
+  por juego, últimas partidas, Rombos, cosméticos, racha de Nexito, pop-ups y sus archivos JSON).
+- **Suspender / reactivar** (1, 3, 7 o 30 días o indefinida, con motivo: se cierran sus sesiones) y **eliminar** cuentas.
+- **Pop-ups** a una cuenta, a varias o a todas (aviso, importante o urgente); se ve si se leyeron y los pendientes se retiran.
+- **Mantenimiento**: pantalla fija para todas las cuentas con tu mensaje. Las cuentas de `ADMIN_USERS` ven sólo una franja.
+- **Cosméticos** e **iconos de perfil** (base de datos), **registro** de acciones y **sincronización** con GitHub.
 
-**Seguridad** (todo se comprueba en el servidor; el navegador no decide quién es administrador):
-- Las cuentas administradoras se definen en el Worker con la variable `ADMIN_USERS` (nombres separados por comas).
-- **Doble factor con Google Authenticator**: para entrar al panel hace falta la contraseña de la cuenta y el **código de 6 cifras**
-  que da la app (TOTP estándar, RFC 6238: cambia cada 30 s, se acepta ±30 s de desfase y **cada código sólo sirve una vez**).
-  También vale cualquier app compatible (Microsoft Authenticator, Authy, 1Password…).
-- **Vincular el móvil** (una vez, o para cambiarlo si lo pierdes): en el acceso al panel, «📱 Configurar Google Authenticator» →
-  cuenta + contraseña + **clave de alta** (`ADMIN_KEY`, un *secret* del Worker) → escaneas el **QR** (o escribes la clave a mano) →
-  confirmas con el primer código. Hasta confirmar no se guarda nada; al volver a vincular, el móvil anterior deja de servir.
-  La clave de alta ya **no** sirve para entrar.
-- El secreto de cada administrador se guarda **cifrado** (AES-GCM con una clave derivada de `SESSION_SECRET`) en su `account.json`.
-  Si cambias `SESSION_SECRET`, hay que volver a vincular el móvil.
-- La sesión de administrador es un token aparte de **30 minutos**, guardado sólo en la pestaña (`sessionStorage`); no sirve como sesión de
-  juego ni un token de juego sirve para el panel. Se revalida la cuenta en cada petición. Intentos de acceso limitados (por IP y por cuenta).
-- No se puede suspender ni borrar a otra cuenta administradora.
-- Los datos viven en `admin.json` del repo de datos (mantenimiento, suspensiones, pop-ups, registro y último código usado por cada
-  administrador); la suspensión se guarda también en el `account.json` de la cuenta.
-- En modo local (desarrollo) se activa con `LOCAL_ADMIN: { users: ['TuCuenta'], key: 'clave-de-alta' }` en `config.js` y funciona igual
-  (vinculas Google Authenticator con esa clave y entras con los códigos).
-- El QR se genera en el navegador sin librerías externas (`src/ui/qr.js`).
+Las cuentas administradoras siguen definiéndose con `ADMIN_USERS` en el Worker (no se pueden suspender ni borrar y no ven la
+pantalla de mantenimiento). El *secret* `ADMIN_KEY` ya no se usa. Los datos de administración viven en `admin.json` del repo de
+datos.
 
 ## Launcher
 
@@ -682,7 +664,6 @@ node tests/wordle_phrases_test.mjs  # valida que todas las frases se pueden reso
 node tests/pasapalabra_bank_test.mjs  # valida el banco de definiciones
 python3 tests/e2e_arcade.py       # Tetris, Pac-Man y Snake
 python3 tests/e2e_pong.py         # Pong: CPU y online entre navegadores (P2P, retransmisión, sala llena, abandono…)
-python3 tests/e2e_admin.py       # panel de administración: Google Authenticator (QR leído con OpenCV), cuentas, pop-ups, mantenimiento, suspensión y borrado
 python3 tests/e2e_turnbased.py    # Ajedrez y Hundir la flota: CPU y online (sincronía, tablas, revancha, anti-trampas, abandono)
 python3 tests/e2e_chess_beta.py   # Modos BETA del ajedrez: códigos, casillas peligrosas y jugada recomendada (CPU y online)
 python3 tests/e2e_cards.py        # Brisca, Guiñote y Chinchón: CPU y online con 2 y 3 navegadores + bot, sustitución, vuelta a la mesa

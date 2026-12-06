@@ -15,10 +15,8 @@ y escribe solo la URL del Worker en `config.js`. Configuración única:
 4. En el repo de la web → *Settings → Secrets and variables → Actions*:
    - **Secrets**: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DATA_TOKEN` (el token del paso 2) y `SESSION_SECRET` (`openssl rand -hex 32`).
    - **Variable**: `DATA_REPO` = `tu-usuario/nexus-arcade-data`.
-   - Panel de administración (opcional): **variable** `ADMIN_USERS` = tus cuentas administradoras separadas por comas y
-     **secret** `ADMIN_KEY` = una clave larga (p. ej. `openssl rand -base64 24`). `ADMIN_KEY` es la **clave de alta**: sólo se usa
-     para vincular Google Authenticator a una cuenta administradora (desde el panel, «📱 Configurar Google Authenticator»).
-     Después se entra con la contraseña y el código de 6 cifras de la app.
+   - Opcional: **variable** `ADMIN_USERS` = tus cuentas administradoras separadas por comas (no se pueden suspender ni borrar y
+     no ven la pantalla de mantenimiento). La administración se hace con el panel de escritorio `nexus-admin`, no desde la web.
 5. *Settings → Pages → Source*: **GitHub Actions**. Haz un push (o *Actions → Deploy → Run workflow*).
 
 Si falta algún dato, la web se publica igualmente en modo local (sin ranking global) y el log lo avisa.
@@ -33,7 +31,6 @@ Si falta algún dato, la web se publica igualmente en modo local (sin ranking gl
    # edita wrangler.toml: GITHUB_REPO y ALLOWED_ORIGIN (https://<usuario>.github.io, sin barra final)
    npx wrangler secret put GITHUB_TOKEN
    npx wrangler secret put SESSION_SECRET      # p. ej. openssl rand -hex 32
-   npx wrangler secret put ADMIN_KEY           # clave de alta para vincular Google Authenticator (y ADMIN_USERS en wrangler.toml)
    npx wrangler deploy
    ```
 4. **Sitio**: copia la URL que muestra `deploy` (`https://nexus-arcade-api.<cuenta>.workers.dev`) en `config.js` del sitio (`API_URL`) y publica en GitHub Pages.
@@ -62,6 +59,9 @@ cosmetics/
     svg/<id>.svg          dibujo de cada sombrero, accesorio, ropa y cúpula de Nexito
     bundle.json           todo lo anterior junto (lo escribe el panel al guardar; es lo que se sirve a la web)
 admin.json                mantenimiento, suspensiones, pop-ups enviados (y si se leyeron) y registro del panel
+avatars/
+    catalog.json          iconos de perfil de serie: colecciones, iconos (nombre, etiquetas, oculto), icono por defecto y retirados
+    img/<id>.png          PNG de un icono subido desde el panel (si no, la web usa el suyo de assets/avatars)
 ```
 En cada guardado sólo se reescriben los archivos cuyo contenido cambió. Las cuentas antiguas con todo en `rewards.json` se
 separan solas en el siguiente guardado.
@@ -122,11 +122,11 @@ Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como peti
 `POST register` · `POST login` · `GET session` · `PUT data` · `PATCH profile` · `POST password` · `DELETE account` · `GET leaderboard` · `GET health`
 · `GET status` (mantenimiento, público) · `GET notices` y `POST notices/ack` (pop-ups y suspensión del jugador).
 
-**Administración** (token de administrador de 30 min obtenido con `POST admin/login` {name, password, code} — `code` = 6 cifras de
-Google Authenticator; el móvil se vincula con `POST admin/totp/setup` {name, password, key: ADMIN_KEY} → {secret, uri, setupToken} y
-`POST admin/totp/enable` {setupToken, code}):
-`GET admin/overview` · `GET admin/user?name=` · `POST admin/suspend` {name, reason, days} · `POST admin/unsuspend` · `POST admin/delete` {name, confirm}
-· `POST admin/message` {to[], title, body, kind} · `POST admin/message/cancel` · `POST admin/maintenance` {on, message}.
+`GET cosmetics?v=` (catálogo de cosméticos e iconos, ver arriba) · `GET avatars/<id>.png?v=<sha>` (PNG de un icono subido desde el panel).
+
+**Administración**: no hay rutas HTTP (`/api/admin/*` responde 404). Las acciones (`overview`, `user`, `rewards`, `suspend`,
+`unsuspend`, `delete`, `message`, `message/cancel`, `maintenance`, `catalog`, `catalog/rebuild`, `avatars`) están en `adminOps`
+y sólo las llama el panel de escritorio con `localAdmin(env, by, ruta, método, cuerpo)` sobre su copia local del repo de datos.
 Respuestas de error con código: `403 {code:'suspended', reason, until}` (cuenta suspendida), `503 {code:'maintenance'}` (login/registro en mantenimiento).
 Los avisos se leen de `admin.json` con una caché de 15 s por instancia, así que no gastan peticiones a GitHub por jugador.
 Autenticación: `Authorization: Bearer <token>` (30 días). Errores: `{ "error": "mensaje" }`.
