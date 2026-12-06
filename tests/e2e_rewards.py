@@ -27,7 +27,7 @@ with sync_playwright() as p:
     # Deterministas: el mismo día da las mismas misiones
     same = page.evaluate(f"JSON.stringify({R}._daily(Nexus.util.dayKey()).map(x => x.id)) === JSON.stringify({R}.missions().daily.map(x => x.id))")
     check(same, 'misiones deterministas por día')
-    check(page.evaluate(f"{R}.shopItems().length === {R}.CATALOG.length"), 'la tienda muestra todo el catálogo')
+    check(page.evaluate(f"{R}.shopItems().length === {R}.CATALOG.filter(c => !c.exclusive && c.shop !== false).length && {R}.shopItems().length > 40"), 'la tienda muestra todo menos lo oculto y lo exclusivo')
     check(page.evaluate(f"[...new Set({R}.CATALOG.map(c => c.kind))].sort().join()") == 'avatar,banner,frame,pet-dome,pet-glasses,pet-hat,pet-scarf,title', 'solo cosméticos de jugador y de Nexito')
     check(page.evaluate(f"{R}.CATALOG.filter(c => c.kind === 'pet-dome').length") >= 10 and page.evaluate(f"!!{R}.item('nx-cupula-navidad')"), 'muchas cúpulas, incluida la de Navidad')
     # Migración: los cosméticos retirados se cambian o se reembolsan
@@ -84,6 +84,7 @@ with sync_playwright() as p:
     names = page.evaluate(f"{R}.CATALOG.filter(c => c.kind === 'title').map(c => c.name)")
     check(sorted(names) == sorted(['Estratega', 'Soy muy bueno', "Está to domao'", 'Es criminal', 'Lo que juega este tío']), f'catálogo de títulos {names}')
     check(page.evaluate(f"{R}.item('t-estratega').price") == 250 and page.evaluate(f"{R}.ROULETTE.length") == 4, 'Estratega en la tienda y 4 en la ruleta')
+    check(page.evaluate(f"{R}.ROULETTE.every(id => {R}.item(id).exclusive && !{R}.shopItems().some(c => c.id === id))"), 'los títulos de la ruleta son exclusivos: no salen en la tienda')
     check(page.evaluate("Nexus.services.achievements.all().every(d => !d.title)"), 'los logros ya no dan títulos')
     # Migración: títulos retirados (reembolso de los que se vendían) y de Maestría
     page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned.push('t-pixel', 't-campeon', 't-master-chess'); c.equipped.title = 't-pixel'; }})()")
@@ -93,11 +94,14 @@ with sync_playwright() as p:
     check(page.evaluate(f"{R}.balance()") == b0 + 250, 'reembolso del título que se vendía')
 
     # Ruleta de títulos: un giro gratis, una sola vez
-    check(not page.evaluate(f"{R}.roulette().used"), 'ruleta sin girar')
-    sp = page.evaluate(f"{R}.spinRoulette(() => 0.6)")
-    check(sp['ok'] and sp['item']['id'] == 't-criminal' and page.evaluate(f"{R}.owns('t-criminal')"), 'la ruleta da un título')
-    check(not page.evaluate(f"{R}.spinRoulette().ok") and page.evaluate(f"{R}.roulette().id") == 't-criminal', 'sólo un giro por cuenta')
+    check(not page.evaluate(f"{R}.roulette().used") and page.evaluate(f"{R}.roulettes().length") == 1, 'ruleta sin girar')
+    # Lo que ya tienes no cuenta para el giro: con tres de los cuatro, sólo puede tocar el que falta
+    page.evaluate(f"{R}.data().cosmetics.owned.push('t-muy-bueno', 't-domao', 't-este-tio')")
+    sp = page.evaluate(f"{R}.spinRoulette('titulos-2026-12')")
+    check(sp['ok'] and sp['item']['id'] == 't-criminal' and page.evaluate(f"{R}.owns('t-criminal')"), 'la ruleta da el título que falta (lo que ya tienes no cuenta)')
+    check(not page.evaluate(f"{R}.spinRoulette('titulos-2026-12')")['ok'] and page.evaluate(f"{R}.roulette().id") == 't-criminal', 'sólo un giro por cuenta')
     check(page.evaluate(f"{R}.balance()") == b0 + 250, 'la ruleta es gratis')
+    page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned = c.owned.filter(x => !['t-muy-bueno', 't-domao', 't-este-tio'].includes(x)); }})()")
 
     # Cosméticos: título y marco equipables
     page.evaluate(f"{R}.grant('fr-gold', 'test')")
@@ -169,9 +173,9 @@ with sync_playwright() as p:
         page.click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / f'rw_{tab}.png'), full_page=True)
     page.click('.rw-tab[data-tab=tienda]'); page.wait_for_timeout(200)
-    check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.CATALOG.length"), 'tienda: todos los cosméticos')
+    check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.shopItems().length"), 'tienda: todo lo visible')
     page.click('[data-family=pet]'); page.wait_for_timeout(200)
-    check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.CATALOG.filter(c => /^pet-/.test(c.kind)).length"), 'tienda: filtro Nexito')
+    check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.shopItems().filter(c => /^pet-/.test(c.kind)).length"), 'tienda: filtro Nexito')
     page.click('.rw-tab[data-tab=coleccion]'); page.wait_for_timeout(200)
     page.click('[data-family=all]'); page.wait_for_timeout(200)
     owned = page.evaluate(f"{R}.data().cosmetics.owned.filter(id => {R}.item(id) && {R}.KINDS[{R}.item(id).kind]).length")

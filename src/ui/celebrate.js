@@ -159,7 +159,7 @@
         if (!it || it.kind !== 'title') return '';
         const cc = Array.isArray(it.colors) && it.colors.length >= 2 && it.colors.every(c => /^#[0-9a-fA-F]{6}$/.test(c)) ? it.colors : null;
         const style = cc ? ` style="--ta:${cc[0]};--tb:${cc[1]};--tx:${lum(cc[0], cc[1]) > .6 ? '#1b1640' : '#fff'}"` : '';
-        return `<span class="nx-title tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}"${style} title="Título: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆'}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
+        return `<span class="nx-title tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}${it.exclusive ? ' nx-title-excl' : ''}"${style} title="${it.exclusive ? 'Título exclusivo' : 'Título'}: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆'}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
     }
     Nexus.ui.titleChip = titleChip;
     /** Luminosidad media (0-1) de dos colores #rrggbb. */

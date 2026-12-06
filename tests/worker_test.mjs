@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
-import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem } from '../backend/worker.js';
+import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, sanitizeRoulettes } from '../backend/worker.js';
 import { readBackup } from '../tools/cosmetics/db.mjs';
 /** Acción del panel de escritorio (localAdmin) con la forma de una respuesta HTTP. */
 async function acall(method, path, body = {}) {
@@ -329,21 +329,26 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(Array.isArray(w.audit) && w.audit.length >= 4 && w.audit[0].by === 'control', 'control: registro de correcciones en wallet.json');
     r = await call('GET', '/api/session', null, cami);
     ok(r.json.data.rewards.rombos === w.rombos && r.json.data.rewards.cosmetics.owned.length === 3 && r.json.data.rewards.pet.streak.count === 4, 'session junta wallet + cosmetics + streak + rewards');
-    // Ruleta de títulos: un título de la ruleta sólo vale con su giro; el primer giro guardado no cambia
+    // Ruletas: los premios sólo llegan girando en el SERVIDOR (POST /api/roulette/spin); el cliente no decide
     const base = () => ({ rombos: w.rombos, earned: w.earned, spent: w.spent, pet: pet(4, today, 11) });
     const owned = () => readJson('users/cami/cosmetics.json').owned;
-    r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-criminal'], equipped: {} } });
-    ok(!owned().includes('t-criminal') && r.json.control.some(x => x.includes('ruleta')), 'ruleta: título sin giro descartado');
-    r = await save({ ...base(), roulette: { at: Date.now(), id: 't-muy-bueno' }, cosmetics: { owned: [...c.owned, 't-muy-bueno', 't-domao'], equipped: { title: 't-muy-bueno' } } });
-    ok(owned().includes('t-muy-bueno') && !owned().includes('t-domao') && readJson('users/cami/cosmetics.json').equipped.title === 't-muy-bueno', 'ruleta: el título del giro se acepta (y sólo ése)');
-    r = await save({ ...base(), roulette: { at: Date.now(), id: 't-este-tio' }, cosmetics: { owned: [...c.owned, 't-muy-bueno', 't-este-tio'], equipped: {} } });
-    ok(!owned().includes('t-este-tio') && readJson('users/cami/rewards.json').roulette.id === 't-muy-bueno', 'ruleta: no se puede volver a girar');
-    r = await save({ ...base(), roulette: null, cosmetics: { owned: [...c.owned], equipped: {} } });
-    ok(owned().includes('t-muy-bueno') && readJson('users/cami/rewards.json').roulette.id === 't-muy-bueno', 'ruleta: el giro y su título se conservan aunque el cliente no los mande');
+    r = await save({ ...base(), roulette: { at: Date.now(), id: 't-criminal' }, roulettes: { 'titulos-2026-12': { n: 0, got: [] } }, cosmetics: { owned: [...c.owned, 't-criminal'], equipped: {} } });
+    ok(!owned().includes('t-criminal') && r.json.control.some(x => x.includes('ruleta')), 'ruleta: premio sin giro descartado (aunque el cliente diga que giró)');
+    for (const id of ['t-muy-bueno', 't-domao', 't-este-tio']) await acall('POST', '/api/admin/rewards', { name: 'cami', op: 'grant', id });
+    r = await call('POST', '/api/roulette/spin', { id: 'titulos-2026-12' }, cami);
+    ok(r.status === 200 && r.json.prize === 't-criminal' && owned().includes('t-criminal') && readJson('users/cami/rewards.json').roulettes['titulos-2026-12'].n === 1 && readJson('users/cami/cosmetics.json').acquired['t-criminal'].via === 'roulette', 'ruleta: gira el servidor y sólo entre lo que te falta (lo que ya tienes no cuenta)');
+    ok(r.json.rewards.cosmetics.owned.includes('t-criminal'), 'ruleta: devuelve las recompensas para que la web las adopte');
+    r = await call('POST', '/api/roulette/spin', { id: 'titulos-2026-12' }, cami);
+    ok(r.status === 409, 'ruleta: un giro por cuenta');
+    ok((await call('POST', '/api/roulette/spin', { id: 'no-existe' }, cami)).status === 404 && (await call('POST', '/api/roulette/spin', { id: 'titulos-2026-12' })).status === 401, 'ruleta: inexistente → 404 · sin sesión → 401');
+    r = await save({ ...base(), roulettes: {}, cosmetics: { owned: [...c.owned], equipped: {} } });
+    ok(owned().includes('t-criminal') && readJson('users/cami/rewards.json').roulettes['titulos-2026-12'].n === 1, 'ruleta: el giro y su premio se conservan aunque el cliente no los mande');
     r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-master-chess', 't-pixel'], equipped: {} } });
     ok(!owned().includes('t-master-chess') && !owned().includes('t-pixel'), 'títulos retirados o de Maestría: fuera');
 
-    // ── Cosméticos en la base de datos (cosmetics/catalog.json + cosmetics/svg/) ──
+    // ── Cosméticos en la base de datos (un archivo por tipo en cosmetics/ + cosmetics/svg/) ──
+    const KF = ['frames', 'titles', 'banners', 'avatars', 'pet-hats', 'pet-glasses', 'pet-scarves', 'pet-domes'];
+    const dbItems = () => KF.flatMap((n) => (files.has(`cosmetics/${n}.json`) ? readJson(`cosmetics/${n}.json`).items : []));
     ok((await call('GET', '/api/cosmetics')).status === 404, 'sin volcar: /api/cosmetics → 404 (la web usa su copia de respaldo)');
     let threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: [] } }); } catch (e) { threw = e.status; }
     ok(threw === 409, 'sin volcar no se puede editar');
@@ -352,7 +357,9 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { seed: true, catalog: { items: B.items.filter((x) => x.id !== 'nx-gorra'), retired: B.retired }, svg: B.svg }); } catch (e) { threw = e.message; }
     ok(/nx-gorra.*retíralo/.test(threw), 'volcado: no se puede perder un cosmético que existe');
     const sd = await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { seed: true, catalog: { items: B.items, retired: B.retired }, svg: B.svg });
-    ok(sd[1].items === B.items.length && sd[1].svg === Object.keys(B.svg).length && readJson('cosmetics/catalog.json').items.length === B.items.length, `volcado: ${B.items.length} cosméticos y ${Object.keys(B.svg).length} SVG en la base de datos`);
+    ok(sd[1].items === B.items.length && sd[1].svg === Object.keys(B.svg).length && dbItems().length === B.items.length && !files.has('cosmetics/catalog.json'), `volcado: ${B.items.length} cosméticos (un archivo por tipo) y ${Object.keys(B.svg).length} SVG en la base de datos`);
+    ok(readJson('cosmetics/titles.json').items.every((x) => x.kind === 'title') && readJson('cosmetics/retired.json').retired['th-oro'] === 1200, 'cada tipo en su archivo (titles.json…) y los retirados en retired.json');
+    ok(readJson('shop/roulettes.json').roulettes[0].id === 'titulos-2026-12' && readJson('cosmetics/titles.json').items.find((x) => x.id === 't-domao').exclusive, 'volcado: la Ruleta de títulos pasa a shop/roulettes.json (títulos exclusivos)');
     ok(files.has('cosmetics/svg/nx-gorra.svg') && Buffer.from(files.get('cosmetics/svg/nx-gorra.svg').content, 'base64').toString().startsWith('<svg'), 'cada dibujo es un archivo .svg');
     let pub = (await call('GET', '/api/cosmetics')).json;
     ok(files.has('cosmetics/bundle.json') && Object.keys(readJson('cosmetics/bundle.json').svg).length === Object.keys(B.svg).length, 'bundle.json: catálogo y dibujos juntos (1 lectura para servir la web)');
@@ -375,11 +382,14 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(threw === 400, 'SVG con script → 400');
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { note: 'prueba', catalog: { items, retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-casco': HAT, 'nx-cupula-neon': null } });
     pub = (await call('GET', '/api/cosmetics')).json;
-    ok(pub.items.find((x) => x.id === 'nx-gorra').price === 5 && pub.svg['nx-casco'] && !pub.svg['nx-cupula-neon'] && pub.retired['nx-corona'] === 77 && readJson('cosmetics/catalog.json').by === 'Jefe', 'cambios guardados en la base de datos (ficha, SVG nuevo, SVG quitado, retirado)');
+    ok(pub.items.find((x) => x.id === 'nx-gorra').price === 5 && pub.svg['nx-casco'] && !pub.svg['nx-cupula-neon'] && pub.retired['nx-corona'] === 77 && readJson('cosmetics/pet-hats.json').by === 'Jefe', 'cambios guardados en la base de datos (ficha, SVG nuevo, SVG quitado, retirado)');
     ok(!files.has('cosmetics/svg/nx-cupula-neon.svg') && files.has('cosmetics/svg/nx-casco.svg'), 'los .svg se crean y se borran en cosmetics/svg/');
     ok(pub.version && readJson('cosmetics/bundle.json').svg['nx-casco'] && !readJson('cosmetics/bundle.json').svg['nx-cupula-neon'], 'bundle.json al día tras guardar (versión nueva)');
     const rb = await localAdmin(env, 'Jefe', '/api/admin/catalog/rebuild', 'POST', {});
-    ok(rb[1].svg === Object.keys(readJson('cosmetics/bundle.json').svg).length && rb[1].items === items.length, 'regenerar bundle.json desde catalog.json + svg/');
+    ok(rb[1].svg === Object.keys(readJson('cosmetics/bundle.json').svg).length && rb[1].items === items.length, 'regenerar bundle.json desde los archivos por tipo + svg/');
+    puts = [];
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 't-crack' ? { ...x, price: 120 } : x)), retired: { ...B.retired, 'nx-corona': 77 } } });
+    ok(puts.includes('cosmetics/titles.json') && !puts.includes('cosmetics/frames.json') && !puts.includes('cosmetics/pet-hats.json'), 'sólo se reescribe el archivo del tipo que cambia');
     const AV = 'data:image/png;base64,iVBORw0KGgoAAAA=';
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 'av:rw-crown-neon' ? { ...x, image: AV } : x.id === 'nx-gorra' ? { ...x, name: 'Gorra nueva' } : x)), retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-gorra': HAT } });
     pub = (await call('GET', '/api/cosmetics')).json;
@@ -430,6 +440,85 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(r.json.user && r.json.user.avatar === 'rw-pirata', 'los iconos nuevos son avatares válidos');
     const g = await localAdmin(env, 'Jefe', '/api/admin/rewards', 'POST', { name: 'cami', op: 'grant', id: 'nx-casco', reason: 'regalo' });
     ok(g[1].rewards.owned.some((x) => x.id === 'nx-casco'), 'panel: dar un cosmético nuevo');
+
+    // ── Exclusivos y ocultos ──
+    const cur = dbItems();
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: cur.map((x) => (x.id === 'nx-auriculares' ? { ...x, exclusive: true, shop: false } : x.id === 'nx-chef' ? { ...x, shop: false } : x)), retired: readJson('cosmetics/retired.json').retired } });
+    const hats = readJson('cosmetics/pet-hats.json').items;
+    ok(hats.find((x) => x.id === 'nx-auriculares').exclusive && hats.find((x) => x.id === 'nx-auriculares').shop === undefined && hats.find((x) => x.id === 'nx-chef').shop === false, 'exclusivo (exclusive) y oculto (shop:false) se guardan');
+    let cw3 = readJson('users/cami/wallet.json');
+    r = await save({ rombos: cw3.rombos - 900, earned: cw3.earned, spent: cw3.spent + 900, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'nx-auriculares', 'nx-chef'], equipped: {}, via: { 'nx-auriculares': 'shop', 'nx-chef': 'shop' } } });
+    ok(!owned().includes('nx-auriculares') && !owned().includes('nx-chef'), 'un exclusivo o un oculto no se pueden comprar aunque se pague');
+
+    // ── Ruletas configurables: premios de varios tipos, coste, giros y fechas ──
+    const ro1 = { id: 'navidad', name: 'Ruleta de Navidad', items: [{ id: 'nx-auriculares', weight: 3 }, { id: 'fr-fire', weight: 1 }, { id: 'bn-oro', weight: 1 }], cost: 250, spins: 2, startsAt: 0, endsAt: Date.now() + 864e5 };
+    r = await acall('POST', '/api/admin/roulettes', { roulettes: [{ ...ro1, items: [...ro1.items, { id: 'nx-nada' }] }] });
+    ok(r.status === 400 && /nx-nada no existe/.test(r.json.error), 'ruletas: un premio que no existe → error');
+    r = await acall('POST', '/api/admin/roulettes', { roulettes: [...readJson('shop/roulettes.json').roulettes, ro1, { ...ro1, id: 'futura', startsAt: Date.now() + 864e5, endsAt: 0 }] });
+    ok(r.status === 200 && readJson('cosmetics/bundle.json').roulettes.length === 3, 'ruletas: guardadas en shop/roulettes.json (y en bundle.json para la web)');
+    ok(sanitizeRoulettes({ roulettes: [{ id: 'x', name: 'X', items: [{ id: 'fr-fire' }], startsAt: 5, endsAt: 4 }] }).errors.length === 1, 'ruletas: el fin tiene que ser posterior al inicio');
+    ok((await call('POST', '/api/roulette/spin', { id: 'futura' }, cami)).status === 409, 'ruletas: una programada aún no se puede girar');
+    // Sin Rombos suficientes
+    await acall('POST', '/api/admin/rewards', { name: 'cami', op: 'rombos', amount: -999999 });
+    r = await call('POST', '/api/roulette/spin', { id: 'navidad' }, cami);
+    ok(r.status === 400 && /Te faltan 250/.test(r.json.error), 'ruletas: sin Rombos no se gira');
+    await acall('POST', '/api/admin/rewards', { name: 'cami', op: 'rombos', amount: 600 });
+    const before = readJson('users/cami/wallet.json');
+    const got = [];
+    for (let i = 0; i < 2; i++) { r = await call('POST', '/api/roulette/spin', { id: 'navidad' }, cami); if (r.status === 200) got.push(r.json.prize); }
+    const after = readJson('users/cami/wallet.json');
+    ok(got.length === 2 && new Set(got).size === 2 && got.every((id) => owned().includes(id)) && after.spent === before.spent + 500 && after.rombos === before.rombos - 500, `ruletas: 2 giros de pago (${got.join(', ')}), sin repetir y cobrados (−500)`);
+    ok(after.log[0].why.startsWith('Ruleta: Ruleta de Navidad'), 'ruletas: el cobro sale en los movimientos');
+    ok((await call('POST', '/api/roulette/spin', { id: 'navidad' }, cami)).status === 409, 'ruletas: con los giros gastados no se puede girar más');
+    // Un exclusivo ganado en una ruleta se conserva al guardar
+    r = await save({ rombos: after.rombos, earned: after.earned, spent: after.spent, pet: pet(4, today, 11), cosmetics: { owned: [], equipped: {} } });
+    ok(got.every((id) => owned().includes(id)), 'ruletas: los premios se conservan al guardar');
+    const u0 = await acall('GET', '/api/admin/user?name=cami');
+    ok(u0.json.rewards.roulettes.navidad.n === 2, 'panel: la ficha de la cuenta muestra sus giros');
+
+    // ── Banners de Inicio (banners/) ──
+    ok(bannerHtmlProblem('<script>x</script>') && bannerHtmlProblem('<a href="https://evil.com">x</a>') && bannerHtmlProblem('<div onclick="x()">x</div>') && bannerHtmlProblem('{{nada}}') && bannerHtmlProblem('{{#ruleta.girada}}x') && bannerHtmlProblem('<div style="position:fixed">x</div>'), 'banners: fuera scripts, eventos, enlaces externos, estilos en línea y marcadores desconocidos');
+    ok(!bannerHtmlProblem('<div class="nh-slide-body" style="--c: #fff"><a class="nh-cta" href="{{reto.enlace}}" data-roulette>{{icono.play}} {{reto.titulo}}</a>{{#ruleta.gratis}}<b>gratis</b>{{/ruleta.gratis}}</div>'), 'banners: marcadores, bloques y enlaces internos válidos');
+    ok(bannerCssProblem('@import url(x)') && bannerCssProblem('.a { background: url(https://x) }') && !bannerCssProblem('.nh-title { color: red } :scope { --c: #fff }'), 'banners: CSS sin @ ni url() externas');
+    const bnCtx = vm.createContext({ window: {} }); bnCtx.Nexus = bnCtx.window.Nexus = {};
+    vm.runInContext(fs.readFileSync(new URL('../assets/home/banners.js', import.meta.url), 'utf8'), bnCtx);
+    const seedBn = bnCtx.window.NEXUS_BANNERS;
+    ok(seedBn.every((b) => !bannerHtmlProblem(b.html) && !bannerCssProblem(b.css)), 'banners: los de la web (assets/home/banners.js) son válidos');
+    ok((await acall('POST', '/api/admin/banners', { banners: [] })).status === 409, 'banners: sin volcar no se editan');
+    r = await acall('POST', '/api/admin/banners', { seed: true, banners: seedBn });
+    ok(r.status === 200 && readJson('banners/index.json').banners.length === 4 && files.has('banners/news.html') && files.has('banners/news.css') && !files.has('banners/brand.css'), 'banners: volcados (index.json + .html/.css de cada uno)');
+    r = await acall('POST', '/api/admin/banners', { banners: [{ id: 'brand', html: seedBn[1].html, css: '', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>' }] });
+    ok(r.status === 200 && files.has('banners/brand.svg') && readJson('cosmetics/bundle.json').banners.find((b) => b.id === 'brand').svg.includes('circle'), 'banners: SVG añadido y en bundle.json');
+    ok((await acall('POST', '/api/admin/banners', { banners: [{ id: 'nuevo', html: '<b>x</b>' }] })).status === 400, 'banners: sólo se editan los que existen');
+    ok((await call('GET', '/api/cosmetics')).json.banners.length === 4, '/api/cosmetics lleva los banners a la web');
+
+    // ── Eliminar un cosmético: sale de las cuentas con reembolso del precio ACTUAL y pop-up ──
+    const casco = dbItems().find((x) => x.id === 'nx-casco');
+    const wb = readJson('users/cami/wallet.json');
+    ok((await acall('POST', '/api/admin/catalog/delete', { id: 'nx-casco', confirm: 'si' })).status === 400, 'eliminar: hay que escribir BORRAR');
+    r = await acall('GET', '/api/admin/catalog/owners?id=nx-casco');
+    ok(r.json.count === 1 && r.json.names[0] === 'Cami', 'eliminar: cuántas cuentas lo tienen');
+    r = await acall('POST', '/api/admin/catalog/delete', { id: 'nx-casco', confirm: 'BORRAR' });
+    const wa = readJson('users/cami/wallet.json');
+    ok(r.status === 200 && r.json.owners === 1 && r.json.refund === casco.price && wa.rombos === wb.rombos + casco.price && wa.earned === wb.earned + casco.price && !owned().includes('nx-casco'), `eliminar: fuera de la cuenta y +${casco.price} Rombos`);
+    ok(readJson('admin.json').messages.cami.some((m) => m.title === 'Cosmético retirado' && m.body.includes(String(casco.price))) && readJson('cosmetics/retired.json').retired['nx-casco'] === 0 && !files.has('cosmetics/svg/nx-casco.svg'), 'eliminar: pop-up, id reservado (sin doble reembolso) y dibujo borrado');
+    await acall('POST', '/api/admin/roulettes', { roulettes: [...readJson('shop/roulettes.json').roulettes.filter((x) => x.id !== 'futura'), { id: 'futura', name: 'F', items: [{ id: 'bn-oro' }, { id: 'fr-gold' }], startsAt: Date.now() + 864e5 }] });
+    r = await acall('POST', '/api/admin/catalog/delete', { id: 'fr-gold', confirm: 'BORRAR' });
+    ok(readJson('shop/roulettes.json').roulettes.find((x) => x.id === 'futura').items.every((x) => x.id !== 'fr-gold'), 'eliminar: también sale de las ruletas');
+    r = await save({ rombos: wa.rombos + 5000, earned: wa.earned + 5000, spent: wa.spent, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'nx-casco'], equipped: {} } });
+    ok(!owned().includes('nx-casco'), 'eliminar: una web con datos viejos no lo recupera');
+
+    // ── Migración: base de datos con el catálogo v2 (todo en cosmetics/catalog.json) ──
+    const all = dbItems(), ret = readJson('cosmetics/retired.json').retired;
+    for (const n of [...KF, 'retired']) files.delete(`cosmetics/${n}.json`);
+    files.delete('shop/roulettes.json');
+    const v2 = { v: 2, items: all.map((x) => (['t-muy-bueno', 't-domao', 't-criminal', 't-este-tio'].includes(x.id) ? { ...x, exclusive: undefined, roulette: true, earn: true } : x)), retired: ret };
+    const b64 = Buffer.from(JSON.stringify(v2)).toString('base64'); files.set('cosmetics/catalog.json', { content: b64, sha: gitSha(b64) }); blobs.set(gitSha(b64), b64);
+    r = await acall('GET', '/api/admin/db');
+    ok(r.json.catalog === 'v2' && !r.json.roulettes, 'migración: detecta el catálogo v2');
+    r = await acall('POST', '/api/admin/catalog/migrate', {});
+    ok(r.json.migrated && !files.has('cosmetics/catalog.json') && dbItems().length === all.length && readJson('shop/roulettes.json').roulettes[0].items.length === 4, 'migración: un archivo por tipo + Ruleta de títulos, sin perder cosméticos');
+    ok((await acall('GET', '/api/admin/db')).json.bundleFresh, 'migración: bundle.json al día');
 }
 
 ok(readFileSync(new URL('../backend/worker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n').includes(cosmeticsBlock().replace(/\r\n/g, '\n')), 'catálogo de cosméticos del Worker al día con src/services/rewards.js');

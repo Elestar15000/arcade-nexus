@@ -315,3 +315,19 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 .rw-earn { font-size: .78em; color: var(--text-muted); padding: 6px 10px; border-radius: 999px; background: rgba(255, 255, 255, .05); }
 .rw-empty { margin: 0 0 6px; }
 .rw-prev.pet.dome { width: 112px; height: 112px; padding: 2px; }
+
+/* ── Ruletas configurables (premios de cualquier tipo) y exclusivos ── */
+.rl + .rl { margin-top: -6px; }
+.rl-prize { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; font-weight: 700; }
+.rl-prize-k { font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.rl-list li.owned { opacity: .55; }
+.rl-own { color: rgba(255, 255, 255, .6) !important; font-weight: 600; }
+.rw-excl-badge { font-size: .9rem; filter: drop-shadow(0 0 6px rgba(168, 121, 255, .8)); }
+.rw-item.rw-exclusive { position: relative; border-color: rgba(168, 121, 255, .7); box-shadow: 0 0 0 1px rgba(168, 121, 255, .35), 0 0 22px rgba(168, 121, 255, .28);
+    background: radial-gradient(ellipse at 50% 0%, rgba(168, 121, 255, .18), transparent 65%), var(--bg-surface); }
+.rw-excl-tag { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 999px; font-size: .68rem; font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, #A879FF, #5D67F8); box-shadow: 0 0 12px rgba(168, 121, 255, .6); animation: rw-excl 2.4s ease-in-out infinite; }
+@keyframes rw-excl { 50% { box-shadow: 0 0 20px rgba(168, 121, 255, .95); } }
+.nx-title.nx-title-excl { box-shadow: 0 0 0 1.5px rgba(168, 121, 255, .8), 0 0 14px rgba(168, 121, 255, .55); }
+.nh-prize { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; color: #fff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); }
+@media (prefers-reduced-motion: reduce) { .rw-excl-tag { animation: none; } }

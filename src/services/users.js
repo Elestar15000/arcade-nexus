@@ -167,6 +167,18 @@
             }
         }
 
+        /** Gira una ruleta de la Tienda: lo hace el servidor (cobra, elige el premio y lo da); aquí se adopta el resultado. */
+        async spinRoulette(id) {
+            if (!this._token || !this._data) throw Object.assign(new Error('Inicia sesión para girar la ruleta.'), { status: 401 });
+            await this.flush();                 // primero se guarda lo pendiente: el servidor parte de lo último
+            const token = this._token;
+            const r = await B().spin(token, id);
+            if (this._token !== token) return r;
+            this._adoptRewards(r.rewards);
+            this._writeCache();
+            return r;
+        }
+
         _adoptRewards(rewards, notes) {
             const fixed = Nexus.schema.normalize(Object.assign({}, this._data, { rewards }));
             this._data.rewards = fixed.rewards;

@@ -53,11 +53,19 @@ users/
     streak.json           Nexito: racha (actual, mejor, último día, escudos, hitos), días cuidados, comida y ajustes
     rewards.json          el resto de recompensas: misiones, temporada, escaparate, rangos, eventos…
 leaderboard.json          resumen público de todos los jugadores (ranking)
-cosmetics/
-    catalog.json          TODOS los cosméticos: ficha de cada uno (tipo, nombre, descripción, precio, venta, premio, ruleta,
-                          estilo: icono/color de títulos, CSS de marcos y fondos, colores de cúpulas…) y los retirados
+cosmetics/                UN ARCHIVO POR TIPO: { v: 3, kind, updatedAt, by, items: [ficha…] }
+    frames.json · titles.json · banners.json (fondos de perfil) · avatars.json (iconos de recompensa)
+    pet-hats.json · pet-glasses.json · pet-scarves.json · pet-domes.json
+                          ficha: tipo, nombre, descripción, precio, shop:false (oculto), exclusive (exclusivo), earn (premio),
+                          estilo: icono/color de títulos, CSS de marcos y fondos, colores de cúpulas…
+    retired.json          retirados (id → sustituto o Rombos; 0 = eliminado, id reservado)
     svg/<id>.svg          dibujo de cada sombrero, accesorio, ropa y cúpula de Nexito
-    bundle.json           todo lo anterior junto (lo escribe el panel al guardar; es lo que se sirve a la web)
+    bundle.json           todo junto (cosméticos, SVG, iconos, ruletas y banners): lo escribe el panel; es lo que se sirve a la web
+shop/
+    roulettes.json        ruletas de la Tienda: premios {id, weight}, coste, giros por cuenta, inicio y fin
+banners/
+    index.json            orden de los banners del carrusel de Inicio
+    <id>.html|.css|.svg   contenido de cada banner (marcadores {{…}}; ver src/ui/banners.js)
 admin.json                mantenimiento, suspensiones, pop-ups enviados (y si se leyeron) y registro del panel
 avatars/
     catalog.json          iconos de perfil de serie: colecciones, iconos (nombre, etiquetas, oculto), icono por defecto y retirados
@@ -70,10 +78,11 @@ separan solas en el siguiente guardado.
 Al guardar, el Worker compara lo que manda el navegador con lo que hay en el repositorio (`controlRewards`):
 - **Rombos**: lo ganado y lo gastado nunca bajan; lo ganado sube como mucho 2× el tope diario por día (UTC), más los reembolsos de
   cosméticos retirados; el saldo siempre es ganado − gastado.
-- **Cosméticos**: sólo ids del catálogo de la base de datos (`cosmetics/catalog.json`; mientras no exista, el bloque de respaldo
+- **Cosméticos**: sólo ids del catálogo de la base de datos (`cosmetics/<tipo>.json`; mientras no exista, el bloque de respaldo
   `@cosmetics`, que `node tools/cosmetics/sync.mjs` saca de `assets/cosmetics/catalog.js`). Un cosmético de pago nuevo tiene que estar pagado (lo gastado sube al menos su precio), salvo que también sea
-  premio (`earn` en su ficha: rangos, logros, rachas, eventos). Los títulos de la Ruleta de títulos (`roulette` en su ficha) sólo valen si coinciden con el
-  giro guardado (`rewards.roulette`, uno por cuenta: el primero que se guarda no cambia). Lo que retira un administrador sólo vuelve comprándolo. Nunca se pierden
+  premio (`earn` en su ficha: rangos, logros, rachas, eventos). Lo **oculto** (`shop:false`) y lo **exclusivo** (`exclusive`) no se acepta como compra.
+  Los **premios de una ruleta** sólo llegan girándola en el servidor (`POST /api/roulette/spin`) o comprándolos si además están en venta; los giros
+  (`rewards.roulettes`) sólo los escribe el servidor. Lo que retira un administrador sólo vuelve comprándolo. Nunca se pierden
   cosméticos por mandar datos viejos, y lo equipado tiene que ser propio y del tipo correcto.
 - **Racha de Nexito**: la racha y los días cuidados suben como mucho un día por cada día que avanza «último día», que no puede estar
   en el futuro; una racha más antigua (otro dispositivo) no pisa la guardada.
@@ -81,15 +90,25 @@ Al guardar, el Worker compara lo que manda el navegador con lo que hay en el rep
 Si corrige algo (o el administrador ajustó la cuenta), la respuesta de `PUT /api/data` trae `rewards` y `control` y el navegador
 adopta esas recompensas. Las correcciones y los ajustes quedan en `wallet.json` (`audit`).
 
-**Cosméticos en la base de datos** (`cosmetics/`): no están en el código. El Worker lee `cosmetics/catalog.json` (validado por
+**Ruletas** (`POST /api/roulette/spin { id }`, con sesión): el giro lo hace el servidor. Comprueba fechas (`startsAt`/`endsAt`),
+giros de la cuenta (`spins`) y saldo; cobra `cost` (gastado + movimiento «Ruleta: …»); elige el premio con su peso **entre los que el
+jugador aún no tiene** (lo que ya tiene no cuenta) y se lo da (`acquired.via = 'roulette'`). Responde `{ prize, rewards }` y la web
+adopta esas recompensas. Sin `shop/roulettes.json` (catálogo v2) vale la Ruleta de títulos (títulos con `roulette: true`); el giro
+antiguo `rewards.roulette = { at, id }` cuenta como su giro.
+
+**Cosméticos en la base de datos** (`cosmetics/`): no están en el código. El Worker mira el listado de `cosmetics/` (caché de 60 s) y
+descarga por blob sólo los archivos de tipo que cambiaron (validados por
 `sanitizeCatalog`; los SVG por `svgProblem` y el CSS por `cssProblem`: nada de scripts, eventos, enlaces externos ni reglas de
-otras clases), lo relee cada 60 s, lo usa en el control de arriba y lo sirve entero (fichas + SVG, desde `bundle.json`: una sola
+otras clases); también entiende el `cosmetics/catalog.json` de la v2 (todo junto, que el panel divide al arrancar). Lo usa en el control de arriba y lo sirve entero (fichas + SVG, desde `bundle.json`: una sola
 lectura a GitHub, porque Cloudflare limita las subpeticiones) en **`GET /api/cosmetics`**, con una `version`. La web lo guarda
 con su versión y lo comprueba una vez por sesión, cada 30 min y al abrir la tienda con `?v=<versión>`: si no cambió, la respuesta
 es `{ unchanged: true }` (`rewards.loadCatalog`, `rewards.applyBundle`); sin servidor usa su copia de respaldo
 `assets/cosmetics/catalog.js`. Lo que tiene cada jugador y lo que lleva puesto sigue en `users/<nombre>/cosmetics.json`
 (`owned`, `equipped`). Se edita con el **panel de escritorio** o con `POST /api/admin/catalog` (`{ catalog: { items, retired },
-svg: { id: texto | null } }`): no se puede borrar un cosmético que existe, hay que retirarlo (reembolso o sustituto).
+svg: { id: texto | null } }`): no se puede borrar un cosmético que existe, hay que retirarlo (sustituto) o **eliminarlo**
+(`/api/admin/catalog/delete`, confirmando con «BORRAR»: se quita de todas las cuentas devolviendo su precio actual, con un pop-up,
+y su id queda reservado). Las ruletas se guardan con `/api/admin/roulettes` y los banners con `/api/admin/banners` (sólo HTML, CSS
+y SVG; validados por `bannerHtmlProblem` y `bannerCssProblem`).
 El primer volcado lo hace el panel («Volcar el catálogo a la base de datos») o `node tools/cosmetics/db.mjs push <repo de datos>`;
 `db.mjs pull` actualiza la copia de respaldo de la web desde la base de datos.
 

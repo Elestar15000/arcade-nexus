@@ -79,7 +79,8 @@
         missions: { day: '', list: [], rerolled: false, week: '', weekly: null, completed: 0,
             streak: { count: 0, best: 0, last: '', freezeWeek: '' } },
         season: { id: 0, played: 0 },
-        roulette: null,                // Ruleta de títulos: { at, id } tras el único giro
+        roulette: null,                // Ruleta de títulos antigua: { at, id } (ahora es roulettes['titulos-2026-12'])
+        roulettes: {},                 // giros de las ruletas de la Tienda: { id: { n, got, at } } (los apunta el servidor)
         news: [],                      // novedades ya vistas (pop-up)
         cosmetics: { owned: [], equipped: {}, via: {} },   // via[id] = 'shop' si se compró (el servidor exige el pago)
         shop: { week: '', bought: [] },

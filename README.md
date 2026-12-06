@@ -16,7 +16,7 @@ Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejec
   segundo plano (se reintenta solo si no hay conexión; indicador de estado junto al avatar).
 - **Progreso por usuario**: XP, niveles y rangos, estadísticas por juego y modo, historial y la racha diaria de **Nexito**, la mascota. No hay exportación de datos.
 - **Logros 2.0**: 219 logros con escaleras Bronce → Nexus, secretos, de evento y Maestría por juego; rareza real (% de jugadores),
-  «Casi lo tienes», misiones diarias y semanales, **Rombos**, Ruleta de títulos gratuita, tienda con todo el catálogo y cosméticos
+  «Casi lo tienes», misiones diarias y semanales, **Rombos**, ruletas configurables, tienda y cosméticos
   de jugador (marcos, títulos, fondos de perfil e iconos) y de Nexito (sombreros, accesorios, ropa y cúpulas). Ver [Logros y recompensas](#logros-y-recompensas).
 - **Rankings globales** (general, puntos de logro y por juego/modo/métrica) y comparación de logros con cualquier jugador.
 - **Estilo único**: el mismo aspecto para todos los usuarios (sin temas ni opciones de apariencia); sólo se respeta
@@ -57,7 +57,7 @@ web y en el Worker. Si una imagen todavía no existe se ve el rombo de Nexus sob
 `src/services/achievements.js` (logros) y `src/services/rewards.js` (todo lo demás). La interfaz son dos páginas, cada una
 con su acceso en el menú: **Logros** (`src/ui/pages/achievements.js`, estilos en `assets/css/achievements.css`: vista de
 logros en `#/achievements` y de misiones en `#/achievements/misiones`) y **Cosméticos**
-(`src/ui/pages/cosmetics.js`: Tienda —con la Ruleta de títulos— y Colección; también desde el saldo de Rombos de la barra superior).
+(`src/ui/pages/cosmetics.js`: Tienda —con las ruletas activas— y Colección; también desde el saldo de Rombos de la barra superior).
 Las celebraciones están en `src/ui/celebrate.js` y las ilustraciones de cabecera (trofeo, diana y cofre) en `src/ui/art.js`.
 La vista de logros filtra por Todos, Por categoría, Por rareza o Secretos y por estado; la de misiones tiene las pestañas
 Diarias (con la misión semanal y la recompensa destacada de la racha), Semanales y Especiales (meta de comunidad, fin de
@@ -78,16 +78,23 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   puede cambiar una al día. Cada misión da además una comida a Nexito, y las tres diarias rescatan su racha si está en peligro.
 - **Rombos**: la moneda, sólo cosmética. Se ganan con logros, misiones y rachas (×2 el fin de semana en logros y
   misiones; tope de 3.000 al día). El saldo está en la barra superior.
-- **Títulos**: sólo hay cinco. **Estratega** (250 Rombos en la tienda) y cuatro exclusivos de la **Ruleta de títulos**: «Soy muy
-  bueno», «Está to domao'», «Es criminal» y «Lo que juega este tío». La ruleta está arriba de la Tienda y da **un giro gratis
-  por cuenta** (`rewards.spinRoulette()`, guardado en `rewards.roulette = { at, id }`; el Worker sólo acepta un título de la
-  ruleta y conserva el primer giro). Cada título tiene icono y color propios (`Nexus.ui.titleChip(id, 'sm'|'md'|'lg')`, estilos
+- **Ruletas** (`shop/roulettes.json`, se configuran en el panel): premios de cualquier tipo con su peso, coste por giro (o
+  gratis), giros por cuenta y fechas de inicio y fin. **Gira el servidor** (`rewards.spinRoulette(id)` → `POST /api/roulette/spin`):
+  cobra, elige entre lo que el jugador aún no tiene y se lo da; la web anima la rueda hasta el premio. Estado en
+  `rewards.roulettes[id] = { n, got, at }`. La **Ruleta de títulos** (un giro gratis por cuenta) es la primera.
+- **Exclusivos y ocultos**: lo marcado como exclusivo (`exclusive`) u oculto (`shop:false`) no sale en la tienda
+  (`rewards.shopItems()`); lo exclusivo lleva sello «Exclusivo» y brillo en la colección y su título brilla.
+- **Títulos**: **Estratega** (250 Rombos en la tienda) y cuatro exclusivos de la Ruleta de títulos: «Soy muy
+  bueno», «Está to domao'», «Es criminal» y «Lo que juega este tío». Cada título tiene icono y color propios (`Nexus.ui.titleChip(id, 'sm'|'md'|'lg')`, estilos
   `.nx-title` en `assets/css/rewards.css`), iguales en barra lateral, perfil, clasificaciones, tienda y colección. Los títulos
   anteriores se retiraron (dic. 2026): los que se vendían se reembolsan (250 Rombos) y los ganados desaparecen.
 - **Novedades**: el anuncio sale en el carrusel de Inicio y, una vez por cuenta, en un pop-up al entrar (`rewards.NEWS`,
   vistas en `rewards.news`).
-- **Cosméticos en la base de datos**: todos los cosméticos están en el repo de datos (`cosmetics/catalog.json` con la ficha de
-  cada uno y `cosmetics/svg/<id>.svg` con los dibujos de Nexito; `cosmetics/bundle.json` los junta); el Worker los sirve en
+- **Banners de Inicio en la base de datos** (`banners/<id>.html|.css|.svg`, se editan en el panel): llegan con el catálogo
+  (`rewards.banners()`); sin servidor, `assets/home/banners.js`. `src/ui/banners.js` rellena los marcadores `{{…}}` (reto de hoy,
+  último juego, ruleta…), oculta el banner si faltan sus datos y limita su CSS a `.nh-bn-<id>`.
+- **Cosméticos en la base de datos**: todos los cosméticos están en el repo de datos (un archivo por tipo en `cosmetics/`
+  —`frames.json`, `titles.json`, `pet-hats.json`…— y `cosmetics/svg/<id>.svg` con los dibujos de Nexito; `cosmetics/bundle.json` los junta); el Worker los sirve en
   `/api/cosmetics` y la web los guarda con su versión y sólo vuelve a preguntar una vez por sesión (o al abrir la tienda); los aplica
   (`rewards.applyBundle`; CSS de marcos y fondos, avatares y dibujos de Nexito en `celebrate.js`, `avatars.add`,
   `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
@@ -105,7 +112,7 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 - **Servidor**: el Worker guarda los Rombos en `users/<nombre>/wallet.json`, los cosméticos (propios, equipados, origen) en
   `cosmetics.json`, Nexito y su racha en `streak.json` y el resto en `rewards.json`. Al guardar **controla** que los Rombos, las
   compras, lo equipado y la racha sean posibles frente a lo guardado y corrige lo que no (ver `backend/README.md`); el panel de
-  administración permite ajustar Rombos, cosméticos y racha de cada cuenta. Además pone topes (escaparate ≤ 3, un solo giro de la ruleta) y
+  administración permite ajustar Rombos, cosméticos y racha de cada cuenta. Además pone topes (escaparate ≤ 3, giros de las ruletas) y
   publica en el ranking sólo lo necesario: ids de logros (rareza real), puntos, escaparate, título, marco y partidas de la
   temporada.
 

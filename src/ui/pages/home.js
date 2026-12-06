@@ -1,9 +1,9 @@
 /* ============================================================
    NEXUS ARCADE · ui/pages/home.js — Inicio del launcher
    Diseño corporativo (índigo + Arcade Yellow, Outfit/Inter):
-     · banner con carrusel: el anuncio de los nuevos títulos
-       (Ruleta de títulos), la marca (rombo 3D y «Explorar
-       juegos»), el reto de hoy y tu último juego
+     · banner con carrusel: los banners de la base de datos
+       (se editan en el panel de escritorio; ver ui/banners.js):
+       ruleta de la Tienda, la marca, el reto de hoy y tu juego
      · «Tu progreso»: nivel con barra de XP y 4 contadores
      · Juegos destacados (fichas de colores), retos de hoy,
        seguir jugando, categorías, logros y actividad
@@ -38,60 +38,66 @@
         </a>`;
     }
 
-    /** Diapositivas: el anuncio de los nuevos títulos, la marca, el reto pendiente y tu último juego (o uno sin estrenar). */
-    function slides(data) {
-        const P = Nexus.services.progress, out = [{ kind: 'brand' }];
-        const RW = Nexus.services.rewards;
-        if (RW && RW.data()) out.unshift({ kind: 'news', title: '¡Nuevos títulos!', ro: RW.roulette() });
+    /** Datos para los marcadores {{…}} de los banners (ver src/ui/banners.js). */
+    function bannerCtx(data, user) {
+        const P = Nexus.services.progress, RW = Nexus.services.rewards, fmt = formatNumber;
+        const text = { saludo: greeting(), jugador: user ? user.name : '' }, html = {}, flags = {}, groups = {}, color = {};
+        html.decoracion = B().decor('hero'); html.logo3d = B().logo3d('nh-logo3d');
         const pend = CO().dailies().find(d => !d.done);
-        if (pend) out.push({ kind: 'game', g: pend.game, badge: '📅 Reto de hoy', title: pend.label, text: `${pend.name} · ${pend.text}`, href: pend.href, cta: 'Jugar el reto' });
+        if (pend) {
+            groups.reto = true; color.reto = pend.game.accent || '#7b4dff';
+            Object.assign(text, { 'reto.titulo': pend.label, 'reto.texto': `${pend.name} · ${pend.text}`, 'reto.nombre': pend.name, 'reto.emoji': pend.game.emoji, 'reto.enlace': pend.href, 'reto.ficha': `#/info/${pend.game.id}` });
+        }
         const last = data.history[0] && R().get(data.history[0].game);
+        let g = null;
         if (last && (!pend || last.id !== pend.game.id)) {
             const gs = P.stats(last.id);
-            out.push({ kind: 'game', g: last, badge: '⏯️ Sigue jugando', title: last.name, text: `${gs.played} partida${gs.played === 1 ? '' : 's'} · récord ${gs.bestScore ? formatNumber(gs.bestScore) : '—'}. ${last.tagline || ''}`, href: `#/game/${last.id}`, cta: 'Continuar' });
+            g = { g: last, label: '⏯️ Sigue jugando', text: `${gs.played} partida${gs.played === 1 ? '' : 's'} · récord ${gs.bestScore ? fmt(gs.bestScore) : '—'}. ${last.tagline || ''}`, cta: 'Continuar' };
         } else {
-            const fresh = R().available().filter(g => !P.stats(g.id).played);
-            const g = fresh[Math.floor(Math.random() * fresh.length)];
-            if (g) out.push({ kind: 'game', g, badge: '✨ Sin estrenar', title: g.name, text: g.description || g.tagline, href: `#/game/${g.id}`, cta: 'Probarlo' });
+            const fresh = R().available().filter(x => !P.stats(x.id).played);
+            const f = fresh[Math.floor(Math.random() * fresh.length)];
+            if (f) g = { g: f, label: '✨ Sin estrenar', text: f.description || f.tagline, cta: 'Probarlo' };
+        }
+        if (g) {
+            groups.juego = true; color.juego = g.g.accent || '#7b4dff';
+            Object.assign(text, { 'juego.nombre': g.g.name, 'juego.texto': g.text, 'juego.emoji': g.g.emoji, 'juego.etiqueta': g.label, 'juego.boton': g.cta, 'juego.enlace': `#/game/${g.g.id}`, 'juego.ficha': `#/info/${g.g.id}` });
+        }
+        const list = RW && RW.data() ? RW.roulettes() : [];
+        const ro = list.find(r => !r.done) || list[0];
+        if (ro) {
+            groups.ruleta = ro.id;
+            const free = !ro.cost, left = ro.endsAt ? ro.endsAt - Date.now() : 0;
+            const days = Math.floor(left / 864e5), hours = Math.ceil(left / 36e5);
+            Object.assign(text, {
+                'ruleta.nombre': ro.name, 'ruleta.descripcion': ro.desc, 'ruleta.coste': free ? 'gratis' : `${fmt(ro.cost)} Rombos`, 'ruleta.tiradas': String(ro.left),
+                'ruleta.premio': ro.last ? ro.last.name : '', 'ruleta.termina': left > 0 ? `Termina en ${days >= 1 ? `${days} día${days === 1 ? '' : 's'}` : `${hours} h`}` : '',
+                'ruleta.boton': ro.done ? '🎖️ Ver mi colección' : free ? '🎡 Girar gratis' : `🎡 Girar · ${fmt(ro.cost)} Rombos`,
+                'ruleta.texto': ro.done ? (ro.last ? `Ya tienes «${ro.last.name}». Equípalo y presume en el perfil y las clasificaciones.` : 'Ya tienes todos sus premios.')
+                    : `Gira ${free ? 'gratis' : `por ${fmt(ro.cost)} Rombos`} en la Tienda y llévate uno de estos premios${ro.left > 1 ? ` (te quedan ${ro.left} giros)` : ''}.`
+            });
+            html['ruleta.premios'] = ro.prizes.map(it => it.kind === 'title' ? Nexus.ui.titleChip(it, 'sm') : `<span class="nh-prize">${esc(it.name)}</span>`).join('');
+            Object.assign(flags, { 'ruleta.girada': !!(ro.st && ro.st.n), 'ruleta.completada': ro.done, 'ruleta.gratis': free });
+        }
+        return { text, html, flags, groups, color, icon: (n) => B().icon(n, 20) };
+    }
+
+    /** Diapositivas: los banners de la base de datos (o los de la web) que tienen sus datos. */
+    function slides(data, user) {
+        const RW = Nexus.services.rewards, BN = Nexus.ui.banners;
+        const list = ((RW && RW.banners && RW.banners()) || window.NEXUS_BANNERS || []).filter(b => b && b.on !== false);
+        const ctx = bannerCtx(data, user), out = [];
+        for (const b of list) {
+            const html = BN.render(b.html, Object.assign({}, ctx, { html: Object.assign({}, ctx.html, { svg: b.svg || '' }) }));
+            if (html === null) continue;
+            const used = BN.needs(b.html);
+            out.push({ id: b.id, html, css: BN.scopeCss(b.css, '.nh-bn-' + b.id), c: used.includes('reto') ? ctx.color.reto : used.includes('juego') ? ctx.color.juego : '', ruleta: used.includes('ruleta') ? ctx.groups.ruleta : '',
+                label: ctx.text[used[0] + (used[0] === 'reto' ? '.titulo' : '.nombre')] || (b.id === 'brand' ? 'Nexus Arcade' : b.id) });
         }
         return out;
     }
 
     function slideHtml(s, i) {
-        if (s.kind === 'news') return `
-            <article class="nh-slide nh-slide-news ${i === 0 ? 'on' : ''}" data-i="${i}"${i === 0 ? '' : ' aria-hidden="true"'}>
-                ${B().decor('hero')}
-                <div class="nh-slide-body">
-                    <span class="nh-badge">✨ Novedad · Títulos</span>
-                    <h2 class="nh-title">Nuevos títulos</h2>
-                    <p class="nh-text">${s.ro.used ? `Ya tienes «${esc(s.ro.item ? s.ro.item.name : '')}». Equípalo y presume en el perfil y las clasificaciones.` : 'Cuatro títulos exclusivos. Gira <b>gratis</b> la Ruleta de títulos de la Tienda (una vez por cuenta) y llévate uno.'}</p>
-                    <div class="nh-news-chips">${s.ro.items.map(it => Nexus.ui.titleChip(it, 'sm')).join('')}</div>
-                    <div class="nh-acts"><a class="nh-cta" href="#/cosmetics" data-roulette>${s.ro.used ? '🎖️ Ver mis títulos' : '🎡 Girar gratis'}</a></div>
-                </div>
-                <div class="nh-slide-art"><span class="nh-wheel" aria-hidden="true"><b></b><span>🎡</span><i></i></span></div>
-            </article>`;
-        if (s.kind === 'brand') return `
-            <article class="nh-slide nh-slide-brand ${i === 0 ? 'on' : ''}" data-i="${i}">
-                ${B().decor('hero')}
-                <div class="nh-slide-body">
-                    <h2 class="nh-word"><span>Nexus</span><span class="y">Arcade</span></h2>
-                    <p class="nh-slogan">Muchos juegos. Un solo universo.</p>
-                    <a class="nh-cta" href="#/library">${B().icon('play', 20)} Explorar juegos</a>
-                </div>
-                <div class="nh-slide-art">${B().logo3d('nh-logo3d')}</div>
-            </article>`;
-        return `
-            <article class="nh-slide ${i === 0 ? 'on' : ''}" data-i="${i}" style="--c:${esc(s.g.accent || '#7b4dff')}" aria-hidden="true">
-                ${B().decor('hero')}
-                <div class="nh-slide-body">
-                    <span class="nh-badge">${esc(s.badge)}</span>
-                    <h2 class="nh-title">${esc(s.title)}</h2>
-                    <p class="nh-text">${esc(s.text || '')}</p>
-                    <div class="nh-acts"><a class="nh-cta" href="${esc(s.href)}">${B().icon('play', 20)} ${esc(s.cta)}</a>
-                        <a class="nh-ghost" href="#/info/${esc(s.g.id)}">Ficha del juego</a></div>
-                </div>
-                <div class="nh-slide-art"><span class="nh-gamegem" aria-hidden="true"><span>${esc(s.g.emoji)}</span></span></div>
-            </article>`;
+        return `<article class="nh-slide nh-bn nh-bn-${esc(s.id)} nh-slide-${esc(s.id)} ${i === 0 ? 'on' : ''}" data-i="${i}"${s.c ? ` style="--c:${esc(s.c)}"` : ''}${s.ruleta ? ` data-ro="${esc(s.ruleta)}"` : ''}${i === 0 ? '' : ' aria-hidden="true"'}>${s.html}</article>`;
     }
 
     /** Cabecera de sección: icono amarillo, título y botón «Ver todos». */
@@ -103,7 +109,8 @@
     function goals() {
         const A = Nexus.services.achievements, RW = Nexus.services.rewards;
         if (!RW || !RW.data()) return '';
-        const near = A.near(3), M = RW.missions(), ro = RW.roulette(), dia = Nexus.ui.celebrate.diamond;
+        const near = A.near(3), M = RW.missions(), dia = Nexus.ui.celebrate.diamond;
+        const rl = RW.roulettes(), ro = rl.find(r => !r.done), won = rl.find(r => r.last);
         const bar = (p) => `<span class="nh-gbar"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`;
         return `<div class="nh-goals">
             <section class="nh-panel nh-goal">
@@ -119,8 +126,8 @@
                 ${head('📅', 'Misiones de hoy', '#/achievements/misiones', 'Ver todas')}
                 <ul class="nh-missions">${M.daily.map(m => `<li class="${m.done ? 'done' : ''}"><span class="nh-m-tier t-${esc(m.tier)}">${esc(RW.TIER_LABEL[m.tier])}</span>
                     <span class="nh-near-txt"><b>${esc(m.text)}</b>${bar(m.prog / m.n * 100)}</span><span class="nh-near-n">${m.done ? '✓' : `${dia(13)} ${RW.MISSION_ROMBOS[m.tier]}`}</span></li>`).join('')}</ul>
-                <a class="nh-season" href="#/cosmetics" data-roulette>
-                    <span>${ro.used ? `<b>Tu título</b> · ${Nexus.ui.titleChip(ro.item, 'sm')}` : '<b>🎡 Ruleta de títulos</b> · ¡tienes un giro gratis!'}</span>
+                <a class="nh-season" href="#/cosmetics" data-roulette${ro ? ` data-ro="${esc(ro.id)}"` : ''}>
+                    <span>${ro ? `<b>🎡 ${esc(ro.name)}</b> · ${ro.cost ? `gira por ${formatNumber(ro.cost)} Rombos` : '¡tienes un giro gratis!'}` : won && won.last ? `<b>Tu premio</b> · ${won.last.kind === 'title' ? Nexus.ui.titleChip(won.last, 'sm') : esc(won.last.name)}` : '<b>🛍 Tienda</b> · cosméticos para ti y para Nexito'}</span>
                     <small>🔥 Racha de ${esc(Nexus.services.pet.name())}: ${Nexus.services.pet.streak().count} · ${dia(13)} ${formatNumber(RW.balance())} Rombos</small></a>
             </section>
         </div>`;
@@ -138,7 +145,7 @@
             const A = Nexus.services.achievements;
             const dailies = CO().dailies();
             const dailyDone = dailies.filter(d => d.done).length;
-            const sl = slides(data);
+            const sl = slides(data, user);
             const featured = FEATURED.map(id => R().get(id)).filter(Boolean).slice(0, 6);
             const recentIds = [];
             for (const h of data.history) { if (!recentIds.includes(h.game) && R().get(h.game)) recentIds.push(h.game); if (recentIds.length >= 6) break; }
@@ -151,8 +158,9 @@
                     <h1 class="sr-only">Inicio · ${esc(greeting())}, ${esc(user.name)}</h1>
                     <div class="nh-top">
                         <section class="nh-hero" id="hcar" aria-roledescription="carrusel" aria-label="Destacados" tabindex="0">
+                            ${sl.some(s => s.css) ? `<style>${sl.map(s => s.css).join('\n')}</style>` : ''}
                             ${sl.map(slideHtml).join('')}
-                            ${sl.length > 1 ? `<div class="nh-dots" role="tablist" aria-label="Diapositivas">${sl.map((s, i) => `<button type="button" role="tab" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}" data-dot="${i}" aria-label="${esc(s.kind === 'brand' ? 'Nexus Arcade' : s.title)}"></button>`).join('')}</div>` : ''}
+                            ${sl.length > 1 ? `<div class="nh-dots" role="tablist" aria-label="Diapositivas">${sl.map((s, i) => `<button type="button" role="tab" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}" data-dot="${i}" aria-label="${esc(s.label)}"></button>`).join('')}</div>` : ''}
                         </section>
 
                         <a class="nh-prog" href="#/profile" aria-label="Tu progreso: nivel ${lv.level}">
@@ -229,7 +237,9 @@
             $$('[data-cos-tab]', root).forEach(a => a.addEventListener('click', () => { Nexus.ui.cosmeticsTab = a.dataset.cosTab; }));
             $$('[data-roulette]', root).forEach(a => a.addEventListener('click', (e) => {
                 e.preventDefault();
-                if (Nexus.services.rewards.roulette().used) { Nexus.ui.cosmeticsTab = 'coleccion'; location.hash = '#/cosmetics'; } else Nexus.ui.openRoulette();
+                const id = a.dataset.ro || (a.closest('[data-ro]') || {}).dataset && a.closest('[data-ro]').dataset.ro;
+                const ro = Nexus.services.rewards.roulettes().find(r => r.id === id);
+                if (ro && ro.done) { Nexus.ui.cosmeticsTab = 'coleccion'; location.hash = '#/cosmetics'; } else Nexus.ui.openRoulette(id);
             }));
             $$('.nh-goal .nh-more', root).forEach((a, i) => a.addEventListener('click', () => { Nexus.ui.achievementsTab = i === 1 ? 'misiones' : 'logros'; }));
 
@@ -249,7 +259,11 @@
             car.addEventListener('focusin', () => clearInterval(timer));
             car.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { show(cur + (e.key === 'ArrowLeft' ? -1 : 1)); auto(); } });
             show(0); auto();
-            return () => { alive = false; clearInterval(timer); };
+            // Si llegan banners nuevos de la base de datos con la página abierta, se vuelve a pintar
+            const RWS = Nexus.services.rewards, sig = JSON.stringify(RWS && RWS.banners ? RWS.banners() : null);
+            const onCatalog = () => { if (alive && root.isConnected && JSON.stringify(RWS.banners()) !== sig && Nexus.ui.router) Nexus.ui.router.render(); };
+            Nexus.bus.on('rewards:catalog', onCatalog);
+            return () => { alive = false; clearInterval(timer); if (Nexus.bus.off) Nexus.bus.off('rewards:catalog', onCatalog); };
         }
     };
 })();

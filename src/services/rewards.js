@@ -54,9 +54,10 @@
     // Dos familias:
     //   · Jugador: frame (marco) | title (título) | banner (fondo de perfil) | avatar (icono de perfil)
     //   · Nexito:  pet-hat (sombreros) | pet-glasses (accesorios) | pet-scarf (ropa) | pet-dome (cúpulas)
-    // Campos: id, kind, name, desc, price (0 = no se vende), shop:false (no a la venta), earn (se gana
-    // jugando), roulette, icon/tone/colors (títulos), css (marcos y fondos), svg (dibujo de Nexito),
-    // dome { glass, base } (colores de la cúpula), image (+fit) para los creados con imagen.
+    // Campos: id, kind, name, desc, price (0 = no se vende), shop:false (oculto en la tienda), exclusive
+    // (exclusivo: nunca a la venta; lo da el equipo o una ruleta), earn (se gana jugando), icon/tone/colors
+    // (títulos), css (marcos y fondos), svg (dibujo de Nexito), dome { glass, base } (colores de la cúpula),
+    // image (+fit) para los creados con imagen.
     const CATALOG = [];
     const BY_ID = new Map();
     const KINDS = { frame: 'Marcos', title: 'Títulos', banner: 'Fondos de perfil', avatar: 'Iconos de perfil',
@@ -67,13 +68,19 @@
     ];
     /** Retirados (id → id que lo sustituye o Rombos de reembolso): también vienen de la base de datos. */
     const RETIRED = {};
-    /** Títulos que da la Ruleta de títulos (gratis, una vez por cuenta). */
+    /** Ruletas de la Tienda (base de datos: shop/roulettes.json): { id, name, desc, items:[{id, weight}], cost, spins, startsAt, endsAt }. */
+    const ROULETTES = [];
+    const LEGACY_RID = 'titulos-2026-12';
+    /** Ids de los premios de la Ruleta de títulos (compatibilidad con la versión anterior). */
     const ROULETTE = [];
+    /** Banners del carrusel de Inicio de la base de datos (null = los de la web: assets/home/banners.js). */
+    let BANNERS = null;
     /** Dibujos SVG de las prendas y cúpulas de Nexito (id → texto del .svg). */
     const SVG = new Map();
     /** Novedades que se anuncian una vez por cuenta (pop-up al entrar y banner de Inicio). */
     // since: las cuentas creadas después ya nacen con la novedad (la ven en el banner de Inicio, sin pop-up).
-    const NEWS = [{ id: 'titulos-2026-12', kind: 'titles', since: Date.UTC(2026, 11, 4), title: '¡Nuevos títulos!', text: 'Llegan cuatro títulos nuevos. Gira gratis la Ruleta de títulos de la Tienda y llévate uno.', items: ROULETTE }];
+    // roulette: la novedad sólo se anuncia mientras esa ruleta esté en la tienda.
+    const NEWS = [{ id: 'titulos-2026-12', kind: 'titles', since: Date.UTC(2026, 11, 4), title: '¡Nuevos títulos!', text: 'Llegan cuatro títulos nuevos. Gira gratis la Ruleta de títulos de la Tienda y llévate uno.', roulette: LEGACY_RID }];
 
     /** Cosmético por id. */
     function item(id) { return BY_ID.get(id) || null; }
@@ -114,7 +121,7 @@
     const STREAK_PRIZES = { 3: 60, 7: 200, 30: 1000 };
 
     const Rewards = {
-        CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
+        CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
         item, seasonOf, weekKey, isWeekend,
 
         data() { const d = U().data(); return d ? d.rewards : null; },
@@ -229,40 +236,96 @@
             return s;
         },
 
-        // ── Ruleta de títulos ───────────────────────────────
-        /** { used, id, item }: si ya se giró (una vez por cuenta) y qué título tocó. */
-        roulette() {
-            const r = this.data(), ro = r && r.roulette && r.roulette.id ? r.roulette : null;
-            return { used: !!ro, id: ro ? ro.id : '', item: ro ? item(ro.id) : null, items: ROULETTE.map(item) };
+        // ── Ruletas de la Tienda ────────────────────────────
+        /** Definición de una ruleta por id (aunque no esté activa). */
+        rouletteDef(id) { return ROULETTES.find(r => r.id === id) || null; },
+        /** Giros de esta cuenta: { id: { n, got, at } } (incluye el giro de la Ruleta de títulos antigua). */
+        spins() {
+            const r = this.data(); if (!r) return {};
+            const out = Object.assign({}, r.roulettes || {});
+            if (r.roulette && r.roulette.id && !out[LEGACY_RID]) out[LEGACY_RID] = { n: 1, got: [r.roulette.id], at: r.roulette.at || 0 };
+            return out;
         },
-        /** Gira la ruleta (gratis, una sola vez): da uno de los cuatro títulos al azar. */
-        spinRoulette(rand = Math.random) {
-            const r = this.data(); if (!r) return { ok: false, error: 'Inicia sesión para girar la ruleta.' };
-            if (r.roulette && r.roulette.id) return { ok: false, error: 'Ya has girado la ruleta.', item: item(r.roulette.id) };
-            const index = Math.min(ROULETTE.length - 1, Math.floor(rand() * ROULETTE.length));
-            const id = ROULETTE[index];
-            r.roulette = { at: Date.now(), id };
-            const it = this.grant(id, 'Ruleta de títulos') || item(id);
-            U().saveData();
-            Nexus.bus.emit('rewards:change', { kind: 'roulette' });
-            return { ok: true, item: it, index };
+        /**
+         * Ruletas que están ahora en la tienda, con su estado para esta cuenta:
+         * { ...def, prizes:[cosmético], st:{n,got}, left (giros que quedan), missing (premios que aún no tienes),
+         *   done (no se puede girar más), last (último premio) }
+         */
+        roulettes(now = Date.now()) {
+            const spins = this.spins();
+            return ROULETTES.filter(ro => (!ro.startsAt || now >= ro.startsAt) && (!ro.endsAt || now < ro.endsAt)).map(ro => {
+                const prizes = ro.items.map(x => item(x.id)).filter(Boolean);
+                const st = spins[ro.id] || { n: 0, got: [] };
+                const left = Math.max(0, ro.spins - (st.n | 0)), missing = prizes.filter(it => !this.owns(it.id)).length;
+                const last = st.got && st.got.length ? item(st.got[st.got.length - 1]) : null;
+                return Object.assign({}, ro, { prizes, st, left, missing, done: !left || !missing, last });
+            }).filter(ro => ro.prizes.length).sort((a, b) => (a.endsAt || Infinity) - (b.endsAt || Infinity));
+        },
+        /** Compatibilidad: la primera ruleta activa como { used, id, item, items }. */
+        roulette() {
+            const ro = this.roulettes()[0];
+            if (!ro) return { used: false, id: '', item: null, items: [], none: true };
+            return { used: ro.done, id: ro.last ? ro.last.id : '', item: ro.last, items: ro.prizes, def: ro };
+        },
+        /** Premio de alguna ruleta activa (para la ficha de la tienda). */
+        prizeOf(id) { return this.roulettes().find(ro => ro.items.some(x => x.id === id)) || null; },
+        /** Gira una ruleta: lo decide el servidor. → { ok, item, roulette } | { ok:false, error } */
+        async spinRoulette(id) {
+            if (!this.data()) return { ok: false, error: 'Inicia sesión para girar la ruleta.' };
+            const ro = this.roulettes().find(r => r.id === id);
+            if (!ro) return { ok: false, error: 'Esa ruleta ya no está en la tienda.' };
+            if (ro.done) return { ok: false, error: ro.left ? 'Ya tienes todos los premios de esta ruleta.' : 'Ya has usado tus giros de esta ruleta.' };
+            if (ro.cost > this.balance()) return { ok: false, error: `Te faltan ${ro.cost - this.balance()} Rombos para girar.` };
+            try {
+                const r = await U().spinRoulette(id);
+                const it = item(r.prize);
+                Nexus.bus.emit('rewards:change', { kind: 'roulette' });
+                if (it) Nexus.bus.emit('rewards:grant', { item: it, why: ro.name });
+                return { ok: true, item: it, roulette: ro };
+            } catch (e) { return { ok: false, error: e.message || 'No se pudo girar la ruleta.' }; }
+        },
+        /**
+         * El giro tal y como lo hace el servidor (backend/worker.js → spinRoulette), para el modo local sin servidor.
+         * Modifica rw y devuelve { id } o { error, status }.
+         */
+        spinOn(rw, ro, now = Date.now(), rand = Math.random) {
+            if (ro.startsAt && now < ro.startsAt) return { error: 'Esta ruleta aún no ha empezado.', status: 409 };
+            if (ro.endsAt && now >= ro.endsAt) return { error: 'Esta ruleta ya ha terminado.', status: 409 };
+            const c = rw.cosmetics;
+            rw.roulettes = rw.roulettes || {};
+            if (rw.roulette && rw.roulette.id && !rw.roulettes[LEGACY_RID]) rw.roulettes[LEGACY_RID] = { n: 1, got: [rw.roulette.id], at: rw.roulette.at || 0 };
+            const st = rw.roulettes[ro.id] || { n: 0, got: [], at: 0 };
+            if (st.n >= ro.spins) return { error: ro.spins === 1 ? 'Ya has girado esta ruleta.' : `Ya has usado tus ${ro.spins} giros de esta ruleta.`, status: 409 };
+            const pool = ro.items.filter(x => item(x.id) && !c.owned.includes(x.id));
+            if (!pool.length) return { error: 'Ya tienes todos los premios de esta ruleta.', status: 409 };
+            if (ro.cost > rw.rombos) return { error: `Te faltan ${ro.cost - rw.rombos} Rombos para girar.`, status: 400 };
+            const total = pool.reduce((n, x) => n + x.weight, 0);
+            let t = rand() * total, pick = pool[pool.length - 1];
+            for (const x of pool) { if (t < x.weight) { pick = x; break; } t -= x.weight; }
+            if (ro.cost) { rw.rombos -= ro.cost; rw.spent = (rw.spent | 0) + ro.cost; rw.log.unshift({ at: now, n: -ro.cost, why: `Ruleta: ${ro.name}`.slice(0, 60) }); if (rw.log.length > 30) rw.log.length = 30; }
+            c.owned.push(pick.id);
+            if (c.via) delete c.via[pick.id];
+            rw.roulettes[ro.id] = { n: st.n + 1, got: (st.got || []).concat(pick.id).slice(-100), at: now };
+            return { id: pick.id };
         },
 
         // ── Novedades ───────────────────────────────────────
         /** Novedades que esta cuenta aún no ha visto. */
         unseenNews() {
             const r = this.data(), u = U().current(); if (!r) return [];
-            const seen = r.news || [], born = (u && u.createdAt) || 0;
-            return NEWS.filter(n => !seen.includes(n.id) && !(born && born > n.since));
+            const seen = r.news || [], born = (u && u.createdAt) || 0, active = this.roulettes();
+            return NEWS.filter(n => !seen.includes(n.id) && !(born && born > n.since) && (!n.roulette || active.some(ro => ro.id === n.roulette)));
         },
         markNews(id) { const r = this.data(); if (!r) return; r.news = (r.news || []).filter(x => x !== id).concat(id).slice(-20); U().saveData(); },
 
         // ── Tienda ──────────────────────────────────────────
-        /** La tienda muestra siempre todo el catálogo (lo que no tiene precio indica cómo se consigue). */
-        shopItems() { return CATALOG.slice(); },
+        /** Lo que se ve en la tienda: todo menos lo oculto y lo exclusivo (lo que no tiene precio indica cómo se consigue). */
+        shopItems() { return CATALOG.filter(it => !it.exclusive && it.shop !== false); },
+        /** Se puede comprar con Rombos. */
+        forSale(it) { return !!(it && it.price && !it.exclusive && it.shop !== false); },
         buy(id) {
             const it = item(id), r = this.data();
-            if (!it || !r || !it.price || it.shop === false || this.owns(id)) return { ok: false, error: this.owns(id) ? 'Ya lo tienes.' : 'No está a la venta.' };
+            if (!it || !r || !this.forSale(it) || this.owns(id)) return { ok: false, error: this.owns(id) ? 'Ya lo tienes.' : 'No está a la venta.' };
             if (r.rombos < it.price) return { ok: false, error: `Te faltan ${it.price - r.rombos} Rombos.` };
             this.spend(it.price, `Tienda: ${it.name}`);
             this.grant(id, 'Tienda');
@@ -416,7 +479,8 @@
         for (const x of b.items) {
             if (!x || typeof x !== 'object' || !PREFIX[x.kind] || !String(x.id || '').startsWith(PREFIX[x.kind])) continue;
             const o = { id: x.id, kind: x.kind, name: String(x.name || x.id).slice(0, 40), desc: String(x.desc || '').slice(0, 160), price: Math.max(0, Math.floor(+x.price || 0)) };
-            if (x.shop === false) o.shop = false;
+            if (x.exclusive) o.exclusive = true;
+            else if (x.shop === false) o.shop = false;
             if (x.earn) o.earn = true;
             if (x.roulette) o.roulette = true;
             if (typeof x.icon === 'string' && /^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(x.icon)) o.icon = x.icon;
@@ -436,7 +500,21 @@
         BY_ID.clear(); for (const c of list) BY_ID.set(c.id, c);
         for (const k of Object.keys(RETIRED)) delete RETIRED[k];
         for (const [id, v] of Object.entries(b.retired || {})) RETIRED[id] = typeof v === 'string' ? v : Math.max(0, Math.floor(+v || 0));
-        ROULETTE.length = 0; ROULETTE.push(...list.filter(c => c.roulette).map(c => c.id));
+        // Ruletas: las de la base de datos o, con un catálogo anterior, la Ruleta de títulos (títulos con roulette)
+        ROULETTES.length = 0;
+        if (Array.isArray(b.roulettes)) {
+            for (const r of b.roulettes) {
+                if (!r || typeof r !== 'object' || !/^[a-z0-9-]{2,40}$/.test(r.id || '')) continue;
+                const items = (Array.isArray(r.items) ? r.items : []).filter(x => x && BY_ID.has(x.id)).map(x => ({ id: x.id, weight: Math.max(1, +x.weight || 1) }));
+                if (items.length) ROULETTES.push({ id: r.id, name: String(r.name || 'Ruleta').slice(0, 40), desc: String(r.desc || '').slice(0, 160), items, cost: Math.max(0, Math.floor(+r.cost || 0)), spins: Math.max(1, Math.floor(+r.spins || 1)), startsAt: +r.startsAt || 0, endsAt: +r.endsAt || 0 });
+            }
+        } else {
+            const old = list.filter(c => c.roulette);
+            old.forEach(c => { c.exclusive = true; delete c.earn; });
+            if (old.length) ROULETTES.push({ id: LEGACY_RID, name: 'Ruleta de títulos', desc: 'Un giro gratis por cuenta: te tocará uno de estos títulos exclusivos.', items: old.map(c => ({ id: c.id, weight: 1 })), cost: 0, spins: 1, startsAt: 0, endsAt: 0 });
+        }
+        ROULETTE.length = 0; const legacy = ROULETTES.find(r => r.id === LEGACY_RID); if (legacy) ROULETTE.push(...legacy.items.map(x => x.id));
+        BANNERS = Array.isArray(b.banners) ? b.banners.filter(x => x && /^[a-z0-9-]{2,24}$/.test(x.id || '') && typeof x.html === 'string') : null;
         SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);
         // Iconos de perfil de serie (también en la base de datos: avatars/catalog.json)
         if (b.avatars && Nexus.services.avatars && Nexus.services.avatars.applyDb) Nexus.services.avatars.applyDb(b.avatars);
@@ -444,6 +522,8 @@
         return true;
     }
     Rewards.svg = (id) => SVG.get(id) || '';
+    /** Banners de Inicio de la base de datos (o null). */
+    Rewards.banners = () => BANNERS;
     /** Aplica el catálogo recibido, lo guarda para la próxima vez y revisa la cuenta (retirados). */
     Rewards.applyBundle = (b, { save = true } = {}) => {
         if (!applyBundle(b)) return false;

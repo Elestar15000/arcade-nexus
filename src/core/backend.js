@@ -81,7 +81,8 @@
         ping: () => http('GET', '/api/health'),
         status: () => http('GET', '/api/status'),
         notices: (token) => http('GET', '/api/notices', { token }),
-        ackNotices: (token, ids) => http('POST', '/api/notices/ack', { token, body: { ids } })
+        ackNotices: (token, ids) => http('POST', '/api/notices/ack', { token, body: { ids } }),
+        spin: (token, id) => http('POST', '/api/roulette/spin', { token, body: { id } })
     };
 
     // ── Local (sin servidor) ────────────────────────────────
@@ -187,6 +188,17 @@
             if (!rec) throw fail(401, 'Sesión no válida o caducada.');
             for (const m of A.messages[rec.name.toLowerCase()] || []) if (ids.includes(m.id) && !m.readAt) m.readAt = Date.now();
             saveDb(d); return { ok: true };
+        }),
+        /** Giro de una ruleta (como el servidor: services/rewards.js → spinOn). */
+        spin: (token, id) => run(() => {
+            const { d, rec } = authed(token);
+            const RW = Nexus.services.rewards, ro = RW.rouletteDef(id);
+            if (!ro) throw fail(404, 'Esa ruleta ya no está en la tienda.');
+            rec.data = Nexus.schema.normalize(rec.data || {});
+            const res = RW.spinOn(rec.data.rewards, ro);
+            if (res.error) throw fail(res.status || 409, res.error);
+            rec.updatedAt = Date.now(); saveDb(d);
+            return { ok: true, roulette: ro.id, prize: res.id, rewards: rec.data.rewards };
         })
     };
 

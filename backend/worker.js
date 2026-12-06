@@ -305,6 +305,7 @@ function sanitizeRewards(r) {
     const s = isObj(r.season) ? r.season : {};
     out.season = { id: clampInt(s.id, 9999), played: clampInt(s.played, 1e6) };
     out.roulette = rouletteOf(r.roulette);
+    delete out.roulettes;               // giros de las ruletas: sólo los escribe el servidor
     out.news = (Array.isArray(r.news) ? r.news : []).filter((x) => typeof x === 'string' && ACH_RE.test(x.replace(/-/g, '_'))).slice(-20);
     if (Array.isArray(out.log)) out.log = out.log.slice(0, 30);
     if (isObj(r.pet)) out.pet = sanitizePet(r.pet, out.cosmetics.owned);
@@ -365,18 +366,25 @@ function cosmeticInfo(id) {
 
 // ── Cosméticos: BASE DE DATOS (repo de datos, carpeta cosmetics/) ──────
 /*
- * Todos los cosméticos viven en el repo de datos:
- *   cosmetics/catalog.json   { v: 2, updatedAt, by, items: [ficha…], retired: { id: sustituto | Rombos } }
+ * Todos los cosméticos viven en el repo de datos, UN ARCHIVO POR TIPO (v3):
+ *   cosmetics/frames.json · titles.json · banners.json (fondos de perfil) · avatars.json (iconos de recompensa)
+ *   cosmetics/pet-hats.json · pet-glasses.json · pet-scarves.json · pet-domes.json
+ *        { v: 3, kind, updatedAt, by, items: [ficha…] }
+ *   cosmetics/retired.json   { v: 3, updatedAt, by, retired: { id: sustituto | Rombos } }
  *   cosmetics/svg/<id>.svg   dibujo de cada prenda y cúpula de Nexito
- * Ficha: { id, kind, name, desc, price, shop?:false, earn?:true (se gana jugando), roulette?:true,
- *          icon, tone, colors (títulos) · css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito) ·
- *          dome { glass[4], base[5] } (cúpulas) · image (+ fit) para los creados con imagen }
+ * Ficha: { id, kind, name, desc, price, shop?:false (oculto en la tienda), exclusive?:true (exclusivo: nunca a la
+ *          venta; sólo lo da el equipo o una ruleta), earn?:true (se gana jugando), icon, tone, colors (títulos) ·
+ *          css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito) · dome { glass[4], base[5] } (cúpulas) · image (+ fit) }
  * Lo que tiene y lleva puesto cada jugador está en users/<nombre>/cosmetics.json (owned, equipped).
- * El Worker lo lee (caché de 60 s), lo usa para el control de cosméticos y lo sirve entero en
- * GET /api/cosmetics. Mientras el repo no tenga cosmetics/catalog.json, vale el bloque @cosmetics de
- * arriba (respaldo) con los cambios del catalog.json antiguo; el panel de escritorio hace el volcado.
+ * El Worker mira el listado de cosmetics/ (caché de 60 s) y sólo descarga los archivos que cambiaron.
+ * Formatos anteriores que aún se leen: cosmetics/catalog.json (v2, todo junto: el panel lo divide al arrancar) y,
+ * sin nada en la base de datos, el bloque @cosmetics de arriba con los cambios del catalog.json antiguo de la raíz.
  */
+const CATALOG_DIR = 'cosmetics';
 const CATALOG_FILE = 'cosmetics/catalog.json';
+const KIND_FILES = { frame: 'frames', title: 'titles', banner: 'banners', avatar: 'avatars', 'pet-hat': 'pet-hats', 'pet-glasses': 'pet-glasses', 'pet-scarf': 'pet-scarves', 'pet-dome': 'pet-domes' };
+const RETIRED_NAME = 'retired.json';
+const CATALOG_NAMES = [...Object.values(KIND_FILES).map((n) => n + '.json'), RETIRED_NAME];
 const SVG_DIR = 'cosmetics/svg';
 const LEGACY_CATALOG = 'catalog.json';
 const CATALOG_TTL = 60000;
@@ -460,9 +468,10 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
         seen.add(id);
         const o = { id, kind, name: cleanText(x.name, 40), desc: cleanText(x.desc, 160), price: Math.min(100000, clampInt(x.price, 100000)) };
         if (!o.name) { bad('falta el nombre'); continue; }
-        if (x.shop === false) o.shop = false;
+        if (x.exclusive === true) o.exclusive = true;          // exclusivo: nunca a la venta (sí en ruletas)
+        else if (x.shop === false) o.shop = false;              // oculto en la tienda
         if (x.earn === true) o.earn = true;
-        if (x.roulette === true && kind === 'title') o.roulette = true;
+        if (x.roulette === true && kind === 'title') o.roulette = true;   // sólo catálogos v2 (antes de las ruletas configurables)
         const colors = Array.isArray(x.colors) ? x.colors.filter((c) => typeof c === 'string' && HEX_RE.test(c)).slice(0, 5) : [];
         if (kind === 'title') {
             if (typeof x.icon === 'string' && ICON_RE.test(x.icon)) o.icon = x.icon;
@@ -523,13 +532,14 @@ function legacyOverlay(j) {
 
 /** Tablas del control. v2: catálogo de la base de datos · si no hay, respaldo + cambios antiguos. */
 function buildCat(cat, legacy) {
-    const info = {}, earn = new Set(), avatars = new Set(), roulette = [];
+    const info = {}, earn = new Set(), avatars = new Set(), roulette = [], nosale = new Set();
     let retired;
     if (cat) {
         for (const x of cat.items) {
             info[x.id] = [x.kind, x.price || 0];
             if (x.earn || x.roulette) earn.add(x.id);
             if (x.roulette) roulette.push(x.id);
+            if (x.exclusive || x.shop === false) nosale.add(x.id);
             if (x.kind === 'avatar' && x.image) avatars.add(x.id.slice(3));
         }
         retired = { ...RETIRED_COSMETICS, ...cat.retired };
@@ -542,30 +552,82 @@ function buildCat(cat, legacy) {
         }
         Object.assign(retired, (legacy && legacy.retired) || {});
     }
-    for (const id of Object.keys(retired)) { delete info[id]; earn.delete(id); }
-    return { info, earn, retired, avatars, roulette, source: cat ? 'db' : 'legacy' };
+    for (const id of Object.keys(retired)) { delete info[id]; earn.delete(id); nosale.delete(id); }
+    return { info, earn, retired, avatars, roulette, nosale, source: cat ? 'db' : 'legacy' };
 }
 let CAT = buildCat(null, null);
-let catalogState = null;       // { at, sha, cat }
-/** Lee el catálogo de la base de datos (como mucho cada 60 s). Si falla, sigue con el último bueno. */
+let catalogState = null;       // { at, sha (firma), cat, fmt: 'v3'|'v2'|'legacy', parts: { archivo: { sha, json } } }
+/**
+ * Lee el catálogo de la base de datos (como mucho cada 60 s). v3: un listado de cosmetics/ y sólo se descargan
+ * (por blob, exacto) los archivos de tipo cuyo sha cambió. Si falla, sigue con el último bueno.
+ */
 async function loadCatalog(env, fresh = false) {
     if (!fresh && catalogState && Date.now() - catalogState.at < CATALOG_TTL) return catalogState;
     try {
-        const f = await getFile(env, CATALOG_FILE);
-        if (f) {
-            if (!catalogState || f.sha !== catalogState.sha) {
-                const cat = sanitizeCatalog(f.json).catalog;
+        const listing = (await listDir(env, CATALOG_DIR)) || [];
+        const shas = new Map(listing.map((f) => [f.name, freshSha(`${CATALOG_DIR}/${f.name}`, f.sha)]));
+        const names = CATALOG_NAMES.filter((n) => shas.has(n));
+        if (names.length) {
+            const sig = 'v3:' + (await blobSha(names.map((n) => `${n}:${shas.get(n)}`).join('\n')));
+            if (!catalogState || catalogState.sha !== sig) {
+                const old = (catalogState && catalogState.parts) || {}, parts = {};
+                for (const n of names) {
+                    const sha = shas.get(n);
+                    parts[n] = old[n] && old[n].sha === sha ? old[n] : { sha, json: await getBlob(env, sha) };
+                }
+                const merged = { items: [], retired: {}, updatedAt: 0 };
+                for (const [kind, base] of Object.entries(KIND_FILES)) {
+                    const p = parts[base + '.json'];
+                    if (!p || !isObj(p.json)) continue;
+                    merged.items.push(...(Array.isArray(p.json.items) ? p.json.items : []).filter((x) => isObj(x) && x.kind === kind));
+                    merged.updatedAt = Math.max(merged.updatedAt, clampInt(p.json.updatedAt, 1e13));
+                }
+                const r = parts[RETIRED_NAME];
+                if (r && isObj(r.json) && isObj(r.json.retired)) merged.retired = r.json.retired;
+                const cat = sanitizeCatalog(merged).catalog;
+                cat.updatedAt = merged.updatedAt;
                 CAT = buildCat(cat, null);
-                catalogState = { at: Date.now(), sha: f.sha, cat };
+                catalogState = { at: Date.now(), sha: sig, cat, fmt: 'v3', parts };
+            } else catalogState.at = Date.now();
+        } else if (shas.has('catalog.json')) {
+            const sha = shas.get('catalog.json');
+            if (!catalogState || catalogState.sha !== sha) {
+                const cat = sanitizeCatalog(await getBlob(env, sha)).catalog;
+                CAT = buildCat(cat, null);
+                catalogState = { at: Date.now(), sha, cat, fmt: 'v2', parts: {} };
             } else catalogState.at = Date.now();
         } else {
             const old = await getFile(env, LEGACY_CATALOG);
             const sha = 'legacy:' + (old ? old.sha : '');
             if (!catalogState || catalogState.sha !== sha) CAT = buildCat(null, old ? legacyOverlay(old.json) : null);
-            catalogState = { at: Date.now(), sha, cat: null };
+            catalogState = { at: Date.now(), sha, cat: null, fmt: 'legacy', parts: {} };
         }
     } catch (e) { if (!catalogState) throw e; catalogState.at = Date.now() - CATALOG_TTL / 2; }
     return catalogState;
+}
+
+/**
+ * Guarda el catálogo en un archivo por tipo: sólo se reescriben los tipos que cambian (y retired.json).
+ * Si aún existe el catalog.json de la v2, se borra (migración). Devuelve los archivos escritos.
+ */
+async function writeCatalogFiles(env, catalog, by, note) {
+    const listing = new Map(((await listDir(env, CATALOG_DIR)) || []).map((f) => [f.name, freshSha(`${CATALOG_DIR}/${f.name}`, f.sha)]));
+    const now = Date.now(), written = [];
+    const put = async (name, obj, sameAs) => {
+        const sha = listing.get(name) || null;
+        if (sha) { const cur = await getBlob(env, sha); if (cur && sameAs(cur)) return; }
+        try { await putFile(env, `${CATALOG_DIR}/${name}`, obj, sha, `catálogo (${name}): ${note} (${by})`); written.push(name); }
+        catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+    };
+    for (const [kind, base] of Object.entries(KIND_FILES)) {
+        const items = catalog.items.filter((x) => x.kind === kind);
+        await put(base + '.json', { v: 3, kind, updatedAt: now, by, items }, (cur) => JSON.stringify(cur.items || []) === JSON.stringify(items));
+    }
+    await put(RETIRED_NAME, { v: 3, updatedAt: now, by, retired: catalog.retired }, (cur) => JSON.stringify(cur.retired || {}) === JSON.stringify(catalog.retired));
+    if (listing.has('catalog.json')) { await deleteFile(env, CATALOG_FILE, listing.get('catalog.json'), `catálogo: pasa a un archivo por tipo (${by})`); written.push('catalog.json (borrado)'); }
+    catalogState = null; bundleState = null;
+    await loadCatalog(env, true);
+    return written;
 }
 
 // ── Iconos de perfil de serie en la BASE DE DATOS (avatars/) ──
@@ -642,15 +704,239 @@ async function avatarImage(env, sha) {
     return out;
 }
 
-// ── Catálogo completo para la web (fichas + dibujos SVG) ──
+// ── Ruletas de la Tienda (base de datos: shop/roulettes.json) ──
 /*
- * cosmetics/bundle.json = catálogo + todos los SVG en un solo archivo (lo escribe el panel al guardar; no se edita a mano).
- * Así servir /api/cosmetics cuesta 1-2 lecturas a GitHub y no una por dibujo (Cloudflare limita las subpeticiones).
+ *   shop/roulettes.json  { v: 1, updatedAt, by, roulettes: [{ id, name, desc, items: [{ id, weight }], cost, spins,
+ *                          startsAt, endsAt }] }
+ * Cada ruleta mezcla cosméticos de cualquier tipo (también exclusivos). cost: Rombos por giro (0 = gratis);
+ * spins: giros por cuenta; startsAt / endsAt: cuándo aparece y desaparece de la tienda (0 = sin límite).
+ * El giro lo hace el SERVIDOR (POST /api/roulette/spin): comprueba fechas, giros y saldo, cobra, elige el premio
+ * entre los que el jugador aún NO tiene (lo que ya tiene no cuenta) y se lo da. Lo que lleva cada cuenta está en
+ * su rewards.json → roulettes: { <id>: { n: giros, got: [premios], at } }.
+ * Sin shop/roulettes.json (catálogos v2) vale la Ruleta de títulos de siempre (títulos con roulette:true).
+ */
+const ROULETTES_FILE = 'shop/roulettes.json';
+const RID_RE = /^[a-z0-9-]{2,40}$/;
+const LEGACY_RID = 'titulos-2026-12';
+const legacyRoulette = (ids) => ({ id: LEGACY_RID, name: 'Ruleta de títulos', desc: 'Un giro gratis por cuenta: te tocará uno de estos títulos exclusivos.', items: ids.map((id) => ({ id, weight: 1 })), cost: 0, spins: 1, startsAt: 0, endsAt: 0 });
+/** Ruletas saneadas. known(id): si el cosmético existe (si se pasa, los que no existan son error). */
+function sanitizeRoulettes(j, { known = null } = {}) {
+    j = isObj(j) ? j : {};
+    const errors = [], roulettes = [], seen = new Set();
+    for (const r0 of Array.isArray(j.roulettes) ? j.roulettes.slice(0, 60) : []) {
+        const r = isObj(r0) ? r0 : {}, id = String(r.id || '');
+        const bad = (m) => errors.push(`${id || '(sin id)'}: ${m}`);
+        if (!RID_RE.test(id) || seen.has(id)) { bad('id no válido o repetido'); continue; }
+        const name = cleanText(r.name, 40);
+        if (!name) { bad('falta el nombre'); continue; }
+        const items = [], ids = new Set();
+        for (const x of Array.isArray(r.items) ? r.items.slice(0, 40) : []) {
+            const iid = isObj(x) ? String(x.id || '') : String(x || '');
+            if (!COSMETIC_RE.test(iid) || ids.has(iid)) continue;
+            if (known && !known(iid)) { bad(`el cosmético ${iid} no existe`); continue; }
+            ids.add(iid); items.push({ id: iid, weight: Math.max(1, Math.min(1000, clampInt(isObj(x) ? x.weight : 1, 1000) || 1)) });
+        }
+        if (!items.length) { bad('elige al menos un premio'); continue; }
+        const startsAt = clampInt(r.startsAt, 1e13), endsAt = clampInt(r.endsAt, 1e13);
+        if (endsAt && endsAt <= startsAt) { bad('la fecha de fin tiene que ser posterior al inicio'); continue; }
+        seen.add(id);
+        roulettes.push({ id, name, desc: cleanText(r.desc, 160), items, cost: Math.min(100000, clampInt(r.cost, 100000)), spins: Math.max(1, Math.min(100, clampInt(r.spins, 100) || 1)), startsAt, endsAt });
+    }
+    return { file: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), roulettes }, errors };
+}
+let roulettesState = null;     // { at, sha, list, db }
+/** Ruletas vigentes en la base de datos (caché de 60 s) o la de títulos de siempre si aún no hay archivo. */
+async function loadRoulettes(env, fresh = false) {
+    if (!fresh && roulettesState && Date.now() - roulettesState.at < CATALOG_TTL && roulettesState.cat === CAT) return roulettesState;
+    try {
+        const f = await getFile(env, ROULETTES_FILE);
+        const all = f ? sanitizeRoulettes(f.json).file : null;
+        // Sólo premios que existen en el catálogo
+        const list = (all ? all.roulettes : CAT.roulette.length ? [legacyRoulette(CAT.roulette)] : [])
+            .map((r) => ({ ...r, items: r.items.filter((x) => cosmeticInfo(x.id)) })).filter((r) => r.items.length);
+        roulettesState = { at: Date.now(), sha: f ? f.sha : null, list, all, db: !!f, cat: CAT, prizes: new Set(list.flatMap((r) => r.items.map((x) => x.id))) };
+    } catch (e) { if (!roulettesState) throw e; roulettesState.at = Date.now() - CATALOG_TTL / 2; }
+    return roulettesState;
+}
+/** Estado de las ruletas de una cuenta ({ id: { n, got, at } }), con el giro de la ruleta de títulos antigua. */
+function rouletteSpins(rw) {
+    const out = {};
+    for (const [id, v] of Object.entries(isObj(rw && rw.roulettes) ? rw.roulettes : {}).slice(0, 200)) {
+        if (!RID_RE.test(id) || !isObj(v)) continue;
+        out[id] = { n: Math.min(100, clampInt(v.n, 100)), got: (Array.isArray(v.got) ? v.got : []).filter((x) => typeof x === 'string' && COSMETIC_RE.test(x)).slice(0, 100), at: clampInt(v.at, 1e13) };
+    }
+    const old = rw && isObj(rw.roulette) && typeof rw.roulette.id === 'string' ? rw.roulette : null;
+    if (old && !out[LEGACY_RID]) out[LEGACY_RID] = { n: 1, got: [old.id], at: clampInt(old.at, 1e13) };
+    return out;
+}
+const secureRandom = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
+/** Un giro (lo hace el servidor). Cobra, da el premio y lo apunta. Devuelve { id, name }. */
+function spinRoulette(rw, ro, now = Date.now(), rand = secureRandom) {
+    if (ro.startsAt && now < ro.startsAt) throw new HttpError(409, 'Esta ruleta aún no ha empezado.');
+    if (ro.endsAt && now >= ro.endsAt) throw new HttpError(409, 'Esta ruleta ya ha terminado.');
+    rw.earned = clampInt(rw.earned, 1e9); rw.rombos = clampInt(rw.rombos, 1e9);
+    rw.spent = rw.spent !== undefined ? clampInt(rw.spent, 1e9) : Math.max(0, rw.earned - rw.rombos);
+    rw.rombos = Math.max(0, rw.earned - rw.spent);
+    const c = rw.cosmetics = isObj(rw.cosmetics) ? rw.cosmetics : { owned: [], equipped: {} };
+    c.owned = Array.isArray(c.owned) ? c.owned : []; c.equipped = isObj(c.equipped) ? c.equipped : {};
+    c.acquired = isObj(c.acquired) ? c.acquired : {}; c.revoked = Array.isArray(c.revoked) ? c.revoked : [];
+    const spins = rw.roulettes = rouletteSpins(rw);
+    const st = spins[ro.id] || { n: 0, got: [], at: 0 };
+    if (st.n >= ro.spins) throw new HttpError(409, ro.spins === 1 ? 'Ya has girado esta ruleta.' : `Ya has usado tus ${ro.spins} giros de esta ruleta.`);
+    // Lo que ya tienes no cuenta para el giro
+    const pool = ro.items.filter((x) => cosmeticInfo(x.id) && !c.owned.includes(x.id));
+    if (!pool.length) throw new HttpError(409, 'Ya tienes todos los premios de esta ruleta.');
+    if (ro.cost > rw.rombos) throw new HttpError(400, `Te faltan ${ro.cost - rw.rombos} Rombos para girar.`);
+    const total = pool.reduce((n, x) => n + x.weight, 0);
+    let t = rand() * total, pick = pool[pool.length - 1];
+    for (const x of pool) { if (t < x.weight) { pick = x; break; } t -= x.weight; }
+    if (ro.cost) {
+        rw.spent += ro.cost; rw.rombos = rw.earned - rw.spent;
+        rw.log = [{ at: now, n: -ro.cost, why: `Ruleta: ${ro.name}`.slice(0, 60) }].concat(Array.isArray(rw.log) ? rw.log : []).slice(0, 30);
+    }
+    c.owned.push(pick.id);
+    c.acquired[pick.id] = { at: now, via: 'roulette' };
+    c.revoked = c.revoked.filter((x) => x !== pick.id);
+    if (isObj(c.via)) delete c.via[pick.id];
+    spins[ro.id] = { n: st.n + 1, got: st.got.concat(pick.id).slice(-100), at: now };
+    return { id: pick.id };
+}
+
+/** Títulos con roulette:true (catálogos v2): pasan a la Ruleta de títulos de shop/roulettes.json como exclusivos. */
+function legacyRouletteItems(items) {
+    const ids = [];
+    for (const x of items) if (x.roulette) { ids.push(x.id); delete x.roulette; delete x.earn; delete x.shop; x.exclusive = true; }
+    return ids;
+}
+/** Quita de las ruletas los premios que ya no existen en el catálogo. */
+async function pruneRoulettes(env, by) {
+    const f = await getFile(env, ROULETTES_FILE);
+    if (!f) { roulettesState = null; return; }
+    const file = sanitizeRoulettes(f.json).file;
+    let changed = false;
+    for (const r of file.roulettes) { const n = r.items.length; r.items = r.items.filter((x) => cosmeticInfo(x.id)); if (r.items.length !== n) changed = true; }
+    if (changed) {
+        file.roulettes = file.roulettes.filter((r) => r.items.length);
+        file.updatedAt = Date.now(); file.by = by;
+        await putFile(env, ROULETTES_FILE, file, f.sha, `ruletas: sin los cosméticos que ya no existen (${by})`);
+    }
+    roulettesState = null;
+}
+/** Quita un cosmético eliminado de una cuenta y le devuelve su precio actual (sin pasar por el control: lo decide el administrador). */
+function removeCosmetic(r, it, by, now = Date.now()) {
+    r.earned = clampInt(r.earned, 1e9); r.rombos = clampInt(r.rombos, 1e9);
+    r.spent = r.spent !== undefined ? clampInt(r.spent, 1e9) : Math.max(0, r.earned - r.rombos);
+    const c = r.cosmetics = isObj(r.cosmetics) ? r.cosmetics : { owned: [], equipped: {} };
+    c.owned = (Array.isArray(c.owned) ? c.owned : []).filter((x) => x !== it.id);
+    c.equipped = isObj(c.equipped) ? c.equipped : {};
+    for (const k of Object.keys(c.equipped)) if (c.equipped[k] === it.id) c.equipped[k] = '';
+    if (isObj(c.acquired)) delete c.acquired[it.id];
+    if (isObj(c.via)) delete c.via[it.id];
+    if (Array.isArray(c.revoked)) c.revoked = c.revoked.filter((x) => x !== it.id);
+    const price = it.price || 0;
+    if (price) {
+        r.earned += price; r.rombos = r.earned - r.spent;
+        r.log = [{ at: now, n: price, why: `Reembolso: ${it.name}`.slice(0, 60) }].concat(Array.isArray(r.log) ? r.log : []).slice(0, 30);
+    }
+    r.audit = [{ at: now, by, what: `cosmético eliminado ${it.id}${price ? ` · +${price} Rombos` : ''}` }].concat(Array.isArray(r.audit) ? r.audit : []).slice(0, AUDIT_MAX);
+}
+
+// ── Banners de la página de Inicio (base de datos: banners/) ──
+/*
+ *   banners/index.json        { v: 1, updatedAt, by, banners: [{ id, on }] }   (orden del carrusel)
+ *   banners/<id>.html|.css|.svg   contenido de cada diapositiva (lo único que se edita en el panel)
+ * El HTML admite marcadores {{…}} que rellena la web (reto de hoy, último juego, ruleta…; ver src/ui/banners.js).
+ * El CSS se limita solo a su banner (la web antepone .nh-bn-<id> a cada selector). Todo se sanea al guardar.
+ */
+const BANNERS_DIR = 'banners';
+const BANNER_ID_RE = /^[a-z0-9-]{2,24}$/;
+const BANNER_KEYS = new Set(['saludo', 'jugador', 'decoracion', 'logo3d', 'svg',
+    'reto.titulo', 'reto.texto', 'reto.enlace', 'reto.ficha', 'reto.emoji', 'reto.nombre',
+    'juego.nombre', 'juego.texto', 'juego.enlace', 'juego.ficha', 'juego.emoji', 'juego.etiqueta', 'juego.boton',
+    'ruleta.nombre', 'ruleta.descripcion', 'ruleta.texto', 'ruleta.coste', 'ruleta.tiradas', 'ruleta.premios', 'ruleta.premio', 'ruleta.boton', 'ruleta.termina']);
+const BANNER_FLAGS = new Set(['ruleta.girada', 'ruleta.completada', 'ruleta.gratis']);
+const BANNER_TAGS = new Set(['div', 'span', 'p', 'b', 'strong', 'i', 'em', 'small', 'h2', 'h3', 'h4', 'a', 'br', 'ul', 'ol', 'li', 'img', 'mark', 'u', 's', 'sup', 'sub', 'hr']);
+/** null si el HTML de un banner es válido. Sin scripts, eventos, iframes ni enlaces fuera de la web. */
+function bannerHtmlProblem(html) {
+    if (typeof html !== 'string' || !html.trim()) return 'vacío';
+    if (html.length > 20000) return 'demasiado largo';
+    // Marcadores: sólo los conocidos; bloques {{#x}}…{{/x}} y {{^x}}…{{/x}} bien cerrados
+    const stack = [];
+    for (const m of html.matchAll(/\{\{\s*([#^/]?)\s*([a-z0-9.:A-Z-]+)\s*\}\}/g)) {
+        const [, op, key] = m;
+        if (op) {
+            if (!BANNER_FLAGS.has(key)) return `bloque desconocido: {{${op}${key}}}`;
+            if (op === '/') { if (stack.pop() !== key) return `bloque mal cerrado: {{/${key}}}`; } else stack.push(key);
+        } else if (!BANNER_KEYS.has(key) && !/^icono\.[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(key)) return `marcador desconocido: {{${key}}}`;
+    }
+    if (stack.length) return `falta cerrar {{/${stack.pop()}}}`;
+    const s = html.replace(/\{\{[^}]*\}\}/g, 'x').replace(/<!--[\s\S]*?-->/g, '');
+    if (/<!|<\?|\{\{|\}\}/.test(s)) return 'contenido no permitido';
+    const tagRe = /<\/?([A-Za-z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*\/?>/g;
+    let pos = 0, m;
+    while ((m = tagRe.exec(s))) {
+        if (s.slice(pos, m.index).includes('<')) return 'etiqueta mal formada';
+        pos = tagRe.lastIndex;
+        const tag = m[1].toLowerCase();
+        if (!BANNER_TAGS.has(tag)) return `etiqueta no permitida: <${m[1]}>`;
+        const attrRe = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g;
+        let a;
+        while ((a = attrRe.exec(m[2] || ''))) {
+            const name = a[1].toLowerCase(), v = a[2] !== undefined ? a[2] : a[3] || '';
+            if (/^on/.test(name)) return `atributo no permitido: ${a[1]}`;
+            if (!(['class', 'style', 'href', 'title', 'alt', 'src', 'role', 'width', 'height', 'loading'].includes(name) || /^(aria|data)-[a-z0-9-]+$/.test(name))) return `atributo no permitido: ${a[1]}`;
+            if (/[<]|javascript:|expression\(|@import|url\(/i.test(v)) return `valor no permitido en ${a[1]}`;
+            if (name === 'href' && !/^(#(\/[A-Za-z0-9/_.-]*)?|x)$/.test(v)) return 'los enlaces sólo pueden ir a páginas de la web (#/…)';
+            if (name === 'src' && !/^data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*$/.test(v)) return 'las imágenes tienen que ir incrustadas (data:image)';
+            if (name === 'style' && !/^(\s*--[a-z0-9-]+\s*:\s*[^;{}<>]*;?\s*)*$/.test(v)) return 'style sólo admite variables (--color: …); el resto va en el CSS';
+        }
+    }
+    if (s.slice(pos).includes('<')) return 'etiqueta mal formada';
+    return null;
+}
+/** null si el CSS de un banner es válido (después se limita solo a su banner). */
+function bannerCssProblem(css) {
+    if (typeof css !== 'string' || !css.trim()) return null;
+    if (css.length > 12000) return 'demasiado largo';
+    if (/[<\\@]|javascript:|expression\(|behavior|-moz-binding/i.test(css)) return 'contiene algo no permitido (<, @, \\, javascript…)';
+    if (/url\(\s*(?!["']?(?:#|data:image\/))/i.test(css)) return 'url() sólo puede ser #id o una imagen data:';
+    const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const r of body.split('}').map((x) => x.trim()).filter(Boolean)) {
+        const i = r.indexOf('{');
+        if (i < 1 || r.indexOf('{', i + 1) >= 0) return 'reglas mal formadas';
+    }
+    return null;
+}
+let bannersState = null;       // { at, sig, list: [{ id, on, html, css, svg }] }
+/** Banners de la base de datos (sólo los lee el panel al regenerar bundle.json). null si aún no hay. */
+async function loadBanners(env) {
+    const listing = await listDir(env, BANNERS_DIR);
+    if (!listing || !listing.some((f) => f.name === 'index.json')) { bannersState = null; return null; }
+    const shas = new Map(listing.map((f) => [f.name, freshSha(`${BANNERS_DIR}/${f.name}`, f.sha)]));
+    const idx = await getBlob(env, shas.get('index.json'));
+    const list = [];
+    for (const b of isObj(idx) && Array.isArray(idx.banners) ? idx.banners : []) {
+        if (!isObj(b) || !BANNER_ID_RE.test(b.id || '') || list.some((x) => x.id === b.id)) continue;
+        const text = async (ext) => (shas.has(`${b.id}.${ext}`) ? (await getBlobText(env, shas.get(`${b.id}.${ext}`))) || '' : '');
+        const o = { id: b.id, on: b.on !== false, html: await text('html'), css: await text('css'), svg: await text('svg') };
+        if (bannerHtmlProblem(o.html) || bannerCssProblem(o.css) || (o.svg.trim() && svgProblem(o.svg))) continue;
+        list.push(o);
+    }
+    const sig = await blobSha([...shas].filter(([n]) => n === 'index.json' || /\.(html|css|svg)$/.test(n)).map(([n, s]) => `${n}:${s}`).sort().join('\n'));
+    bannersState = { at: Date.now(), sig, list };
+    return bannersState;
+}
+
+// ── Catálogo completo para la web (fichas + dibujos SVG + iconos + ruletas + banners) ──
+/*
+ * cosmetics/bundle.json = todo lo que la web necesita en un solo archivo (lo escribe el panel al guardar; no se edita
+ * a mano). Así servir /api/cosmetics cuesta 1-2 lecturas a GitHub y no una por archivo (Cloudflare limita las
+ * subpeticiones). src = firmas de lo que se usó (catálogo, iconos, ruletas y banners): si alguna cambia, se rehace.
  * La web manda ?v=<versión que ya tiene>: si no ha cambiado se responde { unchanged: true } (unos bytes).
  */
 const BUNDLE_FILE = 'cosmetics/bundle.json';
 let bundleState = null;        // { at, key, json }
-/** { v, version, updatedAt, items, retired, svg } o null si la base de datos aún no tiene catálogo. */
+/** { v, version, updatedAt, items, retired, svg, avatars?, roulettes?, banners? } o null si aún no hay catálogo. */
 async function cosmeticsBundle(env, fresh = false) {
     const st = await loadCatalog(env, fresh);
     if (!st.cat) return null;
@@ -660,25 +946,42 @@ async function cosmeticsBundle(env, fresh = false) {
     const wanted = new Set(st.cat.items.filter((x) => x.svg).map((x) => x.id));
     const svg = {};
     for (const [id, text] of Object.entries(isObj(b.svg) ? b.svg : {})) if (wanted.has(id) && typeof text === 'string' && !svgProblem(text)) svg[id] = text;
-    const version = `${st.sha.slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
-    const json = { v: 2, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg, ...(isObj(b.avatars) ? { avatars: b.avatars } : {}) };
+    const version = `${st.sha.replace(/^v3:/, '').slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
+    const json = { v: 3, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
+        ...(isObj(b.avatars) ? { avatars: b.avatars } : {}), ...(Array.isArray(b.roulettes) ? { roulettes: b.roulettes } : {}), ...(Array.isArray(b.banners) ? { banners: b.banners } : {}) };
     bundleState = { at: Date.now(), cat: st.sha, json };
     return json;
 }
-/** Escribe bundle.json con el catálogo y sus dibujos. */
-async function writeBundle(env, cat, svg, by) {
-    const av = await getFile(env, AVATARS_FILE);
-    const avatars = av ? sanitizeAvatars(av.json).catalog : null;
-    const text = serialize({ v: 2, src: await blobSha(serialize(cat)), updatedAt: cat.updatedAt, items: cat.items, retired: cat.retired, svg, ...(avatars ? { avatars: { default: avatars.default, collections: avatars.collections, avatars: avatars.avatars } } : {}) });
+/** Firmas de lo que entra en bundle.json (para saber si está al día). */
+async function bundleSources(env) {
+    const [cat, av, ro] = await Promise.all([loadCatalog(env, true), loadAvatars(env, true), loadRoulettes(env, true)]);
+    const bn = await loadBanners(env);
+    return { cat: cat.sha, av: av.sha || '', ro: ro.sha || '', bn: bn ? bn.sig : '' };
+}
+/** Rehace bundle.json con el catálogo, sus dibujos, los iconos de serie, las ruletas y los banners. */
+async function writeBundle(env, by) {
+    const st = await loadCatalog(env, true);
+    if (!st.cat) return false;
+    const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
+    const svg = await currentSvgs(env, st.cat.items.filter((x) => x.svg && files.has(x.id)).map((x) => x.id), files);
+    for (const [id, text] of Object.entries(svg)) if (svgProblem(text)) delete svg[id];
+    const src = await bundleSources(env);
+    const avatars = avatarsState && avatarsState.cat;
+    const ro = roulettesState && roulettesState.all;
+    const bn = bannersState ? bannersState.list : null;
+    const text = serialize({ v: 3, src, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
+        ...(avatars ? { avatars: { default: avatars.default, collections: avatars.collections, avatars: avatars.avatars } } : {}),
+        ...(ro ? { roulettes: ro.roulettes.map((r) => ({ ...r, items: r.items.filter((x) => cosmeticInfo(x.id)) })).filter((r) => r.items.length) } : (roulettesState && roulettesState.list.length ? { roulettes: roulettesState.list } : {})),
+        ...(bn ? { banners: bn } : {}) });
     for (let attempt = 0; attempt < 5; attempt++) {
-        const files = (await listDir(env, 'cosmetics')) || [];
-        const cur = files.find((x) => x.name === 'bundle.json');
-        try { await putText(env, BUNDLE_FILE, text, cur ? cur.sha : null, `catálogo para la web (${by})`); break; }
+        const cur = ((await listDir(env, CATALOG_DIR)) || []).find((x) => x.name === 'bundle.json');
+        try { await putText(env, BUNDLE_FILE, text, cur ? freshSha(BUNDLE_FILE, cur.sha) : null, `catálogo para la web (${by})`); break; }
         catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
     }
     bundleState = null;
+    return true;
 }
-/** Dibujos actuales: los del bundle y, si falta alguno, leído de cosmetics/svg/ (sólo panel: muchas lecturas). */
+/** Dibujos actuales: los del bundle si coinciden con su .svg y, si no, leídos de cosmetics/svg/ (sólo panel). */
 async function currentSvgs(env, ids, files) {
     const f = await getFile(env, BUNDLE_FILE), out = {};
     const have = f && isObj(f.json) && isObj(f.json.svg) ? f.json.svg : {};
@@ -689,10 +992,11 @@ async function currentSvgs(env, ids, files) {
     return out;
 }
 
-/** Giro de la Ruleta de títulos ({ at, id }) si es válido, o null. */
+/** Giro guardado de la Ruleta de títulos antigua ({ at, id }) o null (se conserva tal cual: lo migra rouletteSpins). */
 function rouletteOf(v) {
-    return isObj(v) && CAT.roulette.includes(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null;
+    return isObj(v) && typeof v.id === 'string' && COSMETIC_RE.test(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null;
 }
+
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const dayNum = (k) => (DAY_RE.test(k || '') ? Math.floor(Date.parse(k + 'T00:00:00Z') / 864e5) : null);
 const AUDIT_MAX = 60;
@@ -755,19 +1059,20 @@ function controlRewards(prev, next, now = Date.now()) {
     for (const id of converted) keep(id, 'migrated');
     let paid = fresh ? Infinity : Math.max(0, spent - pSpent);
     const via = isObj(nc.via) ? nc.via : {};
-    // Ruleta de títulos: un solo giro por cuenta. Si ya estaba guardado manda ése; si no, vale el que trae el cliente.
-    const spin = rouletteOf(p.roulette) || rouletteOf(n.roulette);
-    out.roulette = spin;
+    // Ruletas: los giros los hace y los apunta el servidor (POST /api/roulette/spin); el cliente no los decide
+    out.roulette = rouletteOf(p.roulette);
+    out.roulettes = rouletteSpins(p);
+    const prizes = roulettesState ? roulettesState.prizes : new Set(CAT.roulette);
     for (const id of Array.isArray(nc.owned) ? nc.owned : []) {
         if (have.has(id) || typeof id !== 'string') continue;
         const info = cosmeticInfo(id);
         if (!info) continue;
-        if (CAT.roulette.includes(id) && (!spin || spin.id !== id)) { notes.push(`Título de la ruleta no justificado: ${id}`); continue; }
-        if (fresh && !revoked.has(id)) { keep(id, 'migrated'); continue; }
-        const mustPay = revoked.has(id) || via[id] === 'shop' || !CAT.earn.has(id);
+        if (fresh && !revoked.has(id) && !CAT.roulette.includes(id)) { keep(id, 'migrated'); continue; }
+        // Los premios de ruleta sólo llegan girando (o comprándolos, si además están a la venta)
+        const mustPay = revoked.has(id) || via[id] === 'shop' || !CAT.earn.has(id) || prizes.has(id);
         if (!mustPay) { keep(id, 'earned'); continue; }
-        if (info[1] > 0 && paid >= info[1]) { paid -= info[1]; revoked.delete(id); keep(id, 'shop'); continue; }
-        notes.push(`Cosmético sin pagar descartado: ${id}`);
+        if (info[1] > 0 && !CAT.nosale.has(id) && paid >= info[1]) { paid -= info[1]; revoked.delete(id); keep(id, 'shop'); continue; }
+        notes.push(prizes.has(id) ? `Premio de ruleta no justificado: ${id}` : `Cosmético sin pagar descartado: ${id}`);
     }
     const eq = {};
     const neq = isObj(nc.equipped) ? nc.equipped : {};
@@ -1102,7 +1407,7 @@ function rewardsView(rw) {
         rombos: clampInt(r.rombos, 1e9), earned, spent,
         log: Array.isArray(r.log) ? r.log.slice(0, 15) : [], audit: Array.isArray(r.audit) ? r.audit.slice(0, 30) : [],
         owned: (Array.isArray(c.owned) ? c.owned : []).filter((id) => cosmeticInfo(id)).map((id) => ({ id, kind: cosmeticInfo(id)[0], price: cosmeticInfo(id)[1], at: (acq[id] || {}).at || null, via: (acq[id] || {}).via || '' })),
-        equipped: isObj(c.equipped) ? c.equipped : {}, revoked: Array.isArray(c.revoked) ? c.revoked : [],
+        equipped: isObj(c.equipped) ? c.equipped : {}, revoked: Array.isArray(c.revoked) ? c.revoked : [], roulettes: rouletteSpins(r),
         streak: { name: typeof pet.name === 'string' ? pet.name : 'Nexito', count: clampInt(s.count, 4000), best: clampInt(s.best, 4000), last: day(s.last),
             shields: clampInt(s.shields, 3), caredDays: clampInt(pet.caredDays, 4000), danger: day(s.danger) },
         catalog: Object.keys(CAT.info).length
@@ -1266,13 +1571,37 @@ async function adminOps(env, by, pathname, method, body, url) {
         return [200, { ok: true }];
     }
 
-    // Catálogo de cosméticos (base de datos: cosmetics/)
+    // ── Base de datos: estado y migraciones (el panel lo mira al arrancar) ──
+    if (pathname === '/api/admin/db' && method === 'GET') {
+        const st = await loadCatalog(env, true);
+        const src = await bundleSources(env);
+        const bf = st.cat ? await getFile(env, BUNDLE_FILE) : null;
+        return [200, { catalog: st.fmt, avatars: !!(avatarsState && avatarsState.cat), roulettes: !!(roulettesState && roulettesState.db), banners: !!bannersState,
+            bundleFresh: !!(bf && isObj(bf.json) && JSON.stringify(bf.json.src) === JSON.stringify(src)) }];
+    }
+    if (pathname === '/api/admin/catalog/migrate' && method === 'POST') {
+        const st = await loadCatalog(env, true);
+        if (st.fmt !== 'v2') return [200, { ok: true, migrated: false }];
+        const cat = JSON.parse(JSON.stringify(st.cat));
+        const ids = legacyRouletteItems(cat.items);
+        const written = await writeCatalogFiles(env, cat, by, 'un archivo por tipo de cosmético');
+        if (ids.length && !(await getFile(env, ROULETTES_FILE))) {
+            await putFile(env, ROULETTES_FILE, { v: 1, updatedAt: Date.now(), by, roulettes: [legacyRoulette(ids)] }, null, `ruletas: la Ruleta de títulos pasa a la base de datos (${by})`);
+            written.push('shop/roulettes.json');
+        }
+        roulettesState = null;
+        await writeBundle(env, by);
+        await mutateAdmin(env, (j) => logAction(j, by, 'catalog', '', 'catálogo dividido en un archivo por tipo'), 'migración del catálogo');
+        return [200, { ok: true, migrated: true, written }];
+    }
+
+    // ── Catálogo de cosméticos (base de datos: cosmetics/) ──
     if (pathname === '/api/admin/catalog' && method === 'GET') {
         const st = await loadCatalog(env, true);
-        const out = { source: CAT.source, kinds: CATALOG_KINDS, tones: TITLE_TONES, patterns: BANNER_PATTERNS };
+        const out = { source: CAT.source, fmt: st.fmt, kinds: CATALOG_KINDS, files: KIND_FILES, tones: TITLE_TONES, patterns: BANNER_PATTERNS };
         if (st.cat) {
             const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
-            out.catalog = { items: st.cat.items, retired: st.cat.retired, updatedAt: st.cat.updatedAt, by: st.cat.by };
+            out.catalog = { items: st.cat.items, retired: st.cat.retired, updatedAt: st.cat.updatedAt };
             out.svg = await currentSvgs(env, st.cat.items.filter((x) => x.svg).map((x) => x.id), files);
         }
         else {
@@ -1281,6 +1610,19 @@ async function adminOps(env, by, pathname, method, body, url) {
             out.known = Object.fromEntries(Object.entries(CAT.info));
         }
         return [200, out];
+    }
+    // Cuántas cuentas tienen un cosmético (antes de eliminarlo)
+    if (pathname === '/api/admin/catalog/owners' && method === 'GET') {
+        const id = String(url.searchParams.get('id') || '');
+        const names = [];
+        for (const lname of (await listDirs(env, 'users')).filter((n) => NAME_RE.test(n))) {
+            const u = await openUser(env, lname);
+            if (!u) continue;
+            await loadData(env, u);
+            const c = isObj(u.data.rewards) && isObj(u.data.rewards.cosmetics) ? u.data.rewards.cosmetics : {};
+            if (Array.isArray(c.owned) && c.owned.includes(id)) names.push(u.account.name);
+        }
+        return [200, { id, count: names.length, names: names.slice(0, 50) }];
     }
 
     // Iconos de perfil de serie (avatars/)
@@ -1327,24 +1669,18 @@ async function adminOps(env, by, pathname, method, body, url) {
         }
         avatarsState = null; await loadAvatars(env, true);
         // La web los recibe con el catálogo de cosméticos (bundle.json)
-        const cst = await loadCatalog(env, true);
-        if (cst.cat) {
-            const sfiles = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
-            await writeBundle(env, cst.cat, await currentSvgs(env, cst.cat.items.filter((x) => x.svg).map((x) => x.id), sfiles), by);
-        }
+        const bundle = await writeBundle(env, by);
         await mutateAdmin(env, (j) => logAction(j, by, 'avatars', '', cleanText(body.note, 120) || (seed ? 'volcado inicial de iconos' : 'iconos de perfil')), 'iconos');
-        return [200, { ok: true, avatars: catalog.avatars.length, images: withImg.size, bundle: !!cst.cat }];
+        return [200, { ok: true, avatars: catalog.avatars.length, images: withImg.size, bundle }];
     }
 
-    // Rehace cosmetics/bundle.json desde catalog.json y cosmetics/svg/ (p. ej. tras editar algo a mano en GitHub)
+    // Rehace cosmetics/bundle.json (p. ej. tras editar algo a mano en GitHub)
     if (pathname === '/api/admin/catalog/rebuild' && method === 'POST') {
         const st = await loadCatalog(env, true);
         if (!st.cat) throw new HttpError(409, 'La base de datos aún no tiene el catálogo: vuélcalo primero.');
-        const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
-        const ids = st.cat.items.filter((x) => x.svg && files.has(x.id)).map((x) => x.id), svg = {};
-        for (const id of ids) { const text = await getBlobText(env, files.get(id)); if (text && !svgProblem(text)) svg[id] = text; }
-        await writeBundle(env, st.cat, svg, by);
-        return [200, { ok: true, items: st.cat.items.length, svg: Object.keys(svg).length }];
+        await writeBundle(env, by);
+        const b = await getFile(env, BUNDLE_FILE);
+        return [200, { ok: true, items: st.cat.items.length, svg: Object.keys((b && b.json.svg) || {}).length }];
     }
 
     if (pathname === '/api/admin/catalog' && method === 'POST') {
@@ -1354,7 +1690,9 @@ async function adminOps(env, by, pathname, method, body, url) {
         if (st.cat && seed) throw new HttpError(409, 'El catálogo ya está en la base de datos.');
         const svgIn = isObj(body.svg) ? body.svg : {};
         const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
-        const incoming = Array.isArray(isObj(body.catalog) && body.catalog.items) ? body.catalog.items : [];
+        const incoming = Array.isArray(isObj(body.catalog) && body.catalog.items) ? body.catalog.items.map((x) => (isObj(x) ? { ...x } : x)) : [];
+        // Volcado inicial desde la copia de la web: la Ruleta de títulos pasa a shop/roulettes.json
+        const legacyIds = seed ? legacyRouletteItems(incoming.filter(isObj)) : [];
         const svgIds = new Set(), writes = new Map();
         for (const x of incoming) {
             if (!isObj(x) || !/^pet-/.test(x.kind) || typeof x.id !== 'string') continue;
@@ -1365,11 +1703,11 @@ async function adminOps(env, by, pathname, method, body, url) {
                 svgIds.add(x.id); writes.set(x.id, v.trim() + '\n');
             } else if (v !== null && files.has(x.id)) svgIds.add(x.id);
         }
-        const { catalog, errors } = sanitizeCatalog(body.catalog, { prev: st.cat || CAT.info, svgIds });
+        const { catalog, errors } = sanitizeCatalog({ ...(isObj(body.catalog) ? body.catalog : {}), items: incoming }, { prev: st.cat || CAT.info, svgIds });
         if (errors.length) throw new HttpError(400, 'Catálogo no válido: ' + errors.slice(0, 6).join(' · '));
+        for (const x of catalog.items) delete x.roulette;
         if (serialize(catalog).length > 900000) throw new HttpError(413, 'El catálogo es demasiado grande (reduce las imágenes).');
         const note = cleanText(body.note, 160) || (seed ? 'volcado inicial del catálogo' : 'catálogo actualizado');
-        catalog.updatedAt = Date.now(); catalog.by = by;
         // Dibujos: se escriben los nuevos o cambiados y se borran los que ya no se usan
         for (const [id, text] of writes) {
             const cur = files.get(id) || null;
@@ -1378,21 +1716,101 @@ async function adminOps(env, by, pathname, method, body, url) {
             catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
         }
         for (const [id, sha] of files) if (!svgIds.has(id)) await deleteFile(env, `${SVG_DIR}/${id}.svg`, sha, `cosmético ${id}: sin dibujo (${by})`);
-        for (let attempt = 0; attempt < 5; attempt++) {
-            const f = await getFile(env, CATALOG_FILE);
-            try { await putFile(env, CATALOG_FILE, catalog, f ? f.sha : null, `catálogo: ${note} (${by})`); break; }
-            catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
+        const written = await writeCatalogFiles(env, catalog, by, note);
+        if (seed) {
+            const old = await getFile(env, LEGACY_CATALOG);
+            if (old) await deleteFile(env, LEGACY_CATALOG, old.sha, `catálogo antiguo: pasa a cosmetics/ (${by})`);
+            if (legacyIds.length && !(await getFile(env, ROULETTES_FILE))) await putFile(env, ROULETTES_FILE, { v: 1, updatedAt: Date.now(), by, roulettes: [legacyRoulette(legacyIds)] }, null, `ruletas: Ruleta de títulos (${by})`);
+            catalogState = null; await loadCatalog(env, true);
         }
-        if (seed) { const old = await getFile(env, LEGACY_CATALOG); if (old) await deleteFile(env, LEGACY_CATALOG, old.sha, `catálogo antiguo: pasa a cosmetics/ (${by})`); }
-        // Todo junto para la web: dibujos sin cambios (del bundle anterior o de su .svg) + los nuevos
-        const keepIds = [...svgIds].filter((id) => !writes.has(id));
-        const svgAll = { ...(keepIds.length ? await currentSvgs(env, keepIds, files) : {}) };
-        for (const [id, text] of writes) svgAll[id] = text;
-        await writeBundle(env, catalog, svgAll, by);
-        catalogState = null; bundleState = null;
-        await loadCatalog(env, true);
+        await pruneRoulettes(env, by);
+        await writeBundle(env, by);
         await mutateAdmin(env, (j) => logAction(j, by, 'catalog', '', note), 'catálogo');
-        return [200, { ok: true, source: CAT.source, items: catalog.items.length, svg: svgIds.size }];
+        return [200, { ok: true, source: CAT.source, items: catalog.items.length, svg: svgIds.size, files: written }];
+    }
+
+    // Eliminar un cosmético para siempre: sale de todas las cuentas con reembolso del PRECIO ACTUAL y un pop-up
+    if (pathname === '/api/admin/catalog/delete' && method === 'POST') {
+        if (body.confirm !== 'BORRAR') throw new HttpError(400, 'Escribe BORRAR para confirmar.');
+        const st = await loadCatalog(env, true);
+        if (!st.cat) throw new HttpError(409, 'La base de datos aún no tiene el catálogo.');
+        const id = String(body.id || ''), it = st.cat.items.find((x) => x.id === id);
+        if (!it) throw new HttpError(404, 'Ese cosmético no está en el catálogo.');
+        const price = it.price || 0, now = Date.now(), owners = [];
+        for (const lname of (await listDirs(env, 'users')).filter((n) => NAME_RE.test(n))) {
+            const u = await openUser(env, lname);
+            if (!u) continue;
+            await loadData(env, u);
+            const c = isObj(u.data.rewards) && isObj(u.data.rewards.cosmetics) ? u.data.rewards.cosmetics : {};
+            if (!Array.isArray(c.owned) || !c.owned.includes(id)) continue;
+            const { u: done } = await mutateTarget(env, lname, (x) => removeCosmetic(x.data.rewards = isObj(x.data.rewards) ? x.data.rewards : {}, it, by, now), `cosmético eliminado ${id}`, true);
+            owners.push(done.lname);
+        }
+        await writeCatalogFiles(env, { ...st.cat, items: st.cat.items.filter((x) => x.id !== id), retired: { ...st.cat.retired, [id]: 0 } }, by, `elimina ${id}`);
+        const svgFile = ((await listDir(env, SVG_DIR)) || []).find((f) => f.name === `${id}.svg`);
+        if (svgFile) await deleteFile(env, `${SVG_DIR}/${id}.svg`, svgFile.sha, `cosmético ${id}: eliminado (${by})`);
+        await pruneRoulettes(env, by);
+        await writeBundle(env, by);
+        const text = price ? `Hemos retirado «${it.name}» de la tienda y de tu colección. Te devolvemos su precio: ${price} Rombos.` : `Hemos retirado «${it.name}» de la tienda y de tu colección.`;
+        await mutateAdmin(env, (j) => {
+            for (const n of owners) j.messages[n] = [...(Array.isArray(j.messages[n]) ? j.messages[n] : []), { id: crypto.randomUUID(), title: 'Cosmético retirado', body: text, kind: 'info', at: now, by, readAt: null }].slice(-30);
+            logAction(j, by, 'catalog', '', `elimina ${id} («${it.name}»): ${owners.length} cuenta(s), ${price} Rombos a cada una`);
+        }, `elimina ${id}`);
+        return [200, { ok: true, id, owners: owners.length, refund: price }];
+    }
+
+    // ── Ruletas de la Tienda (shop/roulettes.json) ──
+    if (pathname === '/api/admin/roulettes' && method === 'GET') {
+        const rs = await loadRoulettes(env, true);
+        return [200, { db: rs.db, roulettes: rs.all ? rs.all.roulettes : rs.list, now: Date.now() }];
+    }
+    if (pathname === '/api/admin/roulettes' && method === 'POST') {
+        const st = await loadCatalog(env, true);
+        if (!st.cat) throw new HttpError(409, 'Vuelca antes el catálogo de cosméticos a la base de datos.');
+        const { file, errors } = sanitizeRoulettes({ roulettes: body.roulettes }, { known: (id) => !!cosmeticInfo(id) });
+        if (errors.length) throw new HttpError(400, 'Ruletas no válidas: ' + errors.slice(0, 6).join(' · '));
+        file.updatedAt = Date.now(); file.by = by;
+        const cur = await getFile(env, ROULETTES_FILE);
+        try { await putFile(env, ROULETTES_FILE, file, cur ? cur.sha : null, `ruletas: ${cleanText(body.note, 120) || 'cambios'} (${by})`); }
+        catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        roulettesState = null;
+        await writeBundle(env, by);
+        await mutateAdmin(env, (j) => logAction(j, by, 'roulettes', '', cleanText(body.note, 120) || `${file.roulettes.length} ruleta(s)`), 'ruletas');
+        return [200, { ok: true, roulettes: file.roulettes.length }];
+    }
+
+    // ── Banners de la página de Inicio (banners/) ──
+    if (pathname === '/api/admin/banners' && method === 'GET') {
+        const bn = await loadBanners(env);
+        return [200, { db: !!bn, banners: bn ? bn.list : [] }];
+    }
+    if (pathname === '/api/admin/banners' && method === 'POST') {
+        const cur = await loadBanners(env), seed = body.seed === true;
+        if (!cur && !seed) throw new HttpError(409, 'La base de datos aún no tiene los banners.');
+        if (cur && seed) throw new HttpError(409, 'Los banners ya están en la base de datos.');
+        const incoming = (Array.isArray(body.banners) ? body.banners : []).filter(isObj).slice(0, 20);
+        const order = seed ? incoming.map((b) => ({ id: String(b.id || ''), on: b.on !== false })) : cur.list.map((b) => ({ id: b.id, on: b.on }));
+        if (seed && (order.some((b) => !BANNER_ID_RE.test(b.id)) || new Set(order.map((b) => b.id)).size !== order.length)) throw new HttpError(400, 'Ids de banner no válidos o repetidos.');
+        const listing = new Map(((await listDir(env, BANNERS_DIR)) || []).map((f) => [f.name, freshSha(`${BANNERS_DIR}/${f.name}`, f.sha)]));
+        let changed = 0;
+        for (const b of incoming) {
+            const id = String(b.id || '');
+            if (!order.some((x) => x.id === id)) throw new HttpError(400, `El banner ${id} no existe.`);
+            const html = typeof b.html === 'string' ? b.html.trim() + '\n' : '', css = typeof b.css === 'string' ? b.css.trim() : '', svg = typeof b.svg === 'string' ? b.svg.trim() : '';
+            const ph = bannerHtmlProblem(html), pc = bannerCssProblem(css), ps = svg ? svgProblem(svg) : null;
+            if (ph || pc || ps) throw new HttpError(400, `Banner «${id}»: ${ph ? 'HTML: ' + ph : pc ? 'CSS: ' + pc : 'SVG: ' + ps}`);
+            for (const [ext, text] of [['html', html], ['css', css ? css + '\n' : ''], ['svg', svg ? svg + '\n' : '']]) {
+                const name = `${id}.${ext}`, sha = listing.get(name) || null;
+                if (!text) { if (sha) { await deleteFile(env, `${BANNERS_DIR}/${name}`, sha, `banner ${id}: sin ${ext} (${by})`); changed++; } continue; }
+                if (sha && sha === await blobSha(text)) continue;
+                try { await putText(env, `${BANNERS_DIR}/${name}`, text, sha, `banner ${id}: ${ext} (${by})`); changed++; }
+                catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+            }
+        }
+        if (seed) await putFile(env, `${BANNERS_DIR}/index.json`, { v: 1, updatedAt: Date.now(), by, banners: order }, listing.get('index.json') || null, `banners: volcado inicial (${by})`);
+        await writeBundle(env, by);
+        await mutateAdmin(env, (j) => logAction(j, by, 'banners', '', cleanText(body.note, 120) || (seed ? 'volcado inicial de los banners de Inicio' : 'banners de Inicio')), 'banners');
+        return [200, { ok: true, banners: order.length, files: changed }];
     }
 
     if (pathname === '/api/admin/maintenance' && method === 'POST') {
@@ -1516,8 +1934,21 @@ async function route(request, env, url, body) {
         return [200, { user: publicUser(u.account, env), data: u.data, updatedAt: u.updatedAt }];
     }
 
+    if (pathname === '/api/roulette/spin' && method === 'POST') {
+        rateLimit(`spin:${ip}:${tok.n}`, 20);
+        const ro = (await loadRoulettes(env)).list.find((r) => r.id === String(body.id || ''));
+        if (!ro) throw new HttpError(404, 'Esa ruleta ya no está en la tienda.');
+        let prize = null;
+        const { u } = await mutateUser(env, tok, (x) => {
+            const rw = x.data.rewards = isObj(x.data.rewards) ? x.data.rewards : {};
+            prize = spinRoulette(rw, ro);
+        }, `ruleta ${ro.id}`);
+        return [200, { ok: true, roulette: ro.id, prize: prize.id, rewards: u.data.rewards }];
+    }
+
     if (pathname === '/api/data' && method === 'PUT') {
         if (JSON.stringify(body.data === undefined ? null : body.data).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).');
+        await loadRoulettes(env);
         const data = sanitizeData(body.data);
         let ctl = null;
         const { u } = await mutateUser(env, tok, (x) => {
@@ -1712,7 +2143,7 @@ function allowedOrigin(env, origin) {
 
 /** Para el panel de escritorio (nexus-admin): acciones de administración sin sesión web y validación del catálogo. */
 export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('http://local' + pathname)) => adminOps(env, by, pathname, method, body, url);
-export { sanitizeCatalog, sanitizeAvatars, svgProblem, cssProblem, summarize, CATALOG_KINDS, TITLE_TONES, BANNER_PATTERNS };
+export { sanitizeCatalog, sanitizeAvatars, sanitizeRoulettes, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, spinRoulette, summarize, CATALOG_KINDS, KIND_FILES, TITLE_TONES, BANNER_PATTERNS, BANNER_KEYS, BANNER_FLAGS };
 
 export default {
     async fetch(request, env) {
