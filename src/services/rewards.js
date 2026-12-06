@@ -534,10 +534,10 @@
     };
     /**
      * Pide el catálogo a la base de datos (vía Worker) sólo si hace falta: se guarda en este navegador con su versión
-     * y se comprueba una vez por sesión (y cada 30 min con la web abierta) mandando ?v=<versión>; si no cambió, el
+     * y se comprueba al cargar, cada 5 min con la web abierta mandando ?v=<versión>; si no cambió, el
      * servidor responde { unchanged } y no se descarga nada. force: comprobar ya (p. ej. al abrir la tienda).
      */
-    const CHECK_KEY = 'nexus:cosmetics:checked', CHECK_EVERY = 30 * 60 * 1000;
+    const CHECK_KEY = 'nexus:cosmetics:checked', CHECK_EVERY = 5 * 60 * 1000;
     let checking = null;
     Rewards.loadCatalog = (force = false) => {
         const cfg = (typeof window !== 'undefined' && window.NEXUS_CONFIG) || {};
@@ -546,12 +546,12 @@
         let last = 0;
         try { last = +sessionStorage.getItem(CHECK_KEY) || 0; } catch (e) { /* sin sessionStorage */ }
         if (!force && Date.now() - last < CHECK_EVERY) return Promise.resolve(false);
-        if (force && Date.now() - last < 60000) return Promise.resolve(false);
+        if (force && Date.now() - last < 5000) return Promise.resolve(false);
         if (checking) return checking;
         const have = loadedSig && !loadedSig.includes(':') ? loadedSig : '';
         checking = (async () => {
             try {
-                const res = await fetch(API + '/api/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''));
+                const res = await fetch(API + '/api/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''), { cache: 'no-cache' });
                 if (!res.ok) return false;
                 const j = await res.json();
                 try { sessionStorage.setItem(CHECK_KEY, String(Date.now())); } catch (e) { /* sin sessionStorage */ }
@@ -567,7 +567,7 @@
         const backup = typeof window !== 'undefined' ? window.NEXUS_COSMETICS : (typeof NEXUS_COSMETICS !== 'undefined' ? NEXUS_COSMETICS : null);
         if (!applyBundle(cached)) applyBundle(backup);
         if (typeof localStorage !== 'undefined') {
-            setTimeout(() => Rewards.loadCatalog(), 0);
+            setTimeout(() => Rewards.loadCatalog(true), 0);     // al cargar la web: siempre se mira si hay versión nueva
             setInterval(() => Rewards.loadCatalog(), 5 * 60 * 1000);
         }
     }

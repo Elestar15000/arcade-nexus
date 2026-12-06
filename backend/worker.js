@@ -1847,10 +1847,11 @@ async function route(request, env, url, body) {
     // Catálogo de cosméticos de la base de datos (fichas + dibujos SVG)
     if ((pathname === '/api/cosmetics' || pathname === '/api/catalog') && method === 'GET') {
         const b = await cosmeticsBundle(env);
-        if (!b) return [404, { error: 'La base de datos aún no tiene el catálogo de cosméticos.' }];
+        if (!b) return [404, { error: 'La base de datos aún no tiene el catálogo de cosméticos.', format: CAT.source }];
         // La web dice qué versión tiene: si es la misma, no se manda nada más
-        if (url.searchParams.get('v') === b.version) return [200, { v: 2, version: b.version, unchanged: true }, { 'Cache-Control': 'public, max-age=60' }];
-        return [200, b, { 'Cache-Control': 'public, max-age=60' }];
+        // no-cache: el navegador siempre pregunta (la respuesta «sin cambios» ocupa unos bytes), así lo nuevo llega al momento
+        if (url.searchParams.get('v') === b.version) return [200, { v: 3, version: b.version, unchanged: true }, { 'Cache-Control': 'no-cache' }];
+        return [200, b, { 'Cache-Control': 'no-cache' }];
     }
 
     if (pathname === '/api/status' && method === 'GET') {
