@@ -56,7 +56,10 @@ users/
     streak.json           Nexito: racha (actual, mejor, último día, escudos, hitos), días cuidados, comida y ajustes
     rewards.json          el resto de recompensas: misiones, temporada, escaparate, rangos, eventos…
 leaderboard.json          resumen público de todos los jugadores (ranking)
-catalog.json              cambios del catálogo de cosméticos hechos desde el panel de escritorio (precios, novedades, retirados)
+cosmetics/
+    catalog.json          TODOS los cosméticos: ficha de cada uno (tipo, nombre, descripción, precio, venta, premio, ruleta,
+                          estilo: icono/color de títulos, CSS de marcos y fondos, colores de cúpulas…) y los retirados
+    svg/<id>.svg          dibujo de cada sombrero, accesorio, ropa y cúpula de Nexito
 admin.json                mantenimiento, suspensiones, pop-ups enviados (y si se leyeron) y registro del panel
 ```
 En cada guardado sólo se reescriben los archivos cuyo contenido cambió. Las cuentas antiguas con todo en `rewards.json` se
@@ -66,9 +69,9 @@ separan solas en el siguiente guardado.
 Al guardar, el Worker compara lo que manda el navegador con lo que hay en el repositorio (`controlRewards`):
 - **Rombos**: lo ganado y lo gastado nunca bajan; lo ganado sube como mucho 2× el tope diario por día (UTC), más los reembolsos de
   cosméticos retirados; el saldo siempre es ganado − gastado.
-- **Cosméticos**: sólo ids del catálogo (`node tools/cosmetics/sync.mjs` lo copia de `src/services/rewards.js`; `--check` comprueba
-  que está al día). Un cosmético de pago nuevo tiene que estar pagado (lo gastado sube al menos su precio), salvo que también sea
-  premio (rangos, logros, rachas, eventos). Los títulos de la Ruleta de títulos (`ROULETTE_TITLES`) sólo valen si coinciden con el
+- **Cosméticos**: sólo ids del catálogo de la base de datos (`cosmetics/catalog.json`; mientras no exista, el bloque de respaldo
+  `@cosmetics`, que `node tools/cosmetics/sync.mjs` saca de `assets/cosmetics/catalog.js`). Un cosmético de pago nuevo tiene que estar pagado (lo gastado sube al menos su precio), salvo que también sea
+  premio (`earn` en su ficha: rangos, logros, rachas, eventos). Los títulos de la Ruleta de títulos (`roulette` en su ficha) sólo valen si coinciden con el
   giro guardado (`rewards.roulette`, uno por cuenta: el primero que se guarda no cambia). Lo que retira un administrador sólo vuelve comprándolo. Nunca se pierden
   cosméticos por mandar datos viejos, y lo equipado tiene que ser propio y del tipo correcto.
 - **Racha de Nexito**: la racha y los días cuidados suben como mucho un día por cada día que avanza «último día», que no puede estar
@@ -77,11 +80,15 @@ Al guardar, el Worker compara lo que manda el navegador con lo que hay en el rep
 Si corrige algo (o el administrador ajustó la cuenta), la respuesta de `PUT /api/data` trae `rewards` y `control` y el navegador
 adopta esas recompensas. Las correcciones y los ajustes quedan en `wallet.json` (`audit`).
 
-**Catálogo editable** (`catalog.json`): el catálogo base sigue en el código (`src/services/rewards.js` → bloque `@cosmetics`),
-y encima se aplican los cambios guardados desde el panel: precio, nombre, descripción o venta de los existentes, cosméticos
-nuevos (con su estilo o imagen) y retirados (reembolso o sustituto). El Worker lo valida (`sanitizeCatalog`), lo relee cada
-60 s, lo usa en el control de arriba y lo sirve en `GET /api/catalog`; la web lo aplica al arrancar y cada 10 minutos.
-Se edita con el **panel de escritorio** (`nexus-admin`, aparte de la web) o con `POST /api/admin/catalog`.
+**Cosméticos en la base de datos** (`cosmetics/`): no están en el código. El Worker lee `cosmetics/catalog.json` (validado por
+`sanitizeCatalog`; los SVG por `svgProblem` y el CSS por `cssProblem`: nada de scripts, eventos, enlaces externos ni reglas de
+otras clases), lo relee cada 60 s, lo usa en el control de arriba y lo sirve entero (fichas + SVG) en **`GET /api/cosmetics`**.
+La web lo aplica al arrancar y cada 10 minutos (`rewards.applyBundle`); sin servidor usa su copia de respaldo
+`assets/cosmetics/catalog.js`. Lo que tiene cada jugador y lo que lleva puesto sigue en `users/<nombre>/cosmetics.json`
+(`owned`, `equipped`). Se edita con el **panel de escritorio** o con `POST /api/admin/catalog` (`{ catalog: { items, retired },
+svg: { id: texto | null } }`): no se puede borrar un cosmético que existe, hay que retirarlo (reembolso o sustituto).
+El primer volcado lo hace el panel («Volcar el catálogo a la base de datos») o `node tools/cosmetics/db.mjs push <repo de datos>`;
+`db.mjs pull` actualiza la copia de respaldo de la web desde la base de datos.
 
 **Panel de escritorio** (`nexus-admin`): ejecuta este mismo `worker.js` en tu ordenador sobre una copia local (git clone)
 del repo de datos y sube cada cambio con `git push` (exporta `localAdmin` para eso). Ver su README.

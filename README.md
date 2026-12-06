@@ -86,10 +86,11 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   anteriores se retiraron (dic. 2026): los que se vendían se reembolsan (250 Rombos) y los ganados desaparecen.
 - **Novedades**: el anuncio sale en el carrusel de Inicio y, una vez por cuenta, en un pop-up al entrar (`rewards.NEWS`,
   vistas en `rewards.news`).
-- **Catálogo editable**: precios, nombres, novedades y retirados de cosméticos se cambian desde el panel de escritorio
-  (`nexus-admin`, fuera de la web) y se guardan en `catalog.json` del repo de datos; el Worker los sirve en `/api/catalog` y la
-  web los aplica sola (`rewards.applyCatalog`; estilos, avatares y prendas nuevas en `celebrate.js`, `avatars.add`,
-  `art.nexito.register`).
+- **Cosméticos en la base de datos**: todos los cosméticos están en el repo de datos (`cosmetics/catalog.json` con la ficha de
+  cada uno y `cosmetics/svg/<id>.svg` con los dibujos de Nexito); el Worker los sirve en `/api/cosmetics` y la web los aplica
+  (`rewards.applyBundle`; CSS de marcos y fondos, avatares y dibujos de Nexito en `celebrate.js`, `avatars.add`,
+  `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
+  jugador: `users/<nombre>/cosmetics.json`. Se gestionan desde el panel de escritorio (`nexus-admin`).
 - **Sin pase de temporada**: se retiró. Sólo queda la **meta de comunidad** por periodos de 6 semanas: si entre todos se
   juegan 2.000 partidas, quien haya jugado en ese periodo recibe un fondo y 300 Rombos.
 - **Cosméticos**: solo dos familias. **Jugador**: marco, título, fondo de perfil e icono de perfil. **Nexito**: sombreros,
@@ -705,7 +706,8 @@ node tests/puzzles_logic_test.mjs # generadores: sudoku único, crucigramas vál
 node tests/cardgames_rules_test.mjs # reglas de Brisca, Guiñote y Chinchón con cientos de partidas entre bots
 node tests/cards_more_test.mjs     # Póker (manos, botes secundarios, partidas de bots), Mentiroso y lógica del Solitario
 node tests/worker_test.mjs        # API del Worker contra un GitHub falso en memoria (incluye el control de Rombos, cosméticos y racha)
-node tools/cosmetics/sync.mjs     # tras cambiar el catálogo de cosméticos: lo copia al Worker (--check sólo comprueba)
+node tools/cosmetics/db.mjs pull ../arcade-nexus-data   # copia de respaldo de los cosméticos desde la base de datos (+ bloque del Worker)
+node tools/cosmetics/sync.mjs     # bloque de respaldo del Worker desde assets/cosmetics/catalog.js (--check sólo comprueba)
 node tests/avatars_test.mjs       # catálogo de avatares, equivalencias, lista del Worker e imágenes (--strict: exige todas)
 ```
 

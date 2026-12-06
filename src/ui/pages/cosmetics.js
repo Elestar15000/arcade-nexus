@@ -134,7 +134,7 @@
                     return `<div class="rw-item${own ? ' owned' : ''}${!own && !sale ? ' earn' : ''}" data-item="${esc(it.id)}">${preview(it)}<b>${esc(it.name)}</b><small>${esc(it.desc)}</small>
                         ${own ? '<span class="rw-ok">✓ Ya es tuyo</span>'
                             : it.shop === false ? '<span class="rw-earn">⏸ Ahora no está a la venta</span>'
-                            : it.custom && !it.price ? '<span class="rw-earn">🎁 Exclusivo: lo entrega el equipo</span>'
+                            : !it.price && !it.earn && !it.roulette ? '<span class="rw-earn">🎁 Exclusivo: lo entrega el equipo</span>'
                             : sale ? `<button type="button" class="btn ${bal >= it.price ? 'btn-primary' : 'btn-ghost'} btn-sm" data-buy="${esc(it.id)}">${rombos(it.price)}</button>`
                             : it.roulette ? '<a class="rw-earn rw-earn-rl" href="#ruleta" data-to-roulette>🎡 En la Ruleta de títulos</a>'
                             : '<span class="rw-earn">🏅 Se consigue jugando</span>'}</div>`;

@@ -47,115 +47,30 @@
         return { id, start, end: addDays(start, SEASON_DAYS - 1), daysLeft: Math.max(0, SEASON_DAYS - (days - (id - 1) * SEASON_DAYS)) };
     }
 
-    // ── Catálogo de cosméticos ──────────────────────────────
-    // Solo dos familias:
+    // ── Catálogo de cosméticos (viene de la BASE DE DATOS) ──
+    // Los cosméticos ya no están en el código: se guardan en el repo de datos (cosmetics/catalog.json
+    // + cosmetics/svg/<id>.svg) y el Worker los sirve en GET /api/cosmetics. Mientras llega (o sin
+    // servidor) se usa la última copia recibida o la de respaldo de la web (assets/cosmetics/catalog.js).
+    // Dos familias:
     //   · Jugador: frame (marco) | title (título) | banner (fondo de perfil) | avatar (icono de perfil)
     //   · Nexito:  pet-hat (sombreros) | pet-glasses (accesorios) | pet-scarf (ropa) | pet-dome (cúpulas)
-    // price > 0 → se compra en la tienda; sin precio → se gana (logro, racha, rango, evento o la ruleta).
-    // Los títulos llevan icon (nombre de Nexus.ui.icons) y tone (su color): Nexus.ui.titleChip.
-    const C = (id, kind, name, desc, price = 0, extra = {}) => Object.assign({ id, kind, name, desc, price }, extra);
-    const CATALOG = [
-        // Jugador · Marcos
-        C('fr-silver', 'frame', 'Anillo de plata', 'Un anillo metálico alrededor de tu avatar.', 400),
-        C('fr-gold', 'frame', 'Anillo de oro', 'El amarillo Nexus alrededor de tu avatar.', 700),
-        C('fr-neon', 'frame', 'Neón', 'Un anillo de luz que late.', 600),
-        C('fr-diamond', 'frame', 'Rombos', 'Rombos dorados girando alrededor del avatar.', 900),
-        C('fr-fire', 'frame', 'Fuego', 'Un aro de llamas naranjas.', 800),
-        C('fr-mastery', 'frame', 'Maestría', 'Corona dorada: completa un juego entero.'),
-        C('fr-legend', 'frame', 'Leyenda', 'Consigue 50 logros.'),
-        C('fr-nexito', 'frame', 'Nexito', 'Nexito asomado a tu avatar: 100 días de racha.'),
-        // Jugador · Títulos (Estratega en la tienda; los otros cuatro, sólo en la Ruleta de títulos)
-        C('t-estratega', 'title', 'Estratega', 'Piensa antes de mover.', 250, { icon: 'chessKnight', tone: 'azul' }),
-        C('t-muy-bueno', 'title', 'Soy muy bueno', 'Y lo sabes. Ruleta de títulos.', 0, { icon: 'crown', tone: 'oro', roulette: true }),
-        C('t-domao', 'title', 'Está to domao\'', 'Todo bajo control. Ruleta de títulos.', 0, { icon: 'gamepad', tone: 'menta', roulette: true }),
-        C('t-criminal', 'title', 'Es criminal', 'Lo tuyo debería ser ilegal. Ruleta de títulos.', 0, { icon: 'flame', tone: 'fuego', roulette: true }),
-        C('t-este-tio', 'title', 'Lo que juega este tío', 'Para quien no se cree lo que ve. Ruleta de títulos.', 0, { icon: 'rocket', tone: 'violeta', roulette: true }),
-        // Jugador · Fondos de perfil
-        C('bn-galaxia', 'banner', 'Galaxia', 'Fondo de perfil con nebulosas.', 350),
-        C('bn-arcade', 'banner', 'Recreativa', 'Fondo de perfil con rejilla de neón.', 350),
-        C('bn-oro', 'banner', 'Oro', 'Fondo de perfil dorado.', 500),
-        C('bn-aurora', 'banner', 'Aurora', 'Luces del norte en verde y violeta.', 450),
-        C('bn-atardecer', 'banner', 'Atardecer', 'Naranja y rosa de última hora.', 400),
-        C('bn-oceano', 'banner', 'Océano', 'Azules profundos con reflejos.', 400),
-        C('bn-navidad', 'banner', 'Navidad', 'Nieve sobre verde y rojo.', 450),
-        C('bn-comunidad', 'banner', 'Comunidad', 'Meta de comunidad conseguida.'),
-        // Jugador · Iconos de perfil
-        C('av:rw-pad-gold', 'avatar', 'Pad dorado', 'Icono exclusivo de mando dorado.', 800),
-        C('av:rw-detective-gold', 'avatar', 'Detective de oro', 'Icono exclusivo.', 800),
-        C('av:rw-phoenix-gold', 'avatar', 'Fénix dorado', 'Icono exclusivo de fénix.', 1200),
-        C('av:rw-crown-neon', 'avatar', 'Reina neón', 'Rango nivel 20.'),
-        C('av:rw-nexo-gold', 'avatar', 'Nexo dorado', 'El rombo Nexus en oro.', 1500),
-        C('av:rw-legend', 'avatar', 'Leyenda', 'Rango Leyenda (nivel 30).'),
-        C('av:rw-ghost', 'avatar', 'Fantasma', 'Evento de Halloween.'),
-        C('av:rw-xmas', 'avatar', 'Duende navideño', 'Evento de Navidad.'),
-        C('av:rw-nexito', 'avatar', 'Nexito Leyenda', '365 días de racha con Nexito.'),
-
-        // Nexito · Sombreros
-        C('nx-gorra', 'pet-hat', 'Gorra Nexus', 'Gorra índigo con el rombo.', 400),
-        C('nx-auriculares', 'pet-hat', 'Auriculares gamer', 'Para concentrarse en la partida.', 500),
-        C('nx-copa', 'pet-hat', 'Sombrero de copa', 'Elegancia de casino.', 600),
-        C('nx-corona', 'pet-hat', 'Corona', 'El rey del arcade.', 900),
-        C('nx-gorro-navidad', 'pet-hat', 'Gorro de Papá Noel', 'Rojo, blanco y con borla.', 500),
-        C('nx-gorro-lana', 'pet-hat', 'Gorro de lana', 'Calentito, a rayas y con pompón.', 350),
-        C('nx-reno', 'pet-hat', 'Cuernos de reno', 'Evento de Navidad: gana 3 partidas de Cartas.'),
-        C('nx-bruja', 'pet-hat', 'Sombrero de bruja', 'Puntiagudo, con hebilla dorada.', 500),
-        C('nx-vaquero', 'pet-hat', 'Sombrero vaquero', '¡Yiijaa!', 450),
-        C('nx-chef', 'pet-hat', 'Gorro de chef', 'Para la hora de la merienda.', 400),
-        C('nx-fiesta', 'pet-hat', 'Gorro de fiesta', 'Para celebrar cada hito.', 300),
-        C('nx-flores', 'pet-hat', 'Corona de flores', 'Margaritas y amapolas.', 450),
-        C('nx-pirata', 'pet-hat', 'Sombrero pirata', 'Tricornio con calavera.', 600),
-        C('nx-boina', 'pet-hat', 'Boina', 'Toque de artista.', 300),
-        C('nx-aureola', 'pet-hat', 'Aureola', 'Logro secreto: Buscador de secretos.'),
-        // Nexito · Accesorios
-        C('nx-gafas-sol', 'pet-glasses', 'Gafas de sol', 'Estilo de verano.', 400),
-        C('nx-gafas-pixel', 'pet-glasses', 'Gafas pixeladas', 'Deal with it.', 600),
-        C('nx-gafas-redondas', 'pet-glasses', 'Gafas redondas', 'Montura dorada fina.', 350),
-        C('nx-gafas-corazon', 'pet-glasses', 'Gafas de corazón', 'Enamorado del arcade.', 400),
-        C('nx-gafas-3d', 'pet-glasses', 'Gafas 3D', 'Rojo y cian, como en el cine.', 350),
-        C('nx-gafas-esqui', 'pet-glasses', 'Gafas de esquí', 'Para la cúpula nevada.', 450),
-        C('nx-monoculo', 'pet-glasses', 'Monóculo', 'Con cadenita dorada.', 500),
-        C('nx-parche', 'pet-glasses', 'Parche pirata', '¡Al abordaje!', 300),
-        C('nx-bigote', 'pet-glasses', 'Bigote', 'Muy distinguido.', 250),
-        // Nexito · Ropa
-        C('nx-bufanda', 'pet-scarf', 'Bufanda', 'Hito: 7 días de racha.'),
-        C('nx-pajarita', 'pet-scarf', 'Pajarita', 'Para las ocasiones especiales.', 350),
-        C('nx-capa', 'pet-scarf', 'Capa de héroe', 'Una capa roja al viento.', 800),
-        C('nx-jersey-navidad', 'pet-scarf', 'Jersey navideño', 'Punto rojo con copos y renos.', 600),
-        C('nx-bufanda-navidad', 'pet-scarf', 'Bufanda navideña', 'Rayas rojas y verdes.', 400),
-        C('nx-corbata', 'pet-scarf', 'Corbata', 'Lista para la reunión.', 300),
-        C('nx-collar-flores', 'pet-scarf', 'Collar hawaiano', 'Aloha.', 350),
-        C('nx-medalla', 'pet-scarf', 'Medalla de oro', 'Campeón de la cúpula.', 500),
-        C('nx-bandana', 'pet-scarf', 'Pañuelo', 'Bandana roja de explorador.', 300),
-        C('nx-capa-mago', 'pet-scarf', 'Capa de mago', 'Violeta y llena de estrellas.', 800),
-        // Nexito · Cúpulas (cristal + pedestal)
-        C('nx-cupula-navidad', 'pet-dome', 'Cúpula de Navidad', 'Nieve que cae, abeto con luces, muñeco de nieve y pedestal envuelto como un regalo.', 1500),
-        C('nx-cupula-estrellas', 'pet-dome', 'Cúpula estrellada', 'Hito: 30 días de racha.'),
-        C('nx-cupula-neon', 'pet-dome', 'Cúpula neón', 'Cristal rosa con brillo.', 600),
-        C('nx-cupula-oro', 'pet-dome', 'Cúpula dorada', 'Cristal y pedestal de oro.', 900),
-        C('nx-cupula-arcade', 'pet-dome', 'Cúpula arcade', 'Rejilla de neón, marcianitos y luces de recreativa.', 900),
-        C('nx-cupula-oceano', 'pet-dome', 'Cúpula acuario', 'Agua, burbujas, peces y algas.', 1000),
-        C('nx-cupula-espacio', 'pet-dome', 'Cúpula espacial', 'Planetas y estrellas alrededor de Nexito.', 1000),
-        C('nx-cupula-jardin', 'pet-dome', 'Cúpula jardín', 'Flores, césped y mariposas.', 800),
-        C('nx-cupula-playa', 'pet-dome', 'Cúpula playa', 'Sol, arena y una palmera.', 800),
-        C('nx-cupula-halloween', 'pet-dome', 'Cúpula de Halloween', 'Calabazas, murciélagos y telarañas.', 1000),
-        C('nx-cupula-leyenda', 'pet-dome', 'Cúpula Leyenda', 'Hito: 365 días de racha.')
-    ];
-    const BY_ID = new Map(CATALOG.map(c => [c.id, c]));
+    // Campos: id, kind, name, desc, price (0 = no se vende), shop:false (no a la venta), earn (se gana
+    // jugando), roulette, icon/tone/colors (títulos), css (marcos y fondos), svg (dibujo de Nexito),
+    // dome { glass, base } (colores de la cúpula), image (+fit) para los creados con imagen.
+    const CATALOG = [];
+    const BY_ID = new Map();
     const KINDS = { frame: 'Marcos', title: 'Títulos', banner: 'Fondos de perfil', avatar: 'Iconos de perfil',
         'pet-hat': 'Sombreros', 'pet-glasses': 'Accesorios', 'pet-scarf': 'Ropa', 'pet-dome': 'Cúpulas' };
     const GROUPS = [
         { id: 'player', name: 'Jugador', icon: '👤', kinds: ['frame', 'title', 'banner', 'avatar'] },
         { id: 'pet', name: 'Nexito', icon: '💛', kinds: ['pet-hat', 'pet-glasses', 'pet-scarf', 'pet-dome'] }
     ];
-    // Cosméticos retirados (temas, efectos, aspectos de juegos, pedestales sueltos): se cambian o reembolsan una vez
-    const RETIRED = { 'nx-base-oro': 'nx-cupula-oro', 'nx-base-arcade': 'nx-cupula-arcade', 'nx-base-leyenda': 'nx-cupula-leyenda',
-        'th-oro': 1200, 'th-nocturno': 1200, 'pt-rombos': 600, 'pt-estrellas': 900, 'sk-snake-gold': 500, 'sk-snake-ice': 500, 'sk-snake-lava': 500,
-        'sk-cards-indigo': 400, 'sk-cards-gold': 400, 'sk-cards-xmas': 400, 'sk-chess-wood': 500, 'sk-chess-ocean': 500, 'sk-tetris-pastel': 500, 'sk-tetris-neon': 500,
-        // Títulos retirados (dic. 2026): los que se vendían se reembolsan; los ganados desaparecen
-        't-pixel': 250, 't-tahur': 250, 't-cerebro': 250, 't-campeon': 0, 't-explorador': 0, 't-coleccionista': 0, 't-kamikaze': 0, 't-insomne': 0,
-        't-maratoniano': 0, 't-buscador': 0, 't-cazafantasmas': 0, 't-leyenda': 0, 't-veterano': 0, 't-inseparables': 0 };
+    /** Retirados (id → id que lo sustituye o Rombos de reembolso): también vienen de la base de datos. */
+    const RETIRED = {};
     /** Títulos que da la Ruleta de títulos (gratis, una vez por cuenta). */
-    const ROULETTE = CATALOG.filter(c => c.roulette).map(c => c.id);
+    const ROULETTE = [];
+    /** Dibujos SVG de las prendas y cúpulas de Nexito (id → texto del .svg). */
+    const SVG = new Map();
     /** Novedades que se anuncian una vez por cuenta (pop-up al entrar y banner de Inicio). */
     // since: las cuentas creadas después ya nacen con la novedad (la ven en el banner de Inicio, sin pop-up).
     const NEWS = [{ id: 'titulos-2026-12', kind: 'titles', since: Date.UTC(2026, 11, 4), title: '¡Nuevos títulos!', text: 'Llegan cuatro títulos nuevos. Gira gratis la Ruleta de títulos de la Tienda y llévate uno.', items: ROULETTE }];
@@ -486,72 +401,73 @@
         }
     };
 
-    // ── Catálogo editable desde el panel (catalog.json del repo de datos, servido por el Worker) ──
-    // Cambia nombre, descripción, precio o venta de los existentes, añade nuevos (con su estilo) y retira.
-    const BASE = new Map(CATALOG.map(c => [c.id, Object.assign({}, c)]));
-    const BASE_RETIRED = Object.assign({}, RETIRED);
+    // ── Carga del catálogo desde la base de datos ──────────
     const PREFIX = { frame: 'fr-', title: 't-', banner: 'bn-', avatar: 'av:rw-', 'pet-hat': 'nx-', 'pet-glasses': 'nx-', 'pet-scarf': 'nx-', 'pet-dome': 'nx-' };
     const HEX = /^#[0-9a-fA-F]{6}$/, IMG = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
-    const CAT_KEY = 'nexus:catalog';
-    let catalogApplied = '';
-    /** Aplica los cambios del catálogo (mismo saneado básico que el Worker). Devuelve true si algo cambió. */
-    function applyCatalog(over) {
-        over = over && typeof over === 'object' ? over : {};
-        const sig = JSON.stringify(over);
-        if (sig === catalogApplied) return false;
-        catalogApplied = sig;
-        const items = over.items && typeof over.items === 'object' ? over.items : {}, ret = over.retired && typeof over.retired === 'object' ? over.retired : {};
-        const list = [...BASE.values()].map(c => Object.assign({}, c));
-        const byId = new Map(list.map(c => [c.id, c]));
-        for (const [id, x] of Object.entries(items)) {
-            if (!x || typeof x !== 'object') continue;
-            const base = byId.get(id), kind = base ? base.kind : x.kind;
-            if (!PREFIX[kind] || !String(id).startsWith(PREFIX[kind])) continue;
-            const o = base || { id, kind, name: '', desc: '', price: 0, custom: true };
-            if (typeof x.name === 'string' && x.name) o.name = x.name.slice(0, 40);
-            if (typeof x.desc === 'string') o.desc = x.desc.slice(0, 160);
-            if (Number.isFinite(x.price)) o.price = Math.max(0, Math.floor(x.price));
+    const CAT_KEY = 'nexus:cosmetics';
+    let loadedSig = '';
+    /** Aplica un catálogo { items:[…], retired:{…}, svg:{id: texto} } (el de la base de datos). */
+    function applyBundle(b) {
+        if (!b || typeof b !== 'object' || !Array.isArray(b.items) || !b.items.length) return false;
+        const sig = (b.updatedAt || 0) + ':' + b.items.length + ':' + JSON.stringify(b.items).length + ':' + Object.keys(b.svg || {}).length;
+        if (sig === loadedSig) return false;
+        loadedSig = sig;
+        const list = [];
+        for (const x of b.items) {
+            if (!x || typeof x !== 'object' || !PREFIX[x.kind] || !String(x.id || '').startsWith(PREFIX[x.kind])) continue;
+            const o = { id: x.id, kind: x.kind, name: String(x.name || x.id).slice(0, 40), desc: String(x.desc || '').slice(0, 160), price: Math.max(0, Math.floor(+x.price || 0)) };
             if (x.shop === false) o.shop = false;
+            if (x.earn) o.earn = true;
+            if (x.roulette) o.roulette = true;
             if (typeof x.icon === 'string' && /^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(x.icon)) o.icon = x.icon;
             if (typeof x.tone === 'string' && /^[a-z]{2,12}$/.test(x.tone)) o.tone = x.tone;
             const colors = Array.isArray(x.colors) ? x.colors.filter(c => HEX.test(c)) : [];
             if (colors.length) o.colors = colors.slice(0, 5);
-            if (typeof x.pattern === 'string' && /^[a-z]{2,12}$/.test(x.pattern)) o.pattern = x.pattern;
+            if (typeof x.pattern === 'string') o.pattern = x.pattern;
+            if (typeof x.css === 'string' && !/[<@\\]/.test(x.css)) o.css = x.css;
+            if (x.dome && Array.isArray(x.dome.glass) && Array.isArray(x.dome.base)) o.dome = { glass: x.dome.glass.filter(c => HEX.test(c)).slice(0, 4), base: x.dome.base.filter(c => HEX.test(c)).slice(0, 5) };
             if (typeof x.image === 'string' && IMG.test(x.image)) o.image = x.image;
             if (x.fit && typeof x.fit === 'object') o.fit = { x: +x.fit.x || 0, y: +x.fit.y || 0, s: +x.fit.s || 1 };
-            if (!base) { if (!o.name) continue; list.push(o); byId.set(id, o); }
+            if (x.custom) o.custom = true;
+            list.push(o);
         }
-        for (const k of Object.keys(RETIRED)) delete RETIRED[k];
-        Object.assign(RETIRED, BASE_RETIRED);
-        for (const [id, v] of Object.entries(ret)) {
-            if (!byId.has(id)) continue;
-            RETIRED[id] = typeof v === 'string' ? v : Math.max(0, Math.floor(+v || 0));
-            list.splice(list.indexOf(byId.get(id)), 1); byId.delete(id);
-        }
+        if (!list.length) return false;
         CATALOG.length = 0; CATALOG.push(...list);
         BY_ID.clear(); for (const c of list) BY_ID.set(c.id, c);
-        Nexus.bus.emit('rewards:catalog', { items: list.filter(c => c.custom || c.colors || c.image) });
+        for (const k of Object.keys(RETIRED)) delete RETIRED[k];
+        for (const [id, v] of Object.entries(b.retired || {})) RETIRED[id] = typeof v === 'string' ? v : Math.max(0, Math.floor(+v || 0));
+        ROULETTE.length = 0; ROULETTE.push(...list.filter(c => c.roulette).map(c => c.id));
+        SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);
+        Nexus.bus.emit('rewards:catalog', { count: list.length });
         return true;
     }
-    Rewards.applyCatalog = (over, { save = true } = {}) => {
-        if (!applyCatalog(over)) return false;
-        try { if (save && typeof localStorage !== 'undefined') localStorage.setItem(CAT_KEY, JSON.stringify(over || {})); } catch (e) { /* lleno o privado */ }
+    Rewards.svg = (id) => SVG.get(id) || '';
+    /** Aplica el catálogo recibido, lo guarda para la próxima vez y revisa la cuenta (retirados). */
+    Rewards.applyBundle = (b, { save = true } = {}) => {
+        if (!applyBundle(b)) return false;
+        try { if (save && typeof localStorage !== 'undefined') localStorage.setItem(CAT_KEY, JSON.stringify(b)); } catch (e) { /* lleno o privado */ }
         if (Rewards.data()) { if (Rewards.migrate()) U().saveData(); }
         Nexus.bus.emit('rewards:change', { kind: 'catalog' });
         return true;
     };
-    /** Pide al Worker los cambios del catálogo (al arrancar y cada 10 min). Sin servidor, queda el de la web. */
+    /** Pide el catálogo a la base de datos (vía Worker) al arrancar y cada 10 min. */
     Rewards.loadCatalog = async () => {
         const cfg = (typeof window !== 'undefined' && window.NEXUS_CONFIG) || {};
         const API = String(cfg.API_URL || '').trim().replace(/\/+$/, '');
         if (!API || typeof fetch === 'undefined') return false;
-        try { const res = await fetch(API + '/api/catalog'); if (res.ok) return Rewards.applyCatalog(await res.json()); } catch (e) { /* sin conexión */ }
+        try { const res = await fetch(API + '/api/cosmetics'); if (res.ok) return Rewards.applyBundle(await res.json()); } catch (e) { /* sin conexión */ }
         return false;
     };
-    if (typeof localStorage !== 'undefined') {
-        try { const c = JSON.parse(localStorage.getItem(CAT_KEY) || 'null'); if (c) applyCatalog(c); } catch (e) { /* caché dañada */ }
-        setTimeout(() => Rewards.loadCatalog(), 0);
-        setInterval(() => Rewards.loadCatalog(), 10 * 60 * 1000);
+    // Arranque: última copia recibida de la base de datos → si no hay, la copia de respaldo de la web
+    {
+        let cached = null;
+        try { cached = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem(CAT_KEY) || 'null') : null; } catch (e) { /* dañada */ }
+        const backup = typeof window !== 'undefined' ? window.NEXUS_COSMETICS : (typeof NEXUS_COSMETICS !== 'undefined' ? NEXUS_COSMETICS : null);
+        if (!applyBundle(cached)) applyBundle(backup);
+        if (typeof localStorage !== 'undefined') {
+            setTimeout(() => Rewards.loadCatalog(), 0);
+            setInterval(() => Rewards.loadCatalog(), 10 * 60 * 1000);
+        }
     }
 
     Nexus.services.rewards = Rewards;

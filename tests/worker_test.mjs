@@ -1,5 +1,6 @@
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
-import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog } from '../backend/worker.js';
+import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem } from '../backend/worker.js';
+import { readBackup } from '../tools/cosmetics/db.mjs';
 
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -368,33 +369,49 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-master-chess', 't-pixel'], equipped: {} } });
     ok(!owned().includes('t-master-chess') && !owned().includes('t-pixel'), 'títulos retirados o de Maestría: fuera');
 
-    // ── Catálogo editable (catalog.json, panel de administración) ──
-    const bad1 = sanitizeCatalog({ items: { 'fr-x': { kind: 'frame', price: 5 }, 'bn-y': { kind: 'frame', name: 'Y', colors: ['#000000', '#111111', '#222222'] }, 'av:rw-z': { kind: 'avatar', name: 'Z', image: 'javascript:alert(1)' } } });
-    ok(bad1.errors.length === 3 && !Object.keys(bad1.catalog.items).length, 'catálogo: sin nombre, prefijo de otro tipo o imagen no válida → rechazado');
-    let threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: { 't-x': { kind: 'title' } } } }); } catch (e) { threw = e.status; }
-    ok(threw === 400, 'panel: catálogo no válido → 400');
-    const IMG = 'data:image/png;base64,iVBORw0KGgo=';
-    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { note: 'prueba', catalog: { items: {
-        'nx-gorra': { price: 5, name: 'Gorra Nexus' },
-        'fr-rubi': { kind: 'frame', name: 'Rubí', price: 300, colors: ['#ff0044', '#550011', '#ff6688'] },
-        'av:rw-pirata': { kind: 'avatar', name: 'Pirata', image: IMG },
-        't-crack': { kind: 'title', name: 'Crack', price: 100, icon: 'star', colors: ['#00ffaa', '#0066ff'] } }, retired: { 'nx-corona': 77 } } });
-    const pub = (await call('GET', '/api/catalog')).json;
-    ok(pub.items['fr-rubi'] && pub.items['nx-gorra'].price === 5 && pub.retired['nx-corona'] === 77 && readJson('catalog.json').by === 'Jefe', 'catálogo guardado en catalog.json y servido en /api/catalog');
+    // ── Cosméticos en la base de datos (cosmetics/catalog.json + cosmetics/svg/) ──
+    ok((await call('GET', '/api/cosmetics')).status === 404, 'sin volcar: /api/cosmetics → 404 (la web usa su copia de respaldo)');
+    let threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: [] } }); } catch (e) { threw = e.status; }
+    ok(threw === 409, 'sin volcar no se puede editar');
+    const B = readBackup();
+    const ownedBefore = owned().slice();
+    threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { seed: true, catalog: { items: B.items.filter((x) => x.id !== 'nx-gorra'), retired: B.retired }, svg: B.svg }); } catch (e) { threw = e.message; }
+    ok(/nx-gorra.*retíralo/.test(threw), 'volcado: no se puede perder un cosmético que existe');
+    const sd = await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { seed: true, catalog: { items: B.items, retired: B.retired }, svg: B.svg });
+    ok(sd[1].items === B.items.length && sd[1].svg === Object.keys(B.svg).length && readJson('cosmetics/catalog.json').items.length === B.items.length, `volcado: ${B.items.length} cosméticos y ${Object.keys(B.svg).length} SVG en la base de datos`);
+    ok(files.has('cosmetics/svg/nx-gorra.svg') && Buffer.from(files.get('cosmetics/svg/nx-gorra.svg').content, 'base64').toString().startsWith('<svg'), 'cada dibujo es un archivo .svg');
+    let pub = (await call('GET', '/api/cosmetics')).json;
+    ok(pub.items.length === B.items.length && pub.svg['nx-cupula-navidad'] && pub.items.find((x) => x.id === 'fr-fire').css.includes('.frame-fr-fire'), '/api/cosmetics: fichas, CSS y SVG desde la base de datos');
+    r = await save({ ...base(), cosmetics: { owned: owned(), equipped: {} } });
+    ok(JSON.stringify(owned()) === JSON.stringify(ownedBefore), 'los jugadores conservan sus cosméticos tras el volcado');
+    // Validaciones
+    const bad1 = sanitizeCatalog({ items: [{ id: 'fr-x', kind: 'frame', price: 5, css: '.avatar.frame-fr-x::after{border:1px solid red}' }, { id: 'bn-y', kind: 'frame', name: 'Y' }, { id: 'av:rw-z', kind: 'avatar', name: 'Z', image: 'javascript:alert(1)' }] });
+    ok(bad1.errors.length === 3 && !bad1.catalog.items.length, 'ficha sin nombre, prefijo de otro tipo o imagen no válida → rechazada');
+    ok(svgProblem('<svg><script>alert(1)</script></svg>') && svgProblem('<svg><path onclick="x()" d="M0 0"/></svg>') && svgProblem('<svg><image href="https://x.y/a.png"/></svg>') && !svgProblem(B.svg['nx-cupula-navidad']), 'SVG: fuera scripts, eventos y enlaces externos');
+    ok(cssProblem('.avatar.frame-fr-x::after{x:1}', 'fr-y', 'frame') && cssProblem('.frame-fr-y::after{background:url(https://evil)}', 'fr-y', 'frame') && !cssProblem(B.items.find((x) => x.id === 'fr-mastery').css, 'fr-mastery', 'frame'), 'CSS: sólo su propia clase y sin url() externas');
+    const items = B.items.map((x) => (x.id === 'nx-gorra' ? { ...x, price: 5, name: 'Gorra Nexus' } : x)).filter((x) => x.id !== 'nx-corona');
+    const HAT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" data-kind="pet-hat"><path d="M90 80h60v10H90z" fill="#f00"/></svg>';
+    items.push({ id: 'fr-rubi', kind: 'frame', name: 'Rubí', price: 300, css: '.avatar.frame-fr-rubi::after { border: 3px solid #ff0044; }' },
+        { id: 'av:rw-pirata', kind: 'avatar', name: 'Pirata', image: 'data:image/png;base64,iVBORw0KGgo=' },
+        { id: 'nx-casco', kind: 'pet-hat', name: 'Casco', price: 200 },
+        { id: 't-crack', kind: 'title', name: 'Crack', price: 100, icon: 'star', colors: ['#00ffaa', '#0066ff'] });
+    threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items, retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-casco': '<svg><script/></svg>' } }); } catch (e) { threw = e.status; }
+    ok(threw === 400, 'SVG con script → 400');
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { note: 'prueba', catalog: { items, retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-casco': HAT, 'nx-cupula-neon': null } });
+    pub = (await call('GET', '/api/cosmetics')).json;
+    ok(pub.items.find((x) => x.id === 'nx-gorra').price === 5 && pub.svg['nx-casco'] && !pub.svg['nx-cupula-neon'] && pub.retired['nx-corona'] === 77 && readJson('cosmetics/catalog.json').by === 'Jefe', 'cambios guardados en la base de datos (ficha, SVG nuevo, SVG quitado, retirado)');
+    ok(!files.has('cosmetics/svg/nx-cupula-neon.svg') && files.has('cosmetics/svg/nx-casco.svg'), 'los .svg se crean y se borran en cosmetics/svg/');
     ok(readJson('admin.json').log.some((l) => l.action === 'catalog'), 'el cambio de catálogo queda en el registro del panel');
-    const cw = readJson('users/cami/wallet.json'), co = readJson('users/cami/cosmetics.json').owned;
+    const cw = readJson('users/cami/wallet.json'), co = owned();
     r = await save({ rombos: cw.rombos, earned: cw.earned, spent: cw.spent, pet: pet(4, today, 11), cosmetics: { owned: [...co, 'fr-rubi', 't-crack'], equipped: {} } });
-    ok(!owned().includes('fr-rubi') && !owned().includes('nx-corona'), 'catálogo: un cosmético nuevo de pago sin pagar no entra; uno retirado sale');
+    ok(!owned().includes('fr-rubi') && !owned().includes('nx-corona'), 'un cosmético nuevo de pago sin pagar no entra; uno retirado sale');
     const cw2 = readJson('users/cami/wallet.json');
     r = await save({ rombos: cw2.rombos - 300, earned: cw2.earned, spent: cw2.spent + 300, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'fr-rubi'], equipped: { frame: 'fr-rubi' } } });
-    const cw3 = readJson('users/cami/wallet.json');
-    ok(owned().includes('fr-rubi') && cw3.spent === cw2.spent + 300, 'catálogo: con el precio nuevo pagado, entra');
+    ok(owned().includes('fr-rubi') && readJson('users/cami/cosmetics.json').equipped.frame === 'fr-rubi', 'pagado entra y queda activo (equipped) en cosmetics.json del jugador');
     r = await call('PATCH', '/api/profile', { avatar: 'rw-pirata' }, cami);
-    ok(r.json.user && r.json.user.avatar === 'rw-pirata', 'catálogo: los avatares nuevos son ids válidos');
-    const g = await localAdmin(env, 'Jefe', '/api/admin/rewards', 'POST', { name: 'cami', op: 'grant', id: 'av:rw-pirata', reason: 'regalo' });
-    ok(g[1].rewards.owned.some((x) => x.id === 'av:rw-pirata'), 'panel: dar un cosmético nuevo del catálogo');
-    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: {}, retired: {} } });
-    ok(!(await call('GET', '/api/catalog')).json.items['fr-rubi'], 'catálogo: se puede volver al catálogo base');
+    ok(r.json.user && r.json.user.avatar === 'rw-pirata', 'los iconos nuevos son avatares válidos');
+    const g = await localAdmin(env, 'Jefe', '/api/admin/rewards', 'POST', { name: 'cami', op: 'grant', id: 'nx-casco', reason: 'regalo' });
+    ok(g[1].rewards.owned.some((x) => x.id === 'nx-casco'), 'panel: dar un cosmético nuevo');
 }
 
 ok(readFileSync(new URL('../backend/worker.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n').includes(cosmeticsBlock().replace(/\r\n/g, '\n')), 'catálogo de cosméticos del Worker al día con src/services/rewards.js');

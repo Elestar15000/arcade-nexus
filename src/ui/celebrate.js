@@ -168,25 +168,27 @@
         return v.reduce((a, b) => a + b, 0) / v.length;
     }
 
-    // ── Cosméticos nuevos del catálogo editable: estilos, avatares y prendas de Nexito ──
+    // ── Cosméticos de la base de datos: estilos (marcos y fondos), avatares y dibujos de Nexito ──
     const HEX = /^#[0-9a-fA-F]{6}$/;
     function paintCatalog() {
         const RWs = Nexus.services.rewards; if (!RWs) return;
-        const css = [];
+        const css = [], art = Nexus.ui.art && Nexus.ui.art.nexito.register ? Nexus.ui.art.nexito : null;
+        if (art) art.clear();
         for (const it of RWs.CATALOG) {
             const c = (it.colors || []).filter(x => HEX.test(x)), id = String(it.id).replace(/[^a-z0-9-]/g, '');
-            if (it.kind === 'frame' && it.custom && c.length >= 3) {
+            if ((it.kind === 'frame' || it.kind === 'banner') && it.css) css.push(it.css);
+            else if (it.kind === 'frame' && c.length >= 3) {
                 css.push(`.avatar.frame-${id}::after{inset:-6px;background:conic-gradient(from 0deg,${c[0]},${c[1]},${c[2]},${c[0]});-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));filter:drop-shadow(0 0 6px ${c[0]}aa);animation:rw-spin 6s linear infinite}`);
-            } else if (it.kind === 'banner' && it.custom && c.length >= 2) {
+            } else if (it.kind === 'banner' && c.length >= 2) {
                 const [a, b, d = c[1]] = c;
                 const bg = it.pattern === 'radial' ? `radial-gradient(circle at 30% 25%,${b},${a} 72%)`
                     : it.pattern === 'aurora' ? `radial-gradient(ellipse at 25% 20%,${b}99,transparent 55%),radial-gradient(ellipse at 75% 45%,${d}88,transparent 60%),${a}`
                     : `linear-gradient(135deg,${a},${b}${c[2] ? ',' + c[2] : ''})`;
                 css.push(`.b-${id}{background:${bg}!important}`);
-            } else if (it.kind === 'avatar' && it.custom && it.image && Nexus.services.avatars) {
+            } else if (it.kind === 'avatar' && it.image && Nexus.services.avatars) {
                 Nexus.services.avatars.add({ id: it.id.slice(3), name: it.name, src: it.image });
-            } else if (/^pet-/.test(it.kind) && it.custom && Nexus.ui.art && Nexus.ui.art.nexito.register) {
-                Nexus.ui.art.nexito.register(it);
+            } else if (/^pet-/.test(it.kind) && art) {
+                art.register(it, RWs.svg(it.id));
             }
         }
         let el = document.getElementById('nx-catalog-css');

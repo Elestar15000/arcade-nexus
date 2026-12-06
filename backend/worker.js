@@ -138,6 +138,14 @@ async function gh(env, method, path, body) {
     return res;
 }
 /** Contenido exacto de un blob por su sha (inmutable: nunca devuelve una versión desfasada). */
+async function getBlobText(env, sha) {
+    let res;
+    try { res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${sha}`, { headers: GH_HEADERS(env) }); }
+    catch (e) { throw new HttpError(502, 'No se pudo contactar con el almacenamiento.'); }
+    if (!res.ok) return null;
+    try { const b = await res.json(); return dec.decode(fromB64(String(b.content).replace(/\s/g, ''))); }
+    catch (e) { throw storageError(); }
+}
 async function getBlob(env, sha) {
     let res;
     try { res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${sha}`, { headers: GH_HEADERS(env) }); }
@@ -208,8 +216,9 @@ async function blobSha(text) {
     const all = new Uint8Array(head.length + body.length); all.set(head); all.set(body, head.length);
     return hex(new Uint8Array(await crypto.subtle.digest('SHA-1', all)));
 }
-async function putFile(env, path, obj, sha, message) {
-    const body = { message, content: toB64(enc.encode(serialize(obj))), branch: env.GITHUB_BRANCH || 'main' };
+async function putFile(env, path, obj, sha, message) { return putText(env, path, serialize(obj), sha, message); }
+async function putText(env, path, text, sha, message) {
+    const body = { message, content: toB64(enc.encode(text)), branch: env.GITHUB_BRANCH || 'main' };
     if (sha) body.sha = sha;
     const res = await gh(env, 'PUT', path, body);
     if (res.status === 409 || res.status === 422 || (sha && res.status === 404)) {
@@ -349,23 +358,22 @@ function cosmeticInfo(id) {
     return typeof id === 'string' && Object.prototype.hasOwnProperty.call(CAT.info, id) ? CAT.info[id] : null;
 }
 
-// ── Catálogo editable (catalog.json del repo de datos) ──────
+// ── Cosméticos: BASE DE DATOS (repo de datos, carpeta cosmetics/) ──────
 /*
- * El catálogo base vive en el código (src/services/rewards.js → bloque @cosmetics). Desde el panel de
- * administración se guardan sólo los CAMBIOS en catalog.json:
- *   { v: 1, updatedAt, by,
- *     items:   { "<id>": { kind, name, desc, price, shop, …estilo } }   ← cambia uno existente o añade uno nuevo
- *     retired: { "<id>": "<id que lo sustituye>" | <Rombos de reembolso> } }
- * Estilo de los nuevos (todo validado aquí y en el navegador):
- *   title  → icon (icono de la web), tone (oro|azul|menta|fuego|violeta) o colors [#a, #b]
- *   frame  → colors [anillo, contorno, brillo]
- *   banner → colors [#a, #b, #c] + pattern (linear|radial|aurora)
- *   avatar → image (data:image/… o https://…)  ·  id "av:rw-<nombre>"
- *   pet-hat | pet-glasses | pet-scarf → image (+ fit {x, y, s}: ajuste fino)
- *   pet-dome → colors [cristal, cristal interior, pedestal, pedestal claro, aro] (+ image de fondo)
- * El Worker lo lee (caché de 60 s), lo usa para el control de cosméticos y lo sirve en GET /api/catalog.
+ * Todos los cosméticos viven en el repo de datos:
+ *   cosmetics/catalog.json   { v: 2, updatedAt, by, items: [ficha…], retired: { id: sustituto | Rombos } }
+ *   cosmetics/svg/<id>.svg   dibujo de cada prenda y cúpula de Nexito
+ * Ficha: { id, kind, name, desc, price, shop?:false, earn?:true (se gana jugando), roulette?:true,
+ *          icon, tone, colors (títulos) · css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito) ·
+ *          dome { glass[4], base[5] } (cúpulas) · image (+ fit) para los creados con imagen }
+ * Lo que tiene y lleva puesto cada jugador está en users/<nombre>/cosmetics.json (owned, equipped).
+ * El Worker lo lee (caché de 60 s), lo usa para el control de cosméticos y lo sirve entero en
+ * GET /api/cosmetics. Mientras el repo no tenga cosmetics/catalog.json, vale el bloque @cosmetics de
+ * arriba (respaldo) con los cambios del catalog.json antiguo; el panel de escritorio hace el volcado.
  */
-const CATALOG_FILE = 'catalog.json';
+const CATALOG_FILE = 'cosmetics/catalog.json';
+const SVG_DIR = 'cosmetics/svg';
+const LEGACY_CATALOG = 'catalog.json';
 const CATALOG_TTL = 60000;
 const CATALOG_KINDS = { frame: 'fr-', title: 't-', banner: 'bn-', avatar: 'av:rw-', 'pet-hat': 'nx-', 'pet-glasses': 'nx-', 'pet-scarf': 'nx-', 'pet-dome': 'nx-' };
 const TITLE_TONES = ['oro', 'azul', 'menta', 'fuego', 'violeta'];
@@ -374,77 +382,215 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const ICON_RE = /^[a-zA-Z][a-zA-Z0-9]{1,30}$/;
 const IMAGE_RE = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
 const MAX_IMAGE = 200000;
-const CATALOG_MAX_ITEMS = 300;
+const MAX_SVG = 200000;
+const CATALOG_MAX_ITEMS = 400;
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-/** catalog.json saneado (también es la validación del panel). base: { id: [tipo, precio] } del código. */
-function sanitizeCatalog(j, base = COSMETICS) {
+// ── Saneado de SVG y CSS (lo que llega a la web desde la base de datos) ──
+const SVG_TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon', 'defs', 'lineargradient', 'radialgradient', 'stop', 'clippath', 'mask', 'text', 'tspan', 'image', 'use', 'pattern', 'title', 'desc']);
+const SVG_ATTRS = new Set(['xmlns', 'viewbox', 'id', 'class', 'style', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'dx', 'dy', 'fx', 'fy', 'fr', 'width', 'height', 'points', 'transform', 'fill', 'opacity', 'offset', 'clip-path', 'clip-rule', 'mask', 'href', 'xlink:href', 'xmlns:xlink', 'gradientunits', 'gradienttransform', 'spreadmethod', 'patternunits', 'patterntransform', 'preserveaspectratio', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'pathlength', 'visibility', 'display', 'filter', 'mix-blend-mode', 'paint-order', 'vector-effect', 'shape-rendering', 'focusable', 'aria-hidden', 'role']);
+const SAFE_URL = /url\(\s*(?!#)[^)]*\)/i;
+/** null si el SVG es válido; si no, el motivo. Sólo dibujo: nada de scripts, eventos ni enlaces externos. */
+function svgProblem(text) {
+    if (typeof text !== 'string' || !text.trim()) return 'vacío';
+    if (text.length > MAX_SVG) return 'demasiado grande';
+    const s = text.replace(/<\?xml[^>]*\?>/, '').replace(/<!--[\s\S]*?-->/g, '');
+    if (/<!|<\?/.test(s)) return 'DOCTYPE, CDATA o instrucciones no permitidas';
+    if (!/^\s*<svg\b/i.test(s)) return 'debe empezar por <svg>';
+    const tagRe = /<\/?([A-Za-z][\w:.-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*\/?>/g;
+    let pos = 0, m;
+    while ((m = tagRe.exec(s))) {
+        if (s.slice(pos, m.index).includes('<')) return 'etiqueta mal formada';
+        pos = tagRe.lastIndex;
+        const tag = m[1].toLowerCase();
+        if (!SVG_TAGS.has(tag)) return `elemento no permitido: <${m[1]}>`;
+        const attrRe = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g;
+        let a;
+        while ((a = attrRe.exec(m[2] || ''))) {
+            const name = a[1].toLowerCase(), v = a[2] !== undefined ? a[2] : a[3] || '';
+            if (!(SVG_ATTRS.has(name) || /^(stroke|fill|font|stop|marker)(-[a-z]+)*$/.test(name) || /^data-[a-z0-9-]+$/.test(name))) return `atributo no permitido: ${a[1]}`;
+            if (/[<]|javascript:|expression\(|@import/i.test(v)) return `valor no permitido en ${a[1]}`;
+            if ((name === 'href' || name === 'xlink:href') && !(v.startsWith('#') || /^data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*$/.test(v))) return 'enlace no permitido (sólo #id o imágenes data:)';
+            if (SAFE_URL.test(v)) return `url() no permitida en ${a[1]} (sólo url(#id))`;
+        }
+    }
+    if (s.slice(pos).includes('<')) return 'etiqueta mal formada';
+    return null;
+}
+/** null si el CSS de un marco o fondo es válido: sólo reglas para su propia clase. */
+function cssProblem(css, id, kind) {
+    if (typeof css !== 'string' || !css.trim()) return 'vacío';
+    if (css.length > 6000) return 'demasiado largo';
+    if (/[<\\@]|javascript:|expression\(|behavior|-moz-binding/i.test(css)) return 'contiene algo no permitido (<, @, \\, javascript…)';
+    if (/url\(\s*(?!["']?(?:#|data:image\/))/i.test(css)) return 'url() sólo puede ser #id o una imagen data:';
+    const token = kind === 'frame' ? `.frame-${id}` : `.b-${id}`;
+    const tokenRe = new RegExp(token.replace(/[.]/g, '\\.') + '(?![a-z0-9-])');
+    const rules = css.split('}').map((r) => r.trim()).filter(Boolean);
+    for (const r of rules) {
+        const i = r.indexOf('{');
+        if (i < 1 || r.indexOf('{', i + 1) >= 0) return 'reglas mal formadas';
+        for (const sel of r.slice(0, i).split(',')) if (!tokenRe.test(sel)) return `cada selector debe incluir ${token}`;
+    }
+    return null;
+}
+
+/**
+ * Catálogo saneado. prev: catálogo anterior (no se puede borrar nada que exista: se retira) o lista de ids
+ * conocidos. svgIds: ids que tienen SVG. Devuelve { catalog, errors }.
+ */
+function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
     j = isObj(j) ? j : {};
-    const items = {}, retired = {}, errors = [];
-    const inItems = isObj(j.items) ? j.items : {};
-    for (const id of Object.keys(inItems).slice(0, CATALOG_MAX_ITEMS)) {
-        const x = isObj(inItems[id]) ? inItems[id] : {}, isBase = Object.prototype.hasOwnProperty.call(base, id);
-        const kind = isBase ? base[id][0] : x.kind;
-        if (!CATALOG_KINDS[kind] || !COSMETIC_RE.test(id) || !id.startsWith(CATALOG_KINDS[kind]) || (!isBase && RETIRED_COSMETICS[id] !== undefined)) { errors.push(`${id}: id o tipo no válido`); continue; }
-        const o = { kind };
-        const name = cleanText(x.name, 40), desc = cleanText(x.desc, 160);
-        if (name) o.name = name; else if (!isBase) { errors.push(`${id}: falta el nombre`); continue; }
-        if (desc) o.desc = desc;
-        if (x.price !== undefined && x.price !== null && x.price !== '') o.price = Math.min(100000, clampInt(x.price, 100000));
-        else if (!isBase) o.price = 0;
+    const errors = [], items = [], seen = new Set();
+    const prevKinds = new Map();
+    if (prev && Array.isArray(prev.items)) for (const x of prev.items) prevKinds.set(x.id, x.kind);
+    else if (prev && isObj(prev)) for (const [id, info] of Object.entries(prev)) prevKinds.set(id, info[0]);
+    const inItems = Array.isArray(j.items) ? j.items.slice(0, CATALOG_MAX_ITEMS) : [];
+    for (const x0 of inItems) {
+        const x = isObj(x0) ? x0 : {}, id = String(x.id || ''), kind = x.kind;
+        const bad = (msg) => errors.push(`${id || '(sin id)'}: ${msg}`);
+        if (!CATALOG_KINDS[kind]) { bad('tipo no válido'); continue; }
+        if (!COSMETIC_RE.test(id) || !id.startsWith(CATALOG_KINDS[kind])) { bad(`el id debe empezar por ${CATALOG_KINDS[kind]}`); continue; }
+        if (seen.has(id)) { bad('repetido'); continue; }
+        if (prevKinds.has(id) && prevKinds.get(id) !== kind) { bad('no se puede cambiar el tipo'); continue; }
+        seen.add(id);
+        const o = { id, kind, name: cleanText(x.name, 40), desc: cleanText(x.desc, 160), price: Math.min(100000, clampInt(x.price, 100000)) };
+        if (!o.name) { bad('falta el nombre'); continue; }
         if (x.shop === false) o.shop = false;
+        if (x.earn === true) o.earn = true;
+        if (x.roulette === true && kind === 'title') o.roulette = true;
         const colors = Array.isArray(x.colors) ? x.colors.filter((c) => typeof c === 'string' && HEX_RE.test(c)).slice(0, 5) : [];
         if (kind === 'title') {
             if (typeof x.icon === 'string' && ICON_RE.test(x.icon)) o.icon = x.icon;
             if (TITLE_TONES.includes(x.tone)) o.tone = x.tone;
             if (colors.length >= 2) o.colors = colors.slice(0, 2);
-        } else if (!isBase) {
-            const need = { frame: 3, banner: 2, 'pet-dome': 5 }[kind] || 0;
-            if (need) { if (colors.length < need) { errors.push(`${id}: faltan colores`); continue; } o.colors = colors.slice(0, kind === 'banner' ? 3 : need); }
-            if (kind === 'banner') o.pattern = BANNER_PATTERNS.includes(x.pattern) ? x.pattern : 'linear';
-            const img = typeof x.image === 'string' && x.image.length <= MAX_IMAGE && IMAGE_RE.test(x.image) ? x.image : '';
-            if (img) o.image = img;
-            else if (kind === 'avatar' || ['pet-hat', 'pet-glasses', 'pet-scarf'].includes(kind)) { errors.push(`${id}: falta la imagen`); continue; }
-            if (isObj(x.fit)) o.fit = { x: Math.max(-60, Math.min(60, Number(x.fit.x) || 0)), y: Math.max(-60, Math.min(60, Number(x.fit.y) || 0)), s: Math.max(.3, Math.min(3, Number(x.fit.s) || 1)) };
         }
-        items[id] = o;
+        if (kind === 'frame' || kind === 'banner') {
+            if (typeof x.css === 'string' && x.css.trim()) { const p = cssProblem(x.css, id, kind); if (p) { bad('CSS: ' + p); continue; } o.css = x.css.trim(); }
+            if (colors.length) o.colors = colors.slice(0, 3);
+            if (kind === 'banner' && BANNER_PATTERNS.includes(x.pattern)) o.pattern = x.pattern;
+            if (!o.css && colors.length < (kind === 'frame' ? 3 : 2)) { bad('falta el estilo (CSS o colores)'); continue; }
+        }
+        if (kind === 'pet-dome') {
+            const d = isObj(x.dome) ? x.dome : {};
+            const glass = Array.isArray(d.glass) ? d.glass.filter((c) => HEX_RE.test(c)) : [], base = Array.isArray(d.base) ? d.base.filter((c) => HEX_RE.test(c)) : [];
+            if (glass.length === 4 && base.length === 5) o.dome = { glass, base };
+            else if (colors.length >= 5) o.dome = { glass: [colors[0], colors[0], colors[1], colors[1]], base: [colors[2], colors[3], colors[4], colors[4], colors[2]] };
+            else { bad('faltan los colores de la cúpula'); continue; }
+        }
+        if (typeof x.image === 'string' && x.image) {
+            if (x.image.length > MAX_IMAGE || !IMAGE_RE.test(x.image)) { bad('imagen no válida o demasiado grande'); continue; }
+            o.image = x.image;
+        }
+        if (/^pet-/.test(kind)) {
+            const hasSvg = svgIds ? svgIds.has(id) : x.svg === `svg/${id}.svg`;
+            if (hasSvg) o.svg = `svg/${id}.svg`;
+            if (kind !== 'pet-dome' && !o.svg && !o.image) { bad('falta el dibujo (SVG o imagen)'); continue; }
+            if (isObj(x.fit) && o.image) o.fit = { x: Math.max(-60, Math.min(60, Number(x.fit.x) || 0)), y: Math.max(-60, Math.min(60, Number(x.fit.y) || 0)), s: Math.max(.3, Math.min(3, Number(x.fit.s) || 1)) };
+        }
+        if (kind === 'avatar' && !o.image && !AVATAR_IDS.has(id.slice(3))) { bad('falta la imagen del icono'); continue; }
+        items.push(o);
     }
-    const inRet = isObj(j.retired) ? j.retired : {};
-    for (const id of Object.keys(inRet).slice(0, CATALOG_MAX_ITEMS)) {
+    const retired = {}, inRet = isObj(j.retired) ? j.retired : {};
+    for (const id of Object.keys(inRet).slice(0, 600)) {
         const v = inRet[id];
-        if (!COSMETIC_RE.test(id) || !(Object.prototype.hasOwnProperty.call(base, id) || items[id])) continue;
-        if (typeof v === 'string' && v !== id && (Object.prototype.hasOwnProperty.call(base, v) || items[v]) && inRet[v] === undefined) retired[id] = v;
-        else if (typeof v === 'number' || /^\d+$/.test(String(v))) retired[id] = Math.min(100000, clampInt(v, 100000));
+        if (!COSMETIC_RE.test(id) && !/^(th|sk|pt)-[a-z0-9-]{1,40}$/.test(id)) continue;
+        if (seen.has(id)) { errors.push(`${id}: está retirado y a la vez en el catálogo`); continue; }
+        if (typeof v === 'string') { if (seen.has(v)) retired[id] = v; else errors.push(`${id}: el sustituto ${v} no existe`); }
+        else retired[id] = Math.min(100000, clampInt(v, 100000));
     }
-    for (const id of Object.keys(retired)) delete items[id];     // lo retirado no se vende ni se usa
-    return { catalog: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), items, retired }, errors };
+    for (const id of prevKinds.keys()) if (!seen.has(id) && retired[id] === undefined) errors.push(`${id}: no se puede borrar un cosmético que ya existe; retíralo (reembolso o sustituto)`);
+    return { catalog: { v: 2, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), items, retired }, errors };
 }
-/** Tablas del control con los cambios aplicados. */
-function buildCat(over) {
-    const info = { ...COSMETICS }, earn = new Set(EARNABLE), retired = { ...RETIRED_COSMETICS }, avatars = new Set();
-    const items = (over && over.items) || {}, ret = (over && over.retired) || {};
-    for (const [id, x] of Object.entries(items)) {
-        const baseItem = Object.prototype.hasOwnProperty.call(COSMETICS, id);
-        info[id] = [baseItem ? COSMETICS[id][0] : x.kind, x.price !== undefined ? x.price : (baseItem ? COSMETICS[id][1] : 0)];
-        if (x.kind === 'avatar') avatars.add(id.slice(3));
+
+/** Catálogo antiguo (catalog.json de la raíz: sólo cambios sobre el bloque de respaldo). */
+function legacyOverlay(j) {
+    j = isObj(j) ? j : {};
+    const items = {}, retired = {};
+    for (const [id, x] of Object.entries(isObj(j.items) ? j.items : {})) {
+        if (!isObj(x) || !COSMETIC_RE.test(id)) continue;
+        const kind = hasOwn(COSMETICS, id) ? COSMETICS[id][0] : x.kind;
+        if (!CATALOG_KINDS[kind] || !id.startsWith(CATALOG_KINDS[kind])) continue;
+        items[id] = { ...x, kind };
     }
-    for (const [id, v] of Object.entries(ret)) { retired[id] = v; delete info[id]; earn.delete(id); }
-    return { info, earn, retired, avatars, public: over || { v: 1, updatedAt: 0, items: {}, retired: {} } };
+    for (const [id, v] of Object.entries(isObj(j.retired) ? j.retired : {})) if (COSMETIC_RE.test(id)) retired[id] = typeof v === 'string' ? v : clampInt(v, 100000);
+    return { items, retired };
 }
-let CAT = buildCat(null);
-let catalogState = null;       // { at, sha }
-/** Lee catalog.json (como mucho cada 60 s). Si falla, sigue con el último bueno. */
+
+/** Tablas del control. v2: catálogo de la base de datos · si no hay, respaldo + cambios antiguos. */
+function buildCat(cat, legacy) {
+    const info = {}, earn = new Set(), avatars = new Set(), roulette = [];
+    let retired;
+    if (cat) {
+        for (const x of cat.items) {
+            info[x.id] = [x.kind, x.price || 0];
+            if (x.earn || x.roulette) earn.add(x.id);
+            if (x.roulette) roulette.push(x.id);
+            if (x.kind === 'avatar' && x.image) avatars.add(x.id.slice(3));
+        }
+        retired = { ...RETIRED_COSMETICS, ...cat.retired };
+    } else {
+        Object.assign(info, COSMETICS); EARNABLE.forEach((id) => earn.add(id)); roulette.push(...ROULETTE_TITLES);
+        retired = { ...RETIRED_COSMETICS };
+        for (const [id, x] of Object.entries((legacy && legacy.items) || {})) {
+            info[id] = [x.kind, x.price !== undefined ? clampInt(x.price, 100000) : (hasOwn(COSMETICS, id) ? COSMETICS[id][1] : 0)];
+            if (x.kind === 'avatar' && x.image) avatars.add(id.slice(3));
+        }
+        Object.assign(retired, (legacy && legacy.retired) || {});
+    }
+    for (const id of Object.keys(retired)) { delete info[id]; earn.delete(id); }
+    return { info, earn, retired, avatars, roulette, source: cat ? 'db' : 'legacy' };
+}
+let CAT = buildCat(null, null);
+let catalogState = null;       // { at, sha, cat }
+/** Lee el catálogo de la base de datos (como mucho cada 60 s). Si falla, sigue con el último bueno. */
 async function loadCatalog(env, fresh = false) {
     if (!fresh && catalogState && Date.now() - catalogState.at < CATALOG_TTL) return catalogState;
     try {
         const f = await getFile(env, CATALOG_FILE);
-        if (!catalogState || !f || f.sha !== catalogState.sha) CAT = buildCat(f ? sanitizeCatalog(f.json).catalog : null);
-        catalogState = { at: Date.now(), sha: f ? f.sha : null };
+        if (f) {
+            if (!catalogState || f.sha !== catalogState.sha) {
+                const cat = sanitizeCatalog(f.json).catalog;
+                CAT = buildCat(cat, null);
+                catalogState = { at: Date.now(), sha: f.sha, cat };
+            } else catalogState.at = Date.now();
+        } else {
+            const old = await getFile(env, LEGACY_CATALOG);
+            const sha = 'legacy:' + (old ? old.sha : '');
+            if (!catalogState || catalogState.sha !== sha) CAT = buildCat(null, old ? legacyOverlay(old.json) : null);
+            catalogState = { at: Date.now(), sha, cat: null };
+        }
     } catch (e) { if (!catalogState) throw e; catalogState.at = Date.now() - CATALOG_TTL / 2; }
     return catalogState;
 }
+
+// ── Catálogo completo para la web (fichas + dibujos SVG) ──
+const svgCache = new Map();    // sha → texto
+let bundleState = null;        // { key, at, json }
+/** { v, updatedAt, items, retired, svg: { id: texto } } o null si la base de datos aún no tiene catálogo. */
+async function cosmeticsBundle(env) {
+    const st = await loadCatalog(env);
+    if (!st.cat) return null;
+    const files = (await listDir(env, SVG_DIR)) || [];
+    const key = st.sha + ':' + files.map((f) => f.name + '=' + f.sha).join(',');
+    if (bundleState && bundleState.key === key) return bundleState.json;
+    const wanted = new Set(st.cat.items.filter((x) => x.svg).map((x) => x.id));
+    const svg = {};
+    await Promise.all(files.map(async (f) => {
+        const id = f.name.replace(/\.svg$/, '');
+        if (!wanted.has(id) || !f.name.endsWith('.svg')) return;
+        let text = svgCache.get(f.sha);
+        if (text === undefined) { text = await getBlobText(env, f.sha); if (text !== null) svgCache.set(f.sha, text); }
+        if (text && !svgProblem(text)) svg[id] = text;
+    }));
+    if (svgCache.size > 600) svgCache.clear();
+    const json = { v: 2, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg };
+    bundleState = { key, json };
+    return json;
+}
+
 /** Giro de la Ruleta de títulos ({ at, id }) si es válido, o null. */
 function rouletteOf(v) {
-    return isObj(v) && ROULETTE_TITLES.includes(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null;
+    return isObj(v) && CAT.roulette.includes(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null;
 }
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const dayNum = (k) => (DAY_RE.test(k || '') ? Math.floor(Date.parse(k + 'T00:00:00Z') / 864e5) : null);
@@ -515,7 +661,7 @@ function controlRewards(prev, next, now = Date.now()) {
         if (have.has(id) || typeof id !== 'string') continue;
         const info = cosmeticInfo(id);
         if (!info) continue;
-        if (ROULETTE_TITLES.includes(id) && (!spin || spin.id !== id)) { notes.push(`Título de la ruleta no justificado: ${id}`); continue; }
+        if (CAT.roulette.includes(id) && (!spin || spin.id !== id)) { notes.push(`Título de la ruleta no justificado: ${id}`); continue; }
         if (fresh && !revoked.has(id)) { keep(id, 'migrated'); continue; }
         const mustPay = revoked.has(id) || via[id] === 'shop' || !CAT.earn.has(id);
         if (!mustPay) { keep(id, 'earned'); continue; }
@@ -1099,25 +1245,60 @@ async function adminOps(env, by, pathname, method, body, url) {
         return [200, { ok: true }];
     }
 
+    // Catálogo de cosméticos (base de datos: cosmetics/)
     if (pathname === '/api/admin/catalog' && method === 'GET') {
-        const f = await getFile(env, CATALOG_FILE);
-        return [200, { catalog: sanitizeCatalog(f && f.json).catalog, base: COSMETICS, earnable: [...EARNABLE], retiredBase: RETIRED_COSMETICS, kinds: CATALOG_KINDS, tones: TITLE_TONES, patterns: BANNER_PATTERNS }];
+        const st = await loadCatalog(env, true);
+        const out = { source: CAT.source, kinds: CATALOG_KINDS, tones: TITLE_TONES, patterns: BANNER_PATTERNS };
+        if (st.cat) { const b = await cosmeticsBundle(env); out.catalog = { items: st.cat.items, retired: st.cat.retired, updatedAt: st.cat.updatedAt, by: st.cat.by }; out.svg = b ? b.svg : {}; }
+        else {
+            const old = await getFile(env, LEGACY_CATALOG);
+            out.legacy = old ? legacyOverlay(old.json) : { items: {}, retired: {} };
+            out.known = Object.fromEntries(Object.entries(CAT.info));
+        }
+        return [200, out];
     }
 
     if (pathname === '/api/admin/catalog' && method === 'POST') {
-        const { catalog, errors } = sanitizeCatalog(body.catalog);
+        const st = await loadCatalog(env, true);
+        const seed = body.seed === true;
+        if (!st.cat && !seed) throw new HttpError(409, 'La base de datos aún no tiene el catálogo: vuélcalo primero.');
+        if (st.cat && seed) throw new HttpError(409, 'El catálogo ya está en la base de datos.');
+        const svgIn = isObj(body.svg) ? body.svg : {};
+        const files = new Map(((await listDir(env, SVG_DIR)) || []).filter((f) => f.name.endsWith('.svg')).map((f) => [f.name.slice(0, -4), f.sha]));
+        const incoming = Array.isArray(isObj(body.catalog) && body.catalog.items) ? body.catalog.items : [];
+        const svgIds = new Set(), writes = new Map();
+        for (const x of incoming) {
+            if (!isObj(x) || !/^pet-/.test(x.kind) || typeof x.id !== 'string') continue;
+            const v = svgIn[x.id];
+            if (typeof v === 'string') {
+                const p = svgProblem(v);
+                if (p) throw new HttpError(400, `SVG de ${x.id} no válido: ${p}`);
+                svgIds.add(x.id); writes.set(x.id, v.trim() + '\n');
+            } else if (v !== null && files.has(x.id)) svgIds.add(x.id);
+        }
+        const { catalog, errors } = sanitizeCatalog(body.catalog, { prev: st.cat || CAT.info, svgIds });
         if (errors.length) throw new HttpError(400, 'Catálogo no válido: ' + errors.slice(0, 6).join(' · '));
         if (serialize(catalog).length > 900000) throw new HttpError(413, 'El catálogo es demasiado grande (reduce las imágenes).');
-        const note = cleanText(body.note, 160) || 'catálogo actualizado';
+        const note = cleanText(body.note, 160) || (seed ? 'volcado inicial del catálogo' : 'catálogo actualizado');
         catalog.updatedAt = Date.now(); catalog.by = by;
+        // Dibujos: se escriben los nuevos o cambiados y se borran los que ya no se usan
+        for (const [id, text] of writes) {
+            const cur = files.get(id) || null;
+            if (cur && cur === await blobSha(text)) continue;
+            try { await putText(env, `${SVG_DIR}/${id}.svg`, text, cur, `cosmético ${id}: dibujo (${by})`); }
+            catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        }
+        for (const [id, sha] of files) if (!svgIds.has(id)) await deleteFile(env, `${SVG_DIR}/${id}.svg`, sha, `cosmético ${id}: sin dibujo (${by})`);
         for (let attempt = 0; attempt < 5; attempt++) {
             const f = await getFile(env, CATALOG_FILE);
             try { await putFile(env, CATALOG_FILE, catalog, f ? f.sha : null, `catálogo: ${note} (${by})`); break; }
             catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
         }
+        if (seed) { const old = await getFile(env, LEGACY_CATALOG); if (old) await deleteFile(env, LEGACY_CATALOG, old.sha, `catálogo antiguo: pasa a cosmetics/ (${by})`); }
+        catalogState = null; bundleState = null;
         await loadCatalog(env, true);
         await mutateAdmin(env, (j) => logAction(j, by, 'catalog', '', note), 'catálogo');
-        return [200, { ok: true, catalog: CAT.public }];
+        return [200, { ok: true, source: CAT.source, items: catalog.items.length, svg: svgIds.size }];
     }
 
     if (pathname === '/api/admin/maintenance' && method === 'POST') {
@@ -1151,8 +1332,12 @@ async function route(request, env, url, body) {
     if (pathname === '/api/health' && method === 'GET') return [200, { ok: true }];
     await loadCatalog(env);
 
-    // Cambios del catálogo de cosméticos (la web los aplica sobre el suyo)
-    if (pathname === '/api/catalog' && method === 'GET') return [200, CAT.public, { 'Cache-Control': 'public, max-age=60' }];
+    // Catálogo de cosméticos de la base de datos (fichas + dibujos SVG)
+    if ((pathname === '/api/cosmetics' || pathname === '/api/catalog') && method === 'GET') {
+        const b = await cosmeticsBundle(env);
+        if (!b) return [404, { error: 'La base de datos aún no tiene el catálogo de cosméticos.' }];
+        return [200, b, { 'Cache-Control': 'public, max-age=60' }];
+    }
 
     if (pathname === '/api/status' && method === 'GET') {
         const st = await readAdmin(env);
@@ -1482,7 +1667,7 @@ function allowedOrigin(env, origin) {
 
 /** Para el panel de escritorio (nexus-admin): acciones de administración sin sesión web y validación del catálogo. */
 export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('http://local' + pathname)) => adminOps(env, by, pathname, method, body, url);
-export { sanitizeCatalog, summarize, CATALOG_KINDS, TITLE_TONES, BANNER_PATTERNS };
+export { sanitizeCatalog, svgProblem, cssProblem, summarize, CATALOG_KINDS, TITLE_TONES, BANNER_PATTERNS };
 
 export default {
     async fetch(request, env) {

@@ -115,14 +115,8 @@
 /* ── Marcos de avatar ─────────────────────────────────────── */
 .avatar.has-frame { overflow: visible; }
 .avatar.has-frame::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; z-index: 2; }
-.avatar.frame-fr-silver::after { border: 3px solid #d7dee9; box-shadow: 0 0 0 1px #6b7280, 0 0 10px rgba(215, 222, 233, .5); }
-.avatar.frame-fr-gold::after { border: 3px solid #FFD43B; box-shadow: 0 0 0 1px #b36b00, 0 0 14px rgba(255, 212, 59, .55); }
-.avatar.frame-fr-neon::after { border: 2px solid #3de0f5; box-shadow: 0 0 10px #3de0f5, inset 0 0 8px #3de0f5; animation: rw-pulse 1.8s ease-in-out infinite; }
-.avatar.frame-fr-fire::after { inset: -6px; background: conic-gradient(from 0deg, #ff4d00, #ffd43b, #ff8a2a, #ff2d55, #ff4d00); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 4s linear infinite; filter: drop-shadow(0 0 6px #ff6a00); }
-.avatar.frame-fr-diamond::after { inset: -7px; background: repeating-conic-gradient(#FFD43B 0 10deg, transparent 10deg 30deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 10s linear infinite; }
-.avatar.frame-fr-mastery::after { border: 3px solid #FFD43B; box-shadow: 0 0 16px rgba(255, 212, 59, .6); }
-.avatar.frame-fr-mastery::before { content: '👑'; position: absolute; top: -0.85em; left: 50%; transform: translateX(-50%); font-size: max(12px, 0.45em); z-index: 3; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)); }
-.avatar.frame-fr-legend::after { inset: -6px; background: conic-gradient(#FFD43B, #A879FF, #4B8DFF, #00C9A7, #FF6584, #FFD43B); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 6s linear infinite; }
+/* El estilo de cada marco (.avatar.frame-<id>) y de cada fondo (.b-<id>) viene de la base de datos
+   (campo css del catálogo de cosméticos); lo inyecta celebrate.js. Aquí quedan las animaciones comunes. */
 @keyframes rw-spin { to { transform: rotate(360deg); } }
 @keyframes rw-pulse { 50% { opacity: .55; } }
 :root[data-motion="reduced"] .avatar.has-frame::after { animation: none; }
@@ -266,14 +260,6 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 .rw-prev.pet { padding: 4px; } .rw-prev.pet svg { width: 100%; height: 100%; }
 .rw-prev.rombos { background: rgba(var(--primary-rgb), .08); }
 .rw-prev.banner, .profile-hero.banner { background-size: cover; }
-.b-bn-galaxia { background: radial-gradient(ellipse at 20% 30%, rgba(168, 121, 255, .55), transparent 55%), radial-gradient(ellipse at 80% 70%, rgba(61, 224, 245, .4), transparent 55%), #0b0d2e !important; }
-.b-bn-arcade { background: linear-gradient(rgba(255, 101, 132, .25) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(255, 101, 132, .25) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(160deg, #2a0f3d, #120a24) !important; }
-.b-bn-oro { background: radial-gradient(ellipse at 80% 0%, rgba(255, 230, 128, .45), transparent 60%), linear-gradient(135deg, #5a3a00, #1b1206) !important; }
-.b-bn-aurora { background: radial-gradient(ellipse at 25% 20%, rgba(0, 255, 170, .45), transparent 55%), radial-gradient(ellipse at 75% 40%, rgba(168, 121, 255, .5), transparent 60%), #061428 !important; }
-.b-bn-atardecer { background: linear-gradient(170deg, #ff9a3c 0%, #ff5e7e 45%, #6b2a7a 100%) !important; }
-.b-bn-oceano { background: radial-gradient(ellipse at 70% 10%, rgba(127, 216, 255, .5), transparent 55%), linear-gradient(180deg, #0b4f7a, #04223d) !important; }
-.b-bn-navidad { background: radial-gradient(circle at 12% 30%, #fff 0 2px, transparent 3px) 0 0 / 46px 46px, radial-gradient(circle at 60% 70%, rgba(255, 255, 255, .8) 0 1.5px, transparent 2.5px) 0 0 / 34px 34px, linear-gradient(135deg, #0f5a2a, #8e1b1b) !important; }
-.b-bn-comunidad { background: radial-gradient(circle at 15% 50%, rgba(0, 201, 167, .4), transparent 45%), radial-gradient(circle at 85% 50%, rgba(255, 212, 59, .35), transparent 45%), #0e1238 !important; }
 
 /* ── Inicio: objetivos ────────────────────────────────────── */
 .nh-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
