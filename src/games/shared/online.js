@@ -31,12 +31,20 @@
         version: 'El anfitrión usa otra versión del juego. Recargad la página los dos.'
     };
 
-    function myInfo() {
-        const u = Nexus.services.users.current() || {};
-        const RW = Nexus.services.rewards;
-        return { name: u.name || 'Jugador', avatar: u.avatar || '🎮', color: u.color || '#8b5cf6', level: Nexus.services.progress.level().level,
-            title: RW ? RW.title() : '', frame: RW ? RW.frame() : '' };
+    const P = () => Nexus.games.players;
+    /** Mi info pública: nombre, icono, marco, fondo de perfil, título, nivel y puesto en el ranking del juego. */
+    function myInfo(game) { return P().me(game); }
+
+    /** Fila del buscador de salas: con el fondo de perfil del anfitrión y su puesto. */
+    function roomRow(r, game, sub) {
+        return `<div class="ol-room nxp-host">${P().decor(r.host, { scrim: 'row' })}
+            <span class="nxp-av">${P().av(r.host, 'md')}</span>
+            <span class="ol-room-info"><b>${esc(r.host.name)}</b>${P().tags(r.host, game, { of: false })}<small>${sub}</small></span>
+            <button class="btn btn-primary" data-ol-do="join" data-code="${esc(r.code)}" type="button">Unirse</button>
+        </div>`;
     }
+    /** Asiento vacío a la espera de rival. */
+    const emptySeat = (text) => `<div class="nxp nxp-seat is-empty"><span class="nxp-av"><span class="nxp-ghost">?</span></span><span class="nxp-body"><b class="nxp-name">${text}</b></span><span class="ol-dots"><i></i><i></i><i></i></span></div>`;
 
     function copy(text, ok) {
         const done = () => Nexus.ui.toast(ok, { icon: '📋' });
@@ -69,6 +77,11 @@
             this.el.addEventListener('click', this.onClick);
             this.el.addEventListener('submit', this.onSubmit);
             this.el.addEventListener('input', this.onInput);
+            // Cuando llega el ranking se repintan los puestos
+            this.offRanks = Nexus.bus.on('players:ranks', () => {
+                if (this.playing) return;
+                if (this.view === 'room') this.showRoom(); else if (this.view === 'home') this.renderRooms(); else if (this.view === 'wait') this.showWait();
+            });
         }
 
         // ── Estado público ──────────────────────────────────
@@ -117,6 +130,7 @@
         show(errorMsg) {
             this.view = 'home';
             this.ensureLobby();
+            P().prefetch();
             const pub = Nexus.services.settings.get('online.publicRooms') !== false;
             this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel">
@@ -163,12 +177,7 @@
                 el.innerHTML = `<p class="ol-empty">${this.lobby.status === 'online' ? 'No hay salas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando salas…'}</p>`;
                 return;
             }
-            el.innerHTML = rooms.map(r => `
-                <div class="ol-room">
-                    <span class="ol-room-av" style="--c:${esc(r.host.color)}">${Nexus.ui.avatar.html(r.host.avatar)}</span>
-                    <span class="ol-room-info"><b>${esc(r.host.name)}</b><small>Nivel ${r.host.level} · sala ${esc(r.code)}</small></span>
-                    <button class="btn btn-primary" data-ol-do="join" data-code="${esc(r.code)}" type="button">Unirse</button>
-                </div>`).join('');
+            el.innerHTML = rooms.map(r => roomRow(r, this.game, `Sala ${esc(r.code)}`)).join('');
         }
 
         click(e) {
@@ -194,7 +203,7 @@
             if (this.net) return;
             const cb = this.el.querySelector('[data-ol="public"]');
             const isPublic = cb ? cb.checked : true;
-            const host = new Nexus.net.RoomHost({ game: this.game, info: myInfo(), isPublic });
+            const host = new Nexus.net.RoomHost({ game: this.game, info: myInfo(this.game), isPublic });
             this.net = { role: 'host', conn: host, peer: null, ready: [false, false], code: host.code, isPublic, linking: false };
             this.view = 'opening';
             this.el.innerHTML = '<div class="ol-panel"><div class="ol-spinner"></div><p class="ol-hint">Abriendo sala…</p></div>';
@@ -233,8 +242,9 @@
                     <button class="btn btn-ghost" data-ol-do="copy-code" type="button">📋 Copiar código</button>
                     <button class="btn btn-ghost" data-ol-do="copy-link" type="button">🔗 Copiar enlace</button>
                 </div>
-                <div class="ol-waiting"><div class="ol-spinner"></div>
-                    <span>${n.linking && n.peer ? `Conectando con <b>${esc(n.peer.name)}</b>…` : 'Esperando a un rival…'}</span></div>
+                <div class="ol-duel is-wait">${P().plate(myInfo(this.game), { game: this.game, you: true, host: true })}<span class="ol-vs">VS</span>${n.linking && n.peer
+                    ? P().plate(n.peer, { game: this.game, state: 'joining' })
+                    : emptySeat('Esperando a un rival…')}</div>
                 <div class="ol-row"><button class="btn btn-ghost" data-ol-do="cancel" type="button">✕ Cerrar sala</button></div>
             </div>`;
         }
@@ -273,7 +283,7 @@
             if (code.length !== 5) { this.show('El código debe tener 5 caracteres.'); return; }
             if (this.net) return;
             const lb = this.ensureLobby();
-            const guest = new Nexus.net.RoomGuest({ game: this.game, code, info: myInfo(), hub: lb.hub });
+            const guest = new Nexus.net.RoomGuest({ game: this.game, code, info: myInfo(this.game), hub: lb.hub });
             this.net = { role: 'guest', conn: guest, peer: null, ready: [false, false], code };
             this.view = 'joining';
             this.el.hidden = false;
@@ -316,21 +326,14 @@
             if (n.role === 'host' && !n.conn.guest) { this.showWait(); return; }
             this.view = 'room';
             const me = n.role === 'host' ? 0 : 1;
-            const mine = myInfo(), peer = n.peer || { name: 'Rival', avatar: '❔', level: 1 };
-            const seat = (info, isMe, rdy, isHost) => `
-                <div class="ol-seat ${isMe ? 'me' : 'foe'}${rdy ? ' ready' : ''}">
-                    <span class="ol-seat-av">${Nexus.ui.avatar.html(info.avatar)}</span>
-                    <b>${esc(info.name)}${isMe ? ' <small>(tú)</small>' : ''}</b>
-                    ${info.title ? `<small class="rw-title-chip sm">${esc(info.title)}</small>` : ''}
-                    <small>Nivel ${info.level || 1}${isHost ? ' · anfitrión' : ''}</small>
-                    <span class="ol-seat-state">${rdy ? '✅ Listo' : '⏳ No listo'}</span>
-                </div>`;
+            const mine = myInfo(this.game), peer = n.peer || { name: 'Rival', avatar: '❔', level: 1 };
+            const seat = (info, isMe, rdy, isHost) => P().plate(info, { game: this.game, you: isMe, host: isHost, state: rdy ? 'ready' : 'wait', cls: `ol-seat ${isMe ? 'me' : 'foe'}${rdy ? ' ready' : ''}` });
             const mode = n.conn.mode, rtt = n.conn.rtt;
             this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel">
                 <h2 class="ol-title">SALA ${esc(n.code)}</h2>
                 <p class="ol-hint">${mode === 'p2p' ? '⚡ Conexión directa entre navegadores' : '📡 Conexión retransmitida'}${rtt != null ? ` · ${Math.round(rtt)} ms` : ''}</p>
-                <div class="ol-seats">${seat(mine, true, n.ready[me], n.role === 'host')}<span class="ol-vs">VS</span>${seat(peer, false, n.ready[1 - me], n.role !== 'host')}</div>
+                <div class="ol-duel ol-seats">${seat(mine, true, n.ready[me], n.role === 'host')}<span class="ol-vs">VS</span>${seat(peer, false, n.ready[1 - me], n.role !== 'host')}</div>
                 ${this.settingHtml()}
                 ${this.o.roomNote ? `<p class="ol-hint">${this.o.roomNote}</p>` : ''}
                 <div class="ol-row">
@@ -422,6 +425,7 @@
             this.el.removeEventListener('click', this.onClick);
             this.el.removeEventListener('submit', this.onSubmit);
             this.el.removeEventListener('input', this.onInput);
+            if (this.offRanks) this.offRanks();
         }
     }
 
@@ -433,6 +437,8 @@
         return m[1];
     };
     OnlineLobby.myInfo = myInfo;
+    OnlineLobby.roomRow = roomRow;
+    OnlineLobby.emptySeat = emptySeat;
 
     Nexus.games.OnlineLobby = OnlineLobby;
 })();

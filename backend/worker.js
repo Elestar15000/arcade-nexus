@@ -1140,6 +1140,7 @@ function summarize(rec) {
         showcase: (Array.isArray(rw.showcase) ? rw.showcase : []).filter((x) => typeof x === 'string' && ACH_RE.test(x)).slice(0, 3),
         title: typeof eq.title === 'string' && COSMETIC_RE.test(eq.title) ? eq.title : '',
         frame: typeof eq.frame === 'string' && COSMETIC_RE.test(eq.frame) ? eq.frame : '',
+        banner: typeof eq.banner === 'string' && /^bn-/.test(eq.banner) && COSMETIC_RE.test(eq.banner) ? eq.banner : '',
         season: { id: clampInt(season.id, 9999), played: clampInt(season.played, 1e6) },
         // Nexito: mejor racha, racha actual, fase y sombrero (perfil, ranking de rachas y «visitar»)
         pet: (() => {

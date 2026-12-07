@@ -48,6 +48,9 @@
     background: var(--bg-surface); border: 1px solid var(--border); transition: border-color .2s, box-shadow .2s; min-height: 48px; }
 .ch-player.turn { border-color: var(--ax-accent); box-shadow: 0 0 16px rgba(167, 139, 250, .25); }
 .ch-pl-av { font-size: 1.5em; }
+.ch-pl-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.ch-pl-name > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-player.nxp-host { min-height: 54px; }
 .ch-pl-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ch-pl-info b { font-size: .92em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-pl-info b small { color: var(--text-muted); font-weight: 600; }

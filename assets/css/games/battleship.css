@@ -20,6 +20,12 @@
 [data-phase="place"] .bs-dock-ships { grid-template-columns: 1fr; }
 .bs-title { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .8em; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-dim); font-family: var(--font-title); }
 .bs-fleet { display: inline-flex; gap: 4px; align-items: center; }
+.bs-title.nxp-host { padding: 6px 10px; border-radius: 12px; min-height: 46px; background: var(--bg-surface); border: 1px solid var(--border); }
+.bs-who { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.bs-who-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.bs-who-txt small { font-size: .82em; color: var(--text-dim); }
+.bs-who-txt b { font-size: 1.15em; color: var(--text); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-who .nxp-tags { text-transform: none; letter-spacing: 0; }
 .bs-fleet i { display: inline-block; height: 8px; width: calc(var(--l) * 7px); border-radius: 4px; background: linear-gradient(180deg, #cbd5e1, #64748b); box-shadow: 0 0 6px rgba(203, 213, 225, .35); }
 .bs-fleet i.down { background: rgba(239, 68, 68, .35); box-shadow: none; }
 

@@ -326,12 +326,12 @@
                     <div class="bs-banner" id="bs-banner" role="status" aria-live="polite"></div>
                     <div class="bs-arena">
                         <section class="bs-side bs-enemy-side" id="bs-enemy-side">
-                            <h3 class="bs-title"><span>🎯 Aguas enemigas</span><span class="bs-fleet" id="bs-enemy-fleet"></span></h3>
+                            <h3 class="bs-title" id="bs-enemy-title"><span class="bs-who" id="bs-enemy-who">🎯 Aguas enemigas</span><span class="bs-fleet" id="bs-enemy-fleet"></span></h3>
                             <button type="button" class="bs-minimap" id="bs-minimap" aria-label="Tu flota (toca para verla)" title="Tu flota"></button>
                             ${board('bs-enemy', 'Tablero rival')}
                         </section>
                         <section class="bs-side bs-mine-side" id="bs-mine-side">
-                            <h3 class="bs-title"><span>⚓ Tu flota</span><span class="bs-fleet" id="bs-my-fleet"></span></h3>
+                            <h3 class="bs-title" id="bs-mine-title"><span class="bs-who" id="bs-mine-who">⚓ Tu flota</span><span class="bs-fleet" id="bs-my-fleet"></span></h3>
                             ${board('bs-mine', 'Tu tablero')}
                             <div class="bs-dock" id="bs-dock"></div>
                         </section>
@@ -960,6 +960,7 @@
             set('[data-pill="acc"]', st.shots ? Math.round(st.hits / st.shots * 100) + ' %' : '–');
             set('[data-pill="ping"]', this.kind === 'online' && this.lobby && this.lobby.rtt != null ? Math.round(this.lobby.rtt) + ' ms' : '–');
             const pips = (list, afloatIds) => list.map(f => `<i class="${afloatIds.includes(f.id) ? '' : 'down'}" title="${esc(shipName(f))}" style="--l:${f.len}"></i>`).join('');
+            this.renderWho();
             const myList = this.mine ? this.mine.ships : FLEET;
             const myAfloat = this.mine ? this.mine.ships.filter(s => s.hits < s.len).map(s => s.id) : FLEET.map(f => f.id);
             this.$('#bs-my-fleet').innerHTML = this.phase === 'battle' || this.phase === 'over' ? pips(myList, myAfloat) : '';
@@ -969,6 +970,18 @@
             } else {
                 const foeAfloat = this.view ? this.view.remaining().map(f => f.id) : FLEET.map(f => f.id);
                 this.$('#bs-enemy-fleet').innerHTML = pips(FLEET, foeAfloat);
+            }
+        }
+
+        /** Cabeceras de los tableros con la ficha de cada jugador (fondo de perfil, icono, título y puesto). */
+        renderWho() {
+            const P = Nexus.games.players, me = Nexus.games.OnlineLobby.myInfo(), online = this.kind === 'online';
+            const foe = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: 'CPU', avatar: '🤖', bot: true };
+            const who = (info, label) => `${P.av(info, 'sm')}<span class="bs-who-txt"><small>${label}</small><b>${esc(info.name)}</b></span>${online ? P.tags(info, 'battleship', { level: false, of: false, hideUnranked: true }) : ''}`;
+            for (const [t, w, info, label] of [['#bs-enemy-title', '#bs-enemy-who', foe, '🎯 Aguas enemigas'], ['#bs-mine-title', '#bs-mine-who', me, '⚓ Tu flota']]) {
+                const h = who(info, label), el = this.$(w);
+                P.backdrop(this.$(t), info);
+                if (el && el._h !== h) { el._h = h; el.innerHTML = h; }
             }
         }
 

@@ -16,6 +16,7 @@
     'use strict';
 
     const { esc, formatNumber } = Nexus.util;
+    const P = () => Nexus.games.players;
     const Kit = Nexus.games.kit;
     // Mesas con la cabecera y la piel de la identidad Nexus (assets/css/games/brand.css)
     const SKIN = { chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie' } };
@@ -131,6 +132,10 @@
             this.el.addEventListener('click', this.onClick);
             this.el.addEventListener('submit', this.onSubmit);
             this.el.addEventListener('input', this.onInput);
+            this.offRanks = Nexus.bus.on('players:ranks', () => {
+                if (this.playing) return;
+                if (this.view === 'room') this.showRoom(); else if (this.view === 'home') this.renderRooms();
+            });
         }
         get role() { return this.net ? this.net.role : null; }
         get rtt() { return this.net ? this.net.conn.rtt : null; }
@@ -152,7 +157,7 @@
         closeLobby() { if (!this.lobby) return; try { this.lobby.browser.stop(); } catch (_) { /* noop */ } this.lobby.hub.close(); this.lobby = null; }
 
         show(errorMsg) {
-            this.view = 'home'; this.ensureLobby();
+            this.view = 'home'; this.ensureLobby(); P().prefetch();
             const pub = Nexus.services.settings.get('online.publicRooms') !== false;
             this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel">
@@ -190,12 +195,7 @@
         renderRooms() {
             const el = this.el.querySelector('[data-ol="rooms"]'); if (!el || !this.lobby) return;
             const rooms = this.lobby.rooms;
-            el.innerHTML = rooms.length ? rooms.map(r => `
-                <div class="ol-room">
-                    <span class="ol-room-av" style="--c:${esc(r.host.color)}">${Nexus.ui.avatar.html(r.host.avatar)}</span>
-                    <span class="ol-room-info"><b>${esc(r.host.name)}</b><small>${r.n}/${r.max} jugadores · sala ${esc(r.code)}</small></span>
-                    <button class="btn btn-primary" data-ol-do="join" data-code="${esc(r.code)}" type="button">Unirse</button>
-                </div>`).join('') : `<p class="ol-empty">${this.lobby.status === 'online' ? 'No hay mesas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando mesas…'}</p>`;
+            el.innerHTML = rooms.length ? rooms.map(r => Nexus.games.OnlineLobby.roomRow(r, this.game, `${r.n}/${r.max} jugadores · sala ${esc(r.code)}`)).join('') : `<p class="ol-empty">${this.lobby.status === 'online' ? 'No hay mesas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando mesas…'}</p>`;
         }
 
         click(e) {
@@ -235,7 +235,7 @@
             const cb = this.el.querySelector('[data-ol="public"]');
             this.n = this.o.seats.default;
             this.order = []; this.pick = null;
-            const host = new Nexus.net.RoomHost({ game: this.game, info: Nexus.games.OnlineLobby.myInfo(), isPublic: cb ? cb.checked : true, maxPlayers: this.n });
+            const host = new Nexus.net.RoomHost({ game: this.game, info: Nexus.games.OnlineLobby.myInfo(this.game), isPublic: cb ? cb.checked : true, maxPlayers: this.n });
             this.net = { role: 'host', conn: host, code: host.code };
             this.view = 'opening';
             this.el.innerHTML = '<div class="ol-panel"><div class="ol-spinner"></div><p class="ol-hint">Abriendo mesa…</p></div>';
@@ -264,9 +264,9 @@
         seatList() {
             const n = this.net;
             if (n.role === 'guest') return n.seats || [];
-            const me = Nexus.games.OnlineLobby.myInfo();
-            const people = new Map([['host', { kind: 'host', name: me.name, avatar: me.avatar }]]);
-            for (const g of n.conn.guestList()) if (people.size < this.n) people.set('g:' + g.id, { kind: g.ready ? 'guest' : 'joining', name: g.info.name, avatar: g.info.avatar, id: g.id });
+            const me = Nexus.games.OnlineLobby.myInfo(this.game);
+            const people = new Map([['host', { kind: 'host', name: me.name, avatar: me.avatar, p: P().pub(me) }]]);
+            for (const g of n.conn.guestList()) if (people.size < this.n) people.set('g:' + g.id, { kind: g.ready ? 'guest' : 'joining', name: g.info.name, avatar: g.info.avatar, id: g.id, p: P().pub(g.info) });
             let ord = this.order.slice(0, this.n);
             while (ord.length < this.n) ord.push(null);
             ord = ord.map(k => (k && (k.startsWith('b:') || people.has(k)) ? k : null));
@@ -321,13 +321,11 @@
             const seats = this.seatList();
             const teamOf = (i) => (this.o.teams ? (i % 2 === 0 ? 'A' : 'B') : null);
             if (this.pick !== null && this.pick >= seats.length) this.pick = null;
-            const seatItem = (s, i) => `
-                    <div class="cg-seat-item ${s.kind}${this.pick === i ? ' picked' : ''}${host && this.o.teams && this.pick !== null && this.pick !== i ? ' pickable' : ''}" data-seat="${i}">
-                        <span class="cg-seat-n">${i + 1}</span><span class="ol-seat-av">${Nexus.ui.avatar.html(s.avatar)}</span>
-                        <span class="cg-seat-name"><b>${esc(s.name)}</b><small>${s.kind === 'host' ? 'Anfitrión' : s.kind === 'bot' ? 'Hueco libre: lo jugará un bot' : s.kind === 'joining' ? 'Conectando…' : 'Jugador'}</small></span>
-                        ${host && this.o.teams ? `<button class="btn btn-ghost btn-sm cg-swap" data-ol-do="swap" data-i="${i}" type="button" aria-label="${this.pick === null ? 'Cambiar de sitio a ' + esc(s.name) : this.pick === i ? 'Cancelar' : 'Cambiar por ' + esc(s.name)}" title="${this.pick === i ? 'Cancelar' : 'Cambiar de sitio'}">${this.pick === i ? '✕' : '⇄'}</button>` : ''}
-                        ${host && (s.kind === 'guest' || s.kind === 'joining') ? `<button class="btn btn-ghost btn-sm" data-ol-do="kick" data-id="${esc(s.id)}" type="button">Echar</button>` : ''}
-                    </div>`;
+            const seatItem = (s, i) => seatPlate(this.game, s, i, this.mySeatKey(), {
+                cls: `cg-seat-item ${s.kind}${this.pick === i ? ' picked' : ''}${host && this.o.teams && this.pick !== null && this.pick !== i ? ' pickable' : ''}`,
+                lead: `<span class="cg-seat-n">${i + 1}</span>`, botText: 'Hueco libre: lo jugará un bot',
+                tail: `${host && this.o.teams ? `<button class="btn btn-ghost btn-sm cg-swap" data-ol-do="swap" data-i="${i}" type="button" aria-label="${this.pick === null ? 'Cambiar de sitio a ' + esc(s.name) : this.pick === i ? 'Cancelar' : 'Cambiar por ' + esc(s.name)}" title="${this.pick === i ? 'Cancelar' : 'Cambiar de sitio'}">${this.pick === i ? '✕' : '⇄'}</button>` : ''}
+                        ${host && (s.kind === 'guest' || s.kind === 'joining') ? `<button class="btn btn-ghost btn-sm" data-ol-do="kick" data-id="${esc(s.id)}" type="button">Echar</button>` : ''}` });
             this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel">
                 <h2 class="ol-title">MESA ${esc(n.code)}</h2>
@@ -359,7 +357,7 @@
             const seats = this.seatList();
             n.conn.lock(true);
             const seatSpec = seats.map(s => ({ kind: s.kind === 'host' ? 'me' : (s.kind === 'guest' ? 'remote' : 'bot'), name: s.name, avatar: s.avatar, guestId: s.id }));
-            const pub = seats.map(s => ({ name: s.name, avatar: s.avatar, bot: s.kind !== 'host' && s.kind !== 'guest' }));
+            const pub = seats.map(s => (s.kind !== 'host' && s.kind !== 'guest' ? { name: s.name, avatar: s.avatar, bot: true } : Object.assign(P().pub(s.p || s), { name: s.name, avatar: s.avatar })));
             seatSpec.forEach((s, i) => { if (s.kind === 'remote') n.conn.send({ t: 'tb', k: 'start', seats: pub, you: i }, true, s.guestId); });
             this.playing = true; this.pick = null; this.hide();
             const you = Math.max(0, seatSpec.findIndex(s => s.kind === 'me'));
@@ -372,7 +370,7 @@
             if (code.length !== 5) { this.show('El código debe tener 5 caracteres.'); return; }
             if (this.net) return;
             const lb = this.ensureLobby();
-            const guest = new Nexus.net.RoomGuest({ game: this.game, code, info: Nexus.games.OnlineLobby.myInfo(), hub: lb.hub });
+            const guest = new Nexus.net.RoomGuest({ game: this.game, code, info: Nexus.games.OnlineLobby.myInfo(this.game), hub: lb.hub });
             this.net = { role: 'guest', conn: guest, code, seats: [] };
             this.view = 'joining'; this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel"><h2 class="ol-title">MESA ${esc(code)}</h2>
@@ -430,7 +428,20 @@
             this.el.removeEventListener('click', this.onClick);
             this.el.removeEventListener('submit', this.onSubmit);
             this.el.removeEventListener('input', this.onInput);
+            if (this.offRanks) this.offRanks();
         }
+        /** Clave de mi asiento ('host' o 'g:<id>'). */
+        mySeatKey() { return this.net && this.net.role === 'host' ? 'host' : 'g:' + (this.net ? this.net.conn.id : ''); }
+    }
+
+    /** Asiento de una mesa con la ficha del jugador (fondo, icono con marco, título y puesto). */
+    function seatPlate(game, s, i, myKey, o) {
+        const bot = s.kind === 'bot';
+        const info = bot ? { name: s.name, avatar: s.avatar, bot: true } : Object.assign({}, s.p || {}, { name: s.name, avatar: s.avatar });
+        return P().plate(info, Object.assign({
+            game, size: 'row', you: s.key === myKey, host: s.kind === 'host',
+            state: s.kind === 'joining' ? 'joining' : '', attrs: `data-seat="${i}"`
+        }, o));
     }
 
     // ── Juego de mesa (interfaz) ────────────────────────────
@@ -637,9 +648,9 @@
             const me = Nexus.games.OnlineLobby.myInfo();
             const names = Nexus.util.shuffle(BOT_NAMES.slice());
             const n = this.spec.seats.min === this.spec.seats.max ? this.spec.seats.min : this.nPlayers;
-            const seats = [{ kind: 'me', name: me.name, avatar: me.avatar }];
+            const seats = [{ kind: 'me', name: me.name, avatar: me.avatar, p: P().pub(me) }];
             for (let i = 1; i < n; i++) seats.push({ kind: 'bot', name: names[i - 1], avatar: '🤖' });
-            this.begin('cpu', seats.map(s => ({ name: s.name, avatar: s.avatar, bot: s.kind === 'bot' })), 0);
+            this.begin('cpu', seats.map(s => (s.kind === 'bot' ? { name: s.name, avatar: s.avatar, bot: true } : Object.assign({}, s.p, { name: s.name, avatar: s.avatar }))), 0);
             this.session = new TableSession(this.rules, seats, { onView: (v) => this.onView(v), opts: Object.assign({}, this.cpuOpts()) });
             this.session.start();
         }
@@ -726,7 +737,8 @@
             const v = this.v; if (!v) return;
             const n = v.n;
             // Asientos
-            this.root.querySelectorAll('.cg-seat').forEach(el => { el.hidden = true; el.innerHTML = ''; });
+            const used = new Set(Array.from({ length: n }, (_, i) => this.posOf(i)));
+            this.root.querySelectorAll('.cg-seat').forEach(el => { if (!used.has(el.dataset.pos)) { el.hidden = true; el.innerHTML = ''; } });
             for (let i = 0; i < n; i++) {
                 const pos = this.posOf(i), el = this.root.querySelector(`.cg-seat[data-pos="${pos}"]`);
                 const p = this.pub[i] || { name: '?', avatar: '❔' }, pl = v.players[i];
@@ -735,9 +747,9 @@
                 el.classList.toggle('out', pl.active === false);
                 el.classList.toggle('mate', !!v.teams && i !== v.me && i % 2 === v.me % 2);
                 const backs = pos === 'bottom' ? '' : `<span class="cg-backs">${Array.from({ length: Math.min(pl.count, 8) }, () => '<i></i>').join('')}</span>`;
-                el.innerHTML = `<span class="cg-av">${Nexus.ui.avatar.html(p.avatar)}</span>
-                    <span class="cg-name"><b>${esc(p.name)}${i === v.me ? ' <small>(tú)</small>' : ''}</b><small>${this.spec.seatBadge(v, i)}</small></span>${backs}
-                    ${v.turn === i && this.turnEnd ? '<span class="cg-timer" data-timer aria-live="off"></span>' : ''}`;
+                P().paint(el, p, `<span class="cg-av">${P().av(p, 'sm')}</span>
+                    <span class="cg-name"><b>${esc(p.name)}${i === v.me ? ' <small>(tú)</small>' : ''}</b>${this.kind === 'online' && !p.bot ? P().tags(p, this.spec.id, { level: false, of: false, hideUnranked: true }) : ''}<small>${this.spec.seatBadge(v, i)}</small></span>${backs}
+                    ${v.turn === i && this.turnEnd ? '<span class="cg-timer" data-timer aria-live="off"></span>' : ''}`);
             }
             // Centro
             this.$('#cg-center').innerHTML = this.spec.center(v, this);
@@ -922,5 +934,5 @@
         }
     }
 
-    Nexus.games.cards = { cardHtml, suitSvg, TableSession, TableLobby, CardTableGame };
+    Nexus.games.cards = { cardHtml, suitSvg, TableSession, TableLobby, CardTableGame, seatPlate };
 })();

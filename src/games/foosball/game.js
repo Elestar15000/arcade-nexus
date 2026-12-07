@@ -600,22 +600,29 @@
         }
         players() {
             const me = Nexus.games.OnlineLobby.myInfo();
-            if (this.kind === 'local') return [{ name: 'Amarillo', avatar: '🟡', color: RED }, { name: 'Azul', avatar: '🔵', color: BLUE }];
-            const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖' };
-            const a = { name: me.name, avatar: me.avatar, color: RED, me: true }, b = { name: foe.name, avatar: foe.avatar, color: BLUE };
+            if (this.kind === 'local') return [{ name: 'Amarillo', avatar: '🟡', color: RED, bot: true }, { name: 'Azul', avatar: '🔵', color: BLUE, bot: true }];
+            const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖', bot: true };
+            const a = Object.assign({}, me, { color: RED, me: true }), b = Object.assign({}, foe, { color: BLUE, me: false });
             return this.me === 0 ? [a, b] : [b, a];
         }
         updateSide() {
             if (this.destroyed) return;
             const st = this.st, pl = this.players(), playing = this.playing;
             const order = this.mirror ? [1, 0] : [0, 1];
-            const html = `<div class="fb-score">${order.map((t, i) => `
-                <div class="fb-team${i ? ' right' : ''}" style="--c:${pl[t].color}">
-                    <span class="fb-av">${Nexus.ui.avatar.html(pl[t].avatar)}</span>
-                    <b>${esc(pl[t].name)}${pl[t].me && this.kind !== 'local' ? ' <small>(tú)</small>' : ''}</b>
-                </div>`).join('<span class="fb-goals"><b>' + st.score[order[0]] + '</b><i>–</i><b>' + st.score[order[1]] + '</b></span>')}</div>
-                <div class="fb-target">Partido a ${st.target} goles</div>`;
-            const be = this.$('#fb-board'); if (be.innerHTML !== html) be.innerHTML = html;
+            // Marcador: las dos tarjetas (con el fondo de perfil de cada uno) y los goles en medio
+            const be = this.$('#fb-board');
+            if (!be.querySelector('.fb-score')) be.innerHTML = '<div class="fb-score"><div class="fb-team"></div><span class="fb-goals"></span><div class="fb-team right"></div></div><div class="fb-target"></div>';
+            const P = Nexus.games.players, teams = be.querySelectorAll('.fb-team');
+            order.forEach((t, i) => {
+                const p = pl[t], el = teams[i];
+                el.style.setProperty('--c', p.color);
+                P.paint(el, p, `<span class="fb-av">${P.av(p, 'md')}</span>
+                    <b>${esc(p.name)}${p.me && this.kind !== 'local' ? ' <small>(tú)</small>' : ''}</b>${this.kind === 'online' ? P.tags(p, 'foosball', { level: false, of: false, hideUnranked: true }) : ''}`);
+            });
+            const goals = `<b>${st.score[order[0]]}</b><i>–</i><b>${st.score[order[1]]}</b>`, ge = be.querySelector('.fb-goals');
+            if (ge.innerHTML !== goals) ge.innerHTML = goals;
+            const tgt = `Partido a ${st.target} goles`, te = be.querySelector('.fb-target');
+            if (te.textContent !== tgt) te.textContent = tgt;
             let s;
             if (this.phase === 'menu') s = 'Elige un modo para empezar';
             else if (this.phase === 'paused') s = '⏸ Partido en pausa';

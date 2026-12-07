@@ -127,6 +127,8 @@
 .pa-player-tok { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; font: 900 .95em var(--font-title); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
     background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 60%, #000)); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25), 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
 .pa-player.done { opacity: .75; }
+.pa-player-av { position: relative; flex: none; display: grid; place-items: center; }
+.pa-player-av .pa-player-tok { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; font-size: .62em; box-shadow: 0 0 0 2px var(--bg-dark, #0b0d24); }
 .pa-rank { font-style: normal; margin-right: 6px; padding: 1px 7px; border-radius: 99px; color: #1b1503; background: #ffd43b; }
 .pa-player-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pa-player-info b { font-size: .88em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

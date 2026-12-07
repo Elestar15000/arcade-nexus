@@ -96,6 +96,10 @@
             this.loop = Kit.loop((dt) => this.update(dt), () => this.draw(), () => { if (this.state === 'playing' && (this.kind === 'cpu' || this.kind === 'local')) this.pause(); });
             this.loop.start();
             this.unsubProgress = Nexus.bus.on('progress:update', () => this.updateSide(true));
+            this.unsubRanks = Nexus.bus.on('players:ranks', () => {
+                if (this.view === 'room' && this.state !== 'playing') this.showRoom(); else if (this.view === 'online') this.renderRooms(); else if (this.view === 'host-wait') this.showHostWait();
+                this.updateSide(true);
+            });
             const m = location.hash.match(/^#\/game\/pong\/([A-Za-z0-9]{5})$/);
             if (m) {
                 history.replaceState(null, '', location.href.split('#')[0] + '#/game/pong');
@@ -125,8 +129,8 @@
                         <div class="ax-card">
                             <h3>Marcador</h3>
                             <div class="pg-vs">
-                                <div class="pg-player me"><span class="pg-av" id="pg-me-av"></span><span class="pg-name" id="pg-me-name">Tú</span><b class="pg-pts" id="pg-me-pts">0</b></div>
-                                <div class="pg-player foe"><span class="pg-av" id="pg-foe-av"></span><span class="pg-name" id="pg-foe-name">CPU</span><b class="pg-pts" id="pg-foe-pts">0</b></div>
+                                <div class="pg-player me" id="pg-me-card"><span class="pg-av" id="pg-me-av"></span><span class="pg-who"><span class="pg-name" id="pg-me-name">Tú</span><span class="pg-tags" id="pg-me-tags"></span></span><b class="pg-pts" id="pg-me-pts">0</b></div>
+                                <div class="pg-player foe" id="pg-foe-card"><span class="pg-av" id="pg-foe-av"></span><span class="pg-who"><span class="pg-name" id="pg-foe-name">CPU</span><span class="pg-tags" id="pg-foe-tags"></span></span><b class="pg-pts" id="pg-foe-pts">0</b></div>
                             </div>
                             <div class="ax-rows">
                                 <div class="ax-row"><span>Rival</span><b id="pg-mode">–</b></div>
@@ -687,12 +691,7 @@
         }
 
         // ── Online: vestíbulo ───────────────────────────────
-        myInfo() {
-            const u = Nexus.services.users.current() || {};
-            const RW = Nexus.services.rewards;
-            return { name: u.name || 'Jugador', avatar: u.avatar || '🎮', color: u.color || '#22d3ee', level: Nexus.services.progress.level().level,
-                title: RW ? RW.title() : '', frame: RW ? RW.frame() : '' };
-        }
+        myInfo() { return Nexus.games.players.me('pong'); }
 
         ensureLobby() {
             if (this.lobby) return this.lobby;
@@ -719,6 +718,7 @@
             this.kind = 'online';
             if (!this.sim.demo) this.sim = this.newSim(true);
             this.ensureLobby();
+            Nexus.games.players.prefetch();
             this.updateSide(true);
             const pub = Nexus.services.settings.get('pong.publicRooms') !== false;
             this.overlay.hidden = false;
@@ -767,12 +767,7 @@
                 el.innerHTML = `<p class="pg-empty">${this.lobby.status === 'online' ? 'No hay salas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando salas…'}</p>`;
                 return;
             }
-            el.innerHTML = rooms.map(r => `
-                <div class="pg-room">
-                    <span class="pg-room-av" style="--c:${esc(r.host.color)}">${Nexus.ui.avatar.html(r.host.avatar)}</span>
-                    <span class="pg-room-info"><b>${esc(r.host.name)}</b><small>Nivel ${r.host.level} · sala ${esc(r.code)} · ${this.ago(r.ts)}</small></span>
-                    <button class="btn btn-primary" data-do="join" data-code="${esc(r.code)}" type="button">Unirse</button>
-                </div>`).join('');
+            el.innerHTML = rooms.map(r => Nexus.games.OnlineLobby.roomRow(r, 'pong', `Sala ${esc(r.code)} · ${this.ago(r.ts)}`).replace('class="ol-room nxp-host"', 'class="ol-room pg-room nxp-host"').replace('data-ol-do="join"', 'data-do="join"')).join('');
         }
 
         ago(ts) {
@@ -826,8 +821,8 @@
                     <button class="btn btn-ghost" data-do="copy-code" type="button">📋 Copiar código</button>
                     <button class="btn btn-ghost" data-do="copy-link" type="button">🔗 Copiar enlace</button>
                 </div>
-                <div class="pg-waiting"><div class="pg-spinner"></div>
-                    <span>${n.linking && n.peer ? `Conectando con <b>${esc(n.peer.name)}</b>…` : 'Esperando a un rival…'}</span></div>
+                <div class="ol-duel is-wait">${Nexus.games.players.plate(this.myInfo(), { game: 'pong', you: true, host: true })}<span class="ol-vs">VS</span>${n.linking && n.peer
+                    ? Nexus.games.players.plate(n.peer, { game: 'pong', state: 'joining' }) : Nexus.games.OnlineLobby.emptySeat('Esperando a un rival…')}</div>
                 <div class="ax-play-row"><button class="btn btn-ghost" data-do="cancel-room" type="button">✕ Cerrar sala</button></div>
             </div>`;
         }
@@ -891,20 +886,14 @@
             const me = n.role === 'host' ? 0 : 1;
             const mine = this.myInfo(), peer = n.peer || { name: 'Rival', avatar: '❔', level: 1 };
             const ready = n.ready;
-            const card = (info, isMe, rdy) => `
-                <div class="pg-seat ${isMe ? 'me' : 'foe'}${rdy ? ' ready' : ''}">
-                    <span class="pg-seat-av">${Nexus.ui.avatar.html(info.avatar)}</span>
-                    <b>${esc(info.name)}${isMe ? ' <small>(tú)</small>' : ''}</b>
-                    ${info.title ? `<small class="rw-title-chip sm">${esc(info.title)}</small>` : ''}
-                    <small>Nivel ${info.level || 1}${(isMe ? n.role : (n.role === 'host' ? 'guest' : 'host')) === 'host' ? ' · anfitrión' : ''}</small>
-                    <span class="pg-seat-state">${rdy ? '✅ Listo' : '⏳ No listo'}</span>
-                </div>`;
+            const card = (info, isMe, rdy) => Nexus.games.players.plate(info, { game: 'pong', you: isMe, host: (isMe ? n.role : (n.role === 'host' ? 'guest' : 'host')) === 'host',
+                state: rdy ? 'ready' : 'wait', cls: `pg-seat ${isMe ? 'me' : 'foe'}${rdy ? ' ready' : ''}` });
             const conn = n.conn, mode = conn.mode;
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel pg-panel">
                 <h2 class="ax-big">SALA ${esc(n.code)}</h2>
                 <p class="ax-sub">${mode === 'p2p' ? '⚡ Conexión directa entre navegadores' : '📡 Conexión retransmitida (algo más de latencia)'}${conn.rtt != null ? ` · ${Math.round(conn.rtt)} ms` : ''}</p>
-                <div class="pg-seats">${card(mine, true, ready[me])}<span class="pg-vs-badge">VS</span>${card(peer, false, ready[1 - me])}</div>
+                <div class="ol-duel pg-seats">${card(mine, true, ready[me])}<span class="ol-vs">VS</span>${card(peer, false, ready[1 - me])}</div>
                 <p class="ax-hint">La partida empieza cuando los dos estéis listos. Gana quien llegue a ${target()} con 2 puntos de ventaja (lo fija el anfitrión).</p>
                 <div class="ax-play-row">
                     <button class="btn ${ready[me] ? 'btn-ghost' : 'btn-primary btn-glow'}" data-do="ready" type="button">${ready[me] ? '✋ No estoy listo' : '✅ ¡Listo!'}</button>
@@ -1265,12 +1254,19 @@
             this.root.firstElementChild.classList.toggle('pg-playing', this.state === 'playing' || this.state === 'paused');
             if (!full) return;
             // Nombres, modo, conexión
-            const mine = this.myInfo();
-            Nexus.ui.avatar.set(this.$('#pg-me-av'), mine.avatar); set('pg-me-name', mine.name);
+            const mine = this.myInfo(), P = Nexus.games.players;
             const online = this.kind === 'online' && this.net;
             const peer = online && this.net.peer;
             const isOnline = this.kind === 'online';
-            { const fv = isOnline ? (peer ? peer.avatar : '❔') : '🤖', fe = this.$('#pg-foe-av'); if (fe && fe.dataset.raw !== fv) { fe.dataset.raw = fv; fe.innerHTML = Nexus.ui.avatar.html(fv); } }
+            // Tarjetas del marcador: icono con marco, fondo de perfil y, online, título y puesto en el ranking
+            const foeInfo = isOnline ? (peer || { name: 'Rival', avatar: '❔' }) : { name: this.kind === 'local' ? 'Jugador 2' : 'CPU', avatar: '🤖', bot: true };
+            const meInfo = this.kind === 'local' ? { name: 'Jugador 1', avatar: mine.avatar, bot: true } : mine;
+            const paintAv = (el, info) => { const h = P.av(info, 'sm'); if (el && el._h !== h) { el._h = h; el.innerHTML = h; } };
+            paintAv(this.$('#pg-me-av'), meInfo); paintAv(this.$('#pg-foe-av'), foeInfo);
+            P.backdrop(this.$('#pg-me-card'), meInfo); P.backdrop(this.$('#pg-foe-card'), foeInfo);
+            const tagsOf = (info) => (isOnline ? P.tags(info, 'pong', { level: false, of: false, hideUnranked: true }) : '');
+            for (const [id, info] of [['pg-me-tags', meInfo], ['pg-foe-tags', foeInfo]]) { const el = this.$('#' + id), h = tagsOf(info); if (el && el._h !== h) { el._h = h; el.innerHTML = h; } }
+            set('pg-me-name', mine.name);
             set('pg-foe-name', isOnline ? (peer ? peer.name : 'Rival') : this.kind === 'local' ? 'Jugador 2' : 'CPU');
             if (this.kind === 'local') set('pg-me-name', 'Jugador 1');
             set('pg-mode', this.kind === 'online' ? '🌐 Online' : this.kind === 'local' ? '👥 2 jugadores' : `${this.level.emoji} ${this.level.label}`);
@@ -1520,6 +1516,7 @@
             document.removeEventListener('keydown', this.onKeyDown);
             document.removeEventListener('keyup', this.onKeyUp);
             if (this.unsubProgress) this.unsubProgress();
+            if (this.unsubRanks) this.unsubRanks();
             this.timers.forEach(clearTimeout); this.timers.clear();
             if (this.resultModal) this.resultModal.close();
             if (this.state === 'playing' && this.kind === 'online' && this.net) {

@@ -82,7 +82,10 @@
             avatar: String(i.avatar || 'nx-nexo').slice(0, 32),   // id de avatar (o emoji de un cliente antiguo)
             color: /^#[0-9a-f]{6}$/i.test(i.color || '') ? i.color : '#8b5cf6',
             title: String(i.title || '').slice(0, 40),                                   // título equipado (Logros · Colección)
-            frame: /^fr-[a-z0-9-]{1,30}$/.test(i.frame || '') ? i.frame : '',
+            frame: /^fr-[a-z0-9-]{1,40}$/.test(i.frame || '') ? i.frame : '',
+            banner: /^bn-[a-z0-9-]{1,40}$/.test(i.banner || '') ? i.banner : '',          // fondo de perfil equipado
+            id: /^[A-Za-z0-9_-]{1,64}$/.test(i.id || '') ? i.id : '',                    // cuenta (para su puesto en el ranking)
+            rank: Math.max(0, Math.min(99999, i.rank | 0)), of: Math.max(0, Math.min(99999, i.of | 0)),
             level: Math.max(1, Math.min(999, i.level | 0 || 1))
         };
     }

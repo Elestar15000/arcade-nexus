@@ -361,6 +361,11 @@ para estadísticas ni logros.
 `src/games/shared/online.js` (`Nexus.games.OnlineLobby`) da a cualquier juego por turnos el vestíbulo completo: crear sala pública o
 privada, unirse con código, enlace (`#/game/<juego>/<CÓDIGO>`) o buscador, sala con «¡Listo!» y revancha, y aviso si el rival se
 va. Lo usan Ajedrez y Hundir la flota sobre la misma red de `src/core/net.js` que Pong.
+- **Fichas de jugador** (`src/games/shared/players.js`, `Nexus.games.players`): en las salas de espera de todos los juegos online
+  (1 contra 1, mesas de cartas y parchís, Pong) y durante la partida cada jugador se ve con su **fondo de perfil**, su icono con
+  **marco**, su **título** y su **puesto en el ranking de ese juego** (🥇🥈🥉 / #N). El puesto lo calcula cada navegador con el
+  ranking descargado y el id de la cuenta (no se puede falsear); si aún no ha llegado se usa el que envía el jugador.
+  `P.paint()` repinta las tarjetas del juego sin reiniciar las animaciones del fondo.
 - **Tiempo por disparo online**: 35 s por disparo (se reinicia con cada disparo); al agotarse se dispara al azar a una casilla sin tocar.
 
 ## Billar
@@ -629,7 +634,7 @@ src/
   ui/         icons, avatar, avatar-picker, toast, celebrate, art, nexito, modal, fx, particles, components, sidebar, router, auth, pages/*
   games/      registry.js · minesweeper/ · wordle/{dictionary,phrases,game}.js
               pasapalabra/{bank,game}.js
-              shared/kit.js (canvas, bucle, táctil) · shared/online.js (vestíbulo online)
+              shared/kit.js (canvas, bucle, táctil) · shared/online.js (vestíbulo online) · shared/players.js (fichas de jugador)
               tetris/ · pacman/ · snake/ · pong/ · chess/{engine,game}.js · battleship/
               cardgames/{core,rules-tricks,rules-chinchon,table,games}.js
               shared/puzzle.js · sudoku/ · crossword/ · wordsearch/ · connections/{bank,game}.js · g2048/   app.js  arranque

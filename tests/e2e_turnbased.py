@@ -44,6 +44,10 @@ def online_pair(A, B, gid):
     B.wait_for_selector(f'[data-ol-do=join][data-code="{code}"]', timeout=8000)
     B.click(f'[data-ol-do=join][data-code="{code}"]')
     A.wait_for_selector('.ol-seats', timeout=15000); B.wait_for_selector('.ol-seats', timeout=15000)
+    if gid == 'chess':
+        names = B.locator('.ol-seats .nxp-seat .nxp-name').all_inner_texts()
+        check(A.locator('.ol-seats .nxp-seat').count() == 2 and len(names) == 2 and B.locator('.ol-seats .nxp-seat .nxp-bg').count() == 2,
+              'sala: fichas de los dos jugadores con su fondo, icono y nombre')
     B.click('[data-ol-do=ready]'); A.wait_for_function(f'{v}.lobby.net.ready[1]', timeout=6000); A.click('[data-ol-do=ready]')
     return code
 

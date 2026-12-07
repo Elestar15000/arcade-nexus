@@ -155,9 +155,9 @@
         get cpuTurn() { return this.kind === 'cpu' && this.phase === 'aim' && this.st.turn !== this.me; }
         players() {
             const me = Nexus.games.OnlineLobby.myInfo();
-            if (this.kind === 'practice') return [{ name: me.name, avatar: me.avatar, me: true }];
-            const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖' };
-            const a = { name: me.name, avatar: me.avatar, me: true }, b = { name: foe.name, avatar: foe.avatar, me: false };
+            if (this.kind === 'practice') return [Object.assign({}, me, { me: true })];
+            const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖', bot: true };
+            const a = Object.assign({}, me, { me: true }), b = Object.assign({}, foe, { me: false });
             return this.me === 0 ? [a, b] : [b, a];
         }
 
@@ -716,15 +716,14 @@
                 const turn = playing && (practice || st.turn === i);
                 const balls = practice ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : g === 'solids' ? [1, 2, 3, 4, 5, 6, 7] : g === 'stripes' ? [9, 10, 11, 12, 13, 14, 15] : [];
                 const left = g ? L.remaining(st, g) : 0;
-                return `<div class="bi-pl${turn ? ' turn' : ''}">
-                    <span class="bi-pl-av">${Nexus.ui.avatar.html(p.avatar)}</span>
-                    <span class="bi-pl-info"><b>${esc(p.name)}${p.me && !practice ? ' <small>(tú)</small>' : ''}</b>
+                return { info: p, cls: turn ? 'turn' : '', html: `
+                    <span class="bi-pl-av">${Nexus.games.players.av(p, 'sm')}</span>
+                    <span class="bi-pl-info"><b>${esc(p.name)}${p.me && !practice ? ' <small>(tú)</small>' : ''}</b>${practice ? '' : Nexus.games.players.tags(p, 'billiards', { level: false, of: false, hideUnranked: true })}
                         <small>${practice ? `${st.balls.filter(b => b.n && !b.in).length} bolas en la mesa` : g ? `${L.GROUP_NAME[g]}${left ? ` · faltan ${left}` : ' · ¡a por la 8!'}` : st.breakShot ? 'Saque' : 'Mesa abierta'}</small>
                         <span class="bi-chips">${balls.map(n => this.ballChip(n, st.balls[n].in)).join('')}${g && !left ? this.ballChip(8, st.balls[8].in) : ''}</span></span>
-                    ${turn && this.cpuPlan ? '<span class="bi-thinking"><i></i><i></i><i></i></span>' : ''}</div>`;
+                    ${turn && this.cpuPlan ? '<span class="bi-thinking"><i></i><i></i><i></i></span>' : ''}` };
             };
-            const html = pl.map(card).join('');
-            const pe = this.$('#bi-players'); if (pe.innerHTML !== html) pe.innerHTML = html;
+            Nexus.games.players.paintList(this.$('#bi-players'), pl.map(card), 'bi-pl');
             // Estado
             let s;
             if (this.phase === 'menu') s = 'Elige un modo para empezar';

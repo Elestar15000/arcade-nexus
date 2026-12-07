@@ -8,9 +8,11 @@
 /* Marcador */
 .fb-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .fb-team { --c: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.fb-team.nxp-host { padding: 8px 4px; border-radius: 12px; }
+.fb-team .nxp-tags { justify-content: center; }
 .fb-team b { font-size: .84em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fb-team b small { color: var(--text-muted); font-weight: 600; }
-.fb-av { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 3px var(--c), 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
+.fb-av { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--av-radius, 28%); box-shadow: 0 0 0 3px var(--c), 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
 .fb-av .avatar, .fb-av img { width: 44px; height: 44px; }
 .fb-goals { display: flex; align-items: center; gap: 6px; font: 800 2rem/1 var(--font-title); font-variant-numeric: tabular-nums; }
 .fb-goals i { font-style: normal; color: var(--text-muted); font-size: .6em; }

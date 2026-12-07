@@ -38,7 +38,7 @@
             level: data.xp.level, totalXP: data.xp.total, played, wins,
             achievements: Object.keys(data.achievements || {}).length, stats,
             ach: Object.keys(data.achievements || {}), points: rw.points | 0,
-            showcase: (rw.showcase || []).slice(0, 3), title: eq.title || '', frame: eq.frame || '',
+            showcase: (rw.showcase || []).slice(0, 3), title: eq.title || '', frame: eq.frame || '', banner: eq.banner || '',
             season: { id: (rw.season || {}).id | 0, played: (rw.season || {}).played | 0 },
             pet: (() => { const p = rw.pet || {}, s = p.streak || {}, days = p.caredDays | 0, st = 'nexito';
                 return { name: p.name || 'Nexito', best: s.best | 0, count: s.count | 0, days, stage: st, hat: eq['pet-hat'] || '', dome: eq['pet-dome'] || '', hidden: !!p.hidden }; })()

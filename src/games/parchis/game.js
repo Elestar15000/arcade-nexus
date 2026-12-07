@@ -131,9 +131,9 @@
             const n = this.net;
             if (!n) return [];
             if (n.role === 'guest') return n.seats || [];
-            const me = Nexus.games.OnlineLobby.myInfo();
-            const people = [{ key: 'host', kind: 'host', name: me.name, avatar: me.avatar }];
-            for (const g of n.conn.guestList()) if (people.length < this.n) people.push({ key: 'g:' + g.id, kind: g.ready ? 'guest' : 'joining', name: g.info.name, avatar: g.info.avatar, id: g.id });
+            const me = Nexus.games.OnlineLobby.myInfo(this.game), P = Nexus.games.players;
+            const people = [{ key: 'host', kind: 'host', name: me.name, avatar: me.avatar, p: P.pub(me) }];
+            for (const g of n.conn.guestList()) if (people.length < this.n) people.push({ key: 'g:' + g.id, kind: g.ready ? 'guest' : 'joining', name: g.info.name, avatar: g.info.avatar, id: g.id, p: P.pub(g.info) });
             for (const [k, c] of Array.from(this.picks)) if (!people.some(p => p.key === k) || c >= this.n) this.picks.delete(k);
             const seats = people.map(p => Object.assign(p, { color: this.picks.has(p.key) ? this.picks.get(p.key) : null }));
             const nb = this.bots ? Math.max(0, this.n - people.length) : 0;
@@ -228,13 +228,11 @@
                     return `<button type="button" class="pa-color${me ? ' mine' : ''}${taken ? ' taken' : ''}" style="--c:${col.hex}" data-ol-do="pcolor" data-c="${c}" ${taken ? 'disabled' : ''} aria-pressed="${me}">
                         <span class="pa-color-dot"></span><b>${esc(col.name)}</b><small>${me ? 'Tú · toca para soltarlo' : o ? esc(o.name) : 'Libre'}</small></button>`;
                 }).join('')}</div>
-                <div class="pa-seats">${seats.map((s, i) => `
-                    <div class="pa-seat ${s.kind}">
-                        <span class="pa-seat-n">${i + 1}</span><span class="ol-seat-av">${Nexus.ui.avatar.html(s.avatar)}</span>
-                        <span class="pa-seat-name"><b>${esc(s.name)}</b><small>${s.kind === 'host' ? 'Anfitrión' : s.kind === 'bot' ? 'Color al azar al empezar' : s.kind === 'joining' ? 'Conectando…' : 'Jugador'}</small></span>
-                        ${s.kind === 'bot' ? '<span class="pa-seat-color rnd">🎲</span>' : s.color !== null ? `<span class="pa-seat-color" style="--c:${hex(s.color)}" title="${esc(COLORS[s.color].name)}"></span>` : '<span class="pa-seat-color none" title="Sin elegir">?</span>'}
-                        ${host && (s.kind === 'guest' || s.kind === 'joining') ? `<button class="btn btn-ghost btn-sm" data-ol-do="kick" data-id="${esc(s.id)}" type="button">Echar</button>` : ''}
-                    </div>`).join('')}</div>
+                <div class="pa-seats">${seats.map((s, i) => Nexus.games.cards.seatPlate(this.game, s, i, this.myKey, {
+                    cls: `pa-seat ${s.kind}`, color: s.color !== null && s.color !== undefined && s.kind !== 'bot' ? hex(s.color) : '',
+                    lead: `<span class="pa-seat-n">${i + 1}</span>`, botText: 'Color al azar al empezar',
+                    tail: `${s.kind === 'bot' ? '<span class="pa-seat-color rnd">🎲</span>' : s.color !== null ? `<span class="pa-seat-color" style="--c:${hex(s.color)}" title="${esc(COLORS[s.color].name)}"></span>` : '<span class="pa-seat-color none" title="Sin elegir">?</span>'}
+                        ${host && (s.kind === 'guest' || s.kind === 'joining') ? `<button class="btn btn-ghost btn-sm" data-ol-do="kick" data-id="${esc(s.id)}" type="button">Echar</button>` : ''}` })).join('')}</div>
                 <p class="ol-hint">${host ? (seats.length < 2 ? 'Hace falta al menos otro jugador: comparte el código o activa los bots.' : 'Quien no elija color tendrá uno al azar. Empieza cuando quieras.') : 'Esperando a que el anfitrión empiece la partida…'}</p>
                 <div class="ol-row">
                     ${host ? `<button class="btn btn-primary btn-glow" data-ol-do="start" type="button" ${seats.length < 2 ? 'disabled' : ''}>▶ Empezar partida</button>` : '<div class="ol-spinner"></div>'}
@@ -255,7 +253,8 @@
             seats.sort((a, b) => a.color - b.color);
             n.conn.lock(true);
             const seatSpec = seats.map(s => ({ kind: s.kind === 'host' ? 'me' : s.kind === 'guest' ? 'remote' : 'bot', name: s.name, avatar: s.avatar, guestId: s.id }));
-            const pub = seats.map(s => ({ name: s.name, avatar: s.avatar, bot: s.kind === 'bot', color: s.color }));
+            const pub = seats.map(s => (s.kind === 'bot' ? { name: s.name, avatar: s.avatar, bot: true, color: s.color }
+                : Object.assign(Nexus.games.players.pub(s.p || s), { name: s.name, avatar: s.avatar, color: s.color })));
             seatSpec.forEach((s, i) => { if (s.kind === 'remote') n.conn.send({ t: 'tb', k: 'start', seats: pub, you: i }, true, s.guestId); });
             this.playing = true; this.hide();
             const you = Math.max(0, seatSpec.findIndex(s => s.kind === 'me'));
@@ -432,7 +431,8 @@
             const seats = [{ kind: 'me', name: me.name, avatar: me.avatar, color: cfg.color }];
             for (let i = 0; i < cfg.rivals; i++) seats.push({ kind: 'bot', name: names[i], avatar: '🤖', color: cols[i + 1] });
             seats.sort((a, b) => a.color - b.color);
-            this.begin('cpu', seats.map(s => ({ name: s.name, avatar: s.avatar, bot: s.kind === 'bot', color: s.color })), seats.findIndex(s => s.kind === 'me'));
+            this.begin('cpu', seats.map(s => (s.kind === 'bot' ? { name: s.name, avatar: s.avatar, bot: true, color: s.color }
+                : Object.assign(Nexus.games.players.pub(me), { name: s.name, avatar: s.avatar, color: s.color }))), seats.findIndex(s => s.kind === 'me'));
             this.level = LEVELS.find(l => l.id === cfg.level) || LEVELS[1];
             this.session = new TableSession(rulesFor(cfg.dice), seats, { onView: (v) => this.onView(v), opts: { size: cfg.size, colors: seats.map(s => s.color), level: cfg.level, full: !!cfg.full, dice: cfg.dice === 2 ? 2 : 1 } });
             this.applySpeed();
@@ -778,19 +778,21 @@
         }
         renderSide() {
             const v = this.v; if (!v) return;
-            const html = v.colors.map((c, i) => {
+            const P = Nexus.games.players, online = this.kind === 'online';
+            const items = v.colors.map((c, i) => {
                 const p = this.pub[i] || {}, toks = v.tokens[i], st = v.stats[i];
                 const home = toks.filter(x => x >= v.FIN).length, inBase = toks.filter(x => x < 0).length;
                 const rank = v.ranking ? v.ranking.indexOf(i) : -1;
-                return `<div class="pa-player${i === v.turn && !v.over ? ' turn' : ''}${i === v.me ? ' me' : ''}${rank >= 0 ? ' done' : ''}" style="--c:${hex(c)}">
-                    <span class="pa-player-tok" title="${esc(COLORS[c].name)}">${GLYPH[c]}</span>
-                    <span class="pa-player-info"><b>${esc(p.name || '')}${i === v.me ? ' <small>(tú)</small>' : ''}${p.bot ? ' <small>🤖</small>' : ''}</b>
+                return { info: p, cls: `${i === v.turn && !v.over ? 'turn' : ''}${i === v.me ? ' me' : ''}${rank >= 0 ? ' done' : ''}`, color: hex(c), html: `
+                    <span class="pa-player-av">${P.av(p, 'sm')}<span class="pa-player-tok" title="${esc(COLORS[c].name)}">${GLYPH[c]}</span></span>
+                    <span class="pa-player-info"><b>${esc(p.name || '')}${i === v.me ? ' <small>(tú)</small>' : ''}${p.bot ? ' <small>🤖</small>' : ''}</b>${online && !p.bot ? P.tags(p, 'parchis', { level: false, of: false, hideUnranked: true }) : ''}
                         <small><span title="Fichas en casa">${inBase} en casa</span> · <span title="Fichas rivales comidas">${st.captures} ${st.captures === 1 ? 'comida' : 'comidas'}</span></small>
                         <span class="pa-prog" title="Recorrido: ${Math.round(v.progress[i] * 100)} %"><i style="width:${Math.round(v.progress[i] * 100)}%"></i></span></span>
-                    <span class="pa-player-meta" title="Fichas en la meta">${rank >= 0 && (v.full || v.over) ? `<em class="pa-rank">${rank + 1}º</em>` : ''}🏁 ${home}/4</span>
-                </div>`;
-            }).join('');
-            const pe = this.$('#pa-players'); if (pe.innerHTML !== html) pe.innerHTML = html;
+                    <span class="pa-player-meta" title="Fichas en la meta">${rank >= 0 && (v.full || v.over) ? `<em class="pa-rank">${rank + 1}º</em>` : ''}🏁 ${home}/4</span>` };
+            });
+            const pe = this.$('#pa-players');
+            P.paintList(pe, items, 'pa-player');
+            items.forEach((it, i) => pe.children[i].style.setProperty('--c', it.color));
             const log = v.log.slice(-14).reverse().map(l => `<li>${esc(l)}</li>`).join('');
             const le = this.$('#pa-log'); if (le.innerHTML !== log) le.innerHTML = log;
         }

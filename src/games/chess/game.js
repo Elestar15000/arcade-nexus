@@ -980,15 +980,16 @@
             const me = Nexus.games.OnlineLobby.myInfo();
             const online = this.kind === 'online';
             const train = this.kind === 'train';
-            const peer = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : train ? me : { name: `CPU · ${this.level.label}`, avatar: '🤖' };
+            const peer = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : train ? me : { name: `CPU · ${this.level.label}`, avatar: '🤖', bot: true };
+            const P = Nexus.games.players;
             const mat = this.material();
             const card = (info, color, isMe) => {
                 const c = color === WHITE ? 0 : 1;
                 const caps = mat.lost[1 - c];       // piezas del rival que ha capturado este jugador
                 const adv = c === 0 ? mat.diff : -mat.diff;
                 const turn = this.state === 'playing' && this.pos.turn === color;
-                return `<span class="ch-pl-av">${Nexus.ui.avatar.html(info.avatar)}</span>
-                    <span class="ch-pl-info"><b>${esc(info.name)}${train ? ` <small>(${c ? 'negras' : 'blancas'})</small>` : isMe ? ' <small>(tú)</small>' : ''}</b>
+                return `<span class="ch-pl-av">${P.av(info, 'sm')}</span>
+                    <span class="ch-pl-info"><span class="ch-pl-name"><b>${esc(info.name)}${train ? ` <small>(${c ? 'negras' : 'blancas'})</small>` : isMe ? ' <small>(tú)</small>' : ''}</b>${train ? '' : P.tags(info, 'chess', { level: false, of: false, hideUnranked: true })}</span>
                         <span class="ch-caps ${c ? 'w' : 'b'}">${caps.map(t => glyph(t | (c ? WHITE : BLACK))).join('')}${adv > 0 ? ` <em>+${adv}</em>` : ''}</span></span>
                     <span class="ch-pl-color ${c ? 'b' : 'w'}${turn ? ' turn' : ''}" title="${c ? 'Negras' : 'Blancas'}"></span>
                     <span class="ch-clock" data-clock="${c ? 'b' : 'w'}" role="timer" aria-label="Reloj de ${c ? 'negras' : 'blancas'}" hidden></span>
@@ -997,8 +998,9 @@
             const topColor = this.flipped ? WHITE : BLACK, bottomColor = topColor ^ 8;
             const top = this.$('#ch-top'), bottom = this.$('#ch-bottom');
             const mineTop = topColor === this.myColor;
-            top.innerHTML = card(mineTop ? me : peer, topColor, mineTop || train);
-            bottom.innerHTML = card(mineTop ? peer : me, bottomColor, !mineTop || train);
+            const ti = mineTop ? me : peer, bi = mineTop ? peer : me;
+            P.paint(top, ti, card(ti, topColor, mineTop || train));
+            P.paint(bottom, bi, card(bi, bottomColor, !mineTop || train));
             top.classList.toggle('turn', this.state === 'playing' && this.pos.turn === topColor);
             bottom.classList.toggle('turn', this.state === 'playing' && this.pos.turn === bottomColor);
             this.renderClocks();
