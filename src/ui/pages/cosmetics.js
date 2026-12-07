@@ -57,7 +57,11 @@
         if (k === 'frame') return `<span class="rw-prev frame">${Nexus.ui.avatar.user(Object.assign({}, Nexus.services.users.current(), { frame: it.id }), 'lg')}</span>`;
         if (k === 'title') return `<span class="rw-prev title">${Nexus.ui.titleChip(it, 'md')}</span>`;
         if (k === 'avatar') return `<span class="rw-prev avatar">${Nexus.ui.avatar.html(it.id.slice(3), { size: 256 })}</span>`;
-        if (k === 'banner') return `<span class="rw-prev banner b-${esc(it.id)}"></span>`;
+        if (k === 'banner') {
+            // Alargado, como queda en el perfil, con el avatar y el nombre del jugador encima
+            const u = Nexus.services.users.current() || {};
+            return `<span class="rw-prev banner wide b-${esc(it.id)}"><span class="rw-bn-mock">${Nexus.ui.avatar.user(u, 'md')}<span><b>${esc(u.name || 'Tu perfil')}</b><small>Así se verá tu perfil</small></span></span></span>`;
+        }
         return '<span class="rw-prev"></span>';
     }
     Nexus.ui.rewardPreview = preview;
@@ -173,7 +177,7 @@
                         ${groups().map(g => `<h3 class="rw-family-title"><span>${g.icon}</span> ${esc(g.name)}</h3>` + g.kinds.map(k => {
                             const list = all.filter(it => it.kind === k);
                             const own = list.filter(it => RW().owns(it.id)).length;
-                            return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])} <small class="muted">${own}/${list.length}</small></h4><div class="rw-shop">${list.map(card).join('')}</div>`;
+                            return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])} <small class="muted">${own}/${list.length}</small></h4><div class="rw-shop${k === 'banner' ? ' wide' : ''}">${list.map(card).join('')}</div>`;
                         }).join('')).join('')}
                     </section>
                     <section class="section card-surface"><h3 class="section-title"><span>🧾</span> Últimos movimientos</h3>
@@ -188,7 +192,7 @@
                     const eq = RW().equipped(k), canEquip = k !== 'avatar';
                     if (!list.length) return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])}</h4><p class="muted small rw-empty">Aún no tienes ninguno. <a href="#/cosmetics" data-goto-shop>Ver en la tienda</a></p>`;
                     return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])} <small class="muted">${list.length}</small></h4>
-                        <div class="rw-shop">${canEquip ? `<div class="rw-item${!eq ? ' equipped' : ''}"><span class="rw-prev none">—</span><b>Ninguno</b><small>Por defecto</small>${eq ? `<button type="button" class="btn btn-ghost btn-sm" data-equip="${k}" data-id="">Usar</button>` : '<span class="rw-ok">En uso</span>'}</div>` : ''}
+                        <div class="rw-shop${k === 'banner' ? ' wide' : ''}">${canEquip ? `<div class="rw-item${!eq ? ' equipped' : ''}"><span class="rw-prev none">—</span><b>Ninguno</b><small>Por defecto</small>${eq ? `<button type="button" class="btn btn-ghost btn-sm" data-equip="${k}" data-id="">Usar</button>` : '<span class="rw-ok">En uso</span>'}</div>` : ''}
                             ${list.map(it => {
                                 const on = eq === it.id;
                                 return `<div class="rw-item${on ? ' equipped' : ''}${it.exclusive ? ' rw-exclusive' : ''}" data-item="${esc(it.id)}">${it.exclusive ? '<span class="rw-excl-tag">💎 Exclusivo</span>' : ''}${preview(it)}<b>${esc(it.name)}</b><small>${esc(it.desc)}</small>

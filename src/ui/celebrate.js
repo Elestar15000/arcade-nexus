@@ -170,15 +170,31 @@
 
     // ── Cosméticos de la base de datos: estilos (marcos y fondos), avatares y dibujos de Nexito ──
     const HEX = /^#[0-9a-fA-F]{6}$/;
+    /** Anillo de color con la forma del avatar (cuadrado redondeado): máscara de borde de N px. */
+    const RING = (n) => `padding:${n}px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)`;
+    /**
+     * Adapta el CSS de un marco a los avatares cuadrados con puntas redondeadas: los anillos hechos con
+     * máscara circular (radial-gradient(farthest-side…)) pasan a máscara de borde, y los que giraban
+     * (rw-spin) pasan a girar el color (fr-turn + conic-gradient(from var(--fr-a))), no la pieza.
+     */
+    function squareFrame(css) {
+        let out = String(css || '')
+            .replace(/-webkit-mask\s*:\s*radial-gradient\(\s*farthest-side\s*,\s*transparent\s+calc\(100%\s*-\s*([\d.]+)px\)[^;}]*?\)\s*\)\s*;?/g, (m, n) => RING(n) + ';')
+            .replace(/(^|[;{\s])mask\s*:\s*radial-gradient\(\s*farthest-side[^;}]*?\)\s*\)\s*;?/g, '$1');
+        if (/\brw-spin\b/.test(out)) out = out.replace(/\brw-spin\b/g, 'fr-turn').replace(/(repeating-)?conic-gradient\((?!\s*from\s+var)\s*(?:from\s+[-\d.]+deg\s*,?)?/g, (m, rep) => `${rep || ''}conic-gradient(from var(--fr-a),`);
+        return out;
+    }
+    Nexus.ui.squareFrame = squareFrame;
     function paintCatalog() {
         const RWs = Nexus.services.rewards; if (!RWs) return;
         const css = [], art = Nexus.ui.art && Nexus.ui.art.nexito.register ? Nexus.ui.art.nexito : null;
         if (art) art.clear();
         for (const it of RWs.CATALOG) {
             const c = (it.colors || []).filter(x => HEX.test(x)), id = String(it.id).replace(/[^a-z0-9-]/g, '');
-            if ((it.kind === 'frame' || it.kind === 'banner') && it.css) css.push(it.css);
+            if (it.kind === 'frame' && it.css) css.push(squareFrame(it.css));
+            else if (it.kind === 'banner' && it.css) css.push(it.css);
             else if (it.kind === 'frame' && c.length >= 3) {
-                css.push(`.avatar.frame-${id}::after{inset:-6px;background:conic-gradient(from 0deg,${c[0]},${c[1]},${c[2]},${c[0]});-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));filter:drop-shadow(0 0 6px ${c[0]}aa);animation:rw-spin 6s linear infinite}`);
+                css.push(`.avatar.frame-${id}::after{inset:-6px;background:conic-gradient(from var(--fr-a),${c[0]},${c[1]},${c[2]},${c[0]});${RING(4)};filter:drop-shadow(0 0 6px ${c[0]}aa);animation:fr-turn 6s linear infinite}`);
             } else if (it.kind === 'banner' && c.length >= 2) {
                 const [a, b, d = c[1]] = c;
                 const bg = it.pattern === 'radial' ? `radial-gradient(circle at 30% 25%,${b},${a} 72%)`

@@ -273,7 +273,7 @@
 .cg-chinchon.nx-skin .cg-seat.turn { border-color: var(--nx-yellow); box-shadow: 0 0 0 2px rgba(255, 212, 59, .45), 0 0 26px rgba(255, 212, 59, .45); }
 .cg-chinchon.nx-skin .cg-me { border-color: #2fe39c; box-shadow: 0 0 0 2px rgba(47, 227, 156, .3), 0 0 22px rgba(47, 227, 156, .3); }
 .cg-chinchon.nx-skin .cg-me.turn { border-color: var(--nx-yellow); }
-.cg-chinchon.nx-skin .cg-av { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgba(23, 27, 48, .9); box-shadow: 0 0 0 2px rgba(255, 212, 59, .55); }
+.cg-chinchon.nx-skin .cg-av { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--av-radius, 28%); background: rgba(23, 27, 48, .9); box-shadow: 0 0 0 2px rgba(255, 212, 59, .55); }
 .cg-chinchon.nx-skin .cg-name b { font-family: var(--font-title); font-size: 1em; }
 .cg-chinchon.nx-skin .cg-backs i { width: 16px; height: 24px; border-radius: 3px; }
 .cg-chinchon.nx-skin .cg-pile small { font-family: var(--font-title); font-size: .85em; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }

@@ -114,7 +114,11 @@
 
 /* ── Marcos de avatar ─────────────────────────────────────── */
 .avatar.has-frame { overflow: visible; }
-.avatar.has-frame::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; z-index: 2; }
+.avatar.has-frame::after { content: ''; position: absolute; inset: -5px; border-radius: var(--av-radius, 28%); pointer-events: none; z-index: 2; box-sizing: border-box; }
+/* Marcos con anillo de color que gira: el anillo sigue la forma del avatar (máscara de borde) y lo que gira es el color,
+   no la pieza (una forma cuadrada girando se vería torcida). Ver Nexus.ui.squareFrame en ui/celebrate.js. */
+@property --fr-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes fr-turn { to { --fr-a: 360deg; } }
 /* El estilo de cada marco (.avatar.frame-<id>) y de cada fondo (.b-<id>) viene de la base de datos
    (campo css del catálogo de cosméticos); lo inyecta celebrate.js. Aquí quedan las animaciones comunes. */
 @keyframes rw-spin { to { transform: rotate(360deg); } }
@@ -260,6 +264,17 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 .rw-prev.pet { padding: 4px; } .rw-prev.pet svg { width: 100%; height: 100%; }
 .rw-prev.rombos { background: rgba(var(--primary-rgb), .08); }
 .rw-prev.banner, .profile-hero.banner { background-size: cover; }
+/* Fondos de perfil en la tienda y la colección: banners alargados con un perfil de muestra */
+.rw-shop.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.rw-shop.wide .rw-item { align-items: stretch; text-align: left; }
+.rw-shop.wide .rw-item > b, .rw-shop.wide .rw-item > small { padding: 0 4px; }
+.rw-shop.wide .rw-item > .btn, .rw-shop.wide .rw-item > .rw-ok, .rw-shop.wide .rw-item > .rw-earn, .rw-shop.wide .rw-item > .rw-earn-rl { align-self: flex-start; margin-left: 4px; }
+.rw-prev.banner.wide { position: relative; isolation: isolate; overflow: hidden; width: 100%; height: auto; aspect-ratio: 4 / 1; min-height: 86px;
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 18px; border-radius: 16px; border: 1px solid var(--panel-border); }
+.rw-prev.banner.wide > .rw-bn-mock { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rw-bn-mock .avatar { width: 46px; height: 46px; }
+.rw-bn-mock b { font: 800 1.05rem var(--font-title); color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rw-bn-mock small { display: block; color: rgba(255, 255, 255, .78); font-size: .72rem; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
 
 /* ── Inicio: objetivos ────────────────────────────────────── */
 .nh-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
