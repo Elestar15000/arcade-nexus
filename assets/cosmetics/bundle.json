@@ -1,12 +1,12 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:5cfec9390621cb227375bc3584a1a9b4c06030cd",
+    "cat": "v3:429b1bb03a2d7428e8c3ec80ec5cc5a87d7a346e",
     "av": "7a1e8503e04ffd1348af15a9f0c9da07a5c730ab",
     "ro": "1fb33035062f374105ac634632a9772645f5c807",
     "bn": "eaf5ba84eeaf80debfc407115153fb0e83203190"
   },
-  "updatedAt": 1796854189562,
+  "updatedAt": 1796854202139,
   "items": [
     {
       "id": "fr-silver",
@@ -149,7 +149,7 @@
       "name": "Estratega",
       "desc": "Piensa antes de mover.",
       "price": 250,
-      "icon": "chessKnight",
+      "svg": "svg/t-estratega.svg",
       "tone": "azul"
     },
     {
@@ -159,7 +159,7 @@
       "desc": "Y lo sabes. Ruleta de títulos.",
       "price": 0,
       "exclusive": true,
-      "icon": "crown",
+      "svg": "svg/t-muy-bueno.svg",
       "tone": "oro"
     },
     {
@@ -169,7 +169,7 @@
       "desc": "Todo bajo control. Ruleta de títulos.",
       "price": 0,
       "exclusive": true,
-      "icon": "gamepad",
+      "svg": "svg/t-domao.svg",
       "tone": "menta"
     },
     {
@@ -179,7 +179,7 @@
       "desc": "Lo tuyo debería ser ilegal. Ruleta de títulos.",
       "price": 0,
       "exclusive": true,
-      "icon": "flame",
+      "svg": "svg/t-criminal.svg",
       "tone": "fuego"
     },
     {
@@ -853,6 +853,10 @@
     "av:rw-nexito": 0
   },
   "svg": {
+    "t-estratega": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M7 21h11l-.8-5.5c-.4-3 .3-6.4-1.2-9.2C14.4 3.5 11.5 2.5 9 3l1 2-4.5 4.5L6 12l3-.5 2-1.5c-.3 2.5-2.5 4-3.5 6.5z\"/>\n  <path d=\"M5.5 21.5h13\"/>\n</svg>\n",
+    "t-muy-bueno": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"m3 7 4.5 4L12 4l4.5 7L21 7l-2 11H5z\"/>\n  <path d=\"M5 21h14\"/>\n</svg>\n",
+    "t-domao": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M6.5 7h11a4.5 4.5 0 0 1 4.4 5.4l-.9 4.3a2.5 2.5 0 0 1-4.3 1.2L14.5 15.5h-5L7.3 17.9A2.5 2.5 0 0 1 3 16.7l-.9-4.3A4.5 4.5 0 0 1 6.5 7z\"/>\n  <path d=\"M7.5 10v3.5M5.8 11.8h3.5\"/>\n  <circle cx=\"15.5\" cy=\"11\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>\n  <circle cx=\"17.8\" cy=\"13\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>\n</svg>\n",
+    "t-criminal": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M12 22c4 0 7-2.8 7-7 0-4.5-3.5-7-4.5-11-2 1.5-3 3.5-3 6-1.5-1-2-2.5-2-4C6.5 8 5 11 5 15c0 4.2 3 7 7 7z\"/>\n  <path d=\"M12 22a3 3 0 0 1-3-3c0-2 1.5-2.8 3-5 1.5 2.2 3 3 3 5a3 3 0 0 1-3 3z\"/>\n</svg>\n",
     "t-este-tio": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z\"/>\n  <path d=\"m12 15-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z\"/>\n  <path d=\"M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5\"/>\n</svg>\n",
     "nx-gorra": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M82 86q4-34 38-36t38 36q-38-10-76 0z\" fill=\"url(#{i}cap)\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M152 84q26-6 34 4q-14 6-36 2z\" fill=\"#2a2f9a\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M120 54l8 9-8 9-8-9z\" fill=\"#FFD43B\" stroke=\"#11134a\" stroke-width=\"1.5\"/><circle cx=\"120\" cy=\"50\" r=\"3\" fill=\"#FF6584\"/>\n</svg>\n",
     "nx-auriculares": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1 26) scale(.86 .92) translate(19 4)\">\n<path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#5D67F8\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"56\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#FF6584\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><rect x=\"164\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#3DE0F5\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><circle cx=\"66\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"174\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/>\n</svg>\n",
