@@ -99,6 +99,10 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   (`rewards.applyBundle`; CSS de marcos y fondos, avatares y dibujos de Nexito en `celebrate.js`, `avatars.add`,
   `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
   jugador: `users/<nombre>/cosmetics.json`. Se gestionan desde el panel de escritorio (`nexus-admin`).
+- **Copia del catálogo en la web** (`assets/cosmetics/bundle.json`, la sube el panel de escritorio cada vez que se guarda):
+  si el Worker no responde en 8 s o da error (redes como eduroam que bloquean `*.workers.dev`, cortes de Cloudflare durante
+  el fútbol), la web lee esta copia desde GitHub Pages y la aplica si es más nueva que la que tiene. Así la tienda, las
+  ruletas y los banners de Inicio se ven al día aunque el servidor esté bloqueado (comprar o guardar sigue necesitándolo).
 - **Sin pase de temporada**: se retiró. Sólo queda la **meta de comunidad** por periodos de 6 semanas: si entre todos se
   juegan 2.000 partidas, quien haya jugado en ese periodo recibe un fondo y 300 Rombos.
 - **Cosméticos**: solo dos familias. **Jugador**: marco, título, fondo de perfil e icono de perfil. **Nexito**: sombreros,

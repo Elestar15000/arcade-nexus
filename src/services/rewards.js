@@ -469,12 +469,14 @@
     const HEX = /^#[0-9a-fA-F]{6}$/, IMG = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
     const CAT_KEY = 'nexus:cosmetics';
     let loadedSig = '';
+    let loadedAt = 0;               // updatedAt del catálogo aplicado (la copia de respaldo sólo entra si es más nueva)
     /** Aplica un catálogo { items:[…], retired:{…}, svg:{id: texto} } (el de la base de datos). */
     function applyBundle(b) {
         if (!b || typeof b !== 'object' || !Array.isArray(b.items) || !b.items.length) return false;
         const sig = b.version || ((b.updatedAt || 0) + ':' + b.items.length + ':' + JSON.stringify(b.items).length + ':' + JSON.stringify(b.svg || {}).length);
         if (sig === loadedSig) return false;
         loadedSig = sig;
+        loadedAt = Math.max(0, +b.updatedAt || 0);
         const list = [];
         for (const x of b.items) {
             if (!x || typeof x !== 'object' || !PREFIX[x.kind] || !String(x.id || '').startsWith(PREFIX[x.kind])) continue;
@@ -538,11 +540,28 @@
      * servidor responde { unchanged } y no se descarga nada. force: comprobar ya (p. ej. al abrir la tienda).
      */
     const CHECK_KEY = 'nexus:cosmetics:checked', CHECK_EVERY = 5 * 60 * 1000;
+    /**
+     * Copia de respaldo del catálogo publicada junto a la web (GitHub Pages) por el panel de escritorio cada vez
+     * que se guarda. Se usa cuando el servidor (Cloudflare Workers) no responde: redes de universidades o
+     * empresas que bloquean *.workers.dev, cortes de Cloudflare en España durante el fútbol…
+     */
+    const MIRROR = 'assets/cosmetics/bundle.json';
+    async function loadMirror() {
+        if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return false;     // abierta como archivo: no hay copia
+        try {
+            const res = await fetch(MIRROR + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
+            if (!res.ok) return false;
+            const j = await res.json();
+            if (!j || !(+j.updatedAt > loadedAt)) return false;
+            return Rewards.applyBundle(j);
+        } catch (e) { return false; }
+    }
+    Rewards.loadMirror = loadMirror;
     let checking = null;
     Rewards.loadCatalog = (force = false) => {
         const cfg = (typeof window !== 'undefined' && window.NEXUS_CONFIG) || {};
         const API = String(cfg.API_URL || '').trim().replace(/\/+$/, '');
-        if (!API || typeof fetch === 'undefined') return Promise.resolve(false);
+        if (typeof fetch === 'undefined') return Promise.resolve(false);
         let last = 0;
         try { last = +sessionStorage.getItem(CHECK_KEY) || 0; } catch (e) { /* sin sessionStorage */ }
         if (!force && Date.now() - last < CHECK_EVERY) return Promise.resolve(false);
@@ -551,12 +570,18 @@
         const have = loadedSig && !loadedSig.includes(':') ? loadedSig : '';
         checking = (async () => {
             try {
-                const res = await fetch(API + '/api/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''), { cache: 'no-cache' });
-                if (!res.ok) return false;
+                if (!API) return await loadMirror();
+                // Si el servidor no contesta en 8 s (red que lo bloquea), se usa la copia de la web
+                const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : 0;
+                let res;
+                try { res = await fetch(API + '/api/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''), { cache: 'no-cache', signal: ctl ? ctl.signal : undefined }); }
+                finally { clearTimeout(timer); }
+                if (!res.ok) return await loadMirror();
                 const j = await res.json();
                 try { sessionStorage.setItem(CHECK_KEY, String(Date.now())); } catch (e) { /* sin sessionStorage */ }
                 return j.unchanged ? false : Rewards.applyBundle(j);
-            } catch (e) { return false; } finally { checking = null; }
+            } catch (e) { return await loadMirror(); } finally { checking = null; }
         })();
         return checking;
     };
