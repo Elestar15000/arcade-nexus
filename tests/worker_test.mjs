@@ -491,6 +491,15 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(r.status === 200 && files.has('banners/brand.svg') && readJson('cosmetics/bundle.json').banners.find((b) => b.id === 'brand').svg.includes('circle'), 'banners: SVG añadido y en bundle.json');
     ok((await acall('POST', '/api/admin/banners', { banners: [{ id: 'nuevo', html: '<b>x</b>' }] })).status === 400, 'banners: sólo se editan los que existen');
     ok((await call('GET', '/api/cosmetics')).json.banners.length === 4, '/api/cosmetics lleva los banners a la web');
+    // Crear, eliminar, reordenar y desactivar banners (lista completa en order)
+    const ord0 = readJson('banners/index.json').banners;
+    ok((await acall('POST', '/api/admin/banners', { order: [...ord0, { id: 'nuevo', on: true }], banners: [] })).status === 400, 'banners: uno nuevo sin contenido se rechaza');
+    ok((await acall('POST', '/api/admin/banners', { order: [...ord0, { id: 'Mal id', on: true }], banners: [{ id: 'Mal id', html: '<b>x</b>' }] })).status === 400, 'banners: id no válido');
+    ok((await acall('POST', '/api/admin/banners', { order: [], banners: [] })).status === 400, 'banners: tiene que quedar al menos uno');
+    r = await acall('POST', '/api/admin/banners', { order: [{ id: 'nuevo', on: false }, ...ord0.filter((b) => b.id !== 'news')], banners: [{ id: 'nuevo', html: '<div class="nh-slide-body"><h2 class="nh-title">{{jugador}}</h2></div>', css: '.nh-title { color: red }', svg: '' }] });
+    const idx2 = readJson('banners/index.json').banners, bnd2 = readJson('cosmetics/bundle.json').banners;
+    ok(r.status === 200 && idx2[0].id === 'nuevo' && idx2[0].on === false && files.has('banners/nuevo.html') && files.has('banners/nuevo.css') && bnd2.some((b) => b.id === 'nuevo'), 'banners: creado (primero y desactivado) con sus archivos y en bundle.json');
+    ok(!files.has('banners/news.html') && !files.has('banners/news.css') && !idx2.some((b) => b.id === 'news') && !bnd2.some((b) => b.id === 'news') && JSON.stringify(r.json.removed) === '["news"]', 'banners: eliminado (fuera de index.json, sus archivos y bundle.json)');
 
     // ── Eliminar un cosmético: sale de las cuentas con reembolso del precio ACTUAL y pop-up ──
     const casco = dbItems().find((x) => x.id === 'nx-casco');

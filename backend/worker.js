@@ -1790,8 +1790,18 @@ async function adminOps(env, by, pathname, method, body, url) {
         if (!cur && !seed) throw new HttpError(409, 'La base de datos aún no tiene los banners.');
         if (cur && seed) throw new HttpError(409, 'Los banners ya están en la base de datos.');
         const incoming = (Array.isArray(body.banners) ? body.banners : []).filter(isObj).slice(0, 20);
-        const order = seed ? incoming.map((b) => ({ id: String(b.id || ''), on: b.on !== false })) : cur.list.map((b) => ({ id: b.id, on: b.on }));
-        if (seed && (order.some((b) => !BANNER_ID_RE.test(b.id)) || new Set(order.map((b) => b.id)).size !== order.length)) throw new HttpError(400, 'Ids de banner no válidos o repetidos.');
+        // Orden del carrusel: en el volcado, el de los banners; si llega body.order, la lista completa nueva
+        // (ids nuevos = banners creados, ids que faltan = banners eliminados); si no, el de siempre.
+        const curOrder = cur ? cur.list.map((b) => ({ id: b.id, on: b.on })) : [];
+        const newOrder = !seed && Array.isArray(body.order);
+        const order = seed ? incoming.map((b) => ({ id: String(b.id || ''), on: b.on !== false }))
+            : newOrder ? body.order.filter(isObj).map((b) => ({ id: String(b.id || ''), on: b.on !== false })) : curOrder;
+        if (order.some((b) => !BANNER_ID_RE.test(b.id)) || new Set(order.map((b) => b.id)).size !== order.length) throw new HttpError(400, 'Ids de banner no válidos o repetidos (2–24 letras minúsculas, números o guiones).');
+        if (order.length > 20) throw new HttpError(400, 'Como mucho 20 banners.');
+        if (newOrder && !order.length) throw new HttpError(400, 'Tiene que quedar al menos un banner.');
+        const created = order.filter((b) => !curOrder.some((x) => x.id === b.id)).map((b) => b.id);
+        const removed = newOrder ? curOrder.filter((b) => !order.some((x) => x.id === b.id)).map((b) => b.id) : [];
+        if (!seed) for (const id of created) if (!incoming.some((b) => String(b.id || '') === id)) throw new HttpError(400, `El banner nuevo «${id}» llega sin contenido.`);
         const listing = new Map(((await listDir(env, BANNERS_DIR)) || []).map((f) => [f.name, freshSha(`${BANNERS_DIR}/${f.name}`, f.sha)]));
         let changed = 0;
         for (const b of incoming) {
@@ -1808,10 +1818,20 @@ async function adminOps(env, by, pathname, method, body, url) {
                 catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
             }
         }
-        if (seed) await putFile(env, `${BANNERS_DIR}/index.json`, { v: 1, updatedAt: Date.now(), by, banners: order }, listing.get('index.json') || null, `banners: volcado inicial (${by})`);
+        // Banners eliminados: fuera sus archivos
+        for (const id of removed) for (const ext of ['html', 'css', 'svg']) {
+            const name = `${id}.${ext}`, sha = listing.get(name);
+            if (sha) { await deleteFile(env, `${BANNERS_DIR}/${name}`, sha, `banner ${id}: eliminado (${by})`); changed++; }
+        }
+        const orderChanged = JSON.stringify(order) !== JSON.stringify(curOrder);
+        if (seed || orderChanged) {
+            try { await putFile(env, `${BANNERS_DIR}/index.json`, { v: 1, updatedAt: Date.now(), by, banners: order }, listing.get('index.json') || null, seed ? `banners: volcado inicial (${by})` : `banners: orden (${by})`); changed++; }
+            catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        }
         await writeBundle(env, by);
-        await mutateAdmin(env, (j) => logAction(j, by, 'banners', '', cleanText(body.note, 120) || (seed ? 'volcado inicial de los banners de Inicio' : 'banners de Inicio')), 'banners');
-        return [200, { ok: true, banners: order.length, files: changed }];
+        const what = [created.length && !seed ? `crea ${created.join(', ')}` : '', removed.length ? `elimina ${removed.join(', ')}` : ''].filter(Boolean).join(' · ');
+        await mutateAdmin(env, (j) => logAction(j, by, 'banners', '', cleanText(body.note, 120) || (seed ? 'volcado inicial de los banners de Inicio' : what || 'banners de Inicio')), 'banners');
+        return [200, { ok: true, banners: order.length, files: changed, created: seed ? [] : created, removed }];
     }
 
     if (pathname === '/api/admin/maintenance' && method === 'POST') {
