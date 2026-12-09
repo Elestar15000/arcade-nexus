@@ -520,6 +520,8 @@
         SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);
         // Iconos de perfil de serie (también en la base de datos: avatars/catalog.json)
         if (b.avatars && Nexus.services.avatars && Nexus.services.avatars.applyDb) Nexus.services.avatars.applyDb(b.avatars);
+        // Iconos de recompensa: sólo los que siguen en el catálogo y en el orden elegido en el panel
+        if (Nexus.services.avatars && Nexus.services.avatars.syncRewards) Nexus.services.avatars.syncRewards(list.filter(c => c.kind === 'avatar').map(c => ({ id: String(c.id).slice(3), name: c.name, image: c.image })));
         Nexus.bus.emit('rewards:catalog', { count: list.length });
         return true;
     }

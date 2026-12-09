@@ -62,5 +62,21 @@ check(!half.length, 'ningún avatar con sólo uno de sus dos tamaños' + (half.l
 if (STRICT) check(ready.length === ids.length, `todas las imágenes generadas (${ready.length}/${ids.length})`);
 else console.log(`INFO imágenes generadas: ${ready.length}/${ids.length} (el resto se ve con el rombo de reserva)`);
 
+// Iconos de recompensa según el catálogo de cosméticos: sólo los que existen y en su orden
+{
+    const rw0 = S.collections().find(c => c.id === 'recompensas').avatars.map(a => a.id);
+    const keep = rw0.slice(1).reverse();
+    S.syncRewards(keep.map(id => ({ id, name: id })));
+    const rw1 = S.collections().find(c => c.id === 'recompensas').avatars.map(a => a.id);
+    check(JSON.stringify(rw1) === JSON.stringify(keep) && !S.get(rw0[0]), 'recompensas: los borrados del catálogo desaparecen y salen en el orden del catálogo');
+    // Iconos de serie: el orden de la base de datos es el del selector
+    const db = { default: M.default, collections: M.collections.filter(c => c.id !== 'recompensas'), avatars: M.avatars.filter(a => a.collection !== 'recompensas').map(a => ({ id: a.id, collection: a.collection, name: a.name })) };
+    const c0 = db.collections[0].id, inC = db.avatars.filter(a => a.collection === c0);
+    const swapped = db.avatars.slice(); const i = swapped.indexOf(inC[0]), j = swapped.indexOf(inC[1]); [swapped[i], swapped[j]] = [swapped[j], swapped[i]];
+    S.applyDb({ ...db, avatars: swapped });
+    const got = S.collections().find(c => c.id === c0).avatars.map(a => a.id);
+    check(got[0] === inC[1].id && got[1] === inC[0].id, 'serie: el orden de avatars/catalog.json es el del selector');
+}
+
 console.log(bad ? `\nRESULT: ${bad} FALLO(S)` : '\nRESULT: OK');
 process.exit(bad ? 1 : 0);

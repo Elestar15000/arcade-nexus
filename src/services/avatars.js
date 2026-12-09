@@ -7,6 +7,7 @@
    · isValid(id), fromLegacy(emoji)
    · isUnlocked(avatar)                   → para avatares de recompensa (campo `unlock`)
    · applyDb({ default, collections, avatars }) → los iconos de perfil de la BASE DE DATOS
+   · syncRewards(items)                  → los de recompensa: los del catálogo de cosméticos, en su orden
                                             (avatars/catalog.json del repo de datos, vía el catálogo
                                             de cosméticos): nombres, colecciones, ocultos, nuevos y
                                             PNG subidos desde el panel (se sirven en /api/avatars/<id>.png)
@@ -83,6 +84,29 @@
                 BY_ID.set(a.id, Object.freeze(Object.assign({ accent: col.accent || '#FFD43B', tags: [] }, a, { collectionName: col.name || a.collection }, keepSrc.has(a.id) ? { src: keepSrc.get(a.id) } : {})));
             }
             if (db.default && BY_ID.has(db.default)) { M.default = db.default; Avatars.DEFAULT = db.default; }
+            return true;
+        },
+
+        /**
+         * Iconos de recompensa según el catálogo de cosméticos (items av:rw-…): sólo los que existen y en su orden.
+         * Los borrados desde el panel dejan de salir en «Elegir icono» (antes seguían, bloqueados).
+         */
+        syncRewards(items) {
+            if (!Array.isArray(items)) return false;
+            const col = COLS.get('recompensas') || {};
+            const prev = new Map(M.avatars.filter(a => a.collection === 'recompensas').map(a => [a.id, a]));
+            const seen = new Set();
+            const next = items.filter(x => x && ID_RE.test(x.id || '') && !seen.has(x.id) && seen.add(x.id)).map(x => {
+                const p = prev.get(x.id);
+                return p ? { ...p, name: x.name || p.name } : { id: x.id, collection: 'recompensas', name: x.name || x.id, unlock: { reward: 'av:' + x.id }, ...(x.image ? { src: x.image } : {}) };
+            });
+            for (const id of prev.keys()) if (!seen.has(id)) BY_ID.delete(id);
+            M.avatars = M.avatars.filter(a => a.collection !== 'recompensas').concat(next);
+            for (const a of next) {
+                const old = BY_ID.get(a.id);
+                BY_ID.delete(a.id);                 // se vuelve a meter al final: el orden del Map es el del selector
+                BY_ID.set(a.id, Object.freeze(Object.assign({ accent: col.accent || '#FFD43B', tags: [] }, a, { collectionName: col.name || 'Recompensas' }, old && old.src ? { src: old.src } : {})));
+            }
             return true;
         },
 
