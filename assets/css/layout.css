@@ -78,9 +78,9 @@ body.in-game .main-wrap::before { opacity: .6; }
 .nav-col-head:hover .nav-col-emo { transform: scale(1.06); background: color-mix(in srgb, var(--col) 26%, transparent); }
 .nav-favs .nav-heading .nav-col-emo { --col: var(--primary); width: 22px; height: 22px; border-radius: 7px; font-size: .95em; }
 .nav-col > .nav-item .nav-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: color-mix(in srgb, var(--col) 70%, #fff);
-    background: color-mix(in srgb, var(--col) 10%, transparent); font-size: .92em; transition: background .2s, color .2s; }
+    background: color-mix(in srgb, var(--col) 10%, transparent); font-size: 1.12em; transition: background .2s, color .2s; }
 .nav-col > .nav-item:hover .nav-icon, .nav-col > .nav-item.active .nav-icon { color: #fff; background: color-mix(in srgb, var(--col) 30%, transparent); }
-.nav-favs > .nav-item .nav-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--primary); background: rgba(var(--primary-rgb), .1); font-size: .92em; }
+.nav-favs > .nav-item .nav-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--primary); background: rgba(var(--primary-rgb), .1); font-size: 1.12em; }
 .nav-favs > .nav-item.active .nav-icon { color: var(--on-primary); background: rgba(23, 19, 10, .14); }
 .nav-label { overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
 
