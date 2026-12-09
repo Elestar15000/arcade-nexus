@@ -2,7 +2,7 @@
   "v": 3,
   "src": {
     "cat": "v3:7e0409b5217d804b87d7b462e1ce3db6a3a46816",
-    "av": "05a4d487f526f90643b8372528de6277155b9899",
+    "av": "9bab180b98836d86d815589867528c569e856677",
     "ro": "1fb33035062f374105ac634632a9772645f5c807",
     "bn": "eaf5ba84eeaf80debfc407115153fb0e83203190"
   },
@@ -946,6 +946,17 @@
           "retro"
         ],
         "img": "8b27fda67625ca845b625c22a3bd3286c2ea4bd5"
+      },
+      {
+        "id": "ar-nexito",
+        "collection": "nexito",
+        "name": "Nexito",
+        "tags": [
+          "nexito",
+          "adorable",
+          "mascota"
+        ],
+        "img": "3895a4991a090d57e7529b30c1a74a3d1f08a910"
       }
     ]
   },
