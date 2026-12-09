@@ -14,17 +14,41 @@
     const { esc, $, $$ } = Nexus.util;
     const MOBILE_QUERY = '(max-width: 820px)';
 
+    /*
+     * Iconos propios de la barra: dibujo de línea fina (trazo 1.8) con una capa de relleno suave («duotono»)
+     * dentro de una pastilla con el color de cada sección. Cuadrícula 24×24.
+     */
+    const D = 'fill="currentColor" fill-opacity=".22" stroke="none"';       // capa de relleno suave
+    const NAV_SVG = {
+        home: `<path ${D} d="M5 10.2 12 4.5l7 5.7V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19z"/>
+            <path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V19a1.5 1.5 0 0 0 1.5 1.5h10A1.5 1.5 0 0 0 18.5 19V9.8"/><path d="M10 20.5v-5a2 2 0 0 1 4 0v5"/>`,
+        library: `<rect ${D} x="3.5" y="3.5" width="7" height="7" rx="2"/><rect ${D} x="13.5" y="13.5" width="7" height="7" rx="2"/>
+            <rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>`,
+        achievements: `<circle ${D} cx="12" cy="14.5" r="5.5"/><path d="M8.2 3.5h7.6l-2.3 6.2M8.2 3.5l2.3 6.2"/><circle cx="12" cy="14.5" r="5.5"/>
+            <path d="m12 11.9.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z" fill="currentColor" stroke="none"/>`,
+        pet: `<path ${D} d="M12 20c-4.4 0-7.5-2.7-7.5-6.6C4.5 9 7.6 5 12 5s7.5 4 7.5 8.4c0 3.9-3.1 6.6-7.5 6.6z"/>
+            <path d="M12 20c-4.4 0-7.5-2.7-7.5-6.6C4.5 9 7.6 5 12 5s7.5 4 7.5 8.4c0 3.9-3.1 6.6-7.5 6.6z"/><path d="M7.3 7.2 5.6 3.8M16.7 7.2l1.7-3.4"/>
+            <circle cx="9.3" cy="12.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.7" cy="12.6" r="1.15" fill="currentColor" stroke="none"/><path d="M10.6 15.6a2 2 0 0 0 2.8 0"/>`,
+        cosmetics: `<path ${D} d="M7 4h10l4 5.2-9 10.8L3 9.2z"/><path d="M7 4h10l4 5.2-9 10.8L3 9.2z"/><path d="M3 9.2h18M9.5 9.2 12 20l2.5-10.8M9.5 9.2 12 4l2.5 5.2"/>`,
+        rankings: `<rect ${D} x="9" y="7.5" width="6" height="13" rx="1"/><path d="M9 20.5V8.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v12"/><path d="M3.5 20.5v-6a1 1 0 0 1 1-1H9M15 11.5h4.5a1 1 0 0 1 1 1v8M2.5 20.5h19"/>
+            <path d="m12 2.6.6 1.2 1.3.2-.9.9.2 1.3-1.2-.6-1.2.6.2-1.3-.9-.9 1.3-.2z" fill="currentColor" stroke="none"/>`,
+        profile: `<circle ${D} cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.2"/><path d="M6.3 18.6c1.2-2.2 3.3-3.4 5.7-3.4s4.5 1.2 5.7 3.4"/>`,
+        settings: `<path ${D} d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.4 1l.9-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.9a1.8 1.8 0 0 0 1 2.4l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.4l.4.9a1.8 1.8 0 0 1-2.4 2.4l-.9-.4a1.8 1.8 0 0 0-2.4 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.4-1l-.9.4a1.8 1.8 0 0 1-2.4-2.4l.4-.9a1.8 1.8 0 0 0-1-2.4l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.4l-.4-.9a1.8 1.8 0 0 1 2.4-2.4l.9.4a1.8 1.8 0 0 0 2.4-1z"/>
+            <path d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.4 1l.9-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.9a1.8 1.8 0 0 0 1 2.4l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.4l.4.9a1.8 1.8 0 0 1-2.4 2.4l-.9-.4a1.8 1.8 0 0 0-2.4 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.4-1l-.9.4a1.8 1.8 0 0 1-2.4-2.4l.4-.9a1.8 1.8 0 0 0-1-2.4l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.4l-.4-.9a1.8 1.8 0 0 1 2.4-2.4l.9.4a1.8 1.8 0 0 0 2.4-1z"/><circle cx="12" cy="12" r="3"/>`
+    };
+    const navSvg = (k) => `<svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_SVG[k]}</svg>`;
+
     const NAV_MAIN = [
-        { route: 'home', icon: '🏠', label: 'Inicio' },
-        { route: 'library', icon: '🎮', label: 'Biblioteca' },
-        { route: 'achievements', icon: '🏅', label: 'Logros' },
-        { route: 'pet', icon: '💛', label: 'Nexito' },
-        { route: 'cosmetics', icon: '💎', label: 'Cosméticos' },
-        { route: 'rankings', icon: '🏆', label: 'Rankings' }
+        { route: 'home', icon: '🏠', svg: 'home', tone: '#8b9bff', label: 'Inicio' },
+        { route: 'library', icon: '🎮', svg: 'library', tone: '#38d9f5', label: 'Biblioteca' },
+        { route: 'achievements', icon: '🏅', svg: 'achievements', tone: '#ffc93c', label: 'Logros' },
+        { route: 'pet', icon: '💛', svg: 'pet', tone: '#ff7ac6', label: 'Nexito' },
+        { route: 'cosmetics', icon: '💎', svg: 'cosmetics', tone: '#b18cff', label: 'Cosméticos' },
+        { route: 'rankings', icon: '🏆', svg: 'rankings', tone: '#ff9f43', label: 'Rankings' }
     ];
     const NAV_BOTTOM = [
-        { route: 'profile', icon: '👤', label: 'Perfil' },
-        { route: 'settings', icon: '⚙️', label: 'Ajustes' }
+        { route: 'profile', icon: '👤', svg: 'profile', tone: '#3ee0a1', label: 'Perfil' },
+        { route: 'settings', icon: '⚙️', svg: 'settings', tone: '#a9b4d0', label: 'Ajustes' }
     ];
 
     const Sidebar = {
@@ -74,8 +98,8 @@
 
         buildNav() {
             const link = (n) => `
-                <a class="nav-item" href="#/${esc(n.route)}" data-route="${esc(n.route)}" data-tooltip="${esc(n.label)}">
-                    <span class="nav-icon" aria-hidden="true">${esc(n.icon)}</span>
+                <a class="nav-item${n.svg ? ' nav-main' : ''}" href="#/${esc(n.route)}" data-route="${esc(n.route)}" data-tooltip="${esc(n.label)}"${n.tone ? ` style="--tone:${esc(n.tone)}"` : ''}>
+                    <span class="nav-icon" aria-hidden="true">${n.svg ? navSvg(n.svg) : esc(n.icon)}</span>
                     <span class="nav-label">${esc(n.label)}</span>
                 </a>`;
             const CO = Nexus.games.collections;
