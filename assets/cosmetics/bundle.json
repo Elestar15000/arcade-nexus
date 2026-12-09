@@ -1,0 +1,1018 @@
+{
+  "v": 3,
+  "src": {
+    "cat": "v3:7e0409b5217d804b87d7b462e1ce3db6a3a46816",
+    "av": "05a4d487f526f90643b8372528de6277155b9899",
+    "ro": "1fb33035062f374105ac634632a9772645f5c807",
+    "bn": "eaf5ba84eeaf80debfc407115153fb0e83203190"
+  },
+  "updatedAt": 1796811082919,
+  "items": [
+    {
+      "id": "fr-silver",
+      "kind": "frame",
+      "name": "Anillo de plata",
+      "desc": "Un anillo metálico alrededor de tu avatar.",
+      "price": 400,
+      "earn": true,
+      "css": ".avatar.frame-fr-silver::after { border: 3px solid #d7dee9; box-shadow: 0 0 0 1px #6b7280, 0 0 10px rgba(215, 222, 233, .5); }"
+    },
+    {
+      "id": "fr-gold",
+      "kind": "frame",
+      "name": "Anillo de oro",
+      "desc": "El amarillo Nexus alrededor de tu avatar.",
+      "price": 700,
+      "earn": true,
+      "css": ".avatar.frame-fr-gold::after { border: 3px solid #FFD43B; box-shadow: 0 0 0 1px #b36b00, 0 0 14px rgba(255, 212, 59, .55); }"
+    },
+    {
+      "id": "fr-neon",
+      "kind": "frame",
+      "name": "Neón",
+      "desc": "Un anillo de luz que late.",
+      "price": 600,
+      "css": ".avatar.frame-fr-neon::after { border: 2px solid #3de0f5; box-shadow: 0 0 10px #3de0f5, inset 0 0 8px #3de0f5; animation: rw-pulse 1.8s ease-in-out infinite; }"
+    },
+    {
+      "id": "fr-diamond",
+      "kind": "frame",
+      "name": "Rombos",
+      "desc": "Rombos dorados girando alrededor del avatar.",
+      "price": 900,
+      "css": ".avatar.frame-fr-diamond::after { inset: -7px; background: repeating-conic-gradient(#FFD43B 0 10deg, transparent 10deg 30deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 10s linear infinite; }"
+    },
+    {
+      "id": "fr-fire",
+      "kind": "frame",
+      "name": "Fuego",
+      "desc": "Un aro de llamas naranjas.",
+      "price": 800,
+      "css": ".avatar.frame-fr-fire::after { inset: -6px; background: conic-gradient(from 0deg, #ff4d00, #ffd43b, #ff8a2a, #ff2d55, #ff4d00); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 4s linear infinite; filter: drop-shadow(0 0 6px #ff6a00); }"
+    },
+    {
+      "id": "fr-mastery",
+      "kind": "frame",
+      "name": "Maestría",
+      "desc": "Corona dorada: completa un juego entero.",
+      "price": 0,
+      "earn": true,
+      "css": ".avatar.frame-fr-mastery::after { border: 3px solid #FFD43B; box-shadow: 0 0 16px rgba(255, 212, 59, .6); }\n.avatar.frame-fr-mastery::before { content: '👑'; position: absolute; top: -0.85em; left: 50%; transform: translateX(-50%); font-size: max(12px, 0.45em); z-index: 3; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)); }"
+    },
+    {
+      "id": "fr-legend",
+      "kind": "frame",
+      "name": "Leyenda",
+      "desc": "Consigue 50 logros.",
+      "price": 0,
+      "earn": true,
+      "css": ".avatar.frame-fr-legend::after { inset: -6px; background: conic-gradient(#FFD43B, #A879FF, #4B8DFF, #00C9A7, #FF6584, #FFD43B); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 6s linear infinite; }"
+    },
+    {
+      "id": "fr-nexito",
+      "kind": "frame",
+      "name": "Nexito",
+      "desc": "Nexito asomado a tu avatar: 100 días de racha.",
+      "price": 0,
+      "earn": true,
+      "css": ".avatar.frame-fr-nexito::after { border: 3px solid #FFD43B; box-shadow: 0 0 12px rgba(255, 212, 59, .5); }\n.avatar.frame-fr-nexito::before { content: ''; position: absolute; z-index: 3; right: -6%; bottom: -6%; width: 38%; height: 38%; border-radius: 26%; transform: rotate(45deg); background: radial-gradient(circle at 50% 50%, #1d2072 0 28%, transparent 29%), linear-gradient(135deg, #FFE680, #FFD43B 55%, #F2A900); border: 2px solid #C98300; }"
+    },
+    {
+      "id": "t-estratega",
+      "kind": "title",
+      "name": "Estratega",
+      "desc": "Piensa antes de mover.",
+      "price": 250,
+      "icon": "chessKnight",
+      "tone": "azul"
+    },
+    {
+      "id": "t-muy-bueno",
+      "kind": "title",
+      "name": "Soy muy bueno",
+      "desc": "Y lo sabes. Ruleta de títulos.",
+      "price": 0,
+      "exclusive": true,
+      "icon": "crown",
+      "tone": "oro"
+    },
+    {
+      "id": "t-domao",
+      "kind": "title",
+      "name": "Está to domao'",
+      "desc": "Todo bajo control. Ruleta de títulos.",
+      "price": 0,
+      "exclusive": true,
+      "icon": "gamepad",
+      "tone": "menta"
+    },
+    {
+      "id": "t-criminal",
+      "kind": "title",
+      "name": "Es criminal",
+      "desc": "Lo tuyo debería ser ilegal. Ruleta de títulos.",
+      "price": 0,
+      "exclusive": true,
+      "icon": "flame",
+      "tone": "fuego"
+    },
+    {
+      "id": "t-este-tio",
+      "kind": "title",
+      "name": "Lo que juega este tío",
+      "desc": "Para quien no se cree lo que ve. Ruleta de títulos.",
+      "price": 0,
+      "exclusive": true,
+      "icon": "rocket",
+      "tone": "violeta"
+    },
+    {
+      "id": "bn-galaxia",
+      "kind": "banner",
+      "name": "Galaxia",
+      "desc": "Paisaje espacial.",
+      "price": 1000,
+      "css": ".b-bn-galaxia {\n position: relative;\n overflow: hidden;\n isolation: isolate;\n background:\n   radial-gradient(ellipse 45% 60% at 22% 32%, rgba(168,121,255,.55), transparent 70%),\n   radial-gradient(ellipse 42% 58% at 78% 68%, rgba(56,189,248,.4), transparent 70%),\n   radial-gradient(ellipse 30% 40% at 62% 18%, rgba(244,63,94,.26), transparent 70%),\n   linear-gradient(125deg, transparent 18%, rgba(147,51,234,.22) 47%, rgba(56,189,248,.2) 53%, transparent 82%),\n   linear-gradient(160deg, #0d0f34, #06071a 55%, #020310) !important;\n background-size: 200% 200%, 200% 200%, 200% 200%, 100% 100%, 100% 100% !important;\n animation: gradientShift 38s ease-in-out infinite;\n box-shadow: inset 0 0 60px rgba(2,3,12,.85);\n}\n\n.b-bn-galaxia::before {\n content: \"\";\n position: absolute;\n left: 50%;\n top: 50%;\n width: max(170%, 620px);\n aspect-ratio: 1;\n translate: -50% -50%;\n z-index: -1;\n pointer-events: none;\n background-image: radial-gradient(1.6px 1.6px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 70px 110px, #bae6fd, transparent), radial-gradient(2px 2px at 130px 50px, #f5d0fe, transparent), radial-gradient(1px 1px at 180px 150px, #fff, transparent), radial-gradient(1.4px 1.4px at 230px 80px, #fef08a, transparent), radial-gradient(2.4px 2.4px at 250px 220px, rgba(255,255,255,.9), transparent), radial-gradient(1px 1px at 40px 170px, #fff, transparent), radial-gradient(1.2px 1.2px at 100px 40px, #c7d2fe, transparent), radial-gradient(1px 1px at 150px 120px, rgba(255,255,255,.7), transparent), radial-gradient(1.5px 1.5px at 30px 90px, #e0f2fe, transparent), radial-gradient(1px 1px at 170px 10px, #fff, transparent);\n background-size: 280px 260px, 280px 260px, 280px 260px, 280px 260px, 280px 260px, 280px 260px, 190px 210px, 190px 210px, 190px 210px, 190px 210px, 190px 210px;\n animation: rw-spin 260s linear infinite, pulse-glow 5s ease-in-out infinite;\n}\n\n.b-bn-galaxia::after {\n content: \"\";\n position: absolute;\n inset: -14px;\n z-index: -1;\n pointer-events: none;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 120' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3Cpath id='k' d='M0-5L1-1L5 0L1 1L0 5L-1 1L-5 0L-1-1Z' fill='%23fff'/%3E%3C/defs%3E%3Cg opacity='0' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 0l46 13' stroke-opacity='.3'/%3E%3Cpath d='M30 8l16 5' stroke-width='1.8'/%3E%3CanimateTransform attributeName='transform' type='translate' values='30 -10;250 52;250 52' keyTimes='0;.1;1' dur='9s' repeatCount='indefinite'/%3E%3Canimate attributeName='opacity' values='0;1;0;0' keyTimes='0;.03;.1;1' dur='9s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg opacity='0' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 0l34 8' stroke-opacity='.3'/%3E%3Cpath d='M22 5l12 3' stroke-width='1.5'/%3E%3CanimateTransform attributeName='transform' type='translate' values='170 6;350 48;350 48' keyTimes='0;.08;1' dur='13s' begin='5s' repeatCount='indefinite'/%3E%3Canimate attributeName='opacity' values='0;.9;0;0' keyTimes='0;.03;.08;1' dur='13s' begin='5s' repeatCount='indefinite'/%3E%3C/g%3E%3Cuse href='%23k' x='64' y='26'%3E%3Canimate attributeName='opacity' values='1;.15;1' dur='3s' repeatCount='indefinite'/%3E%3C/use%3E%3Cuse href='%23k' x='300' y='96'%3E%3Canimate attributeName='opacity' values='.2;1;.2' dur='4.5s' repeatCount='indefinite'/%3E%3C/use%3E%3C/svg%3E\") center / cover no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200'%3E%3Ccircle cx='110' cy='100' r='66' fill='%23fb923c' opacity='.12'/%3E%3Cg transform='rotate(-16 110 100)'%3E%3Cpath d='M18 100a92 22 0 0 1 184 0' fill='none' stroke='%23fde68a' stroke-opacity='.45' stroke-width='8'/%3E%3Ccircle cx='110' cy='100' r='52' fill='%235a1d08'/%3E%3Ccircle cx='103' cy='93' r='46' fill='%23b4410c'/%3E%3Ccircle cx='96' cy='86' r='36' fill='%23f59e0b' opacity='.9'/%3E%3Ccircle cx='88' cy='78' r='19' fill='%23fde68a' opacity='.65'/%3E%3Cpath d='M62 86q48-10 96 0' stroke='%23ffe' stroke-opacity='.22' stroke-width='5' fill='none'/%3E%3Cpath d='M62 112q48 10 96 0' stroke='%235a1d08' stroke-opacity='.45' stroke-width='7' fill='none'/%3E%3Cpath d='M18 100a92 22 0 0 0 184 0' fill='none' stroke='%23fef3c7' stroke-opacity='.85' stroke-width='8'/%3E%3C/g%3E%3Ccircle r='6' fill='%23dbeafe'%3E%3CanimateMotion dur='14s' repeatCount='indefinite' path='M110 100m-100 -30a100 34 -16 1 0 200 0a100 34 -16 1 0 -200 0'/%3E%3C/circle%3E%3C/svg%3E\") left 64% top -22px / auto min(112%, 210px) no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%237dd3fc' opacity='.12'/%3E%3Ccircle cx='50' cy='50' r='37' fill='%237dd3fc' opacity='.14'/%3E%3Ccircle cx='50' cy='50' r='28' fill='%231e1b6b'/%3E%3Ccircle cx='46' cy='46' r='24' fill='%233b5bdb'/%3E%3Ccircle cx='42' cy='42' r='16' fill='%2338bdf8'/%3E%3Ccircle cx='38' cy='38' r='6' fill='%23eff' opacity='.7'/%3E%3Cpath d='M27 47q23-9 46 2M26 60q25 7 48-3' stroke='%23eff' stroke-opacity='.3' stroke-width='3' fill='none'/%3E%3C/svg%3E\") left 47% bottom -6% / auto min(44%, 96px) no-repeat;\n filter: drop-shadow(0 0 14px rgba(251,146,60,.25));\n animation: hfloat 16s ease-in-out infinite;\n}\n\n:root[data-motion=\"reduced\"] .b-bn-galaxia::before,\n:root[data-motion=\"reduced\"] .b-bn-galaxia::after {\n animation: none;\n}",
+      "colors": [
+        "#141640",
+        "#7b4dff",
+        "#3de0f5"
+      ],
+      "pattern": "linear"
+    },
+    {
+      "id": "bn-arcade",
+      "kind": "banner",
+      "name": "Arcade",
+      "desc": "Paisaje synthwave.",
+      "price": 1000,
+      "earn": true,
+      "css": ".b-bn-arcade {\n position: relative;\n overflow: hidden;\n isolation: isolate;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 64'%3E%3Ccircle cx='60' cy='60' r='56' fill='%23ff3ea5' opacity='.15'/%3E%3Ccircle cx='60' cy='60' r='46' fill='%23ff7a59'/%3E%3Cpath d='M14 60A46 46 0 0 1 106 60' fill='%23ffd23f'/%3E%3Crect x='25' y='30' width='70' height='2' fill='%232a0f3d'/%3E%3Crect x='20' y='38' width='81' height='3' fill='%232a0f3d'/%3E%3Crect x='16' y='46' width='88' height='4' fill='%232a0f3d'/%3E%3Crect x='14' y='54' width='91' height='6' fill='%232a0f3d'/%3E%3C/svg%3E\") center bottom 34% / auto min(46%, 120px) no-repeat,\n   linear-gradient(180deg, #0a0420, #2a0b4a 45%, #6d1b6e 66%, #14052b 66.5%) !important;\n box-shadow: inset 0 0 0 1px rgba(255,62,165,.35), inset 0 0 40px rgba(192,38,211,.35);\n}\n.b-bn-arcade::before {\n content: \"\";\n position: absolute;\n inset: 0;\n z-index: -1;\n pointer-events: none;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40L30 18L52 30L84 6L120 32L150 22L170 40ZM230 40L262 20L284 30L318 8L350 28L372 16L400 30V40Z' fill='%233b0f5c'/%3E%3Cpath d='M0 40L30 18L52 30L84 6L120 32L150 22L170 40M230 40L262 20L284 30L318 8L350 28L372 16L400 30' stroke='%23c026d3' stroke-width='1' fill='none'/%3E%3C/svg%3E\") left bottom 34% / 100% 18% no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'%3E%3Crect width='400' height='80' fill='%2314052b'/%3E%3Crect width='400' height='3' fill='%23ff3ea5' opacity='.9'/%3E%3Cg stroke='%23ff3ea5' fill='none' opacity='.75'%3E%3Cpath d='M92 0L-232 80M110 0L-160 80M128 0L-88 80M146 0L-16 80M164 0L56 80M182 0L128 80M200 0L200 80M218 0L272 80M236 0L344 80M254 0L416 80M272 0L488 80M290 0L560 80M308 0L632 80' stroke-width='.8'/%3E%3Cg stroke-width='1'%3E%3Cpath d='M0 0H400'%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 80' dur='2.4s' begin='0s' repeatCount='indefinite'/%3E%3C/path%3E%3Cpath d='M0 0H400'%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 80' keySplines='.7 0 1 1' calcMode='spline' dur='2.4s' begin='-.8s' repeatCount='indefinite'/%3E%3C/path%3E%3Cpath d='M0 0H400'%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 80' keySplines='.7 0 1 1' calcMode='spline' dur='2.4s' begin='-1.6s' repeatCount='indefinite'/%3E%3C/path%3E%3C/g%3E%3C/g%3E%3C/svg%3E\") left bottom / 100% 34% no-repeat,\n   radial-gradient(circle at 8% 14%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 22% 40%, #f0abfc 0 1.2px, transparent 2px), radial-gradient(circle at 37% 10%, #67e8f9 0 1.2px, transparent 2px), radial-gradient(circle at 55% 28%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 71% 9%, #f0abfc 0 1.2px, transparent 2px), radial-gradient(circle at 88% 34%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 95% 12%, #67e8f9 0 1.2px, transparent 2px), radial-gradient(circle at 14% 52%, #67e8f9 0 1.2px, transparent 2px);\n}\n.b-bn-arcade::after {\n content: \"\";\n position: absolute;\n inset: 0;\n z-index: -1;\n pointer-events: none;\n background:\n   repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 8' shape-rendering='crispEdges'%3E%3Cpath fill='%2322d3ee' d='M2 0h1v1H2zM8 0h1v1H8zM3 1h5v1H3zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v1H0zM2 5h7v1H2zM10 5h1v1h-1zM0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1h-1zM3 7h2v1H3zM6 7h2v1H6z'%3E%3Canimate attributeName='fill' values='%2322d3ee;%23a3e635;%2322d3ee' dur='3s' repeatCount='indefinite'/%3E%3C/path%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 .6;0 0' dur='1s' calcMode='discrete' repeatCount='indefinite'/%3E%3C/svg%3E\") left 6% top 12% / 26px auto no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 8' shape-rendering='crispEdges'%3E%3Cpath fill='%2322d3ee' d='M2 0h1v1H2zM8 0h1v1H8zM3 1h5v1H3zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v1H0zM2 5h7v1H2zM10 5h1v1h-1zM0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1h-1zM3 7h2v1H3zM6 7h2v1H6z'%3E%3Canimate attributeName='fill' values='%2322d3ee;%23a3e635;%2322d3ee' dur='3s' repeatCount='indefinite'/%3E%3C/path%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 .6;0 0' dur='1s' calcMode='discrete' repeatCount='indefinite'/%3E%3C/svg%3E\") right 7% top 22% / 20px auto no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3ea5' d='M5 0h4l3 2 1 2v10l-2-1-1 1-2-1-2 1-2-1-1 1-2-1-1 1V4l1-2 3-2z'/%3E%3Cpath fill='%23fff' d='M3 5h3v3H3zM8 5h3v3H8z'/%3E%3Cpath fill='%231d4ed8' d='M4 6h2v2H4zM9 6h2v2H9z'/%3E%3C/svg%3E\") left 26% bottom 9% / 22px auto no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 14'%3E%3Ccircle cx='26' cy='7' r='1.5' fill='%23fde68a'/%3E%3Ccircle cx='40' cy='7' r='1.5' fill='%23fde68a'/%3E%3Ccircle cx='54' cy='7' r='1.5' fill='%23fde68a'/%3E%3Ccircle cx='68' cy='7' r='2.6' fill='%23fde68a'%3E%3Canimate attributeName='opacity' values='1;.2;1' dur='.8s' repeatCount='indefinite'/%3E%3C/circle%3E%3Cpath fill='%23ffd23f' d='M13 7L19 3A7 7 0 1 0 19 11Z'%3E%3C/path%3E%3C/svg%3E\") left 3% bottom 10% / auto 18px no-repeat,\n   radial-gradient(ellipse at center, transparent 55%, rgba(10,4,32,.6));\n animation: hfloat 6s ease-in-out infinite;\n}\n:root[data-motion=\"reduced\"] .b-bn-arcade::after {\n animation: none;\n}"
+    },
+    {
+      "id": "bn-oceano",
+      "kind": "banner",
+      "name": "Océano",
+      "desc": "Azules profundos con reflejos.",
+      "price": 400,
+      "shop": false,
+      "css": ".b-bn-oceano { background: radial-gradient(ellipse at 70% 10%, rgba(127, 216, 255, .5), transparent 55%), linear-gradient(180deg, #0b4f7a, #04223d) !important; }"
+    },
+    {
+      "id": "bn-navidad",
+      "kind": "banner",
+      "name": "Navidad",
+      "desc": "Paisaje navideño.",
+      "price": 1000,
+      "css": ".b-bn-navidad {\n position: relative;\n overflow: hidden;\n isolation: isolate;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 44'%3E%3Cpath d='M0 30Q60 18 130 28T260 24T400 26V44H0Z' fill='%231d3557'/%3E%3Cpath d='M0 36Q80 28 170 35T330 31T400 34V44H0Z' fill='%23e8f1fb'/%3E%3Cg fill='%230e2236'%3E%3Cpath d='M40 34l8-14 8 14Z'/%3E%3Cpath d='M44 27l4-9 4 9Z'/%3E%3Cpath d='M300 33l7-13 7 13Z'/%3E%3Cpath d='M352 34l9-17 9 17Z'/%3E%3Cpath d='M356 26l5-10 5 10Z'/%3E%3Crect x='200' y='24' width='22' height='12'/%3E%3Cpath d='M197 25l14-9 14 9Z'/%3E%3Crect x='232' y='27' width='16' height='9'/%3E%3Cpath d='M230 28l10-7 10 7Z'/%3E%3Crect x='214' y='13' width='3' height='6'/%3E%3C/g%3E%3Cg fill='%23fbbf24'%3E%3Crect x='204' y='28' width='4' height='4'%3E%3Canimate attributeName='opacity' values='1;.4;1' dur='3s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='213' y='28' width='4' height='4'/%3E%3Crect x='238' y='30' width='4' height='3'/%3E%3C/g%3E%3Cpath d='M197 25l14-9 14 9M230 28l10-7 10 7' stroke='%23f8fafc' stroke-width='1.6' fill='none'/%3E%3Cpath d='M266 36l9-20 9 20Z' fill='%2314532d'/%3E%3Cpath d='M275 12l1 3h3l-2 2 1 3-3-2-3 2 1-3-2-2h3Z' fill='%23fde047'/%3E%3Ccircle cx='272' cy='28' r='1.3' fill='%23f43f5e'%3E%3Canimate attributeName='opacity' values='1;.2;1' dur='1.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='278' cy='24' r='1.3' fill='%2338bdf8'%3E%3Canimate attributeName='opacity' values='.2;1;.2' dur='1.6s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='279' cy='31' r='1.3' fill='%23fde047'%3E%3Canimate attributeName='opacity' values='1;.3;1' dur='2.1s' repeatCount='indefinite'/%3E%3C/circle%3E%3Cpath d='M215 12q-3-5 1-9t0-8' stroke='%23cbd5e1' stroke-opacity='.35' stroke-width='2' fill='none'/%3E%3C/svg%3E\") center bottom / 100% auto no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 160'%3E%3Ccircle cx='120' cy='78' r='66' fill='%23fef9c3' opacity='.08'/%3E%3Ccircle cx='120' cy='78' r='54' fill='%23fef9c3' opacity='.12'/%3E%3Ccircle cx='120' cy='78' r='44' fill='%23fdf6d8'/%3E%3Ccircle cx='104' cy='66' r='8' fill='%23e7dfb8' opacity='.7'/%3E%3Ccircle cx='134' cy='94' r='11' fill='%23e7dfb8' opacity='.6'/%3E%3Ccircle cx='140' cy='62' r='5' fill='%23e7dfb8' opacity='.6'/%3E%3Cg fill='%230b1633' transform='scale(1.2)'%3E%3Cg%3E%3Cuse href='%23r'/%3E%3Cuse href='%23r' x='26'/%3E%3Cuse href='%23r' x='52'/%3E%3Cpath d='M76 4h18c4 0 6-3 6-6h3c0 8-4 13-11 14H78l-3 4h28v2H72Z'/%3E%3Ccircle cx='86' cy='-1' r='4'/%3E%3Cpath d='M82 3h9v-6l-4-5-5 4Z'/%3E%3Cpath d='M96 -3h8v6h-8Z'/%3E%3Cpath d='M16 8L76 8' stroke='%230b1633' stroke-width='.8'/%3E%3CanimateTransform attributeName='transform' type='translate' values='-140 84;250 40' dur='15s' repeatCount='indefinite'/%3E%3C/g%3E%3C/g%3E%3Cdefs%3E%3Cpath id='r' d='M0 6c4-3 9-3 12 0l3-6h2l-1 7c2 1 2 3 0 4l-2 1-3 7h-2l1-6c-3 0-7 0-9-1l-2 7H-1l1-8c-1-1-1-3 0-5Z'/%3E%3C/defs%3E%3C/svg%3E\") right 27% top 4% / auto min(66%, 150px) no-repeat,\n   radial-gradient(ellipse 60% 70% at 78% 30%, rgba(254,249,195,.14), transparent 70%),\n   radial-gradient(ellipse 70% 50% at 20% 0%, rgba(52,211,153,.16), transparent 70%),\n   linear-gradient(180deg, #050b24, #0c1d4a 55%, #1e3a6e) !important;\n box-shadow: inset 0 0 50px rgba(2,6,23,.7);\n}\n\n.b-bn-navidad::before, .b-bn-navidad::after {\n content: \"\";\n position: absolute;\n left: -30px;\n right: -30px;\n top: -880px;\n bottom: 0;\n z-index: -1;\n pointer-events: none;\n background-image: radial-gradient(circle at 12px 18px, rgba(255,255,255,0.9) 0 1.8px, transparent 2.8px), radial-gradient(circle at 48px 60px, rgba(255,255,255,0.8) 0 1.2px, transparent 2.2px), radial-gradient(circle at 78px 30px, rgba(255,255,255,0.85) 0 2.2px, transparent 3.2px), radial-gradient(circle at 30px 80px, rgba(255,255,255,0.7) 0 1px, transparent 2px), radial-gradient(circle at 66px 8px, rgba(255,255,255,0.75) 0 1.4px, transparent 2.4px);\n background-size: 96px 96px;\n animation: nxp-snow 16s linear infinite;\n}\n.b-bn-navidad::after {\n background-image: radial-gradient(circle at 20px 40px, rgba(255,255,255,0.6) 0 1px, transparent 2px), radial-gradient(circle at 90px 90px, rgba(255,255,255,0.7) 0 1.5px, transparent 2.5px), radial-gradient(circle at 110px 20px, rgba(255,255,255,0.55) 0 1px, transparent 2px), radial-gradient(circle at 60px 105px, rgba(255,255,255,0.5) 0 2.6px, transparent 3.6px);\n background-size: 128px 118px;\n animation-delay: -8s;\n animation-duration: 22s;\n}\n:root[data-motion=\"reduced\"] .b-bn-navidad::before,\n:root[data-motion=\"reduced\"] .b-bn-navidad::after {\n animation: none;\n top: 0;\n}"
+    },
+    {
+      "id": "bn-comunidad",
+      "kind": "banner",
+      "name": "Comunidad",
+      "desc": "Meta de comunidad conseguida.",
+      "price": 0,
+      "earn": true,
+      "css": ".b-bn-comunidad {\n position: relative;\n overflow: hidden;\n isolation: isolate;\n background:\n   radial-gradient(circle at 15% 50%, rgba(0,201,167,.4), transparent 45%),\n   radial-gradient(circle at 85% 50%, rgba(255,212,59,.3), transparent 45%),\n   radial-gradient(ellipse 60% 40% at 50% 110%, rgba(139,123,255,.35), transparent 70%),\n   #0e1238 !important;\n background-size: 200% 200%, 200% 200%, 100% 100%, auto !important;\n animation: gradientShift 26s ease-in-out infinite;\n box-shadow: inset 0 0 0 1px rgba(0,201,167,.25), inset 0 0 50px rgba(6,8,30,.6);\n}\n.b-bn-comunidad::before {\n content: \"\";\n position: absolute;\n inset: 0;\n z-index: -1;\n pointer-events: none;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 410 100' opacity='.7'%3E%3Cdefs%3E%3Cg id='a'%3E%3Crect x='-9' y='-9' width='18' height='18' rx='5' fill='%23151a4d' stroke='currentColor' stroke-width='1.6'/%3E%3Ccircle cy='-2' r='3' fill='currentColor'/%3E%3Cpath d='M-5 6a5 4 0 0 1 10 0Z' fill='currentColor'/%3E%3C/g%3E%3C/defs%3E%3Cpath d='M30 60L90 30M90 30L150 70M150 70L210 28M210 28L270 64M270 64L330 34M330 34L380 72M90 30L210 28M150 70L270 64M270 64L380 72' stroke='%238fa4ff' stroke-opacity='.4' stroke-width='1.2' stroke-dasharray='3 4' fill='none'/%3E%3Ccircle r='2.2' fill='%237ff5df'%3E%3CanimateMotion path='M30 60L90 30' dur='2.4s' begin='0s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle r='2.2' fill='%23ffe58a'%3E%3CanimateMotion path='M150 70L210 28' dur='3s' begin='-1s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle r='2.2' fill='%237ff5df'%3E%3CanimateMotion path='M270 64L330 34' dur='2.6s' begin='-0.5s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle r='2.2' fill='%23ff9ec0'%3E%3CanimateMotion path='M150 70L270 64' dur='3.2s' begin='-0.3s' repeatCount='indefinite'/%3E%3C/circle%3E%3Cuse href='%23a' x='30' y='60' color='%2300c9a7'/%3E%3Cuse href='%23a' x='90' y='30' color='%23ffd43b'/%3E%3Cuse href='%23a' x='150' y='70' color='%23ff6b9d'/%3E%3Cuse href='%23a' x='210' y='28' color='%2300c9a7'/%3E%3Cuse href='%23a' x='270' y='64' color='%238b7bff'/%3E%3Cuse href='%23a' x='330' y='34' color='%23ffd43b'/%3E%3Cuse href='%23a' x='380' y='72' color='%2300c9a7'/%3E%3C/svg%3E\") left bottom 2% / auto min(62%, 130px) repeat-x,\n   radial-gradient(circle at 6% 12%, #fff 0 1px, transparent 1.8px), radial-gradient(circle at 24% 8%, #7ff5df 0 1px, transparent 1.8px), radial-gradient(circle at 44% 16%, #fff 0 1px, transparent 1.8px), radial-gradient(circle at 62% 6%, #ffe58a 0 1px, transparent 1.8px), radial-gradient(circle at 78% 14%, #fff 0 1px, transparent 1.8px), radial-gradient(circle at 93% 9%, #7ff5df 0 1px, transparent 1.8px), radial-gradient(circle at 50% 40%, #fff 0 1px, transparent 1.8px);\n}\n.b-bn-comunidad::after {\n content: \"\";\n position: absolute;\n inset: 0;\n z-index: -1;\n pointer-events: none;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 70'%3E%3Cg%3E%3Cpath d='M8 4h46a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H24l-9 7 2-7H8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6Z' fill='%2300c9a7' opacity='.9'/%3E%3Cg fill='%230e1238'%3E%3Ccircle cx='19' cy='17' r='3'%3E%3Canimate attributeName='cy' values='17;13;17;17' dur='1.2s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='31' cy='17' r='3'%3E%3Canimate attributeName='cy' values='17;17;13;17' dur='1.2s' repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle cx='43' cy='17' r='3'%3E%3Canimate attributeName='cy' values='13;17;17;13' dur='1.2s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/g%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 -3;0 0' dur='4s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Cpath d='M66 36h44a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-6l2 7-9-7H66a6 6 0 0 1-6-6V42a6 6 0 0 1 6-6Z' fill='%23ffd43b' opacity='.9'/%3E%3Cpath d='M88 56l-7-6a4 4 0 0 1 7-4 4 4 0 0 1 7 4Z' fill='%23ff4d7d'%3E%3CanimateTransform attributeName='transform' type='scale' values='1;1.08;1' additive='sum' dur='1s' repeatCount='indefinite'/%3E%3C/path%3E%3CanimateTransform attributeName='transform' type='translate' values='0 0;0 3;0 0' dur='5s' repeatCount='indefinite'/%3E%3C/g%3E%3C/svg%3E\") right 26% top 6% / auto min(40%, 86px) no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 120'%3E%3Cpath id='h' d='M0 0l-6-5a3.5 3.5 0 0 1 6-4 3.5 3.5 0 0 1 6 4Z' fill='%23ff6b9d' opacity='0'%3E%3CanimateMotion path='M20 120Q8 80 22 40T18 0' dur='6s' repeatCount='indefinite'/%3E%3Canimate attributeName='opacity' values='0;.9;0' dur='6s' repeatCount='indefinite'/%3E%3C/path%3E%3Cpath d='M0 0l-5-4a3 3 0 0 1 5-3.5 3 3 0 0 1 5 3.5Z' fill='%23ffd43b' opacity='0'%3E%3CanimateMotion path='M40 120Q52 80 38 40T44 0' dur='7s' begin='-3s' repeatCount='indefinite'/%3E%3Canimate attributeName='opacity' values='0;.9;0' dur='7s' begin='-3s' repeatCount='indefinite'/%3E%3C/path%3E%3Cpath d='M-4-1h3v-3h2v3h3v2h-3v3h-2v-3h-3Z' fill='%2300c9a7' opacity='0'%3E%3CanimateMotion path='M30 120Q20 70 34 0' dur='8s' begin='-5s' repeatCount='indefinite'/%3E%3Canimate attributeName='opacity' values='0;.9;0' dur='8s' begin='-5s' repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E\") right 6% bottom 0 / auto min(66%, 150px) no-repeat;\n animation: hfloat 9s ease-in-out infinite;\n}\n:root[data-motion=\"reduced\"] .b-bn-comunidad,\n:root[data-motion=\"reduced\"] .b-bn-comunidad::after {\n animation: none;\n}"
+    },
+    {
+      "id": "bn-oeste",
+      "kind": "banner",
+      "name": "VIejo Oeste",
+      "desc": "Atardecer en el desierto.",
+      "price": 1000,
+      "css": ".b-bn-oeste {\n position: relative;\n overflow: hidden;\n isolation: isolate;\n background:\n   radial-gradient(circle at 68% 62%, #fff4c2 0 min(7%, 26px), rgba(255,205,112,.85) calc(min(7%, 26px) + 1px), rgba(255,160,80,.35) min(18%, 70px), transparent min(34%, 140px)),\n   linear-gradient(180deg, #2b1a4a, #8b3a62 30%, #e8734a 58%, #fbbf68 76%) !important;\n background-size: 100% 100%, 100% 200% !important;\n animation: gradientShift 40s ease-in-out infinite;\n box-shadow: inset 0 0 60px rgba(43,26,74,.45);\n}\n.b-bn-oeste::before {\n content: \"\";\n position: absolute;\n inset: 0;\n z-index: -1;\n pointer-events: none;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V18Q60 10 140 16T300 14T400 18V40Z' fill='%235a2318'/%3E%3Cpath d='M0 40V28Q90 20 200 27T400 26V40Z' fill='%232f1210'/%3E%3C/svg%3E\") left bottom / 100% 26% no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cpath d='M0 60V40h18l4-12h30l5 12h40l20-6 30 4V22h6l3-8h34l3 8h6v26l40-6 30 4 8-20h44l7 20h40v18Z' fill='%23b4533a' opacity='.55'/%3E%3Cpath d='M0 60V50l60-6 30 2 12-20h50l10 22 70-4 20-14h40l14 16 94 4v10Z' fill='%238a3324'/%3E%3Cpath d='M102 26h50l3 6h-56ZM242 32h40l3 4h-46Z' fill='%23e07a4f' opacity='.6'/%3E%3C/svg%3E\") left bottom 18% / 100% 42% no-repeat,\n   radial-gradient(ellipse 50% 20% at 30% 18%, rgba(255,226,180,.35), transparent 70%),\n   radial-gradient(ellipse 30% 12% at 82% 26%, rgba(255,226,180,.25), transparent 70%);\n}\n.b-bn-oeste::after {\n content: \"\";\n position: absolute;\n inset: 0;\n z-index: -1;\n pointer-events: none;\n background:\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 80'%3E%3Cg%3E%3Cg fill='none' stroke='%237c4a2a' stroke-width='1.3'%3E%3Ccircle r='7'/%3E%3Cpath d='M-6-3Q0 6 6-4M-5 4Q0-7 5 5M-2-7Q4 0-1 7M3-6Q-5 0 2 7'/%3E%3CanimateTransform attributeName='transform' type='rotate' values='0;360' dur='1.4s' repeatCount='indefinite'/%3E%3C/g%3E%3CanimateTransform attributeName='transform' type='translate' values='-20 72;240 64;440 73;820 68' dur='16s' repeatCount='indefinite'/%3E%3C/g%3E%3C/svg%3E\") left bottom / 100% auto no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 44' fill='%231f0c0a'%3E%3Crect x='11' y='2' width='8' height='42' rx='4'/%3E%3Cpath d='M11 24H7a4 4 0 0 1-4-4V10a2 2 0 0 1 4 0v8h4ZM19 18h4V6a2 2 0 0 1 4 0v12a4 4 0 0 1-4 4h-4Z'/%3E%3C/svg%3E\") left 4% bottom 2px / auto min(40%, 96px) no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 44' fill='%231f0c0a'%3E%3Crect x='11' y='2' width='8' height='42' rx='4'/%3E%3Cpath d='M11 24H7a4 4 0 0 1-4-4V10a2 2 0 0 1 4 0v8h4ZM19 18h4V6a2 2 0 0 1 4 0v12a4 4 0 0 1-4 4h-4Z'/%3E%3C/svg%3E\") right 30% bottom 4px / auto min(26%, 60px) no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 30' fill='%231f0c0a'%3E%3Crect x='4' y='4' width='5' height='26' rx='2.5'/%3E%3Cpath d='M4 18H2V12a1.3 1.3 0 0 1 2 0ZM9 14h2V8a1.3 1.3 0 0 1 2 0v6a2 2 0 0 1-2 2H9Z'/%3E%3Cpath d='M30 30c0-4 3-6 6-6s6 2 6 6Z'/%3E%3Cpath d='M44 30l3-8 1 8 3-10 1 10 3-7 1 7Z'/%3E%3C/svg%3E\") right 3% bottom 2px / auto min(22%, 52px) no-repeat,\n   url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cg fill='none' stroke='%233b1410' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M-8 0q4-4 8 0q4-4 8 0'%3E%3CanimateMotion path='M60 30m-30 0a30 12 0 1 0 60 0a30 12 0 1 0-60 0' dur='14s' repeatCount='indefinite'/%3E%3C/path%3E%3Cpath d='M-6 0q3-3 6 0q3-3 6 0'%3E%3CanimateMotion path='M60 24m-22 0a22 9 0 1 1 44 0a22 9 0 1 1-44 0' dur='11s' repeatCount='indefinite'/%3E%3C/path%3E%3C/g%3E%3C/svg%3E\") right 18% top 4% / auto min(44%, 100px) no-repeat;\n}\n:root[data-motion=\"reduced\"] .b-bn-oeste {\n animation: none;\n}",
+      "colors": [
+        "#141640",
+        "#7b4dff",
+        "#3de0f5"
+      ],
+      "pattern": "linear"
+    },
+    {
+      "id": "av:rw-ghost",
+      "kind": "avatar",
+      "name": "Fantasma",
+      "desc": "Evento de Halloween.",
+      "price": 0,
+      "earn": true
+    },
+    {
+      "id": "av:rw-xmas",
+      "kind": "avatar",
+      "name": "Duende navideño",
+      "desc": "Evento de Navidad.",
+      "price": 0,
+      "earn": true,
+      "image": "data:image/webp;base64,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"
+    },
+    {
+      "id": "nx-gorra",
+      "kind": "pet-hat",
+      "name": "Gorra Nexus",
+      "desc": "Gorra índigo con el rombo.",
+      "price": 400,
+      "svg": "svg/nx-gorra.svg"
+    },
+    {
+      "id": "nx-auriculares",
+      "kind": "pet-hat",
+      "name": "Auriculares gamer",
+      "desc": "Para concentrarse en la partida.",
+      "price": 500,
+      "svg": "svg/nx-auriculares.svg"
+    },
+    {
+      "id": "nx-copa",
+      "kind": "pet-hat",
+      "name": "Sombrero de copa",
+      "desc": "Elegancia de casino.",
+      "price": 600,
+      "svg": "svg/nx-copa.svg"
+    },
+    {
+      "id": "nx-corona",
+      "kind": "pet-hat",
+      "name": "Corona",
+      "desc": "El rey del arcade.",
+      "price": 900,
+      "svg": "svg/nx-corona.svg"
+    },
+    {
+      "id": "nx-gorro-navidad",
+      "kind": "pet-hat",
+      "name": "Gorro de Papá Noel",
+      "desc": "Rojo, blanco y con borla.",
+      "price": 500,
+      "svg": "svg/nx-gorro-navidad.svg"
+    },
+    {
+      "id": "nx-gorro-lana",
+      "kind": "pet-hat",
+      "name": "Gorro de lana",
+      "desc": "Calentito, a rayas y con pompón.",
+      "price": 350,
+      "svg": "svg/nx-gorro-lana.svg"
+    },
+    {
+      "id": "nx-reno",
+      "kind": "pet-hat",
+      "name": "Cuernos de reno",
+      "desc": "Evento de Navidad: gana 3 partidas de Cartas.",
+      "price": 0,
+      "earn": true,
+      "svg": "svg/nx-reno.svg"
+    },
+    {
+      "id": "nx-bruja",
+      "kind": "pet-hat",
+      "name": "Sombrero de bruja",
+      "desc": "Puntiagudo, con hebilla dorada.",
+      "price": 500,
+      "svg": "svg/nx-bruja.svg"
+    },
+    {
+      "id": "nx-vaquero",
+      "kind": "pet-hat",
+      "name": "Sombrero vaquero",
+      "desc": "¡Yiijaa!",
+      "price": 450,
+      "svg": "svg/nx-vaquero.svg"
+    },
+    {
+      "id": "nx-chef",
+      "kind": "pet-hat",
+      "name": "Gorro de chef",
+      "desc": "Para la hora de la merienda.",
+      "price": 400,
+      "svg": "svg/nx-chef.svg"
+    },
+    {
+      "id": "nx-fiesta",
+      "kind": "pet-hat",
+      "name": "Gorro de fiesta",
+      "desc": "Para celebrar cada hito.",
+      "price": 300,
+      "svg": "svg/nx-fiesta.svg"
+    },
+    {
+      "id": "nx-flores",
+      "kind": "pet-hat",
+      "name": "Corona de flores",
+      "desc": "Margaritas y amapolas.",
+      "price": 450,
+      "svg": "svg/nx-flores.svg"
+    },
+    {
+      "id": "nx-pirata",
+      "kind": "pet-hat",
+      "name": "Sombrero pirata",
+      "desc": "Tricornio con calavera.",
+      "price": 600,
+      "svg": "svg/nx-pirata.svg"
+    },
+    {
+      "id": "nx-boina",
+      "kind": "pet-hat",
+      "name": "Boina",
+      "desc": "Toque de artista.",
+      "price": 300,
+      "svg": "svg/nx-boina.svg"
+    },
+    {
+      "id": "nx-aureola",
+      "kind": "pet-hat",
+      "name": "Aureola",
+      "desc": "Logro secreto: Buscador de secretos.",
+      "price": 0,
+      "earn": true,
+      "svg": "svg/nx-aureola.svg"
+    },
+    {
+      "id": "nx-gafas-sol",
+      "kind": "pet-glasses",
+      "name": "Gafas de sol",
+      "desc": "Estilo de verano.",
+      "price": 400,
+      "svg": "svg/nx-gafas-sol.svg"
+    },
+    {
+      "id": "nx-gafas-pixel",
+      "kind": "pet-glasses",
+      "name": "Gafas pixeladas",
+      "desc": "Deal with it.",
+      "price": 600,
+      "svg": "svg/nx-gafas-pixel.svg"
+    },
+    {
+      "id": "nx-gafas-redondas",
+      "kind": "pet-glasses",
+      "name": "Gafas redondas",
+      "desc": "Montura dorada fina.",
+      "price": 350,
+      "svg": "svg/nx-gafas-redondas.svg"
+    },
+    {
+      "id": "nx-gafas-corazon",
+      "kind": "pet-glasses",
+      "name": "Gafas de corazón",
+      "desc": "Enamorado del arcade.",
+      "price": 400,
+      "svg": "svg/nx-gafas-corazon.svg"
+    },
+    {
+      "id": "nx-gafas-3d",
+      "kind": "pet-glasses",
+      "name": "Gafas 3D",
+      "desc": "Rojo y cian, como en el cine.",
+      "price": 350,
+      "svg": "svg/nx-gafas-3d.svg"
+    },
+    {
+      "id": "nx-gafas-esqui",
+      "kind": "pet-glasses",
+      "name": "Gafas de esquí",
+      "desc": "Para la cúpula nevada.",
+      "price": 450,
+      "svg": "svg/nx-gafas-esqui.svg"
+    },
+    {
+      "id": "nx-monoculo",
+      "kind": "pet-glasses",
+      "name": "Monóculo",
+      "desc": "Con cadenita dorada.",
+      "price": 500,
+      "svg": "svg/nx-monoculo.svg"
+    },
+    {
+      "id": "nx-parche",
+      "kind": "pet-glasses",
+      "name": "Parche pirata",
+      "desc": "¡Al abordaje!",
+      "price": 300,
+      "svg": "svg/nx-parche.svg"
+    },
+    {
+      "id": "nx-bigote",
+      "kind": "pet-glasses",
+      "name": "Bigote",
+      "desc": "Muy distinguido.",
+      "price": 250,
+      "svg": "svg/nx-bigote.svg"
+    },
+    {
+      "id": "nx-bufanda",
+      "kind": "pet-scarf",
+      "name": "Bufanda",
+      "desc": "Hito: 7 días de racha.",
+      "price": 0,
+      "earn": true,
+      "svg": "svg/nx-bufanda.svg"
+    },
+    {
+      "id": "nx-pajarita",
+      "kind": "pet-scarf",
+      "name": "Pajarita",
+      "desc": "Para las ocasiones especiales.",
+      "price": 350,
+      "svg": "svg/nx-pajarita.svg"
+    },
+    {
+      "id": "nx-capa",
+      "kind": "pet-scarf",
+      "name": "Capa de héroe",
+      "desc": "Una capa roja al viento.",
+      "price": 800,
+      "svg": "svg/nx-capa.svg"
+    },
+    {
+      "id": "nx-jersey-navidad",
+      "kind": "pet-scarf",
+      "name": "Jersey navideño",
+      "desc": "Punto rojo con copos y renos.",
+      "price": 600,
+      "svg": "svg/nx-jersey-navidad.svg"
+    },
+    {
+      "id": "nx-bufanda-navidad",
+      "kind": "pet-scarf",
+      "name": "Bufanda navideña",
+      "desc": "Rayas rojas y verdes.",
+      "price": 400,
+      "svg": "svg/nx-bufanda-navidad.svg"
+    },
+    {
+      "id": "nx-corbata",
+      "kind": "pet-scarf",
+      "name": "Corbata",
+      "desc": "Lista para la reunión.",
+      "price": 300,
+      "svg": "svg/nx-corbata.svg"
+    },
+    {
+      "id": "nx-collar-flores",
+      "kind": "pet-scarf",
+      "name": "Collar hawaiano",
+      "desc": "Aloha.",
+      "price": 350,
+      "svg": "svg/nx-collar-flores.svg"
+    },
+    {
+      "id": "nx-medalla",
+      "kind": "pet-scarf",
+      "name": "Medalla de oro",
+      "desc": "Campeón de la cúpula.",
+      "price": 500,
+      "svg": "svg/nx-medalla.svg"
+    },
+    {
+      "id": "nx-bandana",
+      "kind": "pet-scarf",
+      "name": "Pañuelo",
+      "desc": "Bandana roja de explorador.",
+      "price": 300,
+      "svg": "svg/nx-bandana.svg"
+    },
+    {
+      "id": "nx-capa-mago",
+      "kind": "pet-scarf",
+      "name": "Capa de mago",
+      "desc": "Violeta y llena de estrellas.",
+      "price": 800,
+      "svg": "svg/nx-capa-mago.svg"
+    },
+    {
+      "id": "nx-cupula-navidad",
+      "kind": "pet-dome",
+      "name": "Cúpula de Navidad",
+      "desc": "Nieve que cae, abeto con luces, muñeco de nieve y pedestal envuelto como un regalo.",
+      "price": 1500,
+      "dome": {
+        "glass": [
+          "#d3e7f8",
+          "#bad6ef",
+          "#eaf5ff",
+          "#dbecfb"
+        ],
+        "base": [
+          "#a3172a",
+          "#d62839",
+          "#ffffff",
+          "#e4edf7",
+          "#eef4fb"
+        ]
+      },
+      "svg": "svg/nx-cupula-navidad.svg"
+    },
+    {
+      "id": "nx-cupula-estrellas",
+      "kind": "pet-dome",
+      "name": "Cúpula estrellada",
+      "desc": "Hito: 30 días de racha.",
+      "price": 0,
+      "earn": true,
+      "dome": {
+        "glass": [
+          "#cbb8ff",
+          "#b39dff",
+          "#2b1f6b",
+          "#251a5c"
+        ],
+        "base": [
+          "#2e1a78",
+          "#7a5cff",
+          "#d6c8ff",
+          "#a58bff",
+          "#3c3466"
+        ]
+      },
+      "svg": "svg/nx-cupula-estrellas.svg"
+    },
+    {
+      "id": "nx-cupula-neon",
+      "kind": "pet-dome",
+      "name": "Cúpula neón",
+      "desc": "Cristal rosa con brillo.",
+      "price": 600,
+      "dome": {
+        "glass": [
+          "#ffc9f4",
+          "#ffaaee",
+          "#fff1fc",
+          "#ffe0f8"
+        ],
+        "base": [
+          "#2a0f4d",
+          "#ff2bd6",
+          "#ffc2f2",
+          "#ff6be6",
+          "#2b1d3f"
+        ]
+      },
+      "svg": "svg/nx-cupula-neon.svg"
+    },
+    {
+      "id": "nx-cupula-oro",
+      "kind": "pet-dome",
+      "name": "Cúpula dorada",
+      "desc": "Cristal y pedestal de oro.",
+      "price": 900,
+      "dome": {
+        "glass": [
+          "#ffe9a6",
+          "#ffdc78",
+          "#fff9e3",
+          "#fff0c4"
+        ],
+        "base": [
+          "#c98a00",
+          "#ffcf3a",
+          "#ffeaa0",
+          "#ffd65c",
+          "#6b5a3a"
+        ]
+      },
+      "svg": "svg/nx-cupula-oro.svg"
+    },
+    {
+      "id": "nx-cupula-arcade",
+      "kind": "pet-dome",
+      "name": "Cúpula arcade",
+      "desc": "Rejilla de neón, marcianitos y luces de recreativa.",
+      "price": 900,
+      "dome": {
+        "glass": [
+          "#5a60c8",
+          "#4a4fb0",
+          "#141640",
+          "#10123a"
+        ],
+        "base": [
+          "#1d2072",
+          "#3a44c9",
+          "#8f9bff",
+          "#4f5be8",
+          "#2b2f52"
+        ]
+      },
+      "svg": "svg/nx-cupula-arcade.svg"
+    },
+    {
+      "id": "nx-cupula-oceano",
+      "kind": "pet-dome",
+      "name": "Cúpula acuario",
+      "desc": "Agua, burbujas, peces y algas.",
+      "price": 1000,
+      "dome": {
+        "glass": [
+          "#a8d8f0",
+          "#8cc8e8",
+          "#bfe8fb",
+          "#a7dcf5"
+        ],
+        "base": [
+          "#0e5b7a",
+          "#1b8fb5",
+          "#bdeaf7",
+          "#5cc3e0",
+          "#e8c88a"
+        ]
+      },
+      "svg": "svg/nx-cupula-oceano.svg"
+    },
+    {
+      "id": "nx-cupula-espacio",
+      "kind": "pet-dome",
+      "name": "Cúpula espacial",
+      "desc": "Planetas y estrellas alrededor de Nexito.",
+      "price": 1000,
+      "earn": true,
+      "dome": {
+        "glass": [
+          "#7a7fd0",
+          "#6066c0",
+          "#0d0f33",
+          "#0b0c2a"
+        ],
+        "base": [
+          "#1a1b4a",
+          "#3b3f9a",
+          "#9aa3e8",
+          "#5d64c8",
+          "#9aa0b8"
+        ]
+      },
+      "svg": "svg/nx-cupula-espacio.svg"
+    },
+    {
+      "id": "nx-cupula-jardin",
+      "kind": "pet-dome",
+      "name": "Cúpula jardín",
+      "desc": "Flores, césped y mariposas.",
+      "price": 800,
+      "dome": {
+        "glass": [
+          "#d3f0d0",
+          "#bfe6bb",
+          "#effaf0",
+          "#e0f4de"
+        ],
+        "base": [
+          "#a64b2a",
+          "#d9764a",
+          "#f2b48f",
+          "#e08c5f",
+          "#5fbf4a"
+        ]
+      },
+      "svg": "svg/nx-cupula-jardin.svg"
+    },
+    {
+      "id": "nx-cupula-playa",
+      "kind": "pet-dome",
+      "name": "Cúpula playa",
+      "desc": "Sol, arena y una palmera.",
+      "price": 800,
+      "dome": {
+        "glass": [
+          "#cfe9fb",
+          "#b6dcf6",
+          "#e9f6ff",
+          "#d8eefc"
+        ],
+        "base": [
+          "#2f7fbf",
+          "#4fa6e0",
+          "#fbe7b5",
+          "#f3d28a",
+          "#f3d99c"
+        ]
+      },
+      "svg": "svg/nx-cupula-playa.svg"
+    },
+    {
+      "id": "nx-cupula-halloween",
+      "kind": "pet-dome",
+      "name": "Cúpula de Halloween",
+      "desc": "Calabazas, murciélagos y telarañas.",
+      "price": 1000,
+      "dome": {
+        "glass": [
+          "#7d5ba6",
+          "#6a4a94",
+          "#2a1640",
+          "#24123a"
+        ],
+        "base": [
+          "#2a1a3a",
+          "#ff7a1a",
+          "#ffb366",
+          "#ff8f33",
+          "#3b2c2c"
+        ]
+      },
+      "svg": "svg/nx-cupula-halloween.svg"
+    },
+    {
+      "id": "nx-cupula-leyenda",
+      "kind": "pet-dome",
+      "name": "Cúpula Leyenda",
+      "desc": "Hito: 365 días de racha.",
+      "price": 0,
+      "earn": true,
+      "dome": {
+        "glass": [
+          "#e3d3ff",
+          "#d2bdff",
+          "#f7f1ff",
+          "#ece2ff"
+        ],
+        "base": [
+          "#4b2a9e",
+          "#8b5cff",
+          "#e0d0ff",
+          "#b79bff",
+          "#4a3f6e"
+        ]
+      },
+      "svg": "svg/nx-cupula-leyenda.svg"
+    }
+  ],
+  "retired": {
+    "nx-base-oro": "nx-cupula-oro",
+    "nx-base-arcade": "nx-cupula-arcade",
+    "nx-base-leyenda": "nx-cupula-leyenda",
+    "th-oro": 1200,
+    "th-nocturno": 1200,
+    "pt-rombos": 600,
+    "pt-estrellas": 900,
+    "sk-snake-gold": 500,
+    "sk-snake-ice": 500,
+    "sk-snake-lava": 500,
+    "sk-cards-indigo": 400,
+    "sk-cards-gold": 400,
+    "sk-cards-xmas": 400,
+    "sk-chess-wood": 500,
+    "sk-chess-ocean": 500,
+    "sk-tetris-pastel": 500,
+    "sk-tetris-neon": 500,
+    "t-pixel": 250,
+    "t-tahur": 250,
+    "t-cerebro": 250,
+    "t-campeon": 0,
+    "t-explorador": 0,
+    "t-coleccionista": 0,
+    "t-kamikaze": 0,
+    "t-insomne": 0,
+    "t-maratoniano": 0,
+    "t-buscador": 0,
+    "t-cazafantasmas": 0,
+    "t-leyenda": 0,
+    "t-veterano": 0,
+    "t-inseparables": 0,
+    "t-la-cabra": 0,
+    "t-prueba-titulo": 0,
+    "t-prueba-tienda": 0,
+    "av:rw-nexito-asomando": 0,
+    "av:rw-pad-gold": 0,
+    "av:rw-detective-gold": 0,
+    "bn-aurora": 0,
+    "bn-oro": 0,
+    "bn-atardecer": 0,
+    "av:rw-phoenix-gold": 0,
+    "av:rw-crown-neon": 0,
+    "av:rw-nexo-gold": 0,
+    "av:rw-legend": 0,
+    "av:rw-nexito": 0
+  },
+  "svg": {
+    "nx-gorra": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M82 86q4-34 38-36t38 36q-38-10-76 0z\" fill=\"url(#{i}cap)\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M152 84q26-6 34 4q-14 6-36 2z\" fill=\"#2a2f9a\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M120 54l8 9-8 9-8-9z\" fill=\"#FFD43B\" stroke=\"#11134a\" stroke-width=\"1.5\"/><circle cx=\"120\" cy=\"50\" r=\"3\" fill=\"#FF6584\"/>\n</svg>\n",
+    "nx-auriculares": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1 26) scale(.86 .92) translate(19 4)\">\n<path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#5D67F8\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"56\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#FF6584\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><rect x=\"164\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#3DE0F5\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><circle cx=\"66\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"174\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/>\n</svg>\n",
+    "nx-copa": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M96 40h48l-3 42H99z\" fill=\"#15163f\"/><path d=\"M97 64h46l-1 10H98z\" fill=\"#FF6584\"/><ellipse cx=\"120\" cy=\"84\" rx=\"40\" ry=\"8\" fill=\"#15163f\"/><path d=\"M104 46v28\" stroke=\"#fff\" stroke-opacity=\".18\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-corona": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M90 88l3-36 15 16 12-26 12 26 15-16 3 36q-30-8-60 0z\" fill=\"#FFD43B\" stroke=\"#B87A00\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M93 80q27-6 54 0\" fill=\"none\" stroke=\"#B87A00\" stroke-width=\"2\"/><circle cx=\"120\" cy=\"72\" r=\"5\" fill=\"#FF6584\" stroke=\"#fff\" stroke-width=\"1.2\"/><circle cx=\"103\" cy=\"77\" r=\"3.8\" fill=\"#3DE0F5\"/><circle cx=\"137\" cy=\"77\" r=\"3.8\" fill=\"#A879FF\"/>\n</svg>\n",
+    "nx-gorro-navidad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M86 86Q90 48 122 42Q152 38 170 66L164 74Q154 60 142 62Q152 74 154 86Z\" fill=\"#d62839\"/><path d=\"M96 80Q100 54 122 48\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M142 62Q152 74 154 86L146 86Q146 72 142 62Z\" fill=\"#a51d2c\"/>\n            <rect x=\"80\" y=\"78\" width=\"80\" height=\"15\" rx=\"7.5\" fill=\"#fff\" stroke=\"#d9e2ee\" stroke-width=\"1.5\"/><path d=\"M88 82q3 3 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0\" fill=\"none\" stroke=\"#dfe6f2\" stroke-width=\"2\"/><circle cx=\"167\" cy=\"74\" r=\"9\" fill=\"#fff\" stroke=\"#d9e2ee\" stroke-width=\"1.5\"/><circle cx=\"164\" cy=\"71\" r=\"3\" fill=\"#fff\"/>\n</svg>\n",
+    "nx-gorro-lana": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M82 88Q80 46 120 46Q160 46 158 88Z\" fill=\"#3DA5F5\"/><path d=\"M84 70H156M82 60H158\" stroke=\"#fff\" stroke-width=\"5\" opacity=\".85\"/><path d=\"M98 52Q110 48 120 48\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n            <rect x=\"78\" y=\"78\" width=\"84\" height=\"15\" rx=\"6\" fill=\"#2a6fd1\"/><path d=\"M86 80v11M94 80v11M102 80v11M110 80v11M118 80v11M126 80v11M134 80v11M142 80v11M150 80v11\" stroke=\"#1f58ad\" stroke-width=\"2.5\"/>\n            <circle cx=\"120\" cy=\"44\" r=\"10\" fill=\"#fff4d6\"/><circle cx=\"116\" cy=\"40\" r=\"3.5\" fill=\"#fff\"/>\n</svg>\n",
+    "nx-reno": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M80 94Q120 70 160 94\" fill=\"none\" stroke=\"#6b3d1a\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n            <g fill=\"none\" stroke=\"#9b6a3c\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M92 84L84 56M86 64L72 58M85 60L92 46M88 72L76 72\"/><path d=\"M148 84L156 56M154 64L168 58M155 60L148 46M152 72L164 72\"/></g>\n            <path d=\"M112 80q-10-8-18-2q8 8 18 2zM128 80q10-8 18-2q-8 8-18 2z\" fill=\"#2e8b3e\" stroke=\"#1d6a2c\" stroke-width=\"1.2\"/><circle cx=\"116\" cy=\"79\" r=\"3.6\" fill=\"#d62839\"/><circle cx=\"124\" cy=\"79\" r=\"3.6\" fill=\"#d62839\"/><circle cx=\"120\" cy=\"74\" r=\"3.6\" fill=\"#e8394a\"/>\n            <circle cx=\"120\" cy=\"88\" r=\"5\" fill=\"#FFD43B\" stroke=\"#b98a00\" stroke-width=\"1.5\"/><path d=\"M117 89h6\" stroke=\"#b98a00\" stroke-width=\"1.5\"/>\n</svg>\n",
+    "nx-bruja": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<ellipse cx=\"120\" cy=\"86\" rx=\"52\" ry=\"9\" fill=\"#2f1850\"/><path d=\"M92 84Q110 62 116 26Q120 16 128 24Q132 40 150 84Z\" fill=\"#4b2a7a\"/><path d=\"M116 26Q120 16 128 24Q124 22 120 34Z\" fill=\"#5d3a92\"/>\n            <path d=\"M95 74Q120 82 147 74L150 84Q120 92 92 84Z\" fill=\"#ff8c1a\"/><rect x=\"113\" y=\"74\" width=\"14\" height=\"12\" rx=\"2\" fill=\"none\" stroke=\"#FFD43B\" stroke-width=\"2.5\"/><path d=\"M104 46q4-10 10-16\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".2\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-vaquero": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M64 82Q72 96 120 94Q168 96 176 82Q168 78 158 84Q120 92 82 84Q72 78 64 82Z\" fill=\"#8b5a2b\" stroke=\"#5c3a17\" stroke-width=\"2\"/><path d=\"M88 84Q84 56 104 50Q120 60 136 50Q156 56 152 84Q120 90 88 84Z\" fill=\"#a8703a\" stroke=\"#5c3a17\" stroke-width=\"2\"/>\n            <path d=\"M89 76Q120 82 151 76L152 84Q120 90 88 84Z\" fill=\"#4a2a10\"/><path d=\"M98 60Q102 54 108 54\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M118 79l3-3 3 3-3 3z\" fill=\"#FFD43B\"/>\n</svg>\n",
+    "nx-chef": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<g fill=\"#fff\" stroke=\"#d8dde8\" stroke-width=\"2\"><circle cx=\"98\" cy=\"54\" r=\"16\"/><circle cx=\"142\" cy=\"54\" r=\"16\"/><circle cx=\"120\" cy=\"44\" r=\"19\"/></g><rect x=\"90\" y=\"54\" width=\"60\" height=\"34\" rx=\"4\" fill=\"#fff\" stroke=\"#d8dde8\" stroke-width=\"2\"/>\n            <path d=\"M104 62v22M120 60v24M136 62v22\" stroke=\"#e3e8f0\" stroke-width=\"2.5\"/><rect x=\"90\" y=\"80\" width=\"60\" height=\"8\" rx=\"3\" fill=\"#eef2f8\"/>\n</svg>\n",
+    "nx-fiesta": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<g transform=\"rotate(-12 120 88)\"><path d=\"M98 88L120 30L142 88Z\" fill=\"#FF6584\"/><path d=\"M106 68L134 68M101 80L139 80M112 54L128 54\" stroke=\"#FFD43B\" stroke-width=\"5\"/><circle cx=\"112\" cy=\"74\" r=\"2.4\" fill=\"#3DE0F5\"/><circle cx=\"128\" cy=\"62\" r=\"2.4\" fill=\"#3DE0F5\"/>\n            <circle cx=\"120\" cy=\"28\" r=\"7\" fill=\"#FFD43B\"/><path d=\"M114 24l12 8M126 24l-12 8M120 20v16\" stroke=\"#ff9f1c\" stroke-width=\"2\"/></g>\n</svg>\n",
+    "nx-flores": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M78 90Q120 74 162 90\" fill=\"none\" stroke=\"#3a9d3a\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M90 84q-6-6-12-2q6 6 12 2zM150 84q6-6 12-2q-6 6-12 2z\" fill=\"#4cb84c\"/>\n            <g><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(0 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(72 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(144 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(216 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(288 84 88)\"/><circle cx=\"84\" cy=\"88\" r=\"3.6\" fill=\"#FFD43B\"/></g><g><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(0 101 82)\"/><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(90 101 82)\"/><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(180 101 82)\"/><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(270 101 82)\"/><circle cx=\"101\" cy=\"82\" r=\"3\" fill=\"#2a1a1a\"/></g><g><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(0 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(72 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(144 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(216 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(288 120 79)\"/><circle cx=\"120\" cy=\"79\" r=\"3.6\" fill=\"#FFD43B\"/></g><g><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(0 139 82)\"/><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(90 139 82)\"/><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(180 139 82)\"/><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(270 139 82)\"/><circle cx=\"139\" cy=\"82\" r=\"3\" fill=\"#2a1a1a\"/></g><g><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(0 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(72 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(144 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(216 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(288 156 88)\"/><circle cx=\"156\" cy=\"88\" r=\"3.6\" fill=\"#FFD43B\"/></g>\n</svg>\n",
+    "nx-pirata": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M66 88Q76 54 120 56Q164 54 174 88Q150 76 120 82Q90 76 66 88Z\" fill=\"#1b1b2a\" stroke=\"#FFD43B\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>\n            <circle cx=\"120\" cy=\"68\" r=\"7\" fill=\"#fff\"/><rect x=\"116\" y=\"72\" width=\"8\" height=\"5\" rx=\"1.5\" fill=\"#fff\"/><circle cx=\"117.4\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/><circle cx=\"122.6\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/>\n            <path d=\"M108 72l24 10M132 72l-24 10\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-boina": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M80 84Q76 60 116 58Q162 56 164 78Q160 90 120 90Q88 92 80 84Z\" fill=\"#c0392b\"/><path d=\"M84 84Q120 92 160 80\" fill=\"none\" stroke=\"#8e2a1f\" stroke-width=\"3\"/><path d=\"M118 58l2-6 3 6\" fill=\"#8e2a1f\"/><path d=\"M94 68q10-6 22-7\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-aureola": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1.5 36)\">\n<g class=\"nxp-glow\"><ellipse cx=\"120\" cy=\"56\" rx=\"32\" ry=\"8.5\" fill=\"none\" stroke=\"#FFF2A8\" stroke-width=\"9\" opacity=\".45\"/><ellipse cx=\"120\" cy=\"56\" rx=\"32\" ry=\"8.5\" fill=\"none\" stroke=\"#FFE066\" stroke-width=\"5\"/></g>\n</svg>\n",
+    "nx-gafas-sol": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<g><path d=\"M80 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M122 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M118 122h4\" stroke=\"#FFD43B\" stroke-width=\"3\"/><path d=\"M86 120l9 9M128 120l9 9\" stroke=\"#fff\" stroke-width=\"2.5\" opacity=\".45\" stroke-linecap=\"round\"/></g>\n</svg>\n",
+    "nx-gafas-pixel": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<g fill=\"#0b0c2a\"><rect x=\"78\" y=\"118\" width=\"84\" height=\"6\"/><rect x=\"82\" y=\"124\" width=\"34\" height=\"6\"/><rect x=\"124\" y=\"124\" width=\"34\" height=\"6\"/><rect x=\"86\" y=\"130\" width=\"26\" height=\"6\"/><rect x=\"128\" y=\"130\" width=\"26\" height=\"6\"/><rect x=\"86\" y=\"124\" width=\"6\" height=\"6\" fill=\"#fff\"/><rect x=\"128\" y=\"124\" width=\"6\" height=\"6\" fill=\"#fff\"/></g>\n</svg>\n",
+    "nx-gafas-redondas": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<g fill=\"#cfe8ff\" fill-opacity=\".22\" stroke=\"#c99a1e\" stroke-width=\"2.6\"><circle cx=\"100\" cy=\"128\" r=\"17\"/><circle cx=\"140\" cy=\"128\" r=\"17\"/></g><path d=\"M117 125q3-4 6 0M83 124l-8-3M157 124l8-3\" fill=\"none\" stroke=\"#c99a1e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M90 120q4-4 9-5M130 120q4-4 9-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".7\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-gafas-corazon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M100 143C74 128 80 108 100 118C120 108 126 128 100 143Z\" fill=\"#ff4f8b\" fill-opacity=\".72\" stroke=\"#c2185b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M88 120q4-3 8-1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".8\" stroke-linecap=\"round\"/><path d=\"M140 143C114 128 120 108 140 118C160 108 166 128 140 143Z\" fill=\"#ff4f8b\" fill-opacity=\".72\" stroke=\"#c2185b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M128 120q4-3 8-1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".8\" stroke-linecap=\"round\"/><path d=\"M118 124h4\" stroke=\"#c2185b\" stroke-width=\"3\"/>\n</svg>\n",
+    "nx-gafas-3d": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<rect x=\"78\" y=\"114\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#f5f5f5\" stroke=\"#cfcfcf\" stroke-width=\"1.5\"/><rect x=\"84\" y=\"118\" width=\"31\" height=\"20\" rx=\"3\" fill=\"#ff2d55\" fill-opacity=\".8\"/><rect x=\"125\" y=\"118\" width=\"31\" height=\"20\" rx=\"3\" fill=\"#18d8ff\" fill-opacity=\".8\"/><path d=\"M114 142q6-6 12 0\" fill=\"#e0e0e0\"/>\n</svg>\n",
+    "nx-gafas-esqui": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M64 124H176\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><rect x=\"76\" y=\"110\" width=\"88\" height=\"36\" rx=\"18\" fill=\"#1d1d2b\"/><rect x=\"81\" y=\"114\" width=\"78\" height=\"28\" rx=\"14\" fill=\"url(#{i}ski)\"/><path d=\"M90 122q14-6 30-4\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".6\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-monoculo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<circle cx=\"140\" cy=\"128\" r=\"18\" fill=\"#cfe8ff\" fill-opacity=\".25\" stroke=\"#d4a017\" stroke-width=\"3\"/><path d=\"M130 118q5-5 12-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\" stroke-linecap=\"round\"/><path d=\"M155 137Q166 152 160 176\" fill=\"none\" stroke=\"#d4a017\" stroke-width=\"1.8\" stroke-dasharray=\"2 2.5\"/>\n</svg>\n",
+    "nx-parche": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M84 122L64 108M116 122L176 104\" stroke=\"#1b1b2a\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"100\" cy=\"128\" rx=\"18\" ry=\"16\" fill=\"#1b1b2a\"/><path d=\"M90 120q6-4 12-3\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".25\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-bigote": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M121 139C112 133 101 135 96 144C102 141 109 144 121 144C133 144 140 141 146 144C141 135 130 133 121 139Z\" fill=\"#4a2508\"/><path d=\"M96 144q-4-1-5-5M146 144q4-1 5-5\" fill=\"none\" stroke=\"#4a2508\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-bufanda": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M76 160q44 24 88 0l4 12q-48 28-96 0z\" fill=\"#FF6584\" stroke=\"#B8284A\" stroke-width=\"2\"/><path d=\"M90 170l-3 9M105 175l-2 9M120 177v9M135 175l2 9M150 170l3 9\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".55\"/><path d=\"M140 171l12 26-13 3-7-26z\" fill=\"#FF6584\" stroke=\"#B8284A\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n</svg>\n",
+    "nx-pajarita": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M120 168l-17-10q-4 10 0 20zM120 168l17-10q4 10 0 20z\" fill=\"#FF6584\" stroke=\"#a01c44\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><circle cx=\"120\" cy=\"168\" r=\"4.5\" fill=\"#a01c44\"/>\n</svg>\n",
+    "nx-capa": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\" data-layer=\"back\">\n<path d=\"M84 112q-34 56-24 90 60 10 120 0 10-34-24-90z\" fill=\"#d8304f\"/><path d=\"M84 112q-34 56-24 90 12 2 24 3-10-40 12-90z\" fill=\"#000\" opacity=\".15\"/>\n</svg>\n",
+    "nx-jersey-navidad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M72 158Q120 176 168 158C174 178 160 196 120 197C80 196 66 178 72 158Z\" fill=\"#c62828\"/>\n            <path d=\"M72 158Q120 176 168 158\" fill=\"none\" stroke=\"#2e7d32\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M76 178l6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M76 190l6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5\" fill=\"none\" stroke=\"#2e7d32\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/>\n            <path d=\"M92 184h8M96 180v8M93 181l6 6M99 181l-6 6\" stroke=\"#fff\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M116 186h8M120 182v8M117 183l6 6M123 183l-6 6\" stroke=\"#fff\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M140 184h8M144 180v8M141 181l6 6M147 181l-6 6\" stroke=\"#fff\" stroke-width=\"1.4\" stroke-linecap=\"round\"/>\n            <path d=\"M80 194Q120 204 160 194\" fill=\"none\" stroke=\"#2e7d32\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\".9\"/>\n</svg>\n",
+    "nx-bufanda-navidad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M76 160q44 24 88 0l4 12q-48 28-96 0z\" fill=\"#c62828\" stroke=\"#8e1b1b\" stroke-width=\"2\"/><path d=\"M94 168l-3 12M112 174l-1 12M130 174l1 12M148 168l3 12\" stroke=\"#2e7d32\" stroke-width=\"6\"/><path d=\"M103 172l-2 12M139 172l2 12\" stroke=\"#fff\" stroke-width=\"3\"/>\n            <path d=\"M140 171l12 26-13 3-7-26z\" fill=\"#c62828\" stroke=\"#8e1b1b\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M144 181l9 -2M147 189l8-2\" stroke=\"#2e7d32\" stroke-width=\"4\"/><path d=\"M139 198l2 5M144 197l2 5M149 196l2 5\" stroke=\"#fff\" stroke-width=\"2\"/>\n</svg>\n",
+    "nx-corbata": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M114 160h12l-2 6h-8z\" fill=\"#1d2072\"/><path d=\"M116 166h8l6 22-10 9-10-9z\" fill=\"#2a2f9a\"/><path d=\"M114 174l12-4M112 182l16-5M114 190l12-4\" stroke=\"#FFD43B\" stroke-width=\"2.2\"/>\n</svg>\n",
+    "nx-collar-flores": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<g><circle cx=\"80\" cy=\"155.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(0 80 160)\"/><circle cx=\"80\" cy=\"155.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(72 80 160)\"/><circle cx=\"80\" cy=\"155.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(144 80 160)\"/><circle cx=\"80\" cy=\"155.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(216 80 160)\"/><circle cx=\"80\" cy=\"155.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(288 80 160)\"/><circle cx=\"80\" cy=\"160\" r=\"2.6\" fill=\"#c2185b\"/></g><g><circle cx=\"92\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(0 92 167)\"/><circle cx=\"92\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(72 92 167)\"/><circle cx=\"92\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(144 92 167)\"/><circle cx=\"92\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(216 92 167)\"/><circle cx=\"92\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(288 92 167)\"/><circle cx=\"92\" cy=\"167\" r=\"2.6\" fill=\"#c2185b\"/></g><g><circle cx=\"106\" cy=\"167.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(0 106 172)\"/><circle cx=\"106\" cy=\"167.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(72 106 172)\"/><circle cx=\"106\" cy=\"167.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(144 106 172)\"/><circle cx=\"106\" cy=\"167.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(216 106 172)\"/><circle cx=\"106\" cy=\"167.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(288 106 172)\"/><circle cx=\"106\" cy=\"172\" r=\"2.6\" fill=\"#c2185b\"/></g><g><circle cx=\"120\" cy=\"169.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(0 120 174)\"/><circle cx=\"120\" cy=\"169.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(72 120 174)\"/><circle cx=\"120\" cy=\"169.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(144 120 174)\"/><circle cx=\"120\" cy=\"169.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(216 120 174)\"/><circle cx=\"120\" cy=\"169.5\" r=\"4\" fill=\"#ff6fa5\" transform=\"rotate(288 120 174)\"/><circle cx=\"120\" cy=\"174\" r=\"2.6\" fill=\"#c2185b\"/></g><g><circle cx=\"134\" cy=\"167.5\" r=\"4\" fill=\"#fff\" transform=\"rotate(0 134 172)\"/><circle cx=\"134\" cy=\"167.5\" r=\"4\" fill=\"#fff\" transform=\"rotate(72 134 172)\"/><circle cx=\"134\" cy=\"167.5\" r=\"4\" fill=\"#fff\" transform=\"rotate(144 134 172)\"/><circle cx=\"134\" cy=\"167.5\" r=\"4\" fill=\"#fff\" transform=\"rotate(216 134 172)\"/><circle cx=\"134\" cy=\"167.5\" r=\"4\" fill=\"#fff\" transform=\"rotate(288 134 172)\"/><circle cx=\"134\" cy=\"172\" r=\"2.6\" fill=\"#c2185b\"/></g><g><circle cx=\"148\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(0 148 167)\"/><circle cx=\"148\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(72 148 167)\"/><circle cx=\"148\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(144 148 167)\"/><circle cx=\"148\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(216 148 167)\"/><circle cx=\"148\" cy=\"162.5\" r=\"4\" fill=\"#FFD43B\" transform=\"rotate(288 148 167)\"/><circle cx=\"148\" cy=\"167\" r=\"2.6\" fill=\"#c2185b\"/></g><g><circle cx=\"160\" cy=\"155.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(0 160 160)\"/><circle cx=\"160\" cy=\"155.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(72 160 160)\"/><circle cx=\"160\" cy=\"155.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(144 160 160)\"/><circle cx=\"160\" cy=\"155.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(216 160 160)\"/><circle cx=\"160\" cy=\"155.5\" r=\"4\" fill=\"#ff9f1c\" transform=\"rotate(288 160 160)\"/><circle cx=\"160\" cy=\"160\" r=\"2.6\" fill=\"#c2185b\"/></g>\n</svg>\n",
+    "nx-medalla": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M104 156l12 22h8l-12-22zM136 156l-12 22h-8l12-22z\" fill=\"#2a6fd1\"/><path d=\"M110 156l10 20M130 156l-10 20\" stroke=\"#d62839\" stroke-width=\"3\"/><circle cx=\"120\" cy=\"186\" r=\"10\" fill=\"#FFD43B\" stroke=\"#b98a00\" stroke-width=\"2\"/><path d=\"M120 180.5C120.99 185.01 120.99 185.01 125.5 186C120.99 186.99 120.99 186.99 120 191.5C119.01 186.99 119.01 186.99 114.5 186C119.01 185.01 119.01 185.01 120 180.5z\" fill=\"#fff6c9\"/>\n</svg>\n",
+    "nx-bandana": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\n<path d=\"M78 158Q120 174 162 158L120 196Z\" fill=\"#d62839\" stroke=\"#9e1c2b\" stroke-width=\"2\" stroke-linejoin=\"round\"/><circle cx=\"104\" cy=\"172\" r=\"1.9\" fill=\"#fff\"/><circle cx=\"120\" cy=\"180\" r=\"1.9\" fill=\"#fff\"/><circle cx=\"136\" cy=\"172\" r=\"1.9\" fill=\"#fff\"/><circle cx=\"114\" cy=\"188\" r=\"1.9\" fill=\"#fff\"/><circle cx=\"126\" cy=\"188\" r=\"1.9\" fill=\"#fff\"/><circle cx=\"90\" cy=\"166\" r=\"1.9\" fill=\"#fff\"/><circle cx=\"150\" cy=\"166\" r=\"1.9\" fill=\"#fff\"/>\n</svg>\n",
+    "nx-capa-mago": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\" data-layer=\"back\">\n<path d=\"M84 112q-34 56-24 90 60 10 120 0 10-34-24-90z\" fill=\"#5b2a9e\"/><path d=\"M84 112q-34 56-24 90 12 2 24 3-10-40 12-90z\" fill=\"#000\" opacity=\".18\"/>\n            <path d=\"M70 166C70.72 169.28 70.72 169.28 74 170C70.72 170.72 70.72 170.72 70 174C69.28 170.72 69.28 170.72 66 170C69.28 169.28 69.28 169.28 70 166z\" fill=\"#FFE066\"/><path d=\"M168 156.5C168.63 159.37 168.63 159.37 171.5 160C168.63 160.63 168.63 160.63 168 163.5C167.37 160.63 167.37 160.63 164.5 160C167.37 159.37 167.37 159.37 168 156.5z\" fill=\"#FFE066\"/><path d=\"M74 191C74.54 193.46 74.54 193.46 77 194C74.54 194.54 74.54 194.54 74 197C73.46 194.54 73.46 194.54 71 194C73.46 193.46 73.46 193.46 74 191z\" fill=\"#FFE066\"/><path d=\"M172 186C172.72 189.28 172.72 189.28 176 190C172.72 190.72 172.72 190.72 172 194C171.28 190.72 171.28 190.72 168 190C171.28 189.28 171.28 189.28 172 186z\" fill=\"#FFE066\"/>\n</svg>\n",
+    "nx-cupula-navidad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<rect x=\"252\" y=\"500\" width=\"1076\" height=\"900\" fill=\"#dbe9fb\" opacity=\".55\"/>\n                <path d=\"M252 1250Q420 1180 600 1236Q760 1180 920 1232Q1100 1176 1328 1240V1400H252Z\" fill=\"#fff\"/>\n                <g transform=\"translate(410 0)\"><rect x=\"-22\" y=\"1180\" width=\"44\" height=\"70\" fill=\"#7a4a24\"/>\n                    <path d=\"M0 720L-120 920H-60L-170 1080H-90L-210 1230H210L90 1080H170L60 920H120Z\" fill=\"#2e8b3e\"/><path d=\"M0 720L-120 920H-60L-170 1080H-90L-210 1230H0Z\" fill=\"#257a34\"/>\n                    <path d=\"M-110 912Q0 960 112 908M-160 1072Q0 1130 162 1070M-200 1222Q0 1270 202 1220\" fill=\"none\" stroke=\"#FFD43B\" stroke-width=\"10\" stroke-linecap=\"round\"/>\n                    <g class=\"nxp-light\" style=\"animation-delay:0s\"><circle cx=\"-70\" cy=\"935\" r=\"17\" fill=\"#ff3b4f\"/><circle cx=\"-75\" cy=\"930\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.35s\"><circle cx=\"10\" cy=\"950\" r=\"17\" fill=\"#FFD43B\"/><circle cx=\"5\" cy=\"945\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.7s\"><circle cx=\"80\" cy=\"925\" r=\"17\" fill=\"#3DE0F5\"/><circle cx=\"75\" cy=\"920\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.0499999999999998s\"><circle cx=\"-120\" cy=\"1090\" r=\"17\" fill=\"#7CFF6B\"/><circle cx=\"-125\" cy=\"1085\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0s\"><circle cx=\"-40\" cy=\"1112\" r=\"17\" fill=\"#ff3b4f\"/><circle cx=\"-45\" cy=\"1107\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.35s\"><circle cx=\"40\" cy=\"1110\" r=\"17\" fill=\"#FFD43B\"/><circle cx=\"35\" cy=\"1105\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.7s\"><circle cx=\"120\" cy=\"1088\" r=\"17\" fill=\"#3DE0F5\"/><circle cx=\"115\" cy=\"1083\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.0499999999999998s\"><circle cx=\"-170\" cy=\"1236\" r=\"17\" fill=\"#7CFF6B\"/><circle cx=\"-175\" cy=\"1231\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0s\"><circle cx=\"-80\" cy=\"1250\" r=\"17\" fill=\"#ff3b4f\"/><circle cx=\"-85\" cy=\"1245\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.35s\"><circle cx=\"10\" cy=\"1256\" r=\"17\" fill=\"#FFD43B\"/><circle cx=\"5\" cy=\"1251\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.7s\"><circle cx=\"100\" cy=\"1248\" r=\"17\" fill=\"#3DE0F5\"/><circle cx=\"95\" cy=\"1243\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.0499999999999998s\"><circle cx=\"180\" cy=\"1232\" r=\"17\" fill=\"#7CFF6B\"/><circle cx=\"175\" cy=\"1227\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g>\n                    <path d=\"M0 660C8.28 697.72 8.28 697.72 46 706C8.28 714.28 8.28 714.28 0 752C-8.28 714.28 -8.28 714.28 -46 706C-8.28 697.72 -8.28 697.72 0 660z\" fill=\"#FFD43B\"/></g>\n                <g transform=\"translate(1176 0)\"><ellipse cx=\"0\" cy=\"1218\" rx=\"96\" ry=\"88\" fill=\"#fff\" stroke=\"#d6e3f3\" stroke-width=\"6\"/><circle cx=\"0\" cy=\"1070\" r=\"72\" fill=\"#fff\" stroke=\"#d6e3f3\" stroke-width=\"6\"/><circle cx=\"0\" cy=\"955\" r=\"56\" fill=\"#fff\" stroke=\"#d6e3f3\" stroke-width=\"6\"/>\n                    <rect x=\"-46\" y=\"880\" width=\"92\" height=\"16\" rx=\"6\" fill=\"#1b1b2a\"/><rect x=\"-32\" y=\"820\" width=\"64\" height=\"66\" rx=\"6\" fill=\"#1b1b2a\"/><rect x=\"-32\" y=\"866\" width=\"64\" height=\"12\" fill=\"#d62839\"/>\n                    <circle cx=\"-20\" cy=\"945\" r=\"7\" fill=\"#1b1b2a\"/><circle cx=\"20\" cy=\"945\" r=\"7\" fill=\"#1b1b2a\"/><path d=\"M0 960L56 974L0 978Z\" fill=\"#ff8c1a\"/>\n                    <path d=\"M-62 1004Q0 1030 62 1004L66 1024Q0 1050-66 1024Z\" fill=\"#2e7d32\"/><path d=\"M30 1020l14 60-24 4-8-58z\" fill=\"#2e7d32\"/>\n                    <circle cx=\"0\" cy=\"1060\" r=\"8\" fill=\"#1b1b2a\"/><circle cx=\"0\" cy=\"1100\" r=\"8\" fill=\"#1b1b2a\"/>\n                    <path d=\"M-70 1060L-150 1010M-120 1028L-140 1000M70 1060L150 1010M120 1028L144 1004\" stroke=\"#7a4a24\" stroke-width=\"10\" stroke-linecap=\"round\"/></g>\n</g>\n<g data-part=\"floor\">\n<path d=\"M400 1388Q420 1320 520 1330Q600 1296 690 1316Q790 1290 890 1314Q990 1294 1080 1328Q1190 1320 1212 1388Q806 1500 400 1388Z\" fill=\"#fff\"/>\n                <path d=\"M450 1380Q806 1460 1160 1380\" fill=\"none\" stroke=\"#d6e3f3\" stroke-width=\"8\"/>\n                <g transform=\"translate(300 1340)\"><rect x=\"-56\" y=\"-60\" width=\"112\" height=\"96\" rx=\"8\" fill=\"#2a6fd1\"/><rect x=\"-10\" y=\"-60\" width=\"20\" height=\"96\" fill=\"#FFD43B\"/><rect x=\"-62\" y=\"-74\" width=\"124\" height=\"26\" rx=\"6\" fill=\"#3a82e8\"/><rect x=\"-10\" y=\"-74\" width=\"20\" height=\"26\" fill=\"#FFD43B\"/><path d=\"M0-74C-30-110-60-90-34-74ZM0-74C30-110 60-90 34-74Z\" fill=\"#FFD43B\"/></g>\n                <g transform=\"translate(1316 1350)\"><rect x=\"-44\" y=\"-50\" width=\"88\" height=\"80\" rx=\"8\" fill=\"#7CB342\"/><rect x=\"-8\" y=\"-50\" width=\"16\" height=\"80\" fill=\"#d62839\"/><rect x=\"-50\" y=\"-62\" width=\"100\" height=\"22\" rx=\"6\" fill=\"#8bc34a\"/><rect x=\"-8\" y=\"-62\" width=\"16\" height=\"22\" fill=\"#d62839\"/><path d=\"M0-62C-24-92-50-76-28-62ZM0-62C24-92 50-76 28-62Z\" fill=\"#d62839\"/></g>\n</g>\n<g data-part=\"front\">\n<g clip-path=\"url(#{i}in)\"><g class=\"nxp-snow\" style=\"animation-duration:9.9s;animation-delay:-6.7s\"><circle cx=\"281\" cy=\"541\" r=\"9.6\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.4s;animation-delay:-8.2s\"><circle cx=\"524\" cy=\"525\" r=\"14.6\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:9.1s;animation-delay:-1.7s\"><circle cx=\"484\" cy=\"511\" r=\"12.4\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:8.1s;animation-delay:-3.9s\"><circle cx=\"669\" cy=\"488\" r=\"13.7\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:8.5s;animation-delay:-0.7s\"><circle cx=\"786\" cy=\"529\" r=\"8.2\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:9.1s;animation-delay:-0.1s\"><circle cx=\"394\" cy=\"554\" r=\"10.9\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:10.6s;animation-delay:-4.2s\"><circle cx=\"587\" cy=\"555\" r=\"11.1\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:7.8s;animation-delay:-3.4s\"><circle cx=\"1135\" cy=\"509\" r=\"10.3\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:7.5s;animation-delay:-1.5s\"><circle cx=\"1262\" cy=\"505\" r=\"7.9\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:9.7s;animation-delay:-3.2s\"><circle cx=\"332\" cy=\"501\" r=\"14.3\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:11.0s;animation-delay:-9.3s\"><circle cx=\"637\" cy=\"507\" r=\"7.6\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:8.2s;animation-delay:-7.1s\"><circle cx=\"434\" cy=\"495\" r=\"7.7\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.7s;animation-delay:-8.9s\"><circle cx=\"1046\" cy=\"555\" r=\"7.7\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.6s;animation-delay:-1.9s\"><circle cx=\"1214\" cy=\"545\" r=\"14.2\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:10.8s;animation-delay:-4.2s\"><circle cx=\"860\" cy=\"501\" r=\"14.9\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.2s;animation-delay:-8.7s\"><circle cx=\"332\" cy=\"502\" r=\"14.7\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:11.7s;animation-delay:-2.6s\"><circle cx=\"584\" cy=\"493\" r=\"11.9\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.7s;animation-delay:-2.4s\"><circle cx=\"347\" cy=\"513\" r=\"10.3\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:11.7s;animation-delay:-4.0s\"><circle cx=\"912\" cy=\"537\" r=\"7.4\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:7.7s;animation-delay:-2.3s\"><circle cx=\"341\" cy=\"558\" r=\"12.6\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:8.8s;animation-delay:-8.0s\"><circle cx=\"401\" cy=\"511\" r=\"14.7\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.0s;animation-delay:-4.2s\"><circle cx=\"740\" cy=\"547\" r=\"8.9\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:9.4s;animation-delay:-5.7s\"><circle cx=\"963\" cy=\"527\" r=\"14.2\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:9.0s;animation-delay:-5.8s\"><circle cx=\"971\" cy=\"520\" r=\"12.7\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:8.1s;animation-delay:-4.9s\"><circle cx=\"1123\" cy=\"531\" r=\"9.6\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:10.3s;animation-delay:-8.2s\"><circle cx=\"1150\" cy=\"558\" r=\"9.4\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:7.5s;animation-delay:-3.2s\"><circle cx=\"319\" cy=\"500\" r=\"12.2\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g><g class=\"nxp-snow\" style=\"animation-duration:12.7s;animation-delay:-0.3s\"><circle cx=\"902\" cy=\"518\" r=\"9.8\" fill=\"#fff\" stroke=\"#a9c3e3\" stroke-width=\"3\"/></g></g>\n                <path d=\"M250 700C256 556 430 450 806 450C1182 450 1356 556 1362 700C1340 690 1326 720 1300 704C1276 690 1262 650 1230 664C1196 680 1180 640 1140 650C1100 660 1090 630 1050 626C1000 620 960 600 906 604C860 606 840 590 806 590C772 590 752 606 706 604C652 600 612 620 562 626C522 630 512 660 472 650C432 640 416 680 382 664C350 650 336 690 312 704C286 720 272 690 250 700Z\" fill=\"#fff\"/>\n                <path d=\"M286 700q6 30 0 56M562 626q8 26 2 46M1050 626q-8 26-2 46M1326 700q-6 30 0 56\" stroke=\"#fff\" stroke-width=\"20\" stroke-linecap=\"round\"/>\n                <path d=\"M300 640C380 540 560 490 806 488\" fill=\"none\" stroke=\"#dbe8f7\" stroke-width=\"10\" stroke-linecap=\"round\"/>\n                <path d=\"M230 1396Q806 1560 1382 1396\" fill=\"none\" stroke=\"#2e7d32\" stroke-width=\"34\" stroke-linecap=\"round\"/><path d=\"M230 1396Q806 1560 1382 1396\" fill=\"none\" stroke=\"#1f5e27\" stroke-width=\"34\" stroke-dasharray=\"6 26\" stroke-linecap=\"round\"/>\n                <g class=\"nxp-light\" style=\"animation-delay:0s\"><circle cx=\"300\" cy=\"1424\" r=\"17\" fill=\"#ff3b4f\"/><circle cx=\"295\" cy=\"1419\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.35s\"><circle cx=\"420\" cy=\"1452\" r=\"17\" fill=\"#FFD43B\"/><circle cx=\"415\" cy=\"1447\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.7s\"><circle cx=\"540\" cy=\"1472\" r=\"17\" fill=\"#3DE0F5\"/><circle cx=\"535\" cy=\"1467\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.0499999999999998s\"><circle cx=\"670\" cy=\"1484\" r=\"17\" fill=\"#7CFF6B\"/><circle cx=\"665\" cy=\"1479\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0s\"><circle cx=\"806\" cy=\"1488\" r=\"17\" fill=\"#ff3b4f\"/><circle cx=\"801\" cy=\"1483\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.35s\"><circle cx=\"942\" cy=\"1484\" r=\"17\" fill=\"#FFD43B\"/><circle cx=\"937\" cy=\"1479\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.7s\"><circle cx=\"1072\" cy=\"1472\" r=\"17\" fill=\"#3DE0F5\"/><circle cx=\"1067\" cy=\"1467\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.0499999999999998s\"><circle cx=\"1192\" cy=\"1452\" r=\"17\" fill=\"#7CFF6B\"/><circle cx=\"1187\" cy=\"1447\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g><g class=\"nxp-light\" style=\"animation-delay:0s\"><circle cx=\"1312\" cy=\"1424\" r=\"17\" fill=\"#ff3b4f\"/><circle cx=\"1307\" cy=\"1419\" r=\"5\" fill=\"#fff\" opacity=\".7\"/></g>\n</g>\n<g data-part=\"knob\">\n<rect x=\"778\" y=\"398\" width=\"56\" height=\"44\" rx=\"8\" fill=\"#e0b13a\"/><path d=\"M778 410h56\" stroke=\"#b98a00\" stroke-width=\"6\"/><circle cx=\"806\" cy=\"350\" r=\"54\" fill=\"#d62839\"/><circle cx=\"788\" cy=\"332\" r=\"15\" fill=\"#fff\" opacity=\".55\"/><path d=\"M754 350Q806 372 858 350\" fill=\"none\" stroke=\"#FFD43B\" stroke-width=\"8\"/><g transform=\"translate(806 462) scale(0.9)\"><path d=\"M0 0C-30-28-62-20-80 0C-62 4-58 20-44 26C-30 14-16 18 0 0Z\" fill=\"#2e8b3e\"/><path d=\"M0 0C30-28 62-20 80 0C62 4 58 20 44 26C30 14 16 18 0 0Z\" fill=\"#257a34\"/><path d=\"M0 0L-70 4M0 0L70 4\" stroke=\"#1b5e27\" stroke-width=\"4\"/><circle cx=\"-12\" cy=\"-6\" r=\"15\" fill=\"#d62839\"/><circle cx=\"12\" cy=\"-6\" r=\"15\" fill=\"#e8394a\"/><circle cx=\"0\" cy=\"-22\" r=\"15\" fill=\"#c21f30\"/><circle cx=\"-16\" cy=\"-12\" r=\"4\" fill=\"#fff\" opacity=\".6\"/></g>\n</g>\n<g data-part=\"base\">\n<rect x=\"760\" y=\"1570\" width=\"92\" height=\"292\" fill=\"#FFD43B\"/><rect x=\"772\" y=\"1396\" width=\"68\" height=\"258\" fill=\"#FFD43B\"/>\n                <path d=\"M110 1690Q806 1780 1500 1690\" fill=\"none\" stroke=\"#FFD43B\" stroke-width=\"30\"/>\n                <g transform=\"translate(806 1712)\"><path d=\"M0 0C-120-110-210-30-150 30C-100 70-40 30 0 0ZM0 0C120-110 210-30 150 30C100 70 40 30 0 0Z\" fill=\"#FFD43B\" stroke=\"#d4a017\" stroke-width=\"8\"/><path d=\"M0 0L-80 120L-40 120L0 40L40 120L80 120Z\" fill=\"#f0c020\"/><circle cx=\"0\" cy=\"0\" r=\"34\" fill=\"#f0c020\" stroke=\"#d4a017\" stroke-width=\"8\"/></g>\n                <g fill=\"#fff\" opacity=\".85\"><circle cx=\"240\" cy=\"1760\" r=\"10\"/><path d=\"M214 1760h52M240 1734v52M222 1742l36 36M258 1742l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"420\" cy=\"1800\" r=\"10\"/><path d=\"M394 1800h52M420 1774v52M402 1782l36 36M438 1782l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"1180\" cy=\"1800\" r=\"10\"/><path d=\"M1154 1800h52M1180 1774v52M1162 1782l36 36M1198 1782l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"1380\" cy=\"1760\" r=\"10\"/><path d=\"M1354 1760h52M1380 1734v52M1362 1742l36 36M1398 1742l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"320\" cy=\"1480\" r=\"10\"/><path d=\"M294 1480h52M320 1454v52M302 1462l36 36M338 1462l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"1290\" cy=\"1480\" r=\"10\"/><path d=\"M1264 1480h52M1290 1454v52M1272 1462l36 36M1308 1462l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"560\" cy=\"1520\" r=\"10\"/><path d=\"M534 1520h52M560 1494v52M542 1502l36 36M578 1502l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><g fill=\"#fff\" opacity=\".85\"><circle cx=\"1060\" cy=\"1520\" r=\"10\"/><path d=\"M1034 1520h52M1060 1494v52M1042 1502l36 36M1078 1502l-36 36\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/></g>\n                <g transform=\"translate(240 1610) scale(0.8)\"><path d=\"M0 0C-30-28-62-20-80 0C-62 4-58 20-44 26C-30 14-16 18 0 0Z\" fill=\"#2e8b3e\"/><path d=\"M0 0C30-28 62-20 80 0C62 4 58 20 44 26C30 14 16 18 0 0Z\" fill=\"#257a34\"/><path d=\"M0 0L-70 4M0 0L70 4\" stroke=\"#1b5e27\" stroke-width=\"4\"/><circle cx=\"-12\" cy=\"-6\" r=\"15\" fill=\"#d62839\"/><circle cx=\"12\" cy=\"-6\" r=\"15\" fill=\"#e8394a\"/><circle cx=\"0\" cy=\"-22\" r=\"15\" fill=\"#c21f30\"/><circle cx=\"-16\" cy=\"-12\" r=\"4\" fill=\"#fff\" opacity=\".6\"/></g><g transform=\"translate(1372 1610) scale(0.8)\"><path d=\"M0 0C-30-28-62-20-80 0C-62 4-58 20-44 26C-30 14-16 18 0 0Z\" fill=\"#2e8b3e\"/><path d=\"M0 0C30-28 62-20 80 0C62 4 58 20 44 26C30 14 16 18 0 0Z\" fill=\"#257a34\"/><path d=\"M0 0L-70 4M0 0L70 4\" stroke=\"#1b5e27\" stroke-width=\"4\"/><circle cx=\"-12\" cy=\"-6\" r=\"15\" fill=\"#d62839\"/><circle cx=\"12\" cy=\"-6\" r=\"15\" fill=\"#e8394a\"/><circle cx=\"0\" cy=\"-22\" r=\"15\" fill=\"#c21f30\"/><circle cx=\"-16\" cy=\"-12\" r=\"4\" fill=\"#fff\" opacity=\".6\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-estrellas": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<circle cx=\"270\" cy=\"860\" r=\"4.6\" fill=\"#fff\" opacity=\"0.43\"/><circle cx=\"1165\" cy=\"830\" r=\"5.6\" fill=\"#fff\" opacity=\"0.68\"/><circle cx=\"761\" cy=\"734\" r=\"4.1\" fill=\"#fff\" opacity=\"0.83\"/><circle cx=\"416\" cy=\"809\" r=\"5.9\" fill=\"#fff\" opacity=\"0.90\"/><circle cx=\"668\" cy=\"584\" r=\"4.1\" fill=\"#fff\" opacity=\"0.84\"/><circle cx=\"886\" cy=\"941\" r=\"5.4\" fill=\"#fff\" opacity=\"0.54\"/><circle cx=\"590\" cy=\"1125\" r=\"3.1\" fill=\"#fff\" opacity=\"0.52\"/><circle cx=\"869\" cy=\"1062\" r=\"3.1\" fill=\"#fff\" opacity=\"0.63\"/><circle cx=\"1192\" cy=\"917\" r=\"3.5\" fill=\"#fff\" opacity=\"0.77\"/><circle cx=\"1267\" cy=\"764\" r=\"7.5\" fill=\"#fff\" opacity=\"0.41\"/><circle cx=\"1016\" cy=\"1134\" r=\"7.7\" fill=\"#fff\" opacity=\"0.57\"/><circle cx=\"443\" cy=\"1128\" r=\"7.7\" fill=\"#fff\" opacity=\"0.84\"/><circle cx=\"1310\" cy=\"1128\" r=\"5.2\" fill=\"#fff\" opacity=\"0.55\"/><circle cx=\"910\" cy=\"538\" r=\"7.8\" fill=\"#fff\" opacity=\"0.90\"/><circle cx=\"636\" cy=\"1184\" r=\"3.0\" fill=\"#fff\" opacity=\"0.80\"/><circle cx=\"1259\" cy=\"938\" r=\"6.4\" fill=\"#fff\" opacity=\"0.71\"/><circle cx=\"1157\" cy=\"850\" r=\"7.6\" fill=\"#fff\" opacity=\"1.00\"/><circle cx=\"712\" cy=\"1137\" r=\"5.5\" fill=\"#fff\" opacity=\"0.54\"/><circle cx=\"320\" cy=\"560\" r=\"7.1\" fill=\"#fff\" opacity=\"0.47\"/><circle cx=\"635\" cy=\"939\" r=\"4.9\" fill=\"#fff\" opacity=\"0.68\"/><circle cx=\"380\" cy=\"808\" r=\"3.9\" fill=\"#fff\" opacity=\"0.74\"/><circle cx=\"843\" cy=\"1223\" r=\"3.5\" fill=\"#fff\" opacity=\"0.99\"/><circle cx=\"1304\" cy=\"1108\" r=\"5.8\" fill=\"#fff\" opacity=\"0.62\"/><circle cx=\"1166\" cy=\"1011\" r=\"5.5\" fill=\"#fff\" opacity=\"0.58\"/><circle cx=\"824\" cy=\"715\" r=\"7.8\" fill=\"#fff\" opacity=\"0.74\"/><circle cx=\"1217\" cy=\"632\" r=\"3.8\" fill=\"#fff\" opacity=\"0.98\"/><circle cx=\"989\" cy=\"739\" r=\"7.1\" fill=\"#fff\" opacity=\"0.62\"/><circle cx=\"1184\" cy=\"887\" r=\"5.5\" fill=\"#fff\" opacity=\"0.54\"/><circle cx=\"374\" cy=\"1127\" r=\"7.4\" fill=\"#fff\" opacity=\"0.56\"/><circle cx=\"1058\" cy=\"779\" r=\"7.3\" fill=\"#fff\" opacity=\"0.66\"/><circle cx=\"271\" cy=\"536\" r=\"3.2\" fill=\"#fff\" opacity=\"0.73\"/><circle cx=\"577\" cy=\"1134\" r=\"4.6\" fill=\"#fff\" opacity=\"0.78\"/><circle cx=\"1299\" cy=\"895\" r=\"6.8\" fill=\"#fff\" opacity=\"0.50\"/><circle cx=\"950\" cy=\"896\" r=\"4.2\" fill=\"#fff\" opacity=\"0.56\"/><circle cx=\"787\" cy=\"993\" r=\"5.3\" fill=\"#fff\" opacity=\"0.58\"/><circle cx=\"781\" cy=\"907\" r=\"3.6\" fill=\"#fff\" opacity=\"0.78\"/><circle cx=\"1119\" cy=\"897\" r=\"5.8\" fill=\"#fff\" opacity=\"0.53\"/><circle cx=\"1074\" cy=\"804\" r=\"3.5\" fill=\"#fff\" opacity=\"0.74\"/><circle cx=\"672\" cy=\"670\" r=\"5.6\" fill=\"#fff\" opacity=\"0.95\"/><circle cx=\"680\" cy=\"644\" r=\"7.2\" fill=\"#fff\" opacity=\"0.90\"/><path d=\"M1150 640a70 70 0 1 0 40 128a56 56 0 1 1-40-128z\" fill=\"#fff3c4\"/>\n</g>\n<g data-part=\"front\">\n<g class=\"nxp-light\" style=\"animation-delay:0s\"><path d=\"M420 674C424.68 695.32 424.68 695.32 446 700C424.68 704.68 424.68 704.68 420 726C415.32 704.68 415.32 704.68 394 700C415.32 695.32 415.32 695.32 420 674z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.3s\"><path d=\"M1150 900C1157.2 932.8 1157.2 932.8 1190 940C1157.2 947.2 1157.2 947.2 1150 980C1142.8 947.2 1142.8 947.2 1110 940C1142.8 932.8 1142.8 932.8 1150 900z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.6s\"><path d=\"M1200 1154C1204.68 1175.32 1204.68 1175.32 1226 1180C1204.68 1184.68 1204.68 1184.68 1200 1206C1195.32 1184.68 1195.32 1184.68 1174 1180C1195.32 1175.32 1195.32 1175.32 1200 1154z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.8999999999999999s\"><path d=\"M400 1200C407.2 1232.8 407.2 1232.8 440 1240C407.2 1247.2 407.2 1247.2 400 1280C392.8 1247.2 392.8 1247.2 360 1240C392.8 1232.8 392.8 1232.8 400 1200z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.2s\"><path d=\"M960 574C964.68 595.32 964.68 595.32 986 600C964.68 604.68 964.68 604.68 960 626C955.32 604.68 955.32 604.68 934 600C955.32 595.32 955.32 595.32 960 574z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.5s\"><path d=\"M560 560C567.2 592.8 567.2 592.8 600 600C567.2 607.2 567.2 607.2 560 640C552.8 607.2 552.8 607.2 520 600C552.8 592.8 552.8 592.8 560 560z\" fill=\"#fff\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-neon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"front\">\n<path d=\"M226 1396L232 790C238 570 420 476 806 476C1192 476 1374 570 1380 790L1386 1396\" fill=\"none\" stroke=\"#ff2bd6\" stroke-width=\"10\" opacity=\".55\" class=\"nxp-glow\"/>\n</g>\n</svg>\n",
+    "nx-cupula-oro": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"front\">\n<g class=\"nxp-light\" style=\"animation-delay:0s\"><path d=\"M420 670C425.4 694.6 425.4 694.6 450 700C425.4 705.4 425.4 705.4 420 730C414.6 705.4 414.6 705.4 390 700C414.6 694.6 414.6 694.6 420 670z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.4s\"><path d=\"M1180 736C1184.32 755.68 1184.32 755.68 1204 760C1184.32 764.32 1184.32 764.32 1180 784C1175.68 764.32 1175.68 764.32 1156 760C1175.68 755.68 1175.68 755.68 1180 736z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.8s\"><path d=\"M1240 1116C1246.12 1143.88 1246.12 1143.88 1274 1150C1246.12 1156.12 1246.12 1156.12 1240 1184C1233.88 1156.12 1233.88 1156.12 1206 1150C1233.88 1143.88 1233.88 1143.88 1240 1116z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.2000000000000002s\"><path d=\"M360 1178C363.96 1196.04 363.96 1196.04 382 1200C363.96 1203.96 363.96 1203.96 360 1222C356.04 1203.96 356.04 1203.96 338 1200C356.04 1196.04 356.04 1196.04 360 1178z\" fill=\"#fff\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-arcade": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<g stroke=\"#ff2bd6\" stroke-width=\"4\" opacity=\".55\"><path d=\"M252 1180H1328\"/><path d=\"M252 1230H1328\"/><path d=\"M252 1290H1328\"/><path d=\"M252 1360H1328\"/><path d=\"M806 1090L-154 1400\"/><path d=\"M806 1090L198 1400\"/><path d=\"M806 1090L550 1400\"/><path d=\"M806 1090L806 1400\"/><path d=\"M806 1090L1062 1400\"/><path d=\"M806 1090L1414 1400\"/><path d=\"M806 1090L1766 1400\"/></g>\n                <path d=\"M252 1090H1328\" stroke=\"#3DE0F5\" stroke-width=\"6\" opacity=\".7\"/>\n                <g fill=\"#3DE0F5\" class=\"nxp-light\"><rect x=\"378\" y=\"652\" width=\"12\" height=\"12\"/><rect x=\"450\" y=\"652\" width=\"12\" height=\"12\"/><rect x=\"390\" y=\"664\" width=\"12\" height=\"12\"/><rect x=\"438\" y=\"664\" width=\"12\" height=\"12\"/><rect x=\"378\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"390\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"402\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"414\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"426\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"438\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"450\" y=\"676\" width=\"12\" height=\"12\"/><rect x=\"366\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"378\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"402\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"414\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"426\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"450\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"462\" y=\"688\" width=\"12\" height=\"12\"/><rect x=\"354\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"366\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"378\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"390\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"402\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"414\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"426\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"438\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"450\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"462\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"474\" y=\"700\" width=\"12\" height=\"12\"/><rect x=\"354\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"378\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"390\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"402\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"414\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"426\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"438\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"450\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"474\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"354\" y=\"724\" width=\"12\" height=\"12\"/><rect x=\"378\" y=\"724\" width=\"12\" height=\"12\"/><rect x=\"450\" y=\"724\" width=\"12\" height=\"12\"/><rect x=\"474\" y=\"724\" width=\"12\" height=\"12\"/><rect x=\"390\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"402\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"426\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"438\" y=\"736\" width=\"12\" height=\"12\"/></g><g fill=\"#ff2bd6\" class=\"nxp-light\"><rect x=\"1118\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"1190\" y=\"712\" width=\"12\" height=\"12\"/><rect x=\"1130\" y=\"724\" width=\"12\" height=\"12\"/><rect x=\"1178\" y=\"724\" width=\"12\" height=\"12\"/><rect x=\"1118\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1130\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1142\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1154\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1166\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1178\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1190\" y=\"736\" width=\"12\" height=\"12\"/><rect x=\"1106\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1118\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1142\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1154\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1166\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1190\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1202\" y=\"748\" width=\"12\" height=\"12\"/><rect x=\"1094\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1106\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1118\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1130\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1142\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1154\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1166\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1178\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1190\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1202\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1214\" y=\"760\" width=\"12\" height=\"12\"/><rect x=\"1094\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1118\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1130\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1142\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1154\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1166\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1178\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1190\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1214\" y=\"772\" width=\"12\" height=\"12\"/><rect x=\"1094\" y=\"784\" width=\"12\" height=\"12\"/><rect x=\"1118\" y=\"784\" width=\"12\" height=\"12\"/><rect x=\"1190\" y=\"784\" width=\"12\" height=\"12\"/><rect x=\"1214\" y=\"784\" width=\"12\" height=\"12\"/><rect x=\"1130\" y=\"796\" width=\"12\" height=\"12\"/><rect x=\"1142\" y=\"796\" width=\"12\" height=\"12\"/><rect x=\"1166\" y=\"796\" width=\"12\" height=\"12\"/><rect x=\"1178\" y=\"796\" width=\"12\" height=\"12\"/></g><g fill=\"#7CFF6B\" class=\"nxp-light\"><rect x=\"758\" y=\"552\" width=\"12\" height=\"12\"/><rect x=\"830\" y=\"552\" width=\"12\" height=\"12\"/><rect x=\"770\" y=\"564\" width=\"12\" height=\"12\"/><rect x=\"818\" y=\"564\" width=\"12\" height=\"12\"/><rect x=\"758\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"770\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"782\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"794\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"806\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"818\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"830\" y=\"576\" width=\"12\" height=\"12\"/><rect x=\"746\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"758\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"782\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"794\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"806\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"830\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"842\" y=\"588\" width=\"12\" height=\"12\"/><rect x=\"734\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"746\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"758\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"770\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"782\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"794\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"806\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"818\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"830\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"842\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"854\" y=\"600\" width=\"12\" height=\"12\"/><rect x=\"734\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"758\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"770\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"782\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"794\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"806\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"818\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"830\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"854\" y=\"612\" width=\"12\" height=\"12\"/><rect x=\"734\" y=\"624\" width=\"12\" height=\"12\"/><rect x=\"758\" y=\"624\" width=\"12\" height=\"12\"/><rect x=\"830\" y=\"624\" width=\"12\" height=\"12\"/><rect x=\"854\" y=\"624\" width=\"12\" height=\"12\"/><rect x=\"770\" y=\"636\" width=\"12\" height=\"12\"/><rect x=\"782\" y=\"636\" width=\"12\" height=\"12\"/><rect x=\"806\" y=\"636\" width=\"12\" height=\"12\"/><rect x=\"818\" y=\"636\" width=\"12\" height=\"12\"/></g>\n</g>\n<g data-part=\"base\">\n<circle cx=\"260\" cy=\"1700\" r=\"26\" fill=\"#FF6584\" class=\"nxp-light\" style=\"animation-delay:0s\"/><circle cx=\"530\" cy=\"1730\" r=\"26\" fill=\"#FFD43B\" class=\"nxp-light\" style=\"animation-delay:0.2s\"/><circle cx=\"806\" cy=\"1730\" r=\"26\" fill=\"#3DE0F5\" class=\"nxp-light\" style=\"animation-delay:0.4s\"/><circle cx=\"1080\" cy=\"1730\" r=\"26\" fill=\"#A879FF\" class=\"nxp-light\" style=\"animation-delay:0.6000000000000001s\"/><circle cx=\"1350\" cy=\"1700\" r=\"26\" fill=\"#00C9A7\" class=\"nxp-light\" style=\"animation-delay:0.8s\"/><circle cx=\"380\" cy=\"1530\" r=\"18\" fill=\"#fff\" class=\"nxp-light\" style=\"animation-delay:0.1s\"/><circle cx=\"806\" cy=\"1560\" r=\"18\" fill=\"#fff\" class=\"nxp-light\" style=\"animation-delay:0.4s\"/><circle cx=\"1230\" cy=\"1530\" r=\"18\" fill=\"#fff\" class=\"nxp-light\" style=\"animation-delay:0.7s\"/>\n</g>\n</svg>\n",
+    "nx-cupula-oceano": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<path d=\"M252 640Q420 610 560 640T860 640T1160 640T1328 640V1400H252Z\" fill=\"#4fb3e3\" opacity=\".55\"/><path d=\"M252 980Q520 940 806 980T1328 980V1400H252Z\" fill=\"#2a8fc4\" opacity=\".45\"/>\n                <path d=\"M330 1360Q290 1241.2 330 1180T330 1000\" fill=\"none\" stroke=\"#2f9e5a\" stroke-width=\"22\" stroke-linecap=\"round\" class=\"nxp-sway\"/><path d=\"M400 1360Q360 1267.6 400 1220T400 1080\" fill=\"none\" stroke=\"#2f9e5a\" stroke-width=\"22\" stroke-linecap=\"round\" class=\"nxp-sway\"/><path d=\"M1250 1360Q1210 1234.6 1250 1170T1250 980\" fill=\"none\" stroke=\"#2f9e5a\" stroke-width=\"22\" stroke-linecap=\"round\" class=\"nxp-sway\"/><path d=\"M1180 1360Q1140 1274.2 1180 1230T1180 1100\" fill=\"none\" stroke=\"#2f9e5a\" stroke-width=\"22\" stroke-linecap=\"round\" class=\"nxp-sway\"/>\n                <g class=\"nxp-swim\"><path d=\"M1040 760q60-40 120 0q-60 40-120 0zM1160 760l40-30v60z\" fill=\"#ff8c1a\"/><circle cx=\"1070\" cy=\"752\" r=\"8\" fill=\"#1b1b2a\"/></g>\n                <g class=\"nxp-swim\" style=\"animation-delay:-3s\"><path d=\"M430 880q46-30 92 0q-46 30-92 0zM522 880l30-24v48z\" fill=\"#FFD43B\"/><circle cx=\"452\" cy=\"874\" r=\"6\" fill=\"#1b1b2a\"/></g>\n                <path d=\"M1230 1300c-30-60 0-110 40-80c10-60 70-40 60 10c50 0 40 70-10 70z\" fill=\"#ff6f91\"/>\n</g>\n<g data-part=\"floor\">\n<ellipse cx=\"806\" cy=\"1388\" rx=\"415\" ry=\"96\" fill=\"#f2d59a\"/><path d=\"M430 1400Q806 1300 1182 1400\" fill=\"none\" stroke=\"#e5c27e\" stroke-width=\"10\"/>\n                <path d=\"M1110 1420l14-30 14 30 32 2-24 20 8 30-30-16-30 16 8-30-24-20z\" fill=\"#ff7a59\"/><path d=\"M500 1420q30-40 60 0z\" fill=\"#ffe4d0\" stroke=\"#e8b89a\" stroke-width=\"5\"/>\n</g>\n<g data-part=\"front\">\n<g clip-path=\"url(#{i}in)\"><g class=\"nxp-bubble\" style=\"animation-duration:5.0s;animation-delay:-3.3s\"><circle cx=\"1062\" cy=\"1360\" r=\"12\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:8.3s;animation-delay:-0.8s\"><circle cx=\"531\" cy=\"1360\" r=\"14\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:7.0s;animation-delay:-4.7s\"><circle cx=\"1199\" cy=\"1360\" r=\"16\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:5.8s;animation-delay:-1.0s\"><circle cx=\"562\" cy=\"1360\" r=\"17\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:6.8s;animation-delay:-0.3s\"><circle cx=\"1199\" cy=\"1360\" r=\"13\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:5.4s;animation-delay:-2.4s\"><circle cx=\"1226\" cy=\"1360\" r=\"17\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:6.2s;animation-delay:-3.9s\"><circle cx=\"751\" cy=\"1360\" r=\"12\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:5.4s;animation-delay:-2.7s\"><circle cx=\"841\" cy=\"1360\" r=\"19\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:6.6s;animation-delay:-1.6s\"><circle cx=\"967\" cy=\"1360\" r=\"17\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:5.8s;animation-delay:-4.5s\"><circle cx=\"1236\" cy=\"1360\" r=\"20\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:6.2s;animation-delay:-5.6s\"><circle cx=\"901\" cy=\"1360\" r=\"19\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:6.3s;animation-delay:-2.3s\"><circle cx=\"455\" cy=\"1360\" r=\"14\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:6.8s;animation-delay:-1.2s\"><circle cx=\"1116\" cy=\"1360\" r=\"13\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:5.9s;animation-delay:-2.2s\"><circle cx=\"1080\" cy=\"1360\" r=\"20\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:7.2s;animation-delay:-3.5s\"><circle cx=\"835\" cy=\"1360\" r=\"12\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g><g class=\"nxp-bubble\" style=\"animation-duration:7.6s;animation-delay:-4.0s\"><circle cx=\"870\" cy=\"1360\" r=\"16\" fill=\"#fff\" fill-opacity=\".25\" stroke=\"#fff\" stroke-width=\"4\" stroke-opacity=\".8\"/></g></g>\n</g>\n</svg>\n",
+    "nx-cupula-espacio": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<ellipse cx=\"520\" cy=\"760\" rx=\"300\" ry=\"180\" fill=\"#a879ff\" opacity=\".18\"/><ellipse cx=\"1100\" cy=\"1000\" rx=\"260\" ry=\"200\" fill=\"#3de0f5\" opacity=\".12\"/><circle cx=\"270\" cy=\"542\" r=\"3.9\" fill=\"#fff\" opacity=\"0.68\"/><circle cx=\"534\" cy=\"551\" r=\"2.4\" fill=\"#fff\" opacity=\"0.73\"/><circle cx=\"919\" cy=\"948\" r=\"6.1\" fill=\"#fff\" opacity=\"0.96\"/><circle cx=\"387\" cy=\"1204\" r=\"3.1\" fill=\"#fff\" opacity=\"0.43\"/><circle cx=\"724\" cy=\"672\" r=\"6.1\" fill=\"#fff\" opacity=\"0.68\"/><circle cx=\"896\" cy=\"1204\" r=\"4.7\" fill=\"#fff\" opacity=\"0.58\"/><circle cx=\"750\" cy=\"623\" r=\"2.6\" fill=\"#fff\" opacity=\"0.33\"/><circle cx=\"861\" cy=\"630\" r=\"6.7\" fill=\"#fff\" opacity=\"0.67\"/><circle cx=\"308\" cy=\"599\" r=\"6.6\" fill=\"#fff\" opacity=\"0.68\"/><circle cx=\"843\" cy=\"862\" r=\"6.0\" fill=\"#fff\" opacity=\"0.58\"/><circle cx=\"979\" cy=\"1035\" r=\"5.1\" fill=\"#fff\" opacity=\"0.53\"/><circle cx=\"1294\" cy=\"1098\" r=\"4.6\" fill=\"#fff\" opacity=\"0.54\"/><circle cx=\"553\" cy=\"552\" r=\"5.1\" fill=\"#fff\" opacity=\"0.99\"/><circle cx=\"758\" cy=\"798\" r=\"3.3\" fill=\"#fff\" opacity=\"0.88\"/><circle cx=\"467\" cy=\"1076\" r=\"6.6\" fill=\"#fff\" opacity=\"0.58\"/><circle cx=\"1109\" cy=\"1039\" r=\"6.4\" fill=\"#fff\" opacity=\"0.54\"/><circle cx=\"990\" cy=\"831\" r=\"2.6\" fill=\"#fff\" opacity=\"0.36\"/><circle cx=\"1101\" cy=\"1119\" r=\"4.6\" fill=\"#fff\" opacity=\"0.88\"/><circle cx=\"658\" cy=\"535\" r=\"2.9\" fill=\"#fff\" opacity=\"0.78\"/><circle cx=\"938\" cy=\"651\" r=\"4.6\" fill=\"#fff\" opacity=\"0.80\"/><circle cx=\"311\" cy=\"1280\" r=\"3.8\" fill=\"#fff\" opacity=\"0.88\"/><circle cx=\"1278\" cy=\"932\" r=\"6.7\" fill=\"#fff\" opacity=\"0.78\"/><circle cx=\"1297\" cy=\"896\" r=\"3.8\" fill=\"#fff\" opacity=\"0.33\"/><circle cx=\"346\" cy=\"1213\" r=\"5.0\" fill=\"#fff\" opacity=\"0.62\"/><circle cx=\"767\" cy=\"825\" r=\"3.0\" fill=\"#fff\" opacity=\"0.69\"/><circle cx=\"642\" cy=\"1175\" r=\"5.0\" fill=\"#fff\" opacity=\"0.37\"/><circle cx=\"827\" cy=\"647\" r=\"4.3\" fill=\"#fff\" opacity=\"0.83\"/><circle cx=\"574\" cy=\"920\" r=\"6.9\" fill=\"#fff\" opacity=\"0.45\"/><circle cx=\"1056\" cy=\"939\" r=\"3.9\" fill=\"#fff\" opacity=\"0.56\"/><circle cx=\"972\" cy=\"1288\" r=\"4.2\" fill=\"#fff\" opacity=\"1.00\"/><circle cx=\"366\" cy=\"791\" r=\"2.3\" fill=\"#fff\" opacity=\"0.67\"/><circle cx=\"913\" cy=\"800\" r=\"4.9\" fill=\"#fff\" opacity=\"0.66\"/><circle cx=\"437\" cy=\"781\" r=\"4.0\" fill=\"#fff\" opacity=\"1.00\"/><circle cx=\"746\" cy=\"1097\" r=\"6.4\" fill=\"#fff\" opacity=\"0.94\"/><circle cx=\"784\" cy=\"858\" r=\"4.5\" fill=\"#fff\" opacity=\"0.61\"/><circle cx=\"865\" cy=\"1358\" r=\"6.0\" fill=\"#fff\" opacity=\"0.59\"/><circle cx=\"911\" cy=\"865\" r=\"3.3\" fill=\"#fff\" opacity=\"0.99\"/><circle cx=\"1101\" cy=\"723\" r=\"5.4\" fill=\"#fff\" opacity=\"0.37\"/><circle cx=\"1205\" cy=\"1031\" r=\"3.7\" fill=\"#fff\" opacity=\"0.63\"/><circle cx=\"1221\" cy=\"1362\" r=\"3.5\" fill=\"#fff\" opacity=\"0.63\"/><circle cx=\"998\" cy=\"1344\" r=\"6.8\" fill=\"#fff\" opacity=\"0.77\"/><circle cx=\"949\" cy=\"1155\" r=\"6.0\" fill=\"#fff\" opacity=\"0.49\"/><circle cx=\"1094\" cy=\"896\" r=\"2.1\" fill=\"#fff\" opacity=\"0.56\"/><circle cx=\"395\" cy=\"1148\" r=\"5.2\" fill=\"#fff\" opacity=\"0.58\"/><circle cx=\"1123\" cy=\"612\" r=\"2.1\" fill=\"#fff\" opacity=\"0.63\"/><circle cx=\"311\" cy=\"866\" r=\"5.0\" fill=\"#fff\" opacity=\"0.60\"/><circle cx=\"1297\" cy=\"1338\" r=\"5.2\" fill=\"#fff\" opacity=\"0.93\"/><circle cx=\"1053\" cy=\"1208\" r=\"6.2\" fill=\"#fff\" opacity=\"0.75\"/><circle cx=\"1111\" cy=\"1211\" r=\"3.9\" fill=\"#fff\" opacity=\"0.74\"/><circle cx=\"1187\" cy=\"996\" r=\"2.5\" fill=\"#fff\" opacity=\"0.98\"/><circle cx=\"1150\" cy=\"650\" r=\"5.5\" fill=\"#fff\" opacity=\"0.97\"/><circle cx=\"872\" cy=\"1083\" r=\"3.8\" fill=\"#fff\" opacity=\"0.88\"/><circle cx=\"664\" cy=\"969\" r=\"3.3\" fill=\"#fff\" opacity=\"0.41\"/><circle cx=\"396\" cy=\"1194\" r=\"7.0\" fill=\"#fff\" opacity=\"0.62\"/><circle cx=\"703\" cy=\"735\" r=\"2.3\" fill=\"#fff\" opacity=\"0.61\"/><circle cx=\"664\" cy=\"584\" r=\"5.3\" fill=\"#fff\" opacity=\"0.65\"/><circle cx=\"695\" cy=\"731\" r=\"3.8\" fill=\"#fff\" opacity=\"0.78\"/><circle cx=\"883\" cy=\"591\" r=\"6.6\" fill=\"#fff\" opacity=\"0.63\"/><circle cx=\"801\" cy=\"693\" r=\"3.8\" fill=\"#fff\" opacity=\"0.83\"/><circle cx=\"1266\" cy=\"742\" r=\"3.3\" fill=\"#fff\" opacity=\"0.89\"/>\n                    <g class=\"nxp-orbit\"><circle cx=\"1130\" cy=\"720\" r=\"80\" fill=\"#ff9f43\"/><path d=\"M1060 700q70-26 140 20\" fill=\"none\" stroke=\"#e67e22\" stroke-width=\"14\" opacity=\".6\"/><ellipse cx=\"1130\" cy=\"720\" rx=\"150\" ry=\"34\" fill=\"none\" stroke=\"#ffe0a8\" stroke-width=\"14\" transform=\"rotate(-18 1130 720)\"/></g>\n                    <circle cx=\"440\" cy=\"640\" r=\"40\" fill=\"#cfd5ea\"/><circle cx=\"428\" cy=\"630\" r=\"10\" fill=\"#aab2cc\"/><circle cx=\"454\" cy=\"654\" r=\"7\" fill=\"#aab2cc\"/>\n</g>\n<g data-part=\"floor\">\n<ellipse cx=\"806\" cy=\"1388\" rx=\"415\" ry=\"96\" fill=\"#9aa0b8\"/><ellipse cx=\"560\" cy=\"1400\" rx=\"46\" ry=\"18.400000000000002\" fill=\"#7d849e\"/><ellipse cx=\"1000\" cy=\"1380\" rx=\"38\" ry=\"15.200000000000001\" fill=\"#7d849e\"/><ellipse cx=\"780\" cy=\"1440\" rx=\"30\" ry=\"12\" fill=\"#7d849e\"/><ellipse cx=\"1100\" cy=\"1430\" rx=\"22\" ry=\"8.8\" fill=\"#7d849e\"/>\n</g>\n<g data-part=\"front\">\n<g class=\"nxp-light\"><path d=\"M330 870C335.4 894.6 335.4 894.6 360 900C335.4 905.4 335.4 905.4 330 930C324.6 905.4 324.6 905.4 300 900C324.6 894.6 324.6 894.6 330 870z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:.6s\"><path d=\"M1250 1174C1254.68 1195.32 1254.68 1195.32 1276 1200C1254.68 1204.68 1254.68 1204.68 1250 1226C1245.32 1204.68 1245.32 1204.68 1224 1200C1245.32 1195.32 1245.32 1195.32 1250 1174z\" fill=\"#fff\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-jardin": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<circle cx=\"1150\" cy=\"680\" r=\"80\" fill=\"#FFE066\"/><g stroke=\"#FFE066\" stroke-width=\"12\" stroke-linecap=\"round\"><path d=\"M1150 560v-30\" transform=\"rotate(0 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(45 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(90 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(135 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(180 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(225 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(270 1150 680)\"/><path d=\"M1150 560v-30\" transform=\"rotate(315 1150 680)\"/></g>\n                <g fill=\"#fff\"><ellipse cx=\"440\" cy=\"680\" rx=\"80\" ry=\"34\"/><ellipse cx=\"490\" cy=\"660\" rx=\"56\" ry=\"38\"/><ellipse cx=\"400\" cy=\"694\" rx=\"50\" ry=\"24\"/></g>\n                <path d=\"M252 1260Q520 1180 806 1240T1328 1230V1400H252Z\" fill=\"#8fd16f\"/>\n                <path d=\"M330 1320V1260\" stroke=\"#3a9d3a\" stroke-width=\"8\"/><g><circle cx=\"330\" cy=\"1242\" r=\"16\" fill=\"#ff6fa5\" transform=\"rotate(0 330 1260)\"/><circle cx=\"330\" cy=\"1242\" r=\"16\" fill=\"#ff6fa5\" transform=\"rotate(72 330 1260)\"/><circle cx=\"330\" cy=\"1242\" r=\"16\" fill=\"#ff6fa5\" transform=\"rotate(144 330 1260)\"/><circle cx=\"330\" cy=\"1242\" r=\"16\" fill=\"#ff6fa5\" transform=\"rotate(216 330 1260)\"/><circle cx=\"330\" cy=\"1242\" r=\"16\" fill=\"#ff6fa5\" transform=\"rotate(288 330 1260)\"/><circle cx=\"330\" cy=\"1260\" r=\"12\" fill=\"#fff4c4\"/></g><path d=\"M1260 1310V1250\" stroke=\"#3a9d3a\" stroke-width=\"8\"/><g><circle cx=\"1260\" cy=\"1232\" r=\"16\" fill=\"#FFD43B\" transform=\"rotate(0 1260 1250)\"/><circle cx=\"1260\" cy=\"1232\" r=\"16\" fill=\"#FFD43B\" transform=\"rotate(72 1260 1250)\"/><circle cx=\"1260\" cy=\"1232\" r=\"16\" fill=\"#FFD43B\" transform=\"rotate(144 1260 1250)\"/><circle cx=\"1260\" cy=\"1232\" r=\"16\" fill=\"#FFD43B\" transform=\"rotate(216 1260 1250)\"/><circle cx=\"1260\" cy=\"1232\" r=\"16\" fill=\"#FFD43B\" transform=\"rotate(288 1260 1250)\"/><circle cx=\"1260\" cy=\"1250\" r=\"12\" fill=\"#fff4c4\"/></g><path d=\"M1200 1350V1290\" stroke=\"#3a9d3a\" stroke-width=\"8\"/><g><circle cx=\"1200\" cy=\"1272\" r=\"16\" fill=\"#a879ff\" transform=\"rotate(0 1200 1290)\"/><circle cx=\"1200\" cy=\"1272\" r=\"16\" fill=\"#a879ff\" transform=\"rotate(72 1200 1290)\"/><circle cx=\"1200\" cy=\"1272\" r=\"16\" fill=\"#a879ff\" transform=\"rotate(144 1200 1290)\"/><circle cx=\"1200\" cy=\"1272\" r=\"16\" fill=\"#a879ff\" transform=\"rotate(216 1200 1290)\"/><circle cx=\"1200\" cy=\"1272\" r=\"16\" fill=\"#a879ff\" transform=\"rotate(288 1200 1290)\"/><circle cx=\"1200\" cy=\"1290\" r=\"12\" fill=\"#fff4c4\"/></g><path d=\"M380 1360V1300\" stroke=\"#3a9d3a\" stroke-width=\"8\"/><g><circle cx=\"380\" cy=\"1282\" r=\"16\" fill=\"#ff9f1c\" transform=\"rotate(0 380 1300)\"/><circle cx=\"380\" cy=\"1282\" r=\"16\" fill=\"#ff9f1c\" transform=\"rotate(72 380 1300)\"/><circle cx=\"380\" cy=\"1282\" r=\"16\" fill=\"#ff9f1c\" transform=\"rotate(144 380 1300)\"/><circle cx=\"380\" cy=\"1282\" r=\"16\" fill=\"#ff9f1c\" transform=\"rotate(216 380 1300)\"/><circle cx=\"380\" cy=\"1282\" r=\"16\" fill=\"#ff9f1c\" transform=\"rotate(288 380 1300)\"/><circle cx=\"380\" cy=\"1300\" r=\"12\" fill=\"#fff4c4\"/></g>\n</g>\n<g data-part=\"floor\">\n<ellipse cx=\"806\" cy=\"1388\" rx=\"415\" ry=\"96\" fill=\"#5fbf4a\"/><path d=\"M480 1400l10-36 8 30 10-40 8 46\" fill=\"none\" stroke=\"#3f9a33\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M560 1420l10-36 8 30 10-40 8 46\" fill=\"none\" stroke=\"#3f9a33\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M1040 1400l10-36 8 30 10-40 8 46\" fill=\"none\" stroke=\"#3f9a33\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M1120 1420l10-36 8 30 10-40 8 46\" fill=\"none\" stroke=\"#3f9a33\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M760 1400l10-36 8 30 10-40 8 46\" fill=\"none\" stroke=\"#3f9a33\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M880 1420l10-36 8 30 10-40 8 46\" fill=\"none\" stroke=\"#3f9a33\" stroke-width=\"7\" stroke-linecap=\"round\"/>\n                <g><circle cx=\"520\" cy=\"1340\" r=\"9\" fill=\"#fff\" transform=\"rotate(0 520 1350)\"/><circle cx=\"520\" cy=\"1340\" r=\"9\" fill=\"#fff\" transform=\"rotate(72 520 1350)\"/><circle cx=\"520\" cy=\"1340\" r=\"9\" fill=\"#fff\" transform=\"rotate(144 520 1350)\"/><circle cx=\"520\" cy=\"1340\" r=\"9\" fill=\"#fff\" transform=\"rotate(216 520 1350)\"/><circle cx=\"520\" cy=\"1340\" r=\"9\" fill=\"#fff\" transform=\"rotate(288 520 1350)\"/><circle cx=\"520\" cy=\"1350\" r=\"7\" fill=\"#FFD43B\"/></g><g><circle cx=\"1090\" cy=\"1346\" r=\"9\" fill=\"#ff6fa5\" transform=\"rotate(0 1090 1356)\"/><circle cx=\"1090\" cy=\"1346\" r=\"9\" fill=\"#ff6fa5\" transform=\"rotate(72 1090 1356)\"/><circle cx=\"1090\" cy=\"1346\" r=\"9\" fill=\"#ff6fa5\" transform=\"rotate(144 1090 1356)\"/><circle cx=\"1090\" cy=\"1346\" r=\"9\" fill=\"#ff6fa5\" transform=\"rotate(216 1090 1356)\"/><circle cx=\"1090\" cy=\"1346\" r=\"9\" fill=\"#ff6fa5\" transform=\"rotate(288 1090 1356)\"/><circle cx=\"1090\" cy=\"1356\" r=\"7\" fill=\"#FFD43B\"/></g><g><circle cx=\"640\" cy=\"1436\" r=\"9\" fill=\"#FFD43B\" transform=\"rotate(0 640 1446)\"/><circle cx=\"640\" cy=\"1436\" r=\"9\" fill=\"#FFD43B\" transform=\"rotate(72 640 1446)\"/><circle cx=\"640\" cy=\"1436\" r=\"9\" fill=\"#FFD43B\" transform=\"rotate(144 640 1446)\"/><circle cx=\"640\" cy=\"1436\" r=\"9\" fill=\"#FFD43B\" transform=\"rotate(216 640 1446)\"/><circle cx=\"640\" cy=\"1436\" r=\"9\" fill=\"#FFD43B\" transform=\"rotate(288 640 1446)\"/><circle cx=\"640\" cy=\"1446\" r=\"7\" fill=\"#FFD43B\"/></g><g><circle cx=\"980\" cy=\"1440\" r=\"9\" fill=\"#fff\" transform=\"rotate(0 980 1450)\"/><circle cx=\"980\" cy=\"1440\" r=\"9\" fill=\"#fff\" transform=\"rotate(72 980 1450)\"/><circle cx=\"980\" cy=\"1440\" r=\"9\" fill=\"#fff\" transform=\"rotate(144 980 1450)\"/><circle cx=\"980\" cy=\"1440\" r=\"9\" fill=\"#fff\" transform=\"rotate(216 980 1450)\"/><circle cx=\"980\" cy=\"1440\" r=\"9\" fill=\"#fff\" transform=\"rotate(288 980 1450)\"/><circle cx=\"980\" cy=\"1450\" r=\"7\" fill=\"#FFD43B\"/></g>\n</g>\n<g data-part=\"front\">\n<g class=\"nxp-flutter\" style=\"animation-delay:0s\"><path d=\"M1180 920c-40-50-90-20-60 20c-40 30 0 70 60-20zM1180 920c40-50 90-20 60 20c40 30 0 70-60-20z\" fill=\"#ff6fa5\"/><path d=\"M1180 896v52\" stroke=\"#2a1a1a\" stroke-width=\"8\" stroke-linecap=\"round\"/></g><g class=\"nxp-flutter\" style=\"animation-delay:0.5s\"><path d=\"M400 860c-40-50-90-20-60 20c-40 30 0 70 60-20zM400 860c40-50 90-20 60 20c40 30 0 70-60-20z\" fill=\"#3DA5F5\"/><path d=\"M400 836v52\" stroke=\"#2a1a1a\" stroke-width=\"8\" stroke-linecap=\"round\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-playa": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<rect x=\"252\" y=\"500\" width=\"1076\" height=\"900\" fill=\"#9fd8fa\" opacity=\".6\"/><circle cx=\"1120\" cy=\"700\" r=\"90\" fill=\"#FFD43B\"/><circle cx=\"1120\" cy=\"700\" r=\"130\" fill=\"#FFD43B\" opacity=\".25\"/>\n                <path d=\"M252 1160Q420 1130 600 1160T940 1160T1328 1150V1400H252Z\" fill=\"#2fa3e0\"/><path d=\"M252 1200Q420 1176 600 1200T940 1200T1328 1196\" fill=\"none\" stroke=\"#fff\" stroke-width=\"8\" opacity=\".7\"/>\n                <g transform=\"translate(390 0)\"><path d=\"M0 1350Q-20 1100 30 900\" fill=\"none\" stroke=\"#9b6a3c\" stroke-width=\"40\" stroke-linecap=\"round\"/><path d=\"M0 1350Q-20 1100 30 900\" fill=\"none\" stroke=\"#7a4a24\" stroke-width=\"40\" stroke-dasharray=\"6 34\"/>\n                    <path d=\"M30 900Q-60 900 -150 960\" fill=\"none\" stroke=\"#2e9e4a\" stroke-width=\"34\" stroke-linecap=\"round\"/><path d=\"M30 900Q-45 770 -120 830\" fill=\"none\" stroke=\"#2e9e4a\" stroke-width=\"34\" stroke-linecap=\"round\"/><path d=\"M30 900Q35 740 40 800\" fill=\"none\" stroke=\"#2e9e4a\" stroke-width=\"34\" stroke-linecap=\"round\"/><path d=\"M30 900Q105 800 180 860\" fill=\"none\" stroke=\"#2e9e4a\" stroke-width=\"34\" stroke-linecap=\"round\"/><path d=\"M30 900Q115 920 200 980\" fill=\"none\" stroke=\"#2e9e4a\" stroke-width=\"34\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"920\" r=\"22\" fill=\"#7a4a24\"/><circle cx=\"46\" cy=\"926\" r=\"22\" fill=\"#6b3d1a\"/></g>\n</g>\n<g data-part=\"floor\">\n<ellipse cx=\"806\" cy=\"1388\" rx=\"415\" ry=\"96\" fill=\"#f3d99c\"/><path d=\"M1120 1410l14-30 14 30 32 2-24 20 8 30-30-16-30 16 8-30-24-20z\" fill=\"#ff7a59\"/>\n                <g transform=\"translate(500 1400)\"><path d=\"M-40-40h80l-10 70h-60z\" fill=\"#ff6584\"/><path d=\"M-36-40q36-50 72 0\" fill=\"none\" stroke=\"#1b1b2a\" stroke-width=\"6\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-halloween": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<circle cx=\"1110\" cy=\"720\" r=\"110\" fill=\"#fff2b3\"/><circle cx=\"1070\" cy=\"690\" r=\"18\" fill=\"#efe0a0\"/><circle cx=\"1140\" cy=\"760\" r=\"12\" fill=\"#efe0a0\"/>\n                <g class=\"nxp-flutter\" style=\"animation-delay:0s\"><path d=\"M520 760c-30-30-70-30-90 0c20-6 30 10 40 20c10-14 30-20 50-20zM520 760c30-30 70-30 90 0c-20-6-30 10-40 20c-10-14-30-20-50-20z\" fill=\"#140a1e\"/><circle cx=\"520\" cy=\"766\" r=\"16\" fill=\"#140a1e\"/></g><g class=\"nxp-flutter\" style=\"animation-delay:0.3s\"><path d=\"M880 640c-30-30-70-30-90 0c20-6 30 10 40 20c10-14 30-20 50-20zM880 640c30-30 70-30 90 0c-20-6-30 10-40 20c-10-14-30-20-50-20z\" fill=\"#140a1e\"/><circle cx=\"880\" cy=\"646\" r=\"16\" fill=\"#140a1e\"/></g><g class=\"nxp-flutter\" style=\"animation-delay:0.6s\"><path d=\"M1240 960c-30-30-70-30-90 0c20-6 30 10 40 20c10-14 30-20 50-20zM1240 960c30-30 70-30 90 0c-20-6-30 10-40 20c-10-14-30-20-50-20z\" fill=\"#140a1e\"/><circle cx=\"1240\" cy=\"966\" r=\"16\" fill=\"#140a1e\"/></g>\n                <g stroke=\"#fff\" stroke-opacity=\".5\" stroke-width=\"4\" fill=\"none\"><path d=\"M262 520L262 760M262 520L460 520M262 520L420 680M262 520L340 740M262 520L440 600\"/><path d=\"M262 600Q300 590 320 560M262 680Q330 670 370 610M300 740Q360 700 400 640M340 520Q345 560 360 580\"/></g>\n                <path d=\"M300 1350v-120q0-50 50-50t50 50v120z\" fill=\"#5b5670\"/><path d=\"M332 1250h36M350 1232v40\" stroke=\"#3e3a4f\" stroke-width=\"10\"/>\n</g>\n<g data-part=\"floor\">\n<ellipse cx=\"806\" cy=\"1388\" rx=\"415\" ry=\"96\" fill=\"#3b2c2c\"/><g transform=\"translate(480 1386) scale(1)\"><ellipse cx=\"0\" cy=\"-50\" rx=\"96\" ry=\"76\" fill=\"#ff7a1a\"/><path d=\"M-40-120Q0-90 40-120M0-126V-50M-60-110Q-90-50-60 10M60-110Q90-50 60 10\" fill=\"none\" stroke=\"#d35400\" stroke-width=\"8\"/><path d=\"M-6-124q2-30 20-36\" fill=\"none\" stroke=\"#2e7d32\" stroke-width=\"14\" stroke-linecap=\"round\"/>\n                    <path d=\"M-50-64l20-26 20 26zM10-64l20-26 20 26z\" fill=\"#ffd84a\" class=\"nxp-light\"/><path d=\"M-50-30q50 34 100 0l-16 12-14-12-14 12-14-12-14 12z\" fill=\"#ffd84a\" class=\"nxp-light\"/></g><g transform=\"translate(1130 1392) scale(0.85)\"><ellipse cx=\"0\" cy=\"-50\" rx=\"96\" ry=\"76\" fill=\"#ff7a1a\"/><path d=\"M-40-120Q0-90 40-120M0-126V-50M-60-110Q-90-50-60 10M60-110Q90-50 60 10\" fill=\"none\" stroke=\"#d35400\" stroke-width=\"8\"/><path d=\"M-6-124q2-30 20-36\" fill=\"none\" stroke=\"#2e7d32\" stroke-width=\"14\" stroke-linecap=\"round\"/>\n                    <path d=\"M-50-64l20-26 20 26zM10-64l20-26 20 26z\" fill=\"#ffd84a\" class=\"nxp-light\"/><path d=\"M-50-30q50 34 100 0l-16 12-14-12-14 12-14-12-14 12z\" fill=\"#ffd84a\" class=\"nxp-light\"/></g>\n</g>\n</svg>\n",
+    "nx-cupula-leyenda": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1620 1900\" data-kind=\"pet-dome\">\n<g data-part=\"back\">\n<g opacity=\".35\"><path d=\"M806 1300L400 520\" stroke=\"#FFD43B\" stroke-width=\"70\" stroke-linecap=\"round\"/><path d=\"M806 1300L680 520\" stroke=\"#FF6584\" stroke-width=\"70\" stroke-linecap=\"round\"/><path d=\"M806 1300L960 520\" stroke=\"#A879FF\" stroke-width=\"70\" stroke-linecap=\"round\"/><path d=\"M806 1300L1240 520\" stroke=\"#3DE0F5\" stroke-width=\"70\" stroke-linecap=\"round\"/></g>\n</g>\n<g data-part=\"front\">\n<g class=\"nxp-light\" style=\"animation-delay:0s\"><path d=\"M400 730C405.4 754.6 405.4 754.6 430 760C405.4 765.4 405.4 765.4 400 790C394.6 765.4 394.6 765.4 370 760C394.6 754.6 394.6 754.6 400 730z\" fill=\"#FFD43B\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.3s\"><path d=\"M1220 850C1225.4 874.6 1225.4 874.6 1250 880C1225.4 885.4 1225.4 885.4 1220 910C1214.6 885.4 1214.6 885.4 1190 880C1214.6 874.6 1214.6 874.6 1220 850z\" fill=\"#fff\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.6s\"><path d=\"M1180 1210C1185.4 1234.6 1185.4 1234.6 1210 1240C1185.4 1245.4 1185.4 1245.4 1180 1270C1174.6 1245.4 1174.6 1245.4 1150 1240C1174.6 1234.6 1174.6 1234.6 1180 1210z\" fill=\"#3DE0F5\"/></g><g class=\"nxp-light\" style=\"animation-delay:0.8999999999999999s\"><path d=\"M380 1190C385.4 1214.6 385.4 1214.6 410 1220C385.4 1225.4 385.4 1225.4 380 1250C374.6 1225.4 374.6 1225.4 350 1220C374.6 1214.6 374.6 1214.6 380 1190z\" fill=\"#FF6584\"/></g><g class=\"nxp-light\" style=\"animation-delay:1.2s\"><path d=\"M806 560C811.4 584.6 811.4 584.6 836 590C811.4 595.4 811.4 595.4 806 620C800.6 595.4 800.6 595.4 776 590C800.6 584.6 800.6 584.6 806 560z\" fill=\"#fff\"/></g>\n</g>\n<g data-part=\"base\">\n<ellipse cx=\"806\" cy=\"1572\" rx=\"690\" ry=\"96\" fill=\"none\" stroke=\"url(#{i}rb)\" stroke-width=\"16\" class=\"nxp-aura\"/><path d=\"M120 1606C126.12 1633.88 126.12 1633.88 154 1640C126.12 1646.12 126.12 1646.12 120 1674C113.88 1646.12 113.88 1646.12 86 1640C113.88 1633.88 113.88 1633.88 120 1606z\" fill=\"#FFE680\"/><path d=\"M1500 1650C1507.2 1682.8 1507.2 1682.8 1540 1690C1507.2 1697.2 1507.2 1697.2 1500 1730C1492.8 1697.2 1492.8 1697.2 1460 1690C1492.8 1682.8 1492.8 1682.8 1500 1650z\" fill=\"#fff\"/>\n</g>\n</svg>\n"
+  },
+  "avatars": {
+    "default": "nx-nexo",
+    "collections": [
+      {
+        "id": "arcade",
+        "prefix": "ar",
+        "name": "Arcade",
+        "accent": "#F97316",
+        "desc": "Recreativas, robots y espacio"
+      },
+      {
+        "id": "nexito",
+        "prefix": "ne",
+        "name": "Nexito",
+        "accent": "#eeff00",
+        "desc": "Un buen día con nexito"
+      },
+      {
+        "id": "ajedrez",
+        "prefix": "aj",
+        "name": "Tablero y estrategia",
+        "accent": "#a879ff",
+        "desc": "Piensa antes de mover"
+      },
+      {
+        "id": "clasicos",
+        "prefix": "cl",
+        "name": "Clásicos",
+        "accent": "#ff00dd",
+        "desc": "Regresa al arcade retro"
+      }
+    ],
+    "avatars": [
+      {
+        "id": "nx-nexo",
+        "collection": "arcade",
+        "name": "Nexo",
+        "tags": [
+          "mascota",
+          "rombo"
+        ],
+        "img": "bc8587a3c6992bd5e652a4ff74e814e0984e7432"
+      },
+      {
+        "id": "ne-nexito-asomandose",
+        "collection": "nexito",
+        "name": "Nexito Asomandose",
+        "tags": [
+          "nexito",
+          "travieso",
+          "adorable",
+          "mascota",
+          "asomandose"
+        ],
+        "img": "cbc872588b8d1c1d732976e48f3dac31aef518ea"
+      },
+      {
+        "id": "aj-caballo-blanco",
+        "collection": "ajedrez",
+        "name": "Caballo Blanco",
+        "tags": [
+          "ajedrez",
+          "estrategia",
+          "caballo",
+          "blanco"
+        ],
+        "img": "e853091c0c6639d87b247a15981294fb15ebce13"
+      },
+      {
+        "id": "aj-peon-blanco",
+        "collection": "ajedrez",
+        "name": "Peón Blanco",
+        "tags": [
+          "ajedrez",
+          "estrategia",
+          "peon",
+          "blanco"
+        ],
+        "img": "76db71bc4a8031213fa5be9369d67a446e8dce93"
+      },
+      {
+        "id": "aj-bola-8",
+        "collection": "ajedrez",
+        "name": "Bola 8",
+        "tags": [
+          "billar",
+          "tablero",
+          "bola",
+          "negra"
+        ],
+        "img": "fe34f6caacb905e483e7242c8ea659fc914e3411"
+      },
+      {
+        "id": "aj-barco-hundido",
+        "collection": "ajedrez",
+        "name": "Barco Hundido",
+        "tags": [
+          "hundir",
+          "flota",
+          "tablero",
+          "barco"
+        ],
+        "img": "148b7e84e8e4d7bceae94db7ae23b7dcd0ba238d"
+      },
+      {
+        "id": "cl-pac-man",
+        "collection": "clasicos",
+        "name": "Pac-man",
+        "tags": [
+          "pacman",
+          "clasico",
+          "retro"
+        ],
+        "img": "8b27fda67625ca845b625c22a3bd3286c2ea4bd5"
+      }
+    ]
+  },
+  "roulettes": [
+    {
+      "id": "titulos-2026-12",
+      "name": "Ruleta de títulos",
+      "desc": "Un giro gratis por cuenta: te tocará uno de estos títulos exclusivos.",
+      "items": [
+        {
+          "id": "t-muy-bueno",
+          "weight": 1
+        },
+        {
+          "id": "t-domao",
+          "weight": 1
+        },
+        {
+          "id": "t-criminal",
+          "weight": 1
+        },
+        {
+          "id": "t-este-tio",
+          "weight": 1
+        }
+      ],
+      "cost": 10,
+      "spins": 4,
+      "startsAt": 0,
+      "endsAt": 0
+    }
+  ],
+  "banners": [
+    {
+      "id": "nuevos-cosmeticos",
+      "on": true,
+      "html": "{{decoracion}}\n<div class=\"nh-slide-body\">\n    <span class=\"nh-badge nc-badge\"><i class=\"nc-dot\"></i> Novedades en la Tienda</span>\n    <h2 class=\"nh-title nc-title\">Nuevos <span class=\"nc-holo\">cosméticos</span></h2>\n    <p class=\"nh-text\">{{jugador}}, acaban de llegar cosméticos nuevos. ¡Estrena look antes que nadie!</p>\n    <div class=\"nc-chips\">\n        <span class=\"nc-chip c1\">{{icono.user}} Iconos</span>\n        <span class=\"nc-chip c2\">{{icono.palette}} Fondos</span>\n        <span class=\"nc-chip c3\">{{icono.frame}} Marcos</span>\n        <span class=\"nc-chip c4\">{{icono.crown}} Títulos</span>\n    </div>\n    <div class=\"nh-acts\">\n        <a class=\"nh-cta nc-cta\" href=\"#/cosmetics\">{{icono.gift}} Ver las novedades</a>\n    </div>\n</div>\n<div class=\"nh-slide-art\">{{svg}}</div>\n",
+      "css": ":scope { --nc-a: #ff4fd8; --nc-b: #7b4dff; --nc-c: #3de0f5; --nc-d: #ffd43b; }\n:scope::before { content: \"\"; position: absolute; inset: 0; z-index: 0; pointer-events: none;\n    background: radial-gradient(ellipse 55% 75% at 78% 50%, rgba(255, 79, 216, .28), transparent 70%), radial-gradient(ellipse 40% 60% at 95% 10%, rgba(61, 224, 245, .22), transparent 70%), radial-gradient(ellipse 50% 50% at 0% 100%, rgba(123, 77, 255, .35), transparent 70%); }\n:scope::after { content: \"\"; position: absolute; inset: -40%; z-index: 0; pointer-events: none; opacity: .5;\n    background: conic-gradient(from 0deg at 72% 50%, transparent 0 20deg, rgba(255, 255, 255, .06) 30deg, transparent 45deg 110deg, rgba(255, 255, 255, .05) 125deg, transparent 140deg 200deg, rgba(255, 255, 255, .06) 215deg, transparent 230deg 290deg, rgba(255, 255, 255, .05) 305deg, transparent 320deg);\n    animation: rw-spin 60s linear infinite; }\n.nc-badge { padding: 5px 11px; background: linear-gradient(90deg, rgba(255, 79, 216, .25), rgba(61, 224, 245, .2)); border-color: rgba(255, 255, 255, .28); font-weight: 700; letter-spacing: .02em; }\n.nc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--nc-d); box-shadow: 0 0 0 3px rgba(255, 212, 59, .25), 0 0 12px var(--nc-d); animation: pulse-glow 1.6s ease-in-out infinite; }\n.nc-title { font-size: clamp(1.75rem, 3.3vw, 3rem); }\n.nc-holo { background: linear-gradient(100deg, var(--nc-a), var(--nc-d) 30%, var(--nc-c) 55%, var(--nc-b) 80%, var(--nc-a)); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gradientShift 6s ease-in-out infinite; filter: drop-shadow(0 4px 18px rgba(255, 79, 216, .35)); }\n.nc-chips { display: flex; flex-wrap: wrap; gap: 5px; }\n.nc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px 4px 7px; border-radius: 99px; font-size: .72em; font-weight: 700; color: #fff; background: rgba(10, 12, 48, .45); border: 1px solid var(--k); box-shadow: inset 0 0 12px color-mix(in srgb, var(--k) 30%, transparent); }\n.nc-chip svg { width: 13px; height: 13px; color: var(--k); }\n.nc-chip.c1 { --k: #ff4fd8; } .nc-chip.c2 { --k: #3de0f5; } .nc-chip.c3 { --k: #ffd43b; } .nc-chip.c4 { --k: #a98bff; }\n.nc-cta { background: linear-gradient(90deg, #ffd43b, #ffb020); box-shadow: 0 12px 30px rgba(255, 180, 32, .35); }\n.nh-slide-art svg { height: clamp(64px, calc(30vw - 60px), 290px); width: auto; max-width: 100%; overflow: visible; filter: drop-shadow(0 22px 36px rgba(4, 5, 30, .55)); }\n.nh-slide-art .nc-float { animation: nh-float 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }\n.nh-slide-art .nc-l { animation: hfloat 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }\n.nh-slide-art .nc-r { animation: hfloat 8s ease-in-out -3s infinite; transform-box: fill-box; transform-origin: center; }\n.nh-slide-art .nc-ring { animation: rw-spin 7s linear infinite; transform-box: fill-box; transform-origin: center; }\n.nh-slide-art .nc-tw { animation: nx-twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }\n.nh-slide-art .nc-tw.d1 { animation-delay: -.8s; } .nh-slide-art .nc-tw.d2 { animation-delay: -1.6s; }\n.nh-slide-art .nc-tag { animation: nh-float 3.2s ease-in-out -1s infinite; transform-box: fill-box; transform-origin: center; }\n",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 300\">\n    <defs>\n        <linearGradient id=\"ncBn\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3a1c8c\"/><stop offset=\".55\" stop-color=\"#7b2cbf\"/><stop offset=\"1\" stop-color=\"#ff4fd8\"/></linearGradient>\n        <linearGradient id=\"ncBn2\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#0b3a5c\"/><stop offset=\"1\" stop-color=\"#3de0f5\"/></linearGradient>\n        <linearGradient id=\"ncRing\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffd43b\"/><stop offset=\".35\" stop-color=\"#ff4fd8\"/><stop offset=\".7\" stop-color=\"#7b4dff\"/><stop offset=\"1\" stop-color=\"#3de0f5\"/></linearGradient>\n        <linearGradient id=\"ncAv\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffe680\"/><stop offset=\"1\" stop-color=\"#f2a900\"/></linearGradient>\n        <linearGradient id=\"ncGold\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#ffe680\"/><stop offset=\"1\" stop-color=\"#f2a900\"/></linearGradient>\n        <linearGradient id=\"ncCard\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2a2d8f\"/><stop offset=\"1\" stop-color=\"#14165a\"/></linearGradient>\n        <clipPath id=\"ncRingClip\"><rect x=\"161\" y=\"98\" width=\"78\" height=\"78\" rx=\"23\"/></clipPath>\n        <clipPath id=\"ncClip\"><rect x=\"110\" y=\"40\" width=\"180\" height=\"210\" rx=\"22\"/></clipPath>\n    </defs>\n\n    <!-- Carta izquierda: un fondo de usuario -->\n    <g class=\"nc-l\">\n        <g transform=\"rotate(-14 92 170)\">\n            <rect x=\"22\" y=\"100\" width=\"140\" height=\"150\" rx=\"18\" fill=\"url(#ncBn2)\"/>\n            <path d=\"M22 200 Q60 170 92 196 T162 186 V232 a18 18 0 0 1-18 18 H40 a18 18 0 0 1-18-18Z\" fill=\"#0b1633\" opacity=\".55\"/>\n            <circle cx=\"126\" cy=\"136\" r=\"16\" fill=\"#fdf6d8\"/>\n            <circle cx=\"120\" cy=\"132\" r=\"4\" fill=\"#e7dfb8\"/>\n            <rect x=\"38\" y=\"214\" width=\"72\" height=\"9\" rx=\"4.5\" fill=\"#fff\" opacity=\".85\"/>\n            <rect x=\"38\" y=\"229\" width=\"46\" height=\"7\" rx=\"3.5\" fill=\"#fff\" opacity=\".45\"/>\n            <rect x=\"22\" y=\"100\" width=\"140\" height=\"150\" rx=\"18\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"2\"/>\n        </g>\n    </g>\n\n    <!-- Carta derecha: un marco -->\n    <g class=\"nc-r\">\n        <g transform=\"rotate(13 312 166)\">\n            <rect x=\"244\" y=\"96\" width=\"136\" height=\"146\" rx=\"18\" fill=\"url(#ncCard)\" stroke=\"#fff\" stroke-opacity=\".3\" stroke-width=\"2\"/>\n            <rect x=\"282\" y=\"122\" width=\"60\" height=\"60\" rx=\"17\" fill=\"none\" stroke=\"url(#ncGold)\" stroke-width=\"6\"/>\n            <rect x=\"292\" y=\"132\" width=\"40\" height=\"40\" rx=\"11\" fill=\"#ff6b9d\"/>\n            <circle cx=\"312\" cy=\"148\" r=\"7\" fill=\"#fff\"/><path d=\"M300 168a12 9 0 0 1 24 0Z\" fill=\"#fff\"/>\n            <rect x=\"268\" y=\"200\" width=\"88\" height=\"16\" rx=\"8\" fill=\"url(#ncGold)\"/>\n            <rect x=\"282\" y=\"205\" width=\"60\" height=\"6\" rx=\"3\" fill=\"#141640\" opacity=\".55\"/>\n        </g>\n    </g>\n\n    <!-- Carta central: perfil con fondo, icono con marco y título -->\n    <g class=\"nc-float\">\n        <rect x=\"104\" y=\"34\" width=\"192\" height=\"222\" rx=\"26\" fill=\"#fff\" opacity=\".1\"/>\n        <g clip-path=\"url(#ncClip)\">\n            <rect x=\"110\" y=\"40\" width=\"180\" height=\"210\" fill=\"url(#ncCard)\"/>\n            <rect x=\"110\" y=\"40\" width=\"180\" height=\"100\" fill=\"url(#ncBn)\"/>\n            <path d=\"M110 120 L150 96 L176 112 L214 84 L250 110 L290 92 V140 H110Z\" fill=\"#14165a\" opacity=\".45\"/>\n            <circle cx=\"150\" cy=\"62\" r=\"1.8\" fill=\"#fff\"/><circle cx=\"262\" cy=\"58\" r=\"1.5\" fill=\"#fff\"/><circle cx=\"232\" cy=\"74\" r=\"1.2\" fill=\"#fff\"/><circle cx=\"188\" cy=\"56\" r=\"1.3\" fill=\"#fff\"/>\n        </g>\n        <rect x=\"110\" y=\"40\" width=\"180\" height=\"210\" rx=\"22\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".4\" stroke-width=\"2\"/>\n        <!-- Icono con marco giratorio -->\n        <g clip-path=\"url(#ncRingClip)\"><g class=\"nc-ring\"><circle cx=\"200\" cy=\"137\" r=\"56\" fill=\"url(#ncRing)\"/></g></g>\n        <rect x=\"167\" y=\"104\" width=\"66\" height=\"66\" rx=\"19\" fill=\"#141640\"/>\n        <rect x=\"171\" y=\"108\" width=\"58\" height=\"58\" rx=\"17\" fill=\"url(#ncAv)\"/>\n        <rect x=\"186\" y=\"123\" width=\"28\" height=\"28\" rx=\"6\" transform=\"rotate(45 200 137)\" fill=\"#141640\"/>\n        <rect x=\"194\" y=\"131\" width=\"12\" height=\"12\" rx=\"3\" transform=\"rotate(45 200 137)\" fill=\"#ffd43b\"/>\n        <!-- Nombre y título -->\n        <rect x=\"150\" y=\"188\" width=\"100\" height=\"11\" rx=\"5.5\" fill=\"#fff\"/>\n        <rect x=\"140\" y=\"208\" width=\"120\" height=\"20\" rx=\"10\" fill=\"url(#ncGold)\"/>\n        <circle cx=\"152\" cy=\"218\" r=\"6\" fill=\"#141640\"/>\n        <rect x=\"164\" y=\"214\" width=\"80\" height=\"8\" rx=\"4\" fill=\"#141640\" opacity=\".55\"/>\n    </g>\n\n    <!-- Etiqueta NUEVO -->\n    <g class=\"nc-tag\"><g transform=\"rotate(-10 300 40)\">\n        <rect x=\"258\" y=\"22\" width=\"86\" height=\"34\" rx=\"17\" fill=\"#ff4fd8\"/>\n        <rect x=\"258\" y=\"22\" width=\"86\" height=\"17\" rx=\"17\" fill=\"#fff\" opacity=\".18\"/>\n        <text x=\"301\" y=\"45\" text-anchor=\"middle\" font-family=\"Outfit, Arial, sans-serif\" font-weight=\"900\" font-size=\"17\" fill=\"#fff\" letter-spacing=\"1.5\">NUEVO</text>\n    </g></g>\n\n    <!-- Destellos -->\n    <path class=\"nc-tw\" d=\"M60 50l4 11 11 4-11 4-4 11-4-11-11-4 11-4z\" fill=\"#ffd43b\"/>\n    <path class=\"nc-tw d1\" d=\"M362 268l3 8 8 3-8 3-3 8-3-8-8-3 8-3z\" fill=\"#3de0f5\"/>\n    <path class=\"nc-tw d2\" d=\"M40 270l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z\" fill=\"#ff4fd8\"/>\n    <path class=\"nc-tw d1\" d=\"M214 10l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z\" fill=\"#fff\"/>\n</svg>\n"
+    },
+    {
+      "id": "news",
+      "on": true,
+      "html": "{{decoracion}}\n<div class=\"nh-slide-body\">\n    <span class=\"nh-badge\">🎡 {{ruleta.nombre}}{{#ruleta.gratis}} · gratis{{/ruleta.gratis}}</span>\n    <h2 class=\"nh-title\">{{#ruleta.completada}}¡Ya es tuyo!{{/ruleta.completada}}{{^ruleta.completada}}¡Prueba suerte!{{/ruleta.completada}}</h2>\n    <p class=\"nh-text\">{{ruleta.texto}}</p>\n    <div class=\"nh-news-chips\">{{ruleta.premios}}</div>\n    <div class=\"nh-acts\"><a class=\"nh-cta\" href=\"#/cosmetics\" data-roulette>{{ruleta.boton}}</a></div>\n</div>\n<div class=\"nh-slide-art\"><span class=\"nh-wheel\" aria-hidden=\"true\"><b></b><span>🎡</span><i></i></span></div>\n",
+      "css": ".nh-title { font-size: clamp(1.7rem, 3vw, 2.3rem); }\n.nh-news-chips { margin-bottom: 4px; }\n",
+      "svg": ""
+    },
+    {
+      "id": "brand",
+      "on": true,
+      "html": "{{decoracion}}\n<div class=\"nh-slide-body\">\n    <h2 class=\"nh-word\"><span>Nexus</span><span class=\"y\">Arcade</span></h2>\n    <p class=\"nh-slogan\">Muchos juegos. Un solo universo.</p>\n    <a class=\"nh-cta\" href=\"#/library\">{{icono.play}} Explorar juegos</a>\n</div>\n<div class=\"nh-slide-art\">{{logo3d}}</div>\n",
+      "css": "",
+      "svg": ""
+    },
+    {
+      "id": "reto",
+      "on": true,
+      "html": "{{decoracion}}\n<div class=\"nh-slide-body\">\n    <span class=\"nh-badge\">📅 Reto de hoy</span>\n    <h2 class=\"nh-title\">{{reto.titulo}}</h2>\n    <p class=\"nh-text\">{{reto.texto}}</p>\n    <div class=\"nh-acts\"><a class=\"nh-cta\" href=\"{{reto.enlace}}\">{{icono.play}} Jugar el reto</a>\n        <a class=\"nh-ghost\" href=\"{{reto.ficha}}\">Ficha del juego</a></div>\n</div>\n<div class=\"nh-slide-art\"><span class=\"nh-gamegem\" aria-hidden=\"true\"><span>{{reto.emoji}}</span></span></div>\n",
+      "css": "",
+      "svg": ""
+    },
+    {
+      "id": "juego",
+      "on": true,
+      "html": "{{decoracion}}\n<div class=\"nh-slide-body\">\n    <span class=\"nh-badge\">{{juego.etiqueta}}</span>\n    <h2 class=\"nh-title\">{{juego.nombre}}</h2>\n    <p class=\"nh-text\">{{juego.texto}}</p>\n    <div class=\"nh-acts\"><a class=\"nh-cta\" href=\"{{juego.enlace}}\">{{icono.play}} {{juego.boton}}</a>\n        <a class=\"nh-ghost\" href=\"{{juego.ficha}}\">Ficha del juego</a></div>\n</div>\n<div class=\"nh-slide-art\"><span class=\"nh-gamegem\" aria-hidden=\"true\"><span>{{juego.emoji}}</span></span></div>\n",
+      "css": "",
+      "svg": ""
+    }
+  ]
+}
