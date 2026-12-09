@@ -114,6 +114,8 @@
 
 /* ── Marcos de avatar ─────────────────────────────────────── */
 .avatar.has-frame { overflow: visible; }
+/* En los avatares diminutos la decoración del marco (::before) no cabe: sólo el anillo */
+.avatar-xs.has-frame::before { display: none !important; }
 .avatar.has-frame::after { content: ''; position: absolute; inset: -5px; border-radius: var(--av-radius, 28%); pointer-events: none; z-index: 2; box-sizing: border-box; }
 /* Marcos con anillo de color que gira: el anillo sigue la forma del avatar (máscara de borde) y lo que gira es el color,
    no la pieza (una forma cuadrada girando se vería torcida). Ver Nexus.ui.squareFrame en ui/celebrate.js. */
@@ -258,7 +260,9 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 /* Vistas previas */
 .rw-prev { width: 84px; height: 84px; display: grid; place-items: center; border-radius: 18px; background: var(--bg-dark); }
 .rw-prev.none { color: var(--text-muted); font-size: 1.6em; }
-.rw-prev.frame .avatar { width: 56px; height: 56px; }
+.rw-prev.frame .avatar { width: 58px; height: 58px; }
+/* Marcos con decoración (::before con un dibujo alrededor del avatar): que se vea entera en las tarjetas */
+.rw-prev.frame { overflow: visible; }
 .rw-prev.avatar nx-av { width: 70px; height: 70px; }
 .rw-prev.title { padding: 6px 10px; width: auto; min-width: 84px; max-width: 100%; }
 .rw-prev.pet { padding: 4px; } .rw-prev.pet svg { width: 100%; height: 100%; }
