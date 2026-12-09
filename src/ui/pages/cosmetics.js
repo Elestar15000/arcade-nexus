@@ -27,11 +27,12 @@
         const segs = items.map((it, i) => {
             const a0 = i * 360 / n, a1 = (i + 1) * 360 / n, mid = (a0 + a1) / 2;
             const [ca, cb] = it.kind === 'title' && TONE[it.tone] && !(it.colors && it.colors.length >= 2) ? TONE[it.tone] : it.kind === 'title' && it.colors && it.colors.length >= 2 ? it.colors : SEG[i % SEG.length];
-            const glyph = Nexus.ui.icons.GLYPHS[it.kind === 'title' ? it.icon : KIND_GLYPH[it.kind]] || '';
+            const own = it.kind === 'title' && it.svg && RW().svg(it.id);
+            const glyph = own ? '' : Nexus.ui.icons.GLYPHS[it.kind === 'title' ? it.icon : KIND_GLYPH[it.kind]] || '';
             const arc = n === 1 ? `M${c} ${c - r} A${r} ${r} 0 1 1 ${c - .01} ${c - r} Z` : `M${c} ${c} L${pt(a0, r)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(a1, r)} Z`;
             return `<defs><linearGradient id="rl-${key}-g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${ca}"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>
                 <path d="${arc}" fill="url(#rl-${key}-g${i})" stroke="#141640" stroke-width="4"/>
-                <g transform="rotate(${mid} ${c} ${c})"><g transform="rotate(${-mid} ${c} ${c - ir})"><circle cx="${c}" cy="${c - ir}" r="${cr}" fill="#141640" opacity=".9"/><svg x="${c - ic / 2}" y="${c - ir - ic / 2}" width="${ic}" height="${ic}" viewBox="0 0 24 24" fill="none" stroke="${ca}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg></g>
+                <g transform="rotate(${mid} ${c} ${c})"><g transform="rotate(${-mid} ${c} ${c - ir})"><circle cx="${c}" cy="${c - ir}" r="${cr}" fill="#141640" opacity=".9"/>${own ? Nexus.ui.titleIcon(it, { x: c - ic / 2, y: c - ir - ic / 2, size: ic, color: ca }) : `<svg x="${c - ic / 2}" y="${c - ir - ic / 2}" width="${ic}" height="${ic}" viewBox="0 0 24 24" fill="none" stroke="${ca}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg>`}</g>
                 <text x="${c}" y="${c - ir + cr + 22}" text-anchor="middle" class="rl-seg-n">${i + 1}</text></g>`;
         }).join('');
         const studs = Array.from({ length: 16 }, (_, i) => `<circle cx="${pt(i * 22.5, r + 1).split(' ')[0]}" cy="${pt(i * 22.5, r + 1).split(' ')[1]}" r="4" fill="#FFD43B"/>`).join('');

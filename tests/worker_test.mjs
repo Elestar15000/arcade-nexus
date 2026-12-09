@@ -394,6 +394,15 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 'av:rw-crown-neon' ? { ...x, image: AV } : x.id === 'nx-gorra' ? { ...x, name: 'Gorra nueva' } : x)), retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-gorra': HAT } });
     pub = (await call('GET', '/api/cosmetics')).json;
     ok(pub.items.find((x) => x.id === 'av:rw-crown-neon').image === AV && pub.svg['nx-gorra'].includes('M90 80h60') && pub.items.find((x) => x.id === 'nx-gorra').name === 'Gorra nueva', 'existentes: se cambia todo (ficha, SVG y PNG del icono)');
+    // Títulos con icono SVG propio (cosmetics/svg/<id>.svg); los antiguos siguen con su icono de serie
+    const TSVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-6 4 2 8-6-5-6 5 2-8-6-4h7z" fill="currentColor"/></svg>';
+    const items2 = items.map((x) => (x.id === 'nx-gorra' ? { ...x, name: 'Gorra nueva' } : x.id === 'av:rw-crown-neon' ? { ...x, image: AV } : x.id === 't-crack' ? { ...x, price: 120, icon: 'star', svg: 'svg/t-crack.svg' } : x));
+    threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items2, retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 't-crack': '<svg>' + '<path d="M0 0"/>'.repeat(900) + '</svg>' } }); } catch (e) { threw = e.status; }
+    ok(threw === 400, 'icono de título demasiado grande → 400');
+    await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items2, retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 't-crack': TSVG } });
+    pub = (await call('GET', '/api/cosmetics')).json;
+    const tc = pub.items.find((x) => x.id === 't-crack');
+    ok(tc.svg === 'svg/t-crack.svg' && !tc.icon && pub.svg['t-crack'].trim() === TSVG && files.has('cosmetics/svg/t-crack.svg') && pub.items.find((x) => x.id === 't-estratega').icon, 'títulos: icono SVG propio en cosmetics/svg/ (sin icono de serie); los antiguos conservan el suyo');
 
     // ── Iconos de perfil de serie en la base de datos (avatars/) ──
     let av = await acall('GET', '/api/admin/avatars');

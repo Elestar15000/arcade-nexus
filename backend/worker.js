@@ -371,10 +371,10 @@ function cosmeticInfo(id) {
  *   cosmetics/pet-hats.json · pet-glasses.json · pet-scarves.json · pet-domes.json
  *        { v: 3, kind, updatedAt, by, items: [ficha…] }
  *   cosmetics/retired.json   { v: 3, updatedAt, by, retired: { id: sustituto | Rombos } }
- *   cosmetics/svg/<id>.svg   dibujo de cada prenda y cúpula de Nexito
+ *   cosmetics/svg/<id>.svg   dibujo de cada prenda y cúpula de Nexito, e icono de cada título
  * Ficha: { id, kind, name, desc, price, shop?:false (oculto en la tienda), exclusive?:true (exclusivo: nunca a la
  *          venta; sólo lo da el equipo o una ruleta), earn?:true (se gana jugando), icon, tone, colors (títulos) ·
- *          css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito) · dome { glass[4], base[5] } (cúpulas) · image (+ fit) }
+ *          css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito y el icono de los títulos) · dome { glass[4], base[5] } (cúpulas) · image (+ fit) }
  * Lo que tiene y lleva puesto cada jugador está en users/<nombre>/cosmetics.json (owned, equipped).
  * El Worker mira el listado de cosmetics/ (caché de 60 s) y sólo descarga los archivos que cambiaron.
  * Formatos anteriores que aún se leen: cosmetics/catalog.json (v2, todo junto: el panel lo divide al arrancar) y,
@@ -396,6 +396,7 @@ const ICON_RE = /^[a-zA-Z][a-zA-Z0-9]{1,30}$/;
 const IMAGE_RE = /^(?:data:image\/(?:png|webp|jpeg|gif);base64,[A-Za-z0-9+/]+=*|https:\/\/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{4,400})$/;
 const MAX_IMAGE = 200000;
 const MAX_SVG = 200000;
+const MAX_TITLE_SVG = 12000;     // icono de un título (se pinta en línea en cada insignia)
 const CATALOG_MAX_ITEMS = 400;
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -473,8 +474,10 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
         if (x.earn === true) o.earn = true;
         if (x.roulette === true && kind === 'title') o.roulette = true;   // sólo catálogos v2 (antes de las ruletas configurables)
         const colors = Array.isArray(x.colors) ? x.colors.filter((c) => typeof c === 'string' && HEX_RE.test(c)).slice(0, 5) : [];
+        const hasSvg = svgIds ? svgIds.has(id) : x.svg === `svg/${id}.svg`;
         if (kind === 'title') {
-            if (typeof x.icon === 'string' && ICON_RE.test(x.icon)) o.icon = x.icon;
+            if (hasSvg) o.svg = `svg/${id}.svg`;                 // icono propio (cosmetics/svg/<id>.svg)
+            else if (typeof x.icon === 'string' && ICON_RE.test(x.icon)) o.icon = x.icon;   // títulos antiguos: icono de serie
             if (TITLE_TONES.includes(x.tone)) o.tone = x.tone;
             if (colors.length >= 2) o.colors = colors.slice(0, 2);
         }
@@ -496,7 +499,6 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
             o.image = x.image;
         }
         if (/^pet-/.test(kind)) {
-            const hasSvg = svgIds ? svgIds.has(id) : x.svg === `svg/${id}.svg`;
             if (hasSvg) o.svg = `svg/${id}.svg`;
             if (kind !== 'pet-dome' && !o.svg && !o.image) { bad('falta el dibujo (SVG o imagen)'); continue; }
             if (isObj(x.fit) && o.image) o.fit = { x: Math.max(-60, Math.min(60, Number(x.fit.x) || 0)), y: Math.max(-60, Math.min(60, Number(x.fit.y) || 0)), s: Math.max(.3, Math.min(3, Number(x.fit.s) || 1)) };
@@ -1696,10 +1698,10 @@ async function adminOps(env, by, pathname, method, body, url) {
         const legacyIds = seed ? legacyRouletteItems(incoming.filter(isObj)) : [];
         const svgIds = new Set(), writes = new Map();
         for (const x of incoming) {
-            if (!isObj(x) || !/^pet-/.test(x.kind) || typeof x.id !== 'string') continue;
+            if (!isObj(x) || !(/^pet-/.test(x.kind) || x.kind === 'title') || typeof x.id !== 'string') continue;
             const v = svgIn[x.id];
             if (typeof v === 'string') {
-                const p = svgProblem(v);
+                const p = x.kind === 'title' && v.length > MAX_TITLE_SVG ? `demasiado grande para un icono de título (máx. ${MAX_TITLE_SVG / 1000} KB)` : svgProblem(v);
                 if (p) throw new HttpError(400, `SVG de ${x.id} no válido: ${p}`);
                 svgIds.add(x.id); writes.set(x.id, v.trim() + '\n');
             } else if (v !== null && files.has(x.id)) svgIds.add(x.id);

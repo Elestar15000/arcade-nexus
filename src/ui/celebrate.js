@@ -159,9 +159,23 @@
         if (!it || it.kind !== 'title') return '';
         const cc = Array.isArray(it.colors) && it.colors.length >= 2 && it.colors.every(c => /^#[0-9a-fA-F]{6}$/.test(c)) ? it.colors : null;
         const style = cc ? ` style="--ta:${cc[0]};--tb:${cc[1]};--tx:${lum(cc[0], cc[1]) > .6 ? '#1b1640' : '#fff'}"` : '';
-        return `<span class="nx-title tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}${it.exclusive ? ' nx-title-excl' : ''}"${style} title="${it.exclusive ? 'Título exclusivo' : 'Título'}: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆'}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
+        return `<span class="nx-title tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}${it.exclusive ? ' nx-title-excl' : ''}"${style} title="${it.exclusive ? 'Título exclusivo' : 'Título'}: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${titleIcon(it)}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
+    }
+    let tSeq = 0;
+    /** Icono de un título: su SVG propio (cosmetics/svg/<id>.svg) o, en los antiguos, el icono de serie. */
+    function titleIcon(it, at = null) {
+        const own = it.svg && RW().svg ? RW().svg(it.id) : '';
+        if (!own) return Nexus.ui.icons && Nexus.ui.icons.GLYPHS[it.icon] ? Nexus.ui.icons.svg(it.icon) : '◆';
+        const body = own.split('{i}').join(`tt${++tSeq}-`);
+        // Etiqueta <svg> raíz: fuera tamaño y posición propios; se ajusta a la insignia (o a donde se coloque)
+        return body.replace(/^\s*<svg\b([^>]*)>/i, (m, attrs) => {
+            const a = attrs.replace(/\s(?:width|height|x|y|class|aria-hidden|focusable)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+            const pos = at ? ` x="${at.x}" y="${at.y}" width="${at.size}" height="${at.size}"${at.color ? ` color="${at.color}" style="color:${at.color}"` : ''}` : '';
+            return `<svg class="nx-title-svg"${pos} focusable="false" aria-hidden="true"${a}>`;
+        });
     }
     Nexus.ui.titleChip = titleChip;
+    Nexus.ui.titleIcon = titleIcon;
     /** Luminosidad media (0-1) de dos colores #rrggbb. */
     function lum(...cs) {
         const v = cs.map(c => { const n = parseInt(c.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; });

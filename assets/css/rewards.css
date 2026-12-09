@@ -29,6 +29,7 @@
 .nx-title-ic { display: inline-grid; place-items: center; width: 1.75em; height: 1.75em; flex: none; border-radius: 50%; font-size: .95em;
     color: var(--ta); background: rgba(20, 22, 64, .9); box-shadow: 0 0 0 2px rgba(255, 255, 255, .6), 0 2px 6px rgba(0, 0, 0, .3); }
 .nx-title-ic svg { width: 62%; height: 62%; }
+.nx-title-ic .nx-title-svg { width: 74%; height: 74%; overflow: visible; }   /* icono propio del título (SVG del panel) */
 .nx-title-tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
 .nx-title-sm { font-size: .68rem; padding: .2em .7em .2em .22em; gap: .38em; }
 .nx-title-sm .nx-title-ic { width: 1.6em; height: 1.6em; font-size: .9em; }
