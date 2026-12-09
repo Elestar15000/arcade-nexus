@@ -4,7 +4,8 @@
      · Contra la CPU (Fácil, Normal, Difícil, Maestro)
      · 2 jugadores en el mismo dispositivo
      · Online 1 contra 1 en tiempo real (vestíbulo compartido)
-   Controles: las barras siguen la altura del ratón (o del dedo);
+   Controles: la barra bajo el ratón (o el dedo) se mueve ENTERA lo
+   mismo que el ratón, como una barra de verdad (sin saltos de figura);
    mantener pulsado carga el chut y al soltar se golpea; botón
    derecho o Mayús levanta las figuras para dejar pasar la bola.
    Teclado: W/S o ↑/↓ mover, espacio o D chutar, A o Mayús levantar.
@@ -27,7 +28,7 @@
     // Colores del modelo Tsunami: figuras amarillo flúor y azul translúcido
     const RED = '#c8f31d', BLUE = '#2f6bff';
     const NET_HZ = 1 / 30;
-    const KEY_SPEED = 900;                           // u/s de la línea de juego con el teclado
+    const KEY_SPEED = 520;                           // u/s de la barra con el teclado
 
     const LEVELS = [
         { id: 'easy', emoji: '🌱', label: 'Fácil', desc: 'Reacciona tarde y chuta flojo.', mult: 1 },
@@ -81,7 +82,11 @@
         }
 
         /** Mando de una persona. x: posición del ratón o del dedo en el campo (elige la barra); role: barra elegida con el teclado. */
-        newPad() { return { y: H / 2, x: null, role: null, sel: 'auto', kick: false, raise: false, mouseKick: false, mouseRaise: false, touchKick: false, touchRaise: false, keyY: null }; }
+        /**
+         * Mando de una persona. Se maneja la BARRA entera, como en un futbolín de verdad: el ratón o el dedo la desplazan
+         * lo mismo que se mueven (aim = desplazamiento pedido para la barra activa), así nunca salta de una figura a otra.
+         */
+        newPad() { return { x: null, role: null, sel: 'auto', kick: false, raise: false, mouseKick: false, mouseRaise: false, touchKick: false, touchRaise: false, aim: 0, aimBar: -1, dy: 0, lastPY: null }; }
         newStats() { return { golazos: 0, keeperGoals: 0, shots: 0 }; }
 
         // ── Plantilla ───────────────────────────────────────
@@ -159,6 +164,8 @@
             cvs.addEventListener('contextmenu', (e) => e.preventDefault());
             cvs.addEventListener('pointerdown', (e) => this.onDown(e));
             cvs.addEventListener('pointermove', (e) => this.onMove(e));
+            // El ratón sale del campo: al volver a entrar la barra no salta hasta él
+            cvs.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.pads[0].lastPY = null; });
             this.onUp = (e) => this.onRelease(e);
             window.addEventListener('pointerup', this.onUp);
             window.addEventListener('pointercancel', this.onUp);
@@ -216,7 +223,7 @@
             const i = this.kind === 'local' ? team : 0;
             this.ptrs.set(e.pointerId, i);
             const pad = this.pads[i];
-            pad.y = p.y; pad.keyY = null; pad.x = p.x; pad.sel = 'pointer';
+            pad.lastPY = p.y; pad.x = p.x; pad.sel = 'pointer';           // al tocar no se mueve nada: sólo al arrastrar
             if (e.pointerType === 'mouse') {
                 e.preventDefault();
                 if (e.button === 2) { pad.mouseRaise = true; pad.raiseTap = true; } else if (e.button === 0) pad.mouseKick = true;
@@ -226,13 +233,15 @@
             if (!this.playing) return;
             const p = this.toField(e);
             // La barra que se maneja es la que está bajo el ratón (o el dedo)
-            if (e.pointerType === 'mouse') { const pad = this.pads[0]; pad.y = p.y; pad.keyY = null; pad.x = p.x; pad.sel = 'pointer'; return; }
+            const drag = (pad) => { if (pad.lastPY !== null) pad.dy += p.y - pad.lastPY; pad.lastPY = p.y; pad.x = p.x; pad.sel = 'pointer'; };
+            if (e.pointerType === 'mouse') { drag(this.pads[0]); return; }
             const i = this.ptrs.get(e.pointerId);
             if (i === undefined) return;
-            this.pads[i].y = p.y; this.pads[i].keyY = null; this.pads[i].x = p.x; this.pads[i].sel = 'pointer';
+            drag(this.pads[i]);
         }
         onRelease(e) {
             if (e.pointerType === 'mouse') { const pad = this.pads[0]; if (e.button === 2) pad.mouseRaise = false; else pad.mouseKick = false; }
+            else { const i = this.ptrs.get(e.pointerId); if (i !== undefined) this.pads[i].lastPY = null; }      // el siguiente toque empieza de cero
             this.ptrs.delete(e.pointerId);
         }
         /** Lee el mando de la persona i (0 = P1, 1 = P2 en local) para este fotograma. */
@@ -242,18 +251,19 @@
             const down = local ? (i === 0 ? k.has('s') : k.has('ArrowDown')) : (k.has('s') || k.has('ArrowDown'));
             const kick = local ? (i === 0 ? k.has('d') || k.has(' ') : k.has('ArrowLeft')) : (k.has(' ') || k.has('d'));
             const raise = local ? (i === 0 ? k.has('a') || k.has('Shift') : k.has('ArrowRight')) : (k.has('a') || k.has('Shift'));
-            if (up || down) {
-                if (pad.keyY === null) pad.keyY = pad.y;
-                pad.keyY = Math.max(R, Math.min(H - R, pad.keyY + (down ? 1 : -1) * KEY_SPEED * dt));
-                pad.y = pad.keyY;
-            }
             if ((up || down) && pad.sel === 'pointer') pad.sel = 'auto';        // con el teclado, la barra la elige la bola (o 1-4)
             const team = this.humanTeam(i);
             const bar = L.activeBar(this.st, team, pad.sel === 'pointer' ? { x: pad.x } : pad.sel === 'manual' ? { role: pad.role } : {});
+            // La barra entera se desplaza lo que se mueve el ratón/dedo (o las flechas); al cambiar de barra se parte de donde está
+            const rod = this.st.bars[bar];
+            if (pad.aimBar !== bar) { pad.aimBar = bar; pad.aim = rod.off; }
+            pad.aim += pad.dy; pad.dy = 0;
+            if (up || down) pad.aim += (down ? 1 : -1) * KEY_SPEED * dt;
+            pad.aim = Math.max(-rod.range, Math.min(rod.range, pad.aim));
             // «Levantar» es un interruptor: un toque, aunque dure menos que un fotograma, cuenta en el siguiente fotograma
             let rz = raise || pad.mouseRaise || pad.touchRaise;
             if (pad.raiseTap) { rz = true; pad.raiseTap = false; }
-            return { y: Math.max(R, Math.min(H - R, pad.y)), kick: kick || pad.mouseKick || pad.touchKick, raise: rz, speed: 2600, bar };
+            return { off: pad.aim, kick: kick || pad.mouseKick || pad.touchKick, raise: rz, speed: 2600, bar };
         }
 
         // ── Partidas ────────────────────────────────────────
@@ -321,7 +331,7 @@
                 inputs[0] = this.readPad(0, dt);
                 const rb = this.remote.bar;
                 const rTap = !!this.remote.raiseTap; this.remote.raiseTap = false;     // un toque de «levantar» del invitado no se pierde
-                inputs[1] = { y: this.remote.y, kick: this.remote.kick, raise: this.remote.raise || rTap, speed: 2600, bar: typeof rb === 'number' && st.bars[rb] && st.bars[rb].team === 1 ? rb : L.activeBar(st, 1) };
+                inputs[1] = { y: this.remote.y, off: this.remote.off, kick: this.remote.kick, raise: this.remote.raise || rTap, speed: 2600, bar: typeof rb === 'number' && st.bars[rb] && st.bars[rb].team === 1 ? rb : L.activeBar(st, 1) };
             }
             this.myInput = inputs[this.kind === 'local' ? 0 : this.me];
             this.activeBars = this.kind === 'local' ? [inputs[0].bar, inputs[1].bar] : [inputs[this.me].bar];
@@ -391,7 +401,7 @@
             const changed = my.kick !== this.sentKick || my.raise !== this.sentRaise || my.bar !== this.sentBar;
             if (this.lobby.net && (this.inputT >= NET_HZ || changed)) {
                 this.inputT = 0;
-                const msg = { t: 'I', y: Math.round(my.y), k: my.kick ? 1 : 0, r: my.raise ? 1 : 0, b: my.bar };
+                const msg = { t: 'I', o: Math.round(my.off * 10) / 10, k: my.kick ? 1 : 0, r: my.raise ? 1 : 0, b: my.bar };
                 this.lobby.net.conn.send(msg, changed);
                 this.sentKick = my.kick; this.sentRaise = my.raise; this.sentBar = my.bar;
             }
@@ -415,7 +425,7 @@
         }
         onNet(m) {
             if (this.kind !== 'online' || !m) return;
-            if (m.t === 'I' && this.me === 0) { this.remote.y = +m.y || H / 2; this.remote.kick = !!m.k; this.remote.raise = !!m.r; if (m.r) this.remote.raiseTap = true; this.remote.bar = Number.isInteger(m.b) ? m.b : null; }
+            if (m.t === 'I' && this.me === 0) { this.remote.y = +m.y || H / 2; this.remote.off = Number.isFinite(+m.o) && m.o !== null ? +m.o : null; this.remote.kick = !!m.k; this.remote.raise = !!m.r; if (m.r) this.remote.raiseTap = true; this.remote.bar = Number.isInteger(m.b) ? m.b : null; }
             else if (m.t === 'S' && this.me === 1 && this.phase === 'play') this.applySnap(m);
             else if (m.t === 'G' && this.me === 1 && this.phase === 'play') {
                 this.st.score = [+m.s[0] || 0, +m.s[1] || 0];
@@ -548,6 +558,7 @@
                 <details class="fb-rules"><summary>Cómo se juega</summary>
                     <ul>
                         <li>Manejas <b>una barra cada vez</b>: la que tienes bajo el ratón o el dedo (con teclado, la que tiene la bola delante, o la que elijas con 1-4). Las demás se quedan quietas donde las dejaste.</li>
+                        <li>Mueves la <b>barra entera</b>, como en un futbolín de verdad: se desplaza lo mismo que el ratón o el dedo, con todas sus figuras a la vez, hasta el tope de su recorrido (la zona sombreada).</li>
                         <li><b>Chutar:</b> mantén pulsado para cargar (las figuras van hacia atrás) y suelta para golpear. Un toque rápido es un pase corto.</li>
                         <li>Mover la barra justo al golpear manda la bola cruzada. <b>Levantar</b> (clic derecho, Mayús o ⤴) sube o baja la barra activa y deja pasar la bola por debajo; una barra levantada sigue así aunque pases a otra (chutar con ella la baja).</li>
                         <li>Al chutar, tus barras de delante se apartan solas para no tapar el tiro.</li>
@@ -634,8 +645,8 @@
             const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
             const help = this.kind === 'local'
                 ? '<b>Amarillo:</b> W/S mover · D chutar · A levantar · 1-4 barra<br><b>Azul:</b> ↑/↓ mover · ← chutar · → levantar · 7-0 barra<br><small>En pantalla táctil, cada uno arrastra sobre la barra que quiere mover en su mitad.</small>'
-                : coarse ? 'Pon el dedo sobre la <b>barra</b> que quieres mover y arrástralo. Mantén <b>Chutar</b> para cargar y suelta para golpear; <b>⤴</b> levanta o baja esa barra (se queda levantada aunque cambies a otra).'
-                : 'Mueves sólo la <b>barra que está bajo el ratón</b>. Mantén el <b>clic</b> para cargar y suelta para chutar; <b>clic derecho</b> o Mayús levanta o baja esa barra (se queda levantada aunque cambies a otra). Teclado: W/S, 1-4 eligen barra, espacio, P pausa.';
+                : coarse ? 'Pon el dedo sobre la <b>barra</b> que quieres mover y arrástralo: se mueve entera, lo mismo que el dedo. Mantén <b>Chutar</b> para cargar y suelta para golpear; <b>⤴</b> levanta o baja esa barra (se queda levantada aunque cambies a otra).'
+                : 'Mueves la <b>barra que está bajo el ratón</b>, entera y sin saltos: se desplaza lo mismo que el ratón. Mantén el <b>clic</b> para cargar y suelta para chutar; <b>clic derecho</b> o Mayús levanta o baja esa barra (se queda levantada aunque cambies a otra). Teclado: W/S, 1-4 eligen barra, espacio, P pausa.';
             const hh = `<p>${help}</p>`;
             const he = this.$('#fb-help'); if (he.innerHTML !== hh) he.innerHTML = hh;
             this.$('#fb-touch').classList.toggle('on', playing);
@@ -674,11 +685,17 @@
             if (this.mirror) { ctx.translate(LW, 0); ctx.scale(-1, 1); }
             this.drawTable(ctx);
             ctx.translate(RL, RL);
-            // Altura objetivo de tu barra activa (sólo junto a esa barra)
+            // Recorrido de tu barra activa: hasta dónde puede llegar cada figura (la barra se mueve entera)
             if (this.phase === 'play' && this.myInput && typeof this.myInput.bar === 'number') {
                 const ab = st.bars[this.myInput.bar];
-                if (ab) { ctx.save(); ctx.setLineDash([5, 7]); ctx.strokeStyle = 'rgba(30,58,138,.35)'; ctx.lineWidth = 2;
-                    ctx.beginPath(); ctx.moveTo(ab.x - 60, this.myInput.y); ctx.lineTo(ab.x + 60, this.myInput.y); ctx.stroke(); ctx.restore(); }
+                if (ab) {
+                    ctx.save(); ctx.fillStyle = 'rgba(30,58,138,.07)'; ctx.strokeStyle = 'rgba(30,58,138,.22)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+                    for (const base of ab.bases) {
+                        const y0 = Math.max(0, base - ab.range - 12), y1 = Math.min(H, base + ab.range + 12);
+                        ctx.fillRect(ab.x - 22, y0, 44, y1 - y0); ctx.strokeRect(ab.x - 22, y0, 44, y1 - y0);
+                    }
+                    ctx.restore();
+                }
             }
             // Barras: primero las varillas, luego las figuras, la bola entre medias según la altura
             for (const bar of st.bars) this.drawRod(ctx, bar);

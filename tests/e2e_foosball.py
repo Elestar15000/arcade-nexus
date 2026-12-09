@@ -55,9 +55,18 @@ try:
         check(A.locator('.ax-mode').count() == 4, '4 niveles')
         A.click('.ax-mode[data-mode=normal]'); A.click('[data-do=start]'); A.wait_for_timeout(400)
         check(A.evaluate("__fb.kind === 'cpu' && __fb.phase === 'play' && __fb.st.target === 5"), 'partido contra la CPU a 5 goles')
-        A.mouse.move(*screen(A, 500, 120)); A.wait_for_timeout(400)
-        mid_ok = A.evaluate("(() => { const bar = __fb.st.bars.find(b => b.team === 0 && b.role === 'mid'); return bar.bases.some((_, k) => Math.abs(Nexus.games.foosballLogic.figY(bar, k) - 120) < 3); })()")
-        check(abs(A.evaluate("__fb.pads[0].y") - 120) < 3 and mid_ok, 'la barra bajo el ratón sigue al ratón')
+        A.mouse.move(*screen(A, 500, 120)); A.wait_for_timeout(300)
+        midOff = "__fb.st.bars.find(b => b.team === 0 && b.role === 'mid').off"
+        o0 = A.evaluate(midOff)
+        A.mouse.move(*screen(A, 500, 150)); A.wait_for_timeout(300)
+        check(abs(A.evaluate(midOff) - min(50, o0 + 30)) < 1.5, 'la barra bajo el ratón se mueve entera lo mismo que el ratón')
+        # Recorrer el campo de arriba abajo: la barra va siempre en el mismo sentido y sin saltos de una figura a otra
+        A.mouse.move(*screen(A, 500, 30)); A.wait_for_timeout(300)
+        seq = []
+        for yy in range(30, 540, 30):
+            A.mouse.move(*screen(A, 500, yy)); A.wait_for_timeout(60); seq.append(A.evaluate(midOff))
+        jumps = [seq[i + 1] - seq[i] for i in range(len(seq) - 1)]
+        check(all(-0.5 <= d <= 31 for d in jumps), f'sin saltos al recorrer los medios ({[round(x) for x in seq]})')
         offs = A.evaluate("__fb.st.bars.filter(b => b.team === 0).map(b => b.off)")
         A.mouse.move(*screen(A, 470, 420)); A.wait_for_timeout(300)
         offs2 = A.evaluate("__fb.st.bars.filter(b => b.team === 0).map(b => b.off)")
@@ -102,10 +111,11 @@ try:
         # ── 2 jugadores ──
         A.evaluate("__fb.showHome()"); A.click('[data-do=local]'); A.wait_for_timeout(300)
         check(A.evaluate("__fb.kind") == 'local', '2 jugadores en el mismo dispositivo')
-        y1, y2 = A.evaluate("[__fb.pads[0].y, __fb.pads[1].y]")
+        A.wait_for_timeout(200)
+        y1, y2 = A.evaluate("[__fb.pads[0].aim, __fb.pads[1].aim]")
         A.keyboard.down('w'); A.keyboard.down('ArrowDown'); A.wait_for_timeout(300); A.keyboard.up('w'); A.keyboard.up('ArrowDown')
-        n1, n2 = A.evaluate("[__fb.pads[0].y, __fb.pads[1].y]")
-        check(n1 < y1 - 100 and n2 > y2 + 100, 'rojo con W/S y azul con ↑/↓, a la vez')
+        n1, n2 = A.evaluate("[__fb.pads[0].aim, __fb.pads[1].aim]")
+        check(n1 < y1 - 20 and n2 > y2 + 20, 'rojo con W/S y azul con ↑/↓, a la vez (mueven su barra entera)')
         A.keyboard.down('ArrowLeft'); A.wait_for_timeout(250)
         check(A.evaluate("__fb.st.teams[1].phase") == 'charge' and A.evaluate("__fb.st.teams[0].phase") != 'charge', '← carga el chut del azul')
         A.keyboard.up('ArrowLeft')
@@ -139,10 +149,10 @@ try:
         check(A.evaluate("__fb.me") == 0 and B.evaluate("__fb.me") == 1 and B.evaluate("__fb.mirror"), 'online: anfitrión a la izquierda; el invitado ve el campo reflejado')
         check(A.evaluate("__fb.st.target") == B.evaluate("__fb.st.target"), 'online: mismos goles para ganar')
         # Mando del invitado → anfitrión
-        B.evaluate("__fb.pads[0].y = 90")
-        A.wait_for_function("Math.abs(__fb.remote.y - 90) < 2", timeout=4000)
-        check(True, 'online: el anfitrión recibe el mando del invitado')
-        A.wait_for_function("(() => { const bar = __fb.st.bars.find(b => b.team === 1 && b.role === 'mid'); return bar.bases.some((_, k) => Math.abs(Nexus.games.foosballLogic.figY(bar, k) - 90) < 3); })()", timeout=4000)
+        B.evaluate("__fb.pads[0].dy = -40")
+        A.wait_for_function("__fb.remote.off !== null && Math.abs(__fb.remote.off) > 5", timeout=4000)
+        check(True, 'online: el anfitrión recibe el mando del invitado (desplazamiento de su barra)')
+        A.wait_for_function("(() => { const bar = __fb.st.bars[__fb.remote.bar]; return bar && bar.team === 1 && Math.abs(bar.off - __fb.remote.off) < 1.5; })()", timeout=4000)
         check(True, 'online: las barras del invitado se mueven en la mesa del anfitrión')
         # Foto del anfitrión → invitado
         A.wait_for_function("__fb.st.phase === 'live'", timeout=6000)

@@ -147,15 +147,16 @@
     }
     const fixBar = (bar) => { if (typeof bar.theta !== 'number') Object.assign(bar, newSpin(), { lock: false }); };
     /** Mueve una barra hacia la altura que pone una figura en y. */
-    function slide(bar, y, speed, dt) {
-        const target = typeof y === 'number' ? offsetFor(bar, y) : bar.off;
+    /** Mueve la barra hacia su objetivo: off (desplazamiento de la barra entera, personas) o y (una figura a esa altura, CPU). */
+    function slide(bar, y, speed, dt, off) {
+        const target = typeof off === 'number' && Number.isFinite(off) ? clamp(off, -bar.range, bar.range) : typeof y === 'number' ? offsetFor(bar, y) : bar.off;
         const d = target - bar.off, step = speed * dt;
         const mv = Math.abs(d) <= step ? d : Math.sign(d) * step;
         bar.off += mv; bar.vy = mv / dt;
     }
 
     /**
-     * Aplica el mando de un equipo: { y (altura objetivo), kick (mantener/soltar), raise, speed (u/s máx.), bar (índice de la barra activa) }.
+     * Aplica el mando de un equipo: { off (desplazamiento de la barra activa: personas) o y (altura objetivo: CPU), kick (mantener/soltar), raise, speed (u/s máx.), bar (índice de la barra activa) }.
      * Con bar: sólo esa barra se mueve y chuta, y raise (al pulsarlo) levanta o baja esa barra, que se queda así aunque se cambie de barra.
      * Sin bar (CPU): todas las barras siguen y, chutan a la vez y raise las levanta mientras se mantiene.
      */
@@ -175,7 +176,7 @@
             return;
         }
         // Una barra cada vez (personas)
-        for (const bar of own) { if (bar === active) slide(bar, input.y, speed, dt); else bar.vy = 0; }
+        for (const bar of own) { if (bar === active) slide(bar, input.y, speed, dt, input.off); else bar.vy = 0; }
         if (raise && !t.prevRaise && active.phase !== 'swing') active.lock = !active.lock;     // levantar / bajar esa barra
         t.prevRaise = raise;
         if (held && active.lock) active.lock = false;                                       // chutar con una barra levantada la baja
