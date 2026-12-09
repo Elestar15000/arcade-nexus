@@ -2,7 +2,7 @@
   "v": 3,
   "src": {
     "cat": "v3:9f582d02adfb490e3c259eb87fc1d2e0badc46b1",
-    "av": "53ad0f49ff107e117f44087e988fde5a55524f56",
+    "av": "7a1e8503e04ffd1348af15a9f0c9da07a5c730ab",
     "ro": "1fb33035062f374105ac634632a9772645f5c807",
     "bn": "eaf5ba84eeaf80debfc407115153fb0e83203190"
   },
@@ -887,18 +887,6 @@
         "img": "3895a4991a090d57e7529b30c1a74a3d1f08a910"
       },
       {
-        "id": "aj-caballo-blanco",
-        "collection": "ajedrez",
-        "name": "Caballo Blanco",
-        "tags": [
-          "ajedrez",
-          "estrategia",
-          "caballo",
-          "blanco"
-        ],
-        "img": "e853091c0c6639d87b247a15981294fb15ebce13"
-      },
-      {
         "id": "aj-peon-blanco",
         "collection": "ajedrez",
         "name": "Peón Blanco",
@@ -911,16 +899,16 @@
         "img": "76db71bc4a8031213fa5be9369d67a446e8dce93"
       },
       {
-        "id": "aj-bola-8",
+        "id": "aj-caballo-blanco",
         "collection": "ajedrez",
-        "name": "Bola 8",
+        "name": "Caballo Blanco",
         "tags": [
-          "billar",
-          "tablero",
-          "bola",
-          "negra"
+          "ajedrez",
+          "estrategia",
+          "caballo",
+          "blanco"
         ],
-        "img": "fe34f6caacb905e483e7242c8ea659fc914e3411"
+        "img": "e853091c0c6639d87b247a15981294fb15ebce13"
       },
       {
         "id": "aj-barco-hundido",
@@ -933,6 +921,18 @@
           "barco"
         ],
         "img": "148b7e84e8e4d7bceae94db7ae23b7dcd0ba238d"
+      },
+      {
+        "id": "aj-bola-8",
+        "collection": "ajedrez",
+        "name": "Bola 8",
+        "tags": [
+          "billar",
+          "tablero",
+          "bola",
+          "negra"
+        ],
+        "img": "fe34f6caacb905e483e7242c8ea659fc914e3411"
       },
       {
         "id": "cl-pac-man",
@@ -957,6 +957,17 @@
           "asomandose"
         ],
         "img": "cbc872588b8d1c1d732976e48f3dac31aef518ea"
+      },
+      {
+        "id": "cl-snake",
+        "collection": "clasicos",
+        "name": "Snake",
+        "tags": [
+          "snake",
+          "clasico",
+          "retro"
+        ],
+        "img": "4b28cee4f622af5ec014f521c5a4406b1b336f6f"
       }
     ]
   },
