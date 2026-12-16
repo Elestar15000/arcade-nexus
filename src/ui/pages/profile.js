@@ -52,6 +52,38 @@
         body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); m.el.querySelector('.modal-buttons .btn:last-child').click(); } });
     }
 
+    /** Nuevo código de recuperación: pide la contraseña y lo enseña una vez. */
+    function openRecovery(rerender) {
+        const has = !!users().current().recovery;
+        const body = document.createElement('div');
+        body.innerHTML = `
+            <p class="modal-text left">${has ? 'Se creará un código nuevo y <b>el anterior dejará de valer</b>.' : 'Con este código podrás poner una contraseña nueva si algún día la olvidas.'}</p>
+            <label class="field"><span class="field-label">Escribe tu contraseña para confirmar</span>
+                <input class="input" id="rc-pw" type="password" autocomplete="current-password" /></label>
+            <p class="form-error" role="alert" hidden></p>`;
+        const err = $('.form-error', body);
+        let code = '';
+        const m = Nexus.ui.modal.open({
+            title: has ? 'Nuevo código de recuperación' : 'Crear código de recuperación', icon: '🔑', className: 'modal-sm', body,
+            actions: [
+                { label: 'Cancelar', kind: 'ghost' },
+                { label: 'Generar código', kind: 'primary', keepOpen: true, onClick: async (api) => {
+                    const pw = $('#rc-pw', body).value;
+                    err.hidden = true;
+                    if (!pw) { err.textContent = 'Escribe tu contraseña.'; err.hidden = false; return false; }
+                    await attempt(api, err, async () => { code = await users().newRecoveryCode(pw); });
+                    return false;
+                } }
+            ]
+        });
+        m.closed.then(async () => {
+            if (!code) return;
+            await Nexus.ui.auth.showRecoveryCode(code, users().current().name, { intro: 'Este es tu nuevo código de recuperación. El anterior ya no vale.' });
+            rerender();
+        });
+        body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); m.el.querySelector('.modal-buttons .btn:last-child').click(); } });
+    }
+
     function openDelete() {
         const body = document.createElement('div');
         body.innerHTML = `
@@ -82,6 +114,7 @@
 
     Nexus.ui.pages.profile = {
         title: 'Perfil',
+        openRecovery,
 
         render(root) {
             const rerender = () => { Nexus.ui.sidebar.renderUser(); this.render(root); };
@@ -137,6 +170,10 @@
                     <section class="section card-surface">
                         <h2 class="section-title"><span>🔐</span> Cuenta y seguridad</h2>
                         <p class="muted" id="pf-sync">${local ? 'Modo local: tu cuenta vive sólo en este navegador.' : esc(SYNC_TEXT[U.sync] || '')}</p>
+                        <div class="pf-rc${user.recovery ? '' : ' is-missing'}"><span>${user.recovery
+                            ? '🔑 Tienes un <b>código de recuperación</b>. Si lo has perdido, crea otro (el anterior dejará de valer).'
+                            : '⚠️ No tienes <b>código de recuperación</b>: si olvidas la contraseña no podrás entrar. Créalo y guárdalo.'}</span>
+                            <button class="btn ${user.recovery ? 'btn-ghost' : 'btn-primary'} btn-sm" id="pf-rc" type="button">${user.recovery ? 'Nuevo código' : 'Crear código'}</button></div>
                         <div class="btn-row">
                             <button class="btn btn-ghost" id="pf-pass" type="button">Cambiar contraseña</button>
                             <button class="btn btn-ghost" id="pf-logout" type="button">Cerrar sesión</button>
@@ -156,6 +193,7 @@
             on('pf-edit', () => openEdit(user, rerender));
             $$('[data-cos-tab]', root).forEach(a => a.addEventListener('click', () => { Nexus.ui.cosmeticsTab = a.dataset.cosTab; }));
             on('pf-pass', () => openPassword(rerender));
+            on('pf-rc', () => openRecovery(rerender));
             on('pf-logout', () => Nexus.app.logout());
             on('pf-reset', async () => {
                 const ok = await Nexus.ui.modal.confirm({

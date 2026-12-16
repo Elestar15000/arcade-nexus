@@ -9,8 +9,21 @@ def register(page, name='Tester', pw='secreta1'):
     page.wait_for_selector('#shell:not([hidden])')
     skip_avatar_onboarding(page)
 
+def dismiss_recovery_code(page, timeout=4000):
+    """Tras registrarse (o recuperar la contraseña) se enseña el código de recuperación: «Lo he guardado» + «Hecho»."""
+    try:
+        page.wait_for_selector('#rc-ok', timeout=timeout)
+        code = page.inner_text('.rc-code').replace('\n', '-')
+        page.check('#rc-ok')
+        page.click('.rc-box ~ .modal-buttons .btn-primary, .modal:has(.rc-box) .modal-buttons .btn-primary')
+        page.wait_for_selector('#rc-ok', state='detached', timeout=3000)
+        return code
+    except Exception:
+        return None
+
 def skip_avatar_onboarding(page):
-    """Tras registrarse se abre el selector de avatar de bienvenida: «Más tarde» lo cierra."""
+    """Tras registrarse se enseña el código de recuperación y luego el selector de avatar de bienvenida: «Más tarde» lo cierra."""
+    dismiss_recovery_code(page, 2500)
     try:
         page.wait_for_selector('.avp [data-close]', timeout=4000)
         page.click('.avp [data-close]')

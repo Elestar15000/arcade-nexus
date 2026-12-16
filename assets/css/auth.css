@@ -117,3 +117,27 @@
 .auth-accept input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--primary); flex: 0 0 auto; }
 .auth-accept a, .auth-legal a { color: var(--secondary); }
 .auth-legal { margin: 8px 0 0; font-size: .8em; color: var(--text-muted); text-align: center; }
+
+/* ── Recuperar contraseña ── */
+.auth-forgot { margin: -6px 4px 0; text-align: right; }
+.auth-forgot button { background: none; border: 0; padding: 0; color: var(--text-dim); font: inherit; font-size: .84em; cursor: pointer; }
+.auth-forgot button:hover { color: var(--primary); text-decoration: underline; }
+.auth-code-in { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: .08em; text-transform: uppercase; }
+.auth-code-in::placeholder { font-family: var(--font-body); letter-spacing: 0; text-transform: none; }
+
+/* Código de recuperación (ventana que lo enseña una vez) */
+.rc-code { display: flex; justify-content: center; flex-wrap: nowrap; gap: 6px; margin: 14px 0 12px; user-select: all; }
+.rc-code span { font-family: var(--font-mono, ui-monospace, monospace); font-size: clamp(.95em, 4.2vw, 1.2em); font-weight: 700; letter-spacing: .1em; padding: 8px 8px 8px 10px; border-radius: 10px;
+    background: rgba(8, 9, 40, .6); border: 1px solid rgba(var(--primary-rgb), .45); color: var(--text); box-shadow: inset 0 0 18px rgba(var(--primary-rgb), .12); }
+.rc-actions { justify-content: center; margin-bottom: 10px; }
+.rc-tips { margin: 0 0 12px; padding-left: 18px; color: var(--text-dim); font-size: .86em; line-height: 1.5; text-align: left; }
+.rc-ok { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.rc-ok input { width: 18px; height: 18px; accent-color: var(--primary); }
+.rc-nudge { animation: rc-nudge .4s; color: var(--warning, #ffb020); }
+@keyframes rc-nudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+/* Perfil: estado del código */
+.pf-rc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; font-size: .92em;
+    background: rgba(46, 204, 113, .08); border: 1px solid rgba(46, 204, 113, .25); }
+.pf-rc.is-missing { background: rgba(255, 176, 32, .1); border-color: rgba(255, 176, 32, .4); }
+.pf-rc span { flex: 1; min-width: 200px; }

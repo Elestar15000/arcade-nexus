@@ -76,6 +76,8 @@
         saveData: (token, data, keepalive) => http('PUT', '/api/data', { token, body: { data }, keepalive }),
         profile: (token, patch) => http('PATCH', '/api/profile', { token, body: patch }),
         password: (token, p) => http('POST', '/api/password', { token, body: p }),
+        recover: (p) => http('POST', '/api/recover', { body: p }),
+        newRecovery: (token, password) => http('POST', '/api/recovery', { token, body: { password } }),
         deleteAccount: (token, password) => http('DELETE', '/api/account', { token, body: { password } }),
         leaderboard: () => http('GET', '/api/leaderboard'),
         ping: () => http('GET', '/api/health'),
@@ -91,7 +93,16 @@
     const saveDb = (d) => store.set('ldb', d);
     // Avatar: id del catálogo PNG; las cuentas locales antiguas guardan un emoji y se traducen al leerlas o guardarlas
     const avId = (v) => Nexus.services.avatars ? Nexus.services.avatars.resolve(v) : v;
-    const pub = (r) => Object.assign({ id: r.id, name: r.name, avatar: avId(r.avatar), color: r.color, createdAt: r.createdAt }, isLocalAdmin(r.name) ? { admin: true } : {});
+    const pub = (r) => Object.assign({ id: r.id, name: r.name, avatar: avId(r.avatar), color: r.color, createdAt: r.createdAt, recovery: !!r.recovery }, isLocalAdmin(r.name) ? { admin: true } : {});
+    // Código de recuperación (igual que el servidor: 16 caracteres sin 0/O/1/I; sólo se guarda su hash)
+    const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+    function localRecovery() {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        const code = Array.from(b, x => RC_ALPHA[x & 31]).join('').match(/.{4}/g).join('-');
+        const salt = hash.randomSalt();
+        return { code, rec: { salt, hash: hash.hashPassword(normCode(code), salt), at: Date.now() } };
+    }
     // Cuentas administradoras en modo local: config.js → LOCAL_ADMIN: { users: ['Ana'] } (sólo desarrollo: no ven la pantalla de mantenimiento)
     const localAdminCfg = () => window.NEXUS_LOCAL_ADMIN || (window.NEXUS_CONFIG || {}).LOCAL_ADMIN || null;
     const isLocalAdmin = (name) => { const c = localAdminCfg(); return !!(c && Array.isArray(c.users) && c.users.some(u => String(u).toLowerCase() === String(name).toLowerCase())); };
@@ -128,11 +139,11 @@
             const d = db();
             { const m = adminState(d).maintenance; if (m.on) throw maintFail(m); }
             if (d.users.some(u => u.name.toLowerCase() === String(name).toLowerCase())) throw fail(409, 'Ese nombre de usuario ya está en uso.');
-            const salt = hash.randomSalt(), now = Date.now();
-            const rec = { id: Nexus.util.uid(), name, avatar: avId(avatar), color, salt, hash: hash.hashPassword(password, salt),
+            const salt = hash.randomSalt(), now = Date.now(), rc = localRecovery();
+            const rec = { id: Nexus.util.uid(), name, avatar: avId(avatar), color, salt, hash: hash.hashPassword(password, salt), recovery: rc.rec,
                 tokenVersion: 1, createdAt: now, updatedAt: now, data: Nexus.schema.userData() };
             d.users.push(rec); saveDb(d);
-            return { token: tokenFor(rec), user: pub(rec), data: rec.data, updatedAt: rec.updatedAt };
+            return { token: tokenFor(rec), user: pub(rec), data: rec.data, updatedAt: rec.updatedAt, recoveryCode: rc.code };
         }),
         login: ({ name, password }) => run(() => {
             const d = db();
@@ -161,6 +172,24 @@
             if (hash.hashPassword(current || '', rec.salt) !== rec.hash) throw fail(401, 'La contraseña actual no es correcta.');
             rec.salt = hash.randomSalt(); rec.hash = hash.hashPassword(next, rec.salt); rec.tokenVersion++;
             saveDb(d); return { token: tokenFor(rec) };
+        }),
+        recover: ({ name, code, password }) => run(() => {
+            const d = db();
+            { const m = adminState(d).maintenance; if (m.on && !isLocalAdmin(name)) throw maintFail(m); }
+            const rec = d.users.find(u => u.name.toLowerCase() === String(name).toLowerCase());
+            const c = normCode(code);
+            if (!rec || !rec.recovery || c.length < 8 || hash.hashPassword(c, rec.recovery.salt) !== rec.recovery.hash) throw fail(401, 'El usuario o el código de recuperación no son correctos.', { code: 'bad_recovery' });
+            { const s = activeSusp(rec.suspended); if (s) throw suspendedFail(s); }
+            const rc = localRecovery();
+            rec.salt = hash.randomSalt(); rec.hash = hash.hashPassword(password, rec.salt); rec.tokenVersion++; rec.recovery = rc.rec; rec.lastLoginAt = Date.now();
+            saveDb(d);
+            return { token: tokenFor(rec), user: pub(rec), data: rec.data, updatedAt: rec.updatedAt, recoveryCode: rc.code, via: 'recovery' };
+        }),
+        newRecovery: (token, password) => run(() => {
+            const { d, rec } = authed(token);
+            if (hash.hashPassword(password || '', rec.salt) !== rec.hash) throw fail(401, 'La contraseña no es correcta.');
+            const rc = localRecovery(); rec.recovery = rc.rec; saveDb(d);
+            return { recoveryCode: rc.code, user: pub(rec) };
         }),
         deleteAccount: (token, password) => run(() => {
             const { d, rec } = authed(token);

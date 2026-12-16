@@ -28,7 +28,7 @@
         render() {
             const el = $('#auth-screen');
             const games = Nexus.games.registry.available();
-            const registering = this.mode === 'register';
+            const registering = this.mode === 'register', recovering = this.mode === 'recover';
             const U = users();
             const remote = Nexus.backend.kind === 'remote';
             const blocked = !!Nexus.backend.unavailable;
@@ -50,15 +50,15 @@
                     <section class="auth-panel">
                         <div class="auth-card">
                             <div class="auth-tabs" role="tablist" aria-label="Acceso">
-                                <button class="auth-tab" role="tab" type="button" data-tab="login" aria-selected="${!registering}">Iniciar sesión</button>
+                                <button class="auth-tab" role="tab" type="button" data-tab="login" aria-selected="${!registering && !recovering}">Iniciar sesión</button>
                                 <button class="auth-tab" role="tab" type="button" data-tab="register" aria-selected="${registering}">Crear cuenta</button>
                             </div>
                             <form class="auth-form" id="auth-form" novalidate>
-                                ${registering ? this.registerFields() : this.loginFields()}
+                                ${registering ? this.registerFields() : recovering ? this.recoverFields() : this.loginFields()}
                                 <p class="form-error" id="au-error" role="alert" hidden></p>
-                                <button class="btn btn-primary auth-submit" id="au-submit" type="submit"${blocked ? ' disabled' : ''}>${registering ? 'Crear mi cuenta' : 'Entrar'}</button>
-                                <p class="auth-switch">${registering
-                                    ? '¿Ya tienes cuenta? <button type="button" data-tab="login">Inicia sesión</button>'
+                                <button class="btn btn-primary auth-submit" id="au-submit" type="submit"${blocked ? ' disabled' : ''}>${registering ? 'Crear mi cuenta' : recovering ? 'Cambiar contraseña y entrar' : 'Entrar'}</button>
+                                <p class="auth-switch">${registering || recovering
+                                    ? (recovering ? '¿Ya te acuerdas? ' : '¿Ya tienes cuenta? ') + '<button type="button" data-tab="login">Inicia sesión</button>'
                                     : '¿Aún no tienes cuenta? <button type="button" data-tab="register">Créala gratis</button>'}</p>
                             </form>
                             <div class="auth-foot">
@@ -74,7 +74,7 @@
 
             this.bind(el);
             if (remote) this.ping();
-            const first = $(registering ? '#au-name' : (U.lastUsername() ? '#au-pass' : '#au-name'), el);
+            const first = $(registering ? '#au-name' : recovering ? ($('#au-name', el).value ? '#au-code' : '#au-name') : (U.lastUsername() ? '#au-pass' : '#au-name'), el);
             if (first) first.focus({ preventScroll: true });
         },
 
@@ -89,7 +89,33 @@
                 <label class="field auth-field"><span class="sr-only">Contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="input" id="au-pass" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" />
-                    <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>`;
+                    <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
+                <p class="auth-forgot"><button type="button" data-tab="recover">¿Has olvidado tu contraseña?</button></p>`;
+        },
+
+        recoverFields() {
+            const U = users();
+            const name = (this.recoverName !== undefined ? this.recoverName : '') || U.lastUsername();
+            return `
+                <div class="auth-head"><h2>Recupera tu cuenta</h2>
+                    <p class="lead">Escribe tu código de recuperación y elige una contraseña nueva.</p></div>
+                <label class="field auth-field"><span class="sr-only">Usuario</span>
+                    <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
+                    <input class="input" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
+                        maxlength="${U.limits.NAME_MAX}" value="${esc(name)}" /></label>
+                <label class="field auth-field"><span class="sr-only">Código de recuperación</span>
+                    <span class="auth-ic">${Nexus.ui.brand.icon('key', 20)}</span>
+                    <input class="input auth-code-in" id="au-code" type="text" placeholder="Código de recuperación" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="au-code-hint" /></label>
+                <small class="auth-hint" id="au-code-hint">El que te dimos al crear la cuenta (o en Perfil), tipo <b>ABCD-EFGH-JKLM-NPQR</b>. Si no lo tienes, pide al administrador un código temporal.</small>
+                <label class="field auth-field"><span class="sr-only">Nueva contraseña</span>
+                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                    <input class="input" id="au-pass" name="password" type="password" placeholder="Nueva contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
+                    <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
+                <span class="auth-strength"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    <span class="strength-text" id="au-strength-text"></span></span>
+                <label class="field auth-field"><span class="sr-only">Repite la nueva contraseña</span>
+                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                    <input class="input" id="au-pass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" /></label>`;
         },
 
         registerFields() {
@@ -110,7 +136,7 @@
                 <label class="field auth-field"><span class="sr-only">Repite la contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="input" id="au-pass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" /></label>
-                <p class="field-hint" style="margin:0">No podemos recuperar contraseñas olvidadas: guárdala en un lugar seguro.</p>
+                <p class="field-hint" style="margin:0">Al crear la cuenta te daremos un <b>código de recuperación</b>: guárdalo, sirve para cambiar la contraseña si la olvidas.</p>
                 <label class="auth-accept"><input type="checkbox" id="au-accept" /><span>Tengo al menos 14 años (o autorización de mis padres) y acepto los
                     <a href="#" data-legal="terms">Términos y condiciones</a> y la <a href="#" data-legal="privacy">Política de privacidad</a>.</span></label>`;
         },
@@ -118,7 +144,7 @@
         bind(el) {
             const U = users();
             el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
-                if (b.dataset.tab !== this.mode) { this.mode = b.dataset.tab; this.render(); }
+                if (b.dataset.tab !== this.mode) { const n = $('#au-name', el); this.recoverName = n ? n.value.trim() : ''; this.mode = b.dataset.tab; this.render(); }
             }));
             el.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
                 const input = $('#' + b.dataset.toggle, el);
@@ -128,13 +154,19 @@
                 b.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); b.title = b.getAttribute('aria-label');
             }));
 
-            if (this.mode === 'register') {
+            if (this.mode === 'register' || this.mode === 'recover') {
                 const pass = $('#au-pass', el), bar = $('#au-strength', el), txt = $('#au-strength-text', el);
                 pass.addEventListener('input', () => {
                     const lv = U.passwordStrength(pass.value);
                     bar.dataset.level = lv; txt.textContent = STRENGTH_TEXT[lv];
                 });
             }
+            const codeIn = $('#au-code', el);
+            if (codeIn) codeIn.addEventListener('input', () => {     // mayúsculas y guiones cada 4 mientras se escribe
+                const raw = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+                const f = raw.match(/.{1,4}/g); const v = f ? f.join('-') : '';
+                if (v !== codeIn.value) codeIn.value = v;
+            });
             $('#auth-form', el).addEventListener('submit', (e) => { e.preventDefault(); this.submit(); });
             el.querySelectorAll('[data-legal]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); Nexus.ui.legal.open(a.dataset.legal); }));
         },
@@ -169,6 +201,12 @@
                     if (msg) return this.setError(msg, 'au-pass');
                     if (pass !== $('#au-pass2').value) return this.setError('Las contraseñas no coinciden.', 'au-pass2');
                     if (!$('#au-accept').checked) return this.setError('Para crear la cuenta tienes que aceptar los Términos y condiciones y la Política de privacidad.', 'au-accept');
+                } else if (this.mode === 'recover') {
+                    if (!name) return this.setError('Escribe tu usuario.', 'au-name');
+                    if ($('#au-code').value.replace(/[^A-Za-z0-9]/g, '').length < 8) return this.setError('Escribe el código de recuperación completo.', 'au-code');
+                    const msg = U.validatePassword(pass);
+                    if (msg) return this.setError(msg, 'au-pass');
+                    if (pass !== $('#au-pass2').value) return this.setError('Las contraseñas no coinciden.', 'au-pass2');
                 } else if (!name || !pass) {
                     return this.setError('Escribe tu usuario y tu contraseña.', name ? 'au-pass' : 'au-name');
                 }
@@ -178,17 +216,86 @@
                     Nexus.ui.legal.acceptNextLogin();   // aceptó con la casilla al registrarse
                     await U.register({ name, password: pass, avatar: Nexus.services.avatars.DEFAULT });
                     // Paso de bienvenida: elegir avatar (se puede dejar para más tarde)
-                    setTimeout(() => Nexus.ui.avatarPicker.open({ onboarding: true }), 450);
+                    // Primero el código de recuperación (sólo se enseña ahora) y después el paso del avatar
+                    const code = U.lastRecoveryCode;
+                    setTimeout(async () => {
+                        if (code) await this.showRecoveryCode(code, name, { intro: 'Tu cuenta está lista. Guarda este código: es la única forma de recuperar la cuenta si olvidas la contraseña.' });
+                        Nexus.ui.avatarPicker.open({ onboarding: true });
+                    }, 350);
+                } else if (this.mode === 'recover') {
+                    const r = await U.recover(name, $('#au-code').value, pass);
+                    this.mode = 'login';
+                    Nexus.ui.toast('Contraseña cambiada. ¡Bienvenido de nuevo!', { type: 'success' });
+                    if (r.code) setTimeout(() => this.showRecoveryCode(r.code, name, { intro: r.via === 'temporal'
+                        ? 'Contraseña cambiada. Este es tu código de recuperación: guárdalo para la próxima vez.'
+                        : 'Contraseña cambiada. El código que has usado ya no vale: guarda este nuevo.' }), 350);
                 } else await U.login(name, pass);
                 // user:login se encarga de mostrar la aplicación
             } catch (e) {
                 Nexus.ui.legal.acceptNextLogin(false);
                 btn.classList.remove('is-loading'); btn.disabled = false;
-                const field = (e.status === 409 || e.status === 404) ? 'au-name' : (this.mode === 'login' && e.status === 401 ? 'au-pass' : null);
+                const field = (e.status === 409 || e.status === 404) ? 'au-name' : (this.mode === 'login' && e.status === 401 ? 'au-pass' : this.mode === 'recover' && e.status === 401 ? 'au-code' : null);
                 this.setError(e.message || 'No se pudo completar la operación.', field);
             }
         }
     };
+
+    /**
+     * Enseña un código de recuperación (sólo se ve una vez): copiar, descargar como .txt y confirmar que se ha guardado.
+     * @returns {Promise} se resuelve al cerrar
+     */
+    Auth.showRecoveryCode = function (code, name, { intro } = {}) {
+        const body = document.createElement('div');
+        body.className = 'rc-box';
+        body.innerHTML = `
+            <p class="modal-text left">${esc(intro || 'Guarda este código en un lugar seguro.')}</p>
+            <div class="rc-code" aria-label="Código de recuperación">${code.split('-').map(g => `<span>${esc(g)}</span>`).join('')}</div>
+            <div class="btn-row rc-actions">
+                <button class="btn btn-ghost btn-sm" type="button" data-rc="copy">📋 Copiar</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-rc="save">💾 Descargar .txt</button>
+            </div>
+            <ul class="rc-tips">
+                <li>Con él y tu usuario puedes poner una contraseña nueva desde «¿Has olvidado tu contraseña?».</li>
+                <li>Sólo vale una vez: al usarlo te damos otro. No se lo des a nadie.</li>
+                <li>No lo volveremos a enseñar. Si lo pierdes, crea otro en <b>Perfil → Cuenta y seguridad</b>.</li>
+            </ul>
+            <label class="rc-ok"><input type="checkbox" id="rc-ok" /> <span>Lo he guardado</span></label>`;
+        const m = Nexus.ui.modal.open({
+            title: 'Tu código de recuperación', icon: '🔑', className: 'modal-sm', body, dismissable: false,
+            actions: [{ label: 'Hecho', kind: 'primary', keepOpen: true, onClick: (api) => {
+                if (!$('#rc-ok', body).checked) { const l = $('.rc-ok', body); l.classList.remove('rc-nudge'); void l.offsetWidth; l.classList.add('rc-nudge'); return false; }
+                api.close(true); return false;
+            } }]
+        });
+        body.querySelector('[data-rc="copy"]').addEventListener('click', async (e) => {
+            try { await navigator.clipboard.writeText(code); e.currentTarget.textContent = '✅ Copiado'; }
+            catch (err) { const r = document.createRange(); r.selectNodeContents($('.rc-code', body)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+        });
+        body.querySelector('[data-rc="save"]').addEventListener('click', () => {
+            const txt = `Nexus Arcade · código de recuperación\r\n\r\nUsuario: ${name}\r\nCódigo:  ${code}\r\nCreado:  ${new Date().toLocaleString('es-ES')}\r\n\r\nÚsalo en «¿Has olvidado tu contraseña?». Sólo vale una vez.\r\n`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+            a.download = `nexus-recuperacion-${String(name).toLowerCase()}.txt`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        });
+        return m.closed;
+    };
+
+    // Cuentas sin código de recuperación (creadas antes de que existiera): se recuerda al entrar (cada 3 días como mucho)
+    Nexus.bus.on('user:login', (u) => {
+        if (!u || u.recovery || users().lastRecoveryCode) return;
+        const key = 'rcNag:' + u.id;
+        if (Date.now() - (Nexus.storage.get(key, 0) || 0) < 3 * 86400000) return;
+        setTimeout(async () => {
+            const cur = users().current();
+            if (!cur || cur.id !== u.id || cur.recovery || document.querySelector('.modal-overlay')) return;
+            Nexus.storage.set(key, Date.now());
+            const ok = await Nexus.ui.modal.confirm({ title: 'Protege tu cuenta', icon: '🔑', confirmLabel: 'Crear código', cancelLabel: 'Más tarde',
+                message: 'Crea un código de recuperación y guárdalo: si algún día olvidas la contraseña, con él podrás poner una nueva. Tarda 10 segundos.' });
+            if (ok) Nexus.ui.pages.profile.openRecovery(() => { const R = Nexus.ui.router; if (R && R.current && R.current.name === 'profile') R.render(); });
+        }, 2500);
+    });
 
     Nexus.ui.auth = Auth;
 })();

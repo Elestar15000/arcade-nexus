@@ -597,4 +597,41 @@ ok(n429 > 0, 'limitador de intentos de login → 429');
     ok(f.out.length === RELAY.RATE, `límite de ${RELAY.RATE} mensajes por segundo y conexión`);
 }
 
+// ── Recuperar contraseña ────────────────────────────────────
+{
+    let r = await call('POST', '/api/register', { name: 'Olvido', password: 'primera1' });
+    const code1 = r.json.recoveryCode, t0 = r.json.token;
+    ok(r.status === 201 && /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/.test(code1) && r.json.user.recovery === true, 'registro: devuelve un código de recuperación (XXXX-XXXX-XXXX-XXXX)');
+    const acc = () => JSON.parse(Buffer.from(files.get('users/olvido/account.json').content, 'base64').toString());
+    ok(acc().recovery && acc().recovery.hash && !JSON.stringify(acc()).includes(code1.replace(/-/g, '')), 'account.json guarda sólo el hash del código');
+    r = await call('POST', '/api/recover', { name: 'olvido', code: 'AAAA-BBBB-CCCC-DDDD', password: 'nueva123' });
+    ok(r.status === 401 && r.json.code === 'bad_recovery', 'código incorrecto → 401');
+    r = await call('POST', '/api/recover', { name: 'nadie', code: code1, password: 'nueva123' }); ok(r.status === 401, 'usuario inexistente → 401 (mismo mensaje)');
+    r = await call('POST', '/api/recover', { name: 'olvido', code: code1, password: '123' }); ok(r.status === 400, 'contraseña nueva corta → 400');
+    r = await call('POST', '/api/recover', { name: 'OLVIDO', code: code1.toLowerCase().replace(/-/g, ' '), password: 'nueva123' });
+    const code2 = r.json && r.json.recoveryCode;
+    ok(r.status === 200 && r.json.token && code2 && code2 !== code1 && r.json.via === 'recovery', 'código correcto (minúsculas/espacios): cambia la contraseña, entra y da un código nuevo');
+    ok((await call('GET', '/api/session', null, t0)).status === 401, 'las sesiones anteriores se cierran');
+    ok((await call('POST', '/api/login', { name: 'olvido', password: 'primera1' })).status === 401 && (await call('POST', '/api/login', { name: 'olvido', password: 'nueva123' })).status === 200, 'vale la contraseña nueva y no la vieja');
+    ok((await call('POST', '/api/recover', { name: 'olvido', code: code1, password: 'otra1234' })).status === 401, 'un código ya usado no vuelve a valer');
+    // Nuevo código desde el perfil
+    const t1 = (await call('POST', '/api/login', { name: 'olvido', password: 'nueva123' })).json.token;
+    ok((await call('POST', '/api/recovery', { password: 'mal' }, t1)).status === 401, 'nuevo código: contraseña incorrecta → 401');
+    r = await call('POST', '/api/recovery', { password: 'nueva123' }, t1);
+    const code3 = r.json.recoveryCode;
+    ok(r.status === 200 && code3 && code3 !== code2 && (await call('POST', '/api/recover', { name: 'olvido', code: code2, password: 'otra1234' })).status === 401, 'nuevo código desde el perfil: el anterior deja de valer');
+    // Cuenta antigua sin código + código temporal del administrador
+    const a = acc(); delete a.recovery; files.set('users/olvido/account.json', { ...files.get('users/olvido/account.json'), content: Buffer.from(JSON.stringify(a)).toString('base64') });
+    r = await acall('POST', '/api/admin/reset-code', { name: 'olvido' });
+    ok(r.status === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(r.json.code) && r.json.exp > Date.now(), 'panel: genera un código temporal (24 h)');
+    const tmp = r.json.code;
+    r = await acall('GET', '/api/admin/user?name=olvido'); ok(r.json.account.reset && r.json.account.reset.exp && !JSON.stringify(r.json).includes('"hash"'), 'panel: ve que hay código temporal, sin hashes');
+    r = await call('POST', '/api/recover', { name: 'olvido', code: tmp, password: 'temporal1' });
+    ok(r.status === 200 && r.json.via === 'temporal' && r.json.recoveryCode && r.json.user.recovery, 'código temporal: cambia la contraseña y crea un código de recuperación');
+    ok(!acc().reset && (await call('POST', '/api/recover', { name: 'olvido', code: tmp, password: 'otra1234' })).status === 401, 'el código temporal es de un solo uso');
+    r = await acall('POST', '/api/admin/reset-code', { name: 'olvido' }); const tmp2 = r.json.code;
+    await acall('POST', '/api/admin/reset-code/cancel', { name: 'olvido' });
+    ok((await call('POST', '/api/recover', { name: 'olvido', code: tmp2, password: 'otra1234' })).status === 401, 'código temporal anulado → ya no vale');
+}
+
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

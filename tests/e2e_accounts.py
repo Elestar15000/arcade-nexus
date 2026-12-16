@@ -2,7 +2,7 @@
 python3 tests/e2e_accounts.py"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register, login, skip_avatar_onboarding
+from helpers import register, login, skip_avatar_onboarding, dismiss_recovery_code
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = f'file://{ROOT}/index.html'
@@ -35,6 +35,7 @@ with sync_playwright() as p:
     check(page.inner_text('#user-name') == 'Ana_01', 'registro correcto')
 
     # Avatares PNG: bienvenida tras el registro, filas por colección y confirmación antes → después
+    dismiss_recovery_code(page)
     page.wait_for_selector('.avp', timeout=4000)
     check(page.locator('.avp-row').count() == 8 and page.locator('.avp-opt').count() == 51, 'selector: 8 colecciones y 51 avatares')
     check(page.evaluate("Nexus.services.users.current().avatar") == 'nx-nexo', 'cuenta nueva con el avatar por defecto')

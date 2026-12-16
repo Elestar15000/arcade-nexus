@@ -107,7 +107,27 @@
             return this._user;
         }
 
+        /** ¿Olvidaste tu contraseña?: usuario + código de recuperación + contraseña nueva. Entra y devuelve el código nuevo. */
+        async recover(name, code, password) {
+            name = (name || '').trim();
+            const err = this.validatePassword(password);
+            if (err) throw new Error(err);
+            const res = await B().recover({ name, code, password });
+            this._begin(res);
+            return { code: res.recoveryCode || '', via: res.via || 'recovery' };
+        }
+
+        /** Genera un código de recuperación nuevo (el anterior deja de valer). */
+        async newRecoveryCode(password) {
+            const r = await B().newRecovery(this._token, password);
+            this._user = normUser(Object.assign({}, this._user, r.user));
+            this._writeCache();
+            Nexus.bus.emit('user:update', this._user);
+            return r.recoveryCode;
+        }
+
         _begin(res) {
+            this.lastRecoveryCode = res.recoveryCode || '';
             const id = res.user.id;
             let data = Nexus.schema.normalize(res.data);
             const cache = store.get('cache:' + id);

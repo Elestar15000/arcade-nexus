@@ -3,7 +3,7 @@
    API de cuentas y rankings para Cloudflare Workers.
    Persiste en un repo PRIVADO de GitHub (Contents API):
      users/<nombre-minúsculas>/       UNA CARPETA POR USUARIO:
-         account.json                 perfil + credenciales (hash PBKDF2, sal, versión de token)
+         account.json                 perfil + credenciales (hash PBKDF2, sal, versión de token, código de recuperación)
          progress.json                XP, nivel, racha de días, tiempo jugado, última modificación
          stats.json                   estadísticas por juego y modo
          achievements.json            logros desbloqueados (id → fecha)
@@ -94,6 +94,24 @@ const unhex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16
 async function newCredentials(password) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     return { salt: hex(salt), hash: hex(await pbkdf2(password, salt)) };
+}
+
+// ── Recuperación de contraseña (sin correo) ────────────────
+// · Código de recuperación: 16 caracteres (≈80 bits) que el jugador recibe al crear la cuenta (o en Perfil) y guarda.
+//   Sólo se guarda su hash (PBKDF2, como la contraseña). Al usarlo se cambia por uno nuevo.
+// · Código temporal: lo genera un administrador desde el panel (8 caracteres, válido 24 h, un solo uso) para quien
+//   no tenga o haya perdido su código de recuperación.
+const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';     // sin 0/O/1/I para que no se confundan al copiarlo
+const RESET_TTL = 24 * 3600 * 1000;
+function randomCode(len) {
+    const b = crypto.getRandomValues(new Uint8Array(len));
+    return Array.from(b, (x) => RC_ALPHA[x & 31]).join('').match(/.{4}/g).join('-');
+}
+const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+/** Nuevo código de recuperación: { code (se enseña una vez), rec (lo que se guarda en account.json) }. */
+async function newRecovery() {
+    const code = randomCode(16);
+    return { code, rec: { ...(await newCredentials(normCode(code))), at: Date.now() } };
 }
 
 // ── Tokens (HMAC-SHA256) ────────────────────────────────────
@@ -1180,7 +1198,7 @@ async function updateLeaderboard(env, id, summary, label) {
 }
 
 // ── Cuentas ─────────────────────────────────────────────────
-const publicUser = (r, env) => ({ id: r.id, name: r.name, avatar: avatarId(r.avatar), color: r.color, createdAt: r.createdAt, ...(env && isAdminName(env, r.name) ? { admin: true } : {}) });
+const publicUser = (r, env) => ({ id: r.id, name: r.name, avatar: avatarId(r.avatar), color: r.color, createdAt: r.createdAt, recovery: !!r.recovery, ...(env && isAdminName(env, r.name) ? { admin: true } : {}) });
 const newData = () => ({ v: 2, xp: { level: 1, xp: 0, total: 0 }, stats: {}, history: [], achievements: {}, settings: {},
     meta: { playTime: 0, daysPlayed: 0, dayStreak: 0, bestDayStreak: 0, lastDay: null }, saves: {} });
 
@@ -1502,7 +1520,8 @@ async function adminOps(env, by, pathname, method, body, url) {
         const a = u.account, d = u.data, st = await readAdmin(env);
         return [200, {
             account: { id: a.id, name: a.name, avatar: avatarId(a.avatar), color: a.color, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || null,
-                admin: isAdminName(env, a.name), suspended: activeSusp(a.suspended) },
+                admin: isAdminName(env, a.name), suspended: activeSusp(a.suspended),
+                recovery: a.recovery ? { at: a.recovery.at || null } : null, reset: a.reset && a.reset.exp > Date.now() ? { exp: a.reset.exp, by: a.reset.by || '' } : null },
             updatedAt: u.updatedAt,
             data: { xp: d.xp, meta: d.meta, stats: d.stats, achievements: d.achievements, history: d.history.slice(0, 40) },
             rewards: rewardsView(d.rewards),
@@ -1528,6 +1547,20 @@ async function adminOps(env, by, pathname, method, body, url) {
         const u = await mutateAccount(env, body.name, (a) => { a.suspended = susp; a.tokenVersion++; }, 'suspensión');
         await mutateAdmin(env, (j) => { j.suspended[u.lname] = { ...susp, name: u.account.name }; logAction(j, by, 'suspend', u.account.name, (days ? days + ' días' : 'indefinida') + (reason ? ' · ' + reason : '')); }, `suspende ${u.lname}`);
         return [200, { ok: true, suspended: susp }];
+    }
+
+    // Código temporal para que un jugador restablezca su contraseña («¿Has olvidado tu contraseña?» en la web)
+    if (pathname === '/api/admin/reset-code' && method === 'POST') {
+        const code = randomCode(8), exp = Date.now() + RESET_TTL;
+        const creds = await newCredentials(normCode(code));
+        const u = await mutateAccount(env, body.name, (a) => { a.reset = { ...creds, exp, by, at: Date.now() }; }, 'código temporal de contraseña');
+        await mutateAdmin(env, (j) => logAction(j, by, 'reset-code', u.account.name, 'válido 24 h'), `código temporal ${u.lname}`);
+        return [200, { ok: true, code, exp }];
+    }
+    if (pathname === '/api/admin/reset-code/cancel' && method === 'POST') {
+        const u = await mutateAccount(env, body.name, (a) => { delete a.reset; }, 'anula código temporal');
+        await mutateAdmin(env, (j) => logAction(j, by, 'reset-cancel', u.account.name), `anula código ${u.lname}`);
+        return [200, { ok: true }];
     }
 
     if (pathname === '/api/admin/unsuspend' && method === 'POST') {
@@ -1897,9 +1930,10 @@ async function route(request, env, url, body) {
         { const m = (await readAdmin(env)).json.maintenance; if (m.on) throw maintenanceError(m); }
         validateName(body.name); validatePassword(body.password);
         const now = Date.now();
+        const rc = await newRecovery();
         const account = {
             id: crypto.randomUUID(), name: body.name, ...cleanProfile(body.avatar, body.color), ...(await newCredentials(body.password)),
-            tokenVersion: 1, createdAt: now, lastLoginAt: now
+            recovery: rc.rec, tokenVersion: 1, createdAt: now, lastLoginAt: now
         };
         const u = { lname: body.name.toLowerCase(), shas: {}, account, data: newData(), updatedAt: now };
         // account.json se crea sin sha: si el nombre ya existe, GitHub lo rechaza (unicidad atómica)
@@ -1907,7 +1941,7 @@ async function route(request, env, url, body) {
         catch (e) { throw e instanceof Conflict ? new HttpError(409, 'Ese nombre de usuario ya está en uso.') : e; }
         try { await writeFile(env, u, 'progress', splitData(u.data, now).progress, `cuenta nueva: ${account.name} (progress)`); } catch (e) { /* se creará en el primer guardado */ }
         await updateLeaderboard(env, account.id, summaryOf(u), `alta ${account.name}`);
-        return [201, { token: await signToken(env, account), user: publicUser(account, env), data: u.data, updatedAt: now }];
+        return [201, { token: await signToken(env, account), user: publicUser(account, env), data: u.data, updatedAt: now, recoveryCode: rc.code }];
     }
 
     if (pathname === '/api/login' && method === 'POST') {
@@ -1923,6 +1957,30 @@ async function route(request, env, url, body) {
         u.account.lastLoginAt = Date.now();
         try { await writeFile(env, u, 'account', u.account, `login: ${u.account.name}`); } catch (e) { /* no crítico */ }
         return [200, { token: await signToken(env, u.account), user: publicUser(u.account, env), data: u.data, updatedAt: u.updatedAt }];
+    }
+
+    // ¿Olvidaste tu contraseña?: usuario + código de recuperación (o el temporal del administrador) + contraseña nueva
+    if (pathname === '/api/recover' && method === 'POST') {
+        const name = typeof body.name === 'string' ? body.name : '';
+        rateLimit(`rec:${ip}:${name.toLowerCase()}`, 6); rateLimit(`rec:${name.toLowerCase()}`, 20); rateLimit(`rec:${ip}`, 30);
+        { const m = (await readAdmin(env)).json.maintenance; if (m.on && !isAdminName(env, name)) throw maintenanceError(m); }
+        validatePassword(body.password);
+        const code = normCode(body.code);
+        const bad = new HttpError(401, 'El usuario o el código de recuperación no son correctos.', { code: 'bad_recovery' });
+        const u = await openUser(env, name);
+        if (!u || code.length < 8) { await checkPassword(null, code); throw bad; }
+        await loadAccount(env, u);
+        const a = u.account;
+        const viaReset = !!(a.reset && a.reset.exp > Date.now() && (await checkPassword(a.reset, code)));
+        const viaCode = !viaReset && !!a.recovery && (await checkPassword(a.recovery, code));
+        if (!viaReset && !viaCode) throw bad;
+        { const s = activeSusp(a.suspended); if (s) throw suspendedError(s); }
+        const creds = await newCredentials(body.password), rc = await newRecovery();
+        // Contraseña nueva, se cierran todas las sesiones abiertas y el código usado deja de valer (se da uno nuevo)
+        const v = await mutateAccount(env, name, (x) => { Object.assign(x, creds); x.tokenVersion++; x.recovery = rc.rec; delete x.reset; x.lastLoginAt = Date.now(); },
+            viaReset ? 'contraseña restablecida (código temporal)' : 'contraseña recuperada', true);
+        await loadData(env, v);
+        return [200, { token: await signToken(env, v.account), user: publicUser(v.account, env), data: v.data, updatedAt: v.updatedAt, recoveryCode: rc.code, via: viaReset ? 'temporal' : 'recovery' }];
     }
 
     // A partir de aquí se exige sesión
@@ -2004,6 +2062,17 @@ async function route(request, env, url, body) {
             Object.assign(x.account, creds); x.account.tokenVersion++;
         }, 'contraseña');
         return [200, { token: await signToken(env, u.account) }];
+    }
+
+    // Nuevo código de recuperación (pide la contraseña); el anterior deja de valer
+    if (pathname === '/api/recovery' && method === 'POST') {
+        rateLimit(`rc:${ip}:${tok.n}`, 6);
+        const rc = await newRecovery();
+        const { u } = await mutateUser(env, tok, async (x) => {
+            if (!(await checkPassword(x.account, body.password))) throw new HttpError(401, 'La contraseña no es correcta.');
+            x.account.recovery = rc.rec;
+        }, 'código de recuperación');
+        return [200, { recoveryCode: rc.code, user: publicUser(u.account, env) }];
     }
 
     if (pathname === '/api/account' && method === 'DELETE') {
