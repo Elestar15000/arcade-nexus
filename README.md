@@ -8,7 +8,7 @@ Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejec
 - **Cuentas con contraseña obligatoria**: registro e inicio de sesión (sin modo invitado) y avatar de imagen. Usuario
   `A-Z a-z 0-9 _ -` (3–16, único sin distinguir mayúsculas) y contraseña de 6–64 caracteres.
 - **Datos en el servidor de GitHub**: con el backend de `backend/` (Cloudflare Worker + repo privado de GitHub) las cuentas
-  y el progreso viven en GitHub, **una carpeta por usuario** (`users/<nombre>/` con `account`, `progress`, `stats`, `achievements`,
+  y el progreso viven en GitHub, **una carpeta por usuario** (`players/<id>/` con `account`, `progress`, `stats`, `achievements`,
   `history`, `settings` y `saves`), y los **rankings son globales**. Sólo se puede iniciar sesión con cuentas existentes en ese
   repositorio. Para desarrollar en local se arranca el Worker de verdad con `node tools/dev/server.mjs` (ver «Desarrollo en local»).
 - **Sesión local y partidas persistentes**: al recargar sigues dentro de tu cuenta y las partidas de Tetris, Pac-Man y Snake
@@ -98,7 +98,7 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   `/api/cosmetics` y la web los guarda con su versión y sólo vuelve a preguntar una vez por sesión (o al abrir la tienda); los aplica
   (`rewards.applyBundle`; CSS de marcos y fondos, avatares y dibujos de Nexito en `celebrate.js`, `avatars.add`,
   `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
-  jugador: `users/<nombre>/cosmetics.json`. Se gestionan desde el panel de escritorio (`nexus-admin`).
+  jugador: `players/<id>/cosmetics.json`. Se gestionan desde el panel de escritorio (`nexus-admin`).
 - **Copia del catálogo en la web** (`assets/cosmetics/bundle.json`, la sube el panel de escritorio cada vez que se guarda):
   si el servidor no responde en 8 s o da error (cortes de Cloudflare durante el fútbol, redes que bloquean algo), la web lee
   esta copia del propio sitio y la aplica si es más nueva que la que tiene. Así la tienda, las
@@ -113,7 +113,7 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 - **Perfil**: escaparate de hasta 3 logros (★ en cada tarjeta), título y fondo. Las legendarias se celebran a pantalla
   completa con confeti y se pueden **compartir** como imagen PNG.
 - **Curva de XP**: crece un 12 % por nivel hasta un tope de 1.500 XP por nivel (nivel 20 ≈ 6.300 XP, 30 ≈ 19.300 XP).
-- **Servidor**: el Worker guarda los Rombos en `users/<nombre>/wallet.json`, los cosméticos (propios, equipados, origen) en
+- **Servidor**: el Worker guarda los Rombos en `players/<id>/wallet.json`, los cosméticos (propios, equipados, origen) en
   `cosmetics.json`, Nexito y su racha en `streak.json` y el resto en `rewards.json`. Al guardar **controla** que los Rombos, las
   compras, lo equipado y la racha sean posibles frente a lo guardado y corrige lo que no (ver `backend/README.md`); el panel de
   administración permite ajustar Rombos, cosméticos y racha de cada cuenta. Además pone topes (escaparate ≤ 3, giros de las ruletas) y
@@ -504,7 +504,9 @@ puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada
 | 2 · Repositorios | Hecha | `DocumentStore` + unidad de trabajo (un commit por operación), ranking por juego, iconos sólo en la base de datos |
 | 3 · Edge | Hecha | Web y `/app` en Cloudflare Pages (mismo origen), Core sin ruta pública, cookie `HttpOnly`, anti-CSRF, Turnstile, errores opacos, CSP, sitio minificado |
 | 4 · Servidor autoritativo | Hecha | `game.start` / `game.finish` validados (modo «sólo registrar»), logros contra el catálogo, se retira `PUT /api/data` |
-| 5 · MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
+| 5a · Datos | Hecha | `players/<id>/` con documentos versionados (`_v`), índice de nombres y migración (sola o desde el panel) |
+| 5b · Cliente MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
+| 5c · Panel MVC | Pendiente | Interfaz del panel por módulos |
 
 **Reloj y azar.** La lógica de negocio pide la hora y los números aleatorios a `Nexus.clock` (web, `src/core/clock.js`)
 y a `clockNow()` / `SYS.random()` (Worker). Las pruebas los fijan: en la web con

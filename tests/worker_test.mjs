@@ -18,6 +18,12 @@ const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 import { installFakeGitHub } from '../tools/dev/memory-github.mjs';
 const gh = installFakeGitHub();
 const { files, blobs, gitSha, readJson } = gh;
+// Carpeta del jugador (fase 5a): players/<id>/, con el id en el índice de nombres; documentos versionados { _v, _type, … }
+const idOf = (lname) => { const k = `indexes/names/${lname.slice(0, 2)}/${lname}.json`; return files.has(k) ? readJson(k).id : null; };
+const pdir = (lname) => `players/${idOf(lname)}`;
+const udoc = (lname, f) => { const j = readJson(`${pdir(lname)}/${f}.json`); if (!j || j._v === undefined) return j; if (j._type === 'history') return j.items; const { _v, _type, ...r } = j; return r; };
+const uraw = (lname, f) => readJson(`${pdir(lname)}/${f}.json`);
+const uhas = (lname, f) => files.has(`${pdir(lname)}/${f}.json`);
 
 const env = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SESSION_SECRET: 'secreto-de-prueba', ALLOWED_ORIGIN: 'https://yo.github.io', ADMIN_USERS: 'Jefe' };
 const O = 'https://yo.github.io';
@@ -46,7 +52,9 @@ r = await call('POST', '/api/register', { name: 'Ana_01', password: 'secreta1', 
 ok(r.status === 201 && r.json.token && r.json.user.name === 'Ana_01' && r.json.data.xp.level === 1, 'registro correcto');
 ok(r.json.user.avatar === 'fa-fox', 'registro: el emoji 🦊 de un cliente antiguo se guarda como fa-fox');
 const ana = r.json.token;
-ok(files.has('users/ana_01/account.json') && files.has('users/ana_01/progress.json') && [...files.keys()].some((k) => k.startsWith('leaderboard/profiles/')), 'se crea la carpeta users/ana_01/ y su ficha en leaderboard/profiles/');
+ok(uhas('ana_01', 'account') && uhas('ana_01', 'progress') && [...files.keys()].some((k) => k.startsWith('leaderboard/profiles/')), 'se crea la carpeta players/<id>/ y su ficha en leaderboard/profiles/');
+ok(uraw('ana_01', 'account')._v === 1 && uraw('ana_01', 'account')._type === 'account' && readJson('indexes/names/an/ana_01.json').name === 'Ana_01' && !files.has('users/ana_01/account.json'),
+    'fase 5a: documentos versionados ({ _v, _type }) e índice de nombres indexes/names/<2 letras>/<nombre>.json');
 ok(gh.repo.commits.get(gh.repo.head).parent === null && gh.state.commits === 1, 'el alta (cuenta + progreso + ranking) es UN commit');
 ok(!files.has('users/ana_01.json'), 'ya no hay un único archivo por usuario');
 ok(!JSON.stringify(r.json).includes('hash'), 'la respuesta no filtra hash ni sal');
@@ -60,7 +68,7 @@ const e2 = (await call('POST', '/api/login', { name: 'noexiste', password: 'mal'
 ok(e1.status === 401 && e1.json.error === 'Contraseña incorrecta.', 'contraseña errónea → 401');
 ok(e2.status === 404 && /No existe ninguna cuenta/.test(e2.json.error), 'login con cuenta inexistente → 404 «no existe en el servidor»');
 r = await call('POST', '/api/login', { name: 'a b', password: 'mal' }); ok(r.status === 404, 'nombre con formato inválido tampoco existe → 404');
-ok(!files.has('users/noexiste/account.json'), 'un login fallido no crea nada en el repo');
+ok(!uhas('noexiste', 'account'), 'un login fallido no crea nada en el repo');
 r = await call('GET', '/api/session', null, ana); ok(r.status === 200 && r.json.user.name === 'Ana_01', 'session con token válido');
 r = await call('GET', '/api/session', null, ana.slice(0, -3) + 'AAA'); ok(r.status === 401, 'token manipulado → 401');
 r = await call('GET', '/api/session'); ok(r.status === 401, 'sin token → 401');
@@ -73,20 +81,20 @@ r = await play(ana, 'snake', 'evolve', { endless: true, score: 1234, time: 30 },
 ok(r.status === 200 && r.json.updatedAt > 0 && r.json.xp === 123 + 25 && r.json.unlocked.join() === 'first_game' && r.json.progress.stats.snake.bestScore === 1234,
     'partida (game.start + game.finish): el servidor calcula la XP (123 de la partida + 25 del logro del catálogo; el que no existe no cuenta)');
 { // estructura de carpetas
-    const names = [...files.keys()].filter(k => k.startsWith('users/ana_01/')).map(k => k.split('/')[2]).sort();
+    const names = [...files.keys()].filter(k => k.startsWith(pdir('ana_01') + '/')).map(k => k.split('/')[2]).sort();
     ok(JSON.stringify(names) === JSON.stringify(['account.json', 'achievements.json', 'cosmetics.json', 'history.json', 'progress.json', 'rewards.json', 'saves.json', 'settings.json', 'stats.json', 'streak.json', 'wallet.json']), 'carpeta de usuario con account/progress/stats/achievements/history/settings/saves/wallet/cosmetics/streak/rewards: ' + names.join(','));
-    ok(readJson('users/ana_01/stats.json').snake.bestScore === 1234, 'stats.json contiene las estadísticas');
-    ok(Object.keys(readJson('users/ana_01/achievements.json')).join() === 'first_game', 'achievements.json contiene los logros');
-    ok(readJson('users/ana_01/progress.json').xp.level === 2 && readJson('users/ana_01/progress.json').xp.total === 148 && readJson('users/ana_01/progress.json').updatedAt > 0, 'progress.json contiene XP/nivel y updatedAt');
-    ok(readJson('users/ana_01/stats.json').snake.extra.maxLen === 12 && readJson('users/ana_01/history.json')[0].score === 1234 && readJson('users/ana_01/progress.json').guard.recent.length === 1,
+    ok(udoc('ana_01', 'stats').snake.bestScore === 1234, 'stats.json contiene las estadísticas');
+    ok(Object.keys(udoc('ana_01', 'achievements')).join() === 'first_game', 'achievements.json contiene los logros');
+    ok(udoc('ana_01', 'progress').xp.level === 2 && udoc('ana_01', 'progress').xp.total === 148 && udoc('ana_01', 'progress').updatedAt > 0, 'progress.json contiene XP/nivel y updatedAt');
+    ok(udoc('ana_01', 'stats').snake.extra.maxLen === 12 && udoc('ana_01', 'history')[0].score === 1234 && udoc('ana_01', 'progress').guard.recent.length === 1,
         'stats.json (con los datos propios del juego), history.json y el billete usado (progress.json → guard)');
-    ok(readJson('users/ana_01/progress.json').guard.flags.some((f) => f.flags.some((x) => x.includes('no_existe'))), 'el logro que no existe queda anotado como aviso');
-    const acc = readJson('users/ana_01/account.json');
+    ok(udoc('ana_01', 'progress').guard.flags.some((f) => f.flags.some((x) => x.includes('no_existe'))), 'el logro que no existe queda anotado como aviso');
+    const acc = udoc('ana_01', 'account');
     ok(acc.name === 'Ana_01' && acc.hash && acc.salt && !acc.xp && !acc.stats && !acc.data, 'account.json sólo tiene perfil y credenciales');
     gh.state.puts = []; const c0 = gh.state.commits; await call('PUT', '/api/state', { settings: { 'audio.volume': 0.3 }, xp: { level: 50, total: 1e6 }, stats: { snake: { bestScore: 1e9 } } }, ana);
     ok(gh.state.commits === c0 + 1, 'un guardado es UN commit (todos sus archivos y su ficha del ranking)');
-    ok(gh.state.puts.filter(p => p.startsWith('users/')).sort().join() === 'users/ana_01/progress.json,users/ana_01/settings.json', 'un guardado sólo reescribe los archivos que cambian: ' + gh.state.puts.join(','));
-    ok(readJson('users/ana_01/progress.json').xp.total === 148 && readJson('users/ana_01/stats.json').snake.bestScore === 1234, 'PUT /api/state no acepta XP ni estadísticas (sólo las calcula game.finish)');
+    ok(gh.state.puts.filter(p => p.startsWith('players/')).sort().join() === `${pdir('ana_01')}/progress.json,${pdir('ana_01')}/settings.json`, 'un guardado sólo reescribe los archivos que cambian: ' + gh.state.puts.join(','));
+    ok(udoc('ana_01', 'progress').xp.total === 148 && udoc('ana_01', 'stats').snake.bestScore === 1234, 'PUT /api/state no acepta XP ni estadísticas (sólo las calcula game.finish)');
     r = await call('GET', '/api/session', null, ana); ok(r.json.data.history.length === 1 && r.json.data.stats.snake.bestScore === 1234 && r.json.data.achievements.first_game && !('guard' in r.json.data), 'session reconstruye los datos desde los archivos (sin los datos de control)');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.json.data.xp.level === 2 && r.json.data.history.length === 1, 'login devuelve los datos reconstruidos');
 }
@@ -117,17 +125,17 @@ r = await snake(ana, 999999999999); r = await call('GET', '/api/leaderboard');
 // la caché pública de 20 s se invalida al escribir
 ok(r.json.players[0].stats.snake.bestScore === 1e8, 'bestScore saneado al tope (1e8)');
 {
-    const pr = readJson('users/ana_01/progress.json');
+    const pr = udoc('ana_01', 'progress');
     ok(pr.guard.flags.some((f) => f.flags.some((x) => /fuera de rango/.test(x))) && pr.guard.flags.some((f) => f.flags.some((x) => /puntos en 30 s/.test(x))), 'validador: la puntuación imposible queda anotada (modo «sólo registrar»)');
     const st = await call('POST', '/api/game/start', { game: 'tetris' }, ana);
     r = await call('POST', '/api/game/finish', { ticket: st.json.ticket, mode: 'normal', tz: 60, result: { won: true, score: 500, time: 3600 } }, ana);
-    ok(r.status === 200 && readJson('users/ana_01/progress.json').guard.flags[0].flags.some((x) => /sólo pasaron/.test(x)), 'validador: una partida de 1 h abierta hace un segundo queda anotada');
+    ok(r.status === 200 && udoc('ana_01', 'progress').guard.flags[0].flags.some((x) => /sólo pasaron/.test(x)), 'validador: una partida de 1 h abierta hace un segundo queda anotada');
     const again = await call('POST', '/api/game/finish', { ticket: st.json.ticket, mode: 'normal', tz: 60, result: { won: true, score: 500, time: 3600 } }, ana);
-    ok(again.status === 200 && again.json.duplicate && again.json.xp === 0 && readJson('users/ana_01/stats.json').tetris.played === 1, 'el mismo billete no cuenta dos veces (reintento: responde lo que hay)');
+    ok(again.status === 200 && again.json.duplicate && again.json.xp === 0 && udoc('ana_01', 'stats').tetris.played === 1, 'el mismo billete no cuenta dos veces (reintento: responde lo que hay)');
     const c1 = gh.state.commits;
     const st2 = await call('POST', '/api/game/start', { game: 'wordle' }, ana);
     r = await call('POST', '/api/game/finish', { ticket: st2.json.ticket, mode: 'daily', tz: 60, result: { won: true, score: 600, time: 40 }, state: { settings: { tema: 'retro' } } }, ana);
-    ok(r.status === 200 && gh.state.commits === c1 + 1 && readJson('users/ana_01/settings.json').tema === 'retro' && readJson('users/ana_01/stats.json').wordle.wins === 1,
+    ok(r.status === 200 && gh.state.commits === c1 + 1 && udoc('ana_01', 'settings').tema === 'retro' && udoc('ana_01', 'stats').wordle.wins === 1,
         'la partida y el estado del jugador (ajustes, misiones, Rombos…) van en UN commit');
     const otro = (await call('POST', '/api/register', { name: 'Ajeno', password: 'secreta9' })).json.token;
     r = await call('POST', '/api/game/finish', { ticket: st.json.ticket, mode: 'normal', result: { score: 1, time: 1 } }, otro);
@@ -169,8 +177,9 @@ r = await call('GET', '/api/session', null, b); ok(r.status === 401, 'token anti
 r = await call('GET', '/api/session', null, b2); ok(r.status === 200, 'token nuevo válido');
 r = await call('POST', '/api/login', { name: 'beto', password: 'nueva-clave' }); ok(r.status === 200, 'login con la contraseña nueva');
 
+const betoId = idOf('beto');
 r = await call('DELETE', '/api/account', { password: 'mal' }, b2); ok(r.status === 401, 'borrar cuenta con contraseña errónea → 401');
-r = await call('DELETE', '/api/account', { password: 'nueva-clave' }, b2); ok(r.status === 200 && ![...files.keys()].some(k => k.startsWith('users/beto/')), 'borrar cuenta elimina TODA su carpeta');
+r = await call('DELETE', '/api/account', { password: 'nueva-clave' }, b2); ok(r.status === 200 && ![...files.keys()].some(k => k.startsWith(`players/${betoId}/`)) && !idOf('beto'), 'borrar cuenta elimina TODA su carpeta (y su nombre del índice)');
 r = await call('GET', '/api/leaderboard'); ok(r.json.players.length === 1, 'la cuenta borrada desaparece del ranking');
 r = await call('GET', '/api/session', null, b2); ok(r.status === 401, 'token de cuenta borrada → 401');
 
@@ -189,12 +198,12 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await snake(t, 5555);
     ok(r.status === 200, `dos guardados seguidos con lecturas desfasadas no dan 409 (${r.status})`);
     r = await snake(t, 6666);
-    ok(r.status === 200 && readJson('users/ana_01/history.json')[0].score === 6666, 'el último guardado es el que queda');
+    ok(r.status === 200 && udoc('ana_01', 'history')[0].score === 6666, 'el último guardado es el que queda');
     r = await call('GET', '/api/session', null, t);
     ok(r.status === 200 && r.json.data.history[0].score === 6666, 'la sesión devuelve los datos recién guardados aunque GitHub lea desfasado');
     // Otra instancia del Worker escribió stats.json hace un momento (esta no conoce el sha nuevo y GitHub aún lee el viejo)
     // (un cambio a mano en `files` es un commit de otra instancia; con staleMs, leer la rama devuelve la anterior un rato)
-    const pth = 'users/ana_01/stats.json';
+    const pth = `${pdir('ana_01')}/stats.json`;
     const other = Buffer.from(JSON.stringify({ snake: { played: 9, wins: 9, bestScore: 1, bestTime: null, bestStreak: 0, byMode: {} } }, null, 2) + '\n').toString('base64');
     const osha = gitSha(other); files.set(pth, { content: other, sha: osha }); blobs.set(osha, other);
     const t0 = Date.now();
@@ -232,6 +241,49 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await acall('POST', '/api/admin/leaderboard/migrate', {});
     ok(r.json.migrated && !files.has('leaderboard.json') && (await acall('GET', '/api/admin/db')).json.board === 'docs', 'panel: migración del ranking en un commit');
     ok((await call('GET', '/api/leaderboard')).status === 200 && Object.keys(all).length > 1, 'el ranking sigue respondiendo tras migrar');
+}
+
+// ── Fase 5a: cuentas de antes (users/<nombre>/, sin versión) → players/<id>/ con índice de nombres ──
+{
+    /** Convierte una cuenta recién creada en una «de antes»: sus documentos sin versión en users/<nombre>/, sin índice. */
+    const toLegacy = (lname) => {
+        const dir = pdir(lname), idx = `indexes/names/${lname.slice(0, 2)}/${lname}.json`;
+        for (const k of [...files.keys()].filter((x) => x.startsWith(dir + '/'))) {
+            const f = k.split('/')[2].replace('.json', ''), j = readJson(k);
+            const v = j._type === 'history' ? j.items : (({ _v, _type, ...rest }) => rest)(j);
+            const b64 = Buffer.from(JSON.stringify(v, null, 2) + '\n').toString('base64');
+            files.set(`users/${lname}/${f}.json`, { content: b64, sha: gitSha(b64) }); blobs.set(gitSha(b64), b64);
+            files.delete(k);
+        }
+        files.delete(idx);
+    };
+    const ant = (await call('POST', '/api/register', { name: 'Antiguo', password: 'secreta5' })).json;
+    await play(ant.token, 'snake', 'classic', { endless: true, score: 70, time: 20 });
+    const antId = ant.user.id;
+    toLegacy('antiguo');
+    ok(files.has('users/antiguo/account.json') && !files.has(`players/${antId}/account.json`) && !readJson('users/antiguo/account.json')._v, '(preparación: cuenta con el formato de antes)');
+    r = await call('POST', '/api/login', { name: 'ANTIGUO', password: 'secreta5' });
+    ok(r.status === 200 && r.json.data.stats.snake.bestScore === 70, 'una cuenta de antes (users/<nombre>/) entra y conserva sus datos');
+    ok((await call('POST', '/api/register', { name: 'antiguo', password: 'secreta6' })).status === 409, 'su nombre sigue ocupado aunque aún no esté en el índice');
+    const tk = r.json.token, c0 = gh.state.commits;
+    r = await play(tk, 'snake', 'classic', { endless: true, score: 90, time: 20 });
+    const migrated = files.has(`players/${antId}/account.json`) && uraw('antiguo', 'stats')._v === 1 && udoc('antiguo', 'stats').snake.played === 2 && ![...files.keys()].some((k) => k.startsWith('users/antiguo/'));
+    ok(r.status === 200 && migrated && gh.state.commits === c0 + 1, 'al guardar por primera vez se migra sola a players/<id>/ (con índice y versión) en el mismo commit');
+    ok((await call('GET', '/api/session', null, tk)).status === 200, 'la sesión sigue valiendo tras migrar');
+    // El panel migra todas las que queden de una vez
+    for (const n of ['Viejo1', 'Viejo2']) { const x = (await call('POST', '/api/register', { name: n, password: 'secreta7' })).json; await play(x.token, 'tetris', 'normal', { won: true, score: 10, time: 5 }); toLegacy(n.toLowerCase()); }
+    ok((await acall('GET', '/api/admin/db')).json.players === 'legacy', 'panel: /api/admin/db avisa de cuentas sin migrar');
+    const c1 = gh.state.commits;
+    r = await acall('POST', '/api/admin/players/migrate', {});
+    ok(r.status === 200 && r.json.migrated === 2 && gh.state.commits === c1 + 1 && !(await acall('GET', '/api/admin/db')).json.players.includes('legacy') && udoc('viejo2', 'stats').tetris.wins === 1,
+        'panel: migra todas las cuentas que quedan en UN commit');
+    ok(readJson('meta/schema.json').v === 5 && readJson('meta/schema.json').docs === 1, 'meta/schema.json con la versión del formato');
+    r = await acall('POST', '/api/admin/players/migrate', {});
+    ok(r.json.migrated === 0, 'la migración es idempotente');
+    ok((await call('POST', '/api/login', { name: 'viejo1', password: 'secreta7' })).status === 200, 'las cuentas migradas entran');
+    r = await acall('GET', '/api/admin/overview');
+    ok(['antiguo', 'viejo1', 'viejo2'].every((n) => r.json.users.some((u) => u.lname === n)), 'el panel las lista (desde el índice de nombres)');
+    for (const n of ['antiguo', 'viejo1', 'viejo2']) await acall('POST', '/api/admin/delete', { name: n, confirm: n });
 }
 
 // ── Administración ──
@@ -307,10 +359,11 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await call('GET', '/api/session', null, anaTok); ok(r.status === 401, 'las sesiones de antes de suspender siguen cerradas');
     // Eliminación
     await call('POST', '/api/register', { name: 'Borrable', password: 'secreta1' });
+    const borrableId = idOf('borrable');
     r = await acall('POST', '/api/admin/delete', { name: 'borrable', confirm: 'otro' }); ok(r.status === 400, 'admin: borrar exige confirmar con el nombre');
     r = await acall('POST', '/api/admin/delete', { name: 'jefe', confirm: 'jefe' }); ok(r.status === 403, 'admin: no se puede borrar a un administrador');
     r = await acall('POST', '/api/admin/delete', { name: 'borrable', confirm: 'Borrable' });
-    ok(r.status === 200 && ![...files.keys()].some(k => k.startsWith('users/borrable/')), 'admin: elimina la cuenta y su carpeta');
+    ok(r.status === 200 && ![...files.keys()].some(k => k.startsWith(`players/${borrableId}/`)) && !idOf('borrable'), 'admin: elimina la cuenta, su carpeta y su nombre');
     r = await call('GET', '/api/leaderboard'); ok(!r.json.players.some(p => p.name === 'Borrable'), 'admin: la cuenta eliminada sale del ranking');
     r = await acall('GET', '/api/admin/overview');
     const acts = r.json.log.map(l => l.action);
@@ -325,57 +378,57 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     const save = (rw) => call('PUT', '/api/state', { rewards: rw }, cami);
     // Primera vez: se acepta lo que trae (migración de cuentas existentes)
     r = await save({ rombos: 100, earned: 300, cosmetics: { owned: ['nx-gorra', 'th-oro'], equipped: { 'pet-hat': 'nx-gorra' } }, pet: pet(3, yest, 10) });
-    let w = readJson('users/cami/wallet.json'), c = readJson('users/cami/cosmetics.json'), s = readJson('users/cami/streak.json'), rest = readJson('users/cami/rewards.json');
+    let w = udoc('cami', 'wallet'), c = udoc('cami', 'cosmetics'), s = udoc('cami', 'streak'), rest = udoc('cami', 'rewards');
     ok(r.status === 200 && w.rombos === 100 && w.earned === 300 && w.spent === 200, 'control: wallet.json con saldo, ganado y gastado (saldo = ganado − gastado)');
     ok(c.owned.join() === 'nx-gorra' && c.equipped['pet-hat'] === 'nx-gorra' && c.acquired['nx-gorra'].via === 'migrated', 'control: cosmetics.json con lo propio, lo equipado y su origen (sin ids que no existen)');
     ok(s.streak.count === 3 && s.caredDays === 10 && rest.rombos === undefined && rest.cosmetics === undefined && rest.pet === undefined, 'control: streak.json con Nexito; rewards.json ya sin Rombos, cosméticos ni racha');
     // Rombos imposibles
     r = await save({ rombos: 50100, earned: 50300, spent: 200, cosmetics: c, pet: pet(3, yest, 10) });
-    w = readJson('users/cami/wallet.json');
+    w = udoc('cami', 'wallet');
     ok(w.earned === 300 + 6000 && w.rombos === w.earned - w.spent && r.json.control.some(x => x.includes('recortados')), 'control: lo ganado sube como mucho 2× el tope diario');
     // Compra sin pagar / pagada
     r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: { owned: ['nx-gorra', 'nx-corona'], equipped: { 'pet-hat': 'nx-corona' }, via: { 'nx-corona': 'shop' } }, pet: pet(3, yest, 10) });
-    c = readJson('users/cami/cosmetics.json');
+    c = udoc('cami', 'cosmetics');
     ok(!c.owned.includes('nx-corona') && c.equipped['pet-hat'] === undefined && r.json.rewards && r.json.control.some(x => x.includes('sin pagar')), 'control: un cosmético de pago sin pagar se descarta (y no se puede equipar)');
     r = await save({ rombos: w.rombos - 900, earned: w.earned, spent: w.spent + 900, cosmetics: { owned: ['nx-gorra', 'nx-corona'], equipped: { 'pet-hat': 'nx-corona' }, via: { 'nx-corona': 'shop' } }, pet: pet(3, yest, 10) });
-    c = readJson('users/cami/cosmetics.json'); w = readJson('users/cami/wallet.json');
+    c = udoc('cami', 'cosmetics'); w = udoc('cami', 'wallet');
     ok(c.owned.includes('nx-corona') && c.acquired['nx-corona'].via === 'shop' && c.equipped['pet-hat'] === 'nx-corona' && w.rombos === 6300 - 200 - 900 && !r.json.rewards, 'control: compra pagada aceptada (y sin correcciones)');
     // Premio de rango con precio: se acepta sin pagarlo; equipado en el hueco equivocado: fuera
     r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: { owned: ['nx-gorra', 'nx-corona', 'fr-gold'], equipped: { 'pet-hat': 'fr-gold', frame: 'fr-gold' } }, pet: pet(3, yest, 10) });
-    c = readJson('users/cami/cosmetics.json');
+    c = udoc('cami', 'cosmetics');
     ok(c.owned.includes('fr-gold') && c.equipped.frame === 'fr-gold' && c.equipped['pet-hat'] === undefined, 'control: premios sí; lo equipado tiene que ser de su tipo');
     // Lo gastado no baja y los cosméticos no se pierden aunque el cliente no los mande
     r = await save({ rombos: 99999, earned: w.earned, spent: 0, cosmetics: { owned: [], equipped: {} }, pet: pet(3, yest, 10) });
-    w = readJson('users/cami/wallet.json'); c = readJson('users/cami/cosmetics.json');
+    w = udoc('cami', 'wallet'); c = udoc('cami', 'cosmetics');
     ok(w.spent === 1100 && w.rombos === w.earned - 1100 && c.owned.length === 3, 'control: lo gastado no baja y los cosméticos se conservan');
     // Racha: +1 por día que avanza el último día; sin fechas futuras; datos más antiguos no pisan
     r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: c, pet: pet(50, today, 60) });
-    s = readJson('users/cami/streak.json');
+    s = udoc('cami', 'streak');
     ok(s.streak.count === 4 && s.caredDays === 11 && s.streak.best === 4, `control: la racha sube como mucho un día por día (${s.streak.count}, ${s.caredDays})`);
     r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: c, pet: pet(9, '2099-01-01', 11) });
-    s = readJson('users/cami/streak.json');
+    s = udoc('cami', 'streak');
     ok(s.streak.count === 4 && s.streak.last === today, 'control: sin fechas futuras en la racha');
     r = await save({ rombos: w.rombos, earned: w.earned, spent: w.spent, cosmetics: c, pet: pet(1, '2026-01-05', 11) });
-    s = readJson('users/cami/streak.json');
+    s = udoc('cami', 'streak');
     ok(s.streak.count === 4 && s.streak.last === today, 'control: una racha más antigua (otro dispositivo) no pisa la guardada');
-    w = readJson('users/cami/wallet.json');
+    w = udoc('cami', 'wallet');
     ok(Array.isArray(w.audit) && w.audit.length >= 4 && w.audit[0].by === 'control', 'control: registro de correcciones en wallet.json');
     r = await call('GET', '/api/session', null, cami);
     ok(r.json.data.rewards.rombos === w.rombos && r.json.data.rewards.cosmetics.owned.length === 3 && r.json.data.rewards.pet.streak.count === 4, 'session junta wallet + cosmetics + streak + rewards');
     // Ruletas: los premios sólo llegan girando en el SERVIDOR (POST /api/roulette/spin); el cliente no decide
     const base = () => ({ rombos: w.rombos, earned: w.earned, spent: w.spent, pet: pet(4, today, 11) });
-    const owned = () => readJson('users/cami/cosmetics.json').owned;
+    const owned = () => udoc('cami', 'cosmetics').owned;
     r = await save({ ...base(), roulette: { at: Date.now(), id: 't-criminal' }, roulettes: { 'titulos-2026-12': { n: 0, got: [] } }, cosmetics: { owned: [...c.owned, 't-criminal'], equipped: {} } });
     ok(!owned().includes('t-criminal') && r.json.control.some(x => x.includes('ruleta')), 'ruleta: premio sin giro descartado (aunque el cliente diga que giró)');
     for (const id of ['t-muy-bueno', 't-domao', 't-este-tio']) await acall('POST', '/api/admin/rewards', { name: 'cami', op: 'grant', id });
     r = await call('POST', '/api/roulette/spin', { id: 'titulos-2026-12' }, cami);
-    ok(r.status === 200 && r.json.prize === 't-criminal' && owned().includes('t-criminal') && readJson('users/cami/rewards.json').roulettes['titulos-2026-12'].n === 1 && readJson('users/cami/cosmetics.json').acquired['t-criminal'].via === 'roulette', 'ruleta: gira el servidor y sólo entre lo que te falta (lo que ya tienes no cuenta)');
+    ok(r.status === 200 && r.json.prize === 't-criminal' && owned().includes('t-criminal') && udoc('cami', 'rewards').roulettes['titulos-2026-12'].n === 1 && udoc('cami', 'cosmetics').acquired['t-criminal'].via === 'roulette', 'ruleta: gira el servidor y sólo entre lo que te falta (lo que ya tienes no cuenta)');
     ok(r.json.rewards.cosmetics.owned.includes('t-criminal'), 'ruleta: devuelve las recompensas para que la web las adopte');
     r = await call('POST', '/api/roulette/spin', { id: 'titulos-2026-12' }, cami);
     ok(r.status === 409, 'ruleta: un giro por cuenta');
     ok((await call('POST', '/api/roulette/spin', { id: 'no-existe' }, cami)).status === 404 && (await call('POST', '/api/roulette/spin', { id: 'titulos-2026-12' })).status === 401, 'ruleta: inexistente → 404 · sin sesión → 401');
     r = await save({ ...base(), roulettes: {}, cosmetics: { owned: [...c.owned], equipped: {} } });
-    ok(owned().includes('t-criminal') && readJson('users/cami/rewards.json').roulettes['titulos-2026-12'].n === 1, 'ruleta: el giro y su premio se conservan aunque el cliente no los mande');
+    ok(owned().includes('t-criminal') && udoc('cami', 'rewards').roulettes['titulos-2026-12'].n === 1, 'ruleta: el giro y su premio se conservan aunque el cliente no los mande');
     r = await save({ ...base(), cosmetics: { owned: [...c.owned, 't-master-chess', 't-pixel'], equipped: {} } });
     ok(!owned().includes('t-master-chess') && !owned().includes('t-pixel'), 'títulos retirados o de Maestría: fuera');
 
@@ -476,12 +529,12 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     pub = (await call('GET', '/api/cosmetics')).json;
     ok(pub.avatars && pub.avatars.avatars.find((a) => a.id === 'de-balon').img && pub.avatars.avatars.find((a) => a.id === 'nx-gem').hidden, '/api/cosmetics lleva los iconos de la base de datos a la web');
     ok(readJson('admin.json').log.some((l) => l.action === 'catalog'), 'el cambio de catálogo queda en el registro del panel');
-    const cw = readJson('users/cami/wallet.json'), co = owned();
+    const cw = udoc('cami', 'wallet'), co = owned();
     r = await save({ rombos: cw.rombos, earned: cw.earned, spent: cw.spent, pet: pet(4, today, 11), cosmetics: { owned: [...co, 'fr-rubi', 't-crack'], equipped: {} } });
     ok(!owned().includes('fr-rubi') && !owned().includes('nx-corona'), 'un cosmético nuevo de pago sin pagar no entra; uno retirado sale');
-    const cw2 = readJson('users/cami/wallet.json');
+    const cw2 = udoc('cami', 'wallet');
     r = await save({ rombos: cw2.rombos - 300, earned: cw2.earned, spent: cw2.spent + 300, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'fr-rubi'], equipped: { frame: 'fr-rubi' } } });
-    ok(owned().includes('fr-rubi') && readJson('users/cami/cosmetics.json').equipped.frame === 'fr-rubi', 'pagado entra y queda activo (equipped) en cosmetics.json del jugador');
+    ok(owned().includes('fr-rubi') && udoc('cami', 'cosmetics').equipped.frame === 'fr-rubi', 'pagado entra y queda activo (equipped) en cosmetics.json del jugador');
     r = await call('PATCH', '/api/profile', { avatar: 'rw-pirata' }, cami);
     ok(r.json.user && r.json.user.avatar === 'rw-pirata', 'los iconos nuevos son avatares válidos');
     const g = await localAdmin(env, 'Jefe', '/api/admin/rewards', 'POST', { name: 'cami', op: 'grant', id: 'nx-casco', reason: 'regalo' });
@@ -492,7 +545,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: cur.map((x) => (x.id === 'nx-auriculares' ? { ...x, exclusive: true, shop: false } : x.id === 'nx-chef' ? { ...x, shop: false } : x)), retired: readJson('cosmetics/retired.json').retired } });
     const hats = readJson('cosmetics/pet-hats.json').items;
     ok(hats.find((x) => x.id === 'nx-auriculares').exclusive && hats.find((x) => x.id === 'nx-auriculares').shop === undefined && hats.find((x) => x.id === 'nx-chef').shop === false, 'exclusivo (exclusive) y oculto (shop:false) se guardan');
-    let cw3 = readJson('users/cami/wallet.json');
+    let cw3 = udoc('cami', 'wallet');
     r = await save({ rombos: cw3.rombos - 900, earned: cw3.earned, spent: cw3.spent + 900, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'nx-auriculares', 'nx-chef'], equipped: {}, via: { 'nx-auriculares': 'shop', 'nx-chef': 'shop' } } });
     ok(!owned().includes('nx-auriculares') && !owned().includes('nx-chef'), 'un exclusivo o un oculto no se pueden comprar aunque se pague');
 
@@ -509,10 +562,10 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await call('POST', '/api/roulette/spin', { id: 'navidad' }, cami);
     ok(r.status === 400 && /Te faltan 250/.test(r.json.error), 'ruletas: sin Rombos no se gira');
     await acall('POST', '/api/admin/rewards', { name: 'cami', op: 'rombos', amount: 600 });
-    const before = readJson('users/cami/wallet.json');
+    const before = udoc('cami', 'wallet');
     const got = [];
     for (let i = 0; i < 2; i++) { r = await call('POST', '/api/roulette/spin', { id: 'navidad' }, cami); if (r.status === 200) got.push(r.json.prize); }
-    const after = readJson('users/cami/wallet.json');
+    const after = udoc('cami', 'wallet');
     ok(got.length === 2 && new Set(got).size === 2 && got.every((id) => owned().includes(id)) && after.spent === before.spent + 500 && after.rombos === before.rombos - 500, `ruletas: 2 giros de pago (${got.join(', ')}), sin repetir y cobrados (−500)`);
     ok(after.log[0].why.startsWith('Ruleta: Ruleta de Navidad'), 'ruletas: el cobro sale en los movimientos');
     ok((await call('POST', '/api/roulette/spin', { id: 'navidad' }, cami)).status === 409, 'ruletas: con los giros gastados no se puede girar más');
@@ -549,12 +602,12 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
 
     // ── Eliminar un cosmético: sale de las cuentas con reembolso del precio ACTUAL y pop-up ──
     const casco = dbItems().find((x) => x.id === 'nx-casco');
-    const wb = readJson('users/cami/wallet.json');
+    const wb = udoc('cami', 'wallet');
     ok((await acall('POST', '/api/admin/catalog/delete', { id: 'nx-casco', confirm: 'si' })).status === 400, 'eliminar: hay que escribir BORRAR');
     r = await acall('GET', '/api/admin/catalog/owners?id=nx-casco');
     ok(r.json.count === 1 && r.json.names[0] === 'Cami', 'eliminar: cuántas cuentas lo tienen');
     r = await acall('POST', '/api/admin/catalog/delete', { id: 'nx-casco', confirm: 'BORRAR' });
-    const wa = readJson('users/cami/wallet.json');
+    const wa = udoc('cami', 'wallet');
     ok(r.status === 200 && r.json.owners === 1 && r.json.refund === casco.price && wa.rombos === wb.rombos + casco.price && wa.earned === wb.earned + casco.price && !owned().includes('nx-casco'), `eliminar: fuera de la cuenta y +${casco.price} Rombos`);
     ok(readJson('admin.json').messages.cami.some((m) => m.title === 'Cosmético retirado' && m.body.includes(String(casco.price))) && readJson('cosmetics/retired.json').retired['nx-casco'] === 0 && !files.has('cosmetics/svg/nx-casco.svg'), 'eliminar: pop-up, id reservado (sin doble reembolso) y dibujo borrado');
     await acall('POST', '/api/admin/roulettes', { roulettes: [...readJson('shop/roulettes.json').roulettes.filter((x) => x.id !== 'futura'), { id: 'futura', name: 'F', items: [{ id: 'bn-oro' }, { id: 'fr-gold' }], startsAt: Date.now() + 864e5 }] });
@@ -639,7 +692,7 @@ ok(n429 > 0, 'limitador de intentos de login → 429');
     let r = await call('POST', '/api/register', { name: 'Olvido', password: 'primera1' });
     const code1 = r.json.recoveryCode, t0 = r.json.token;
     ok(r.status === 201 && /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/.test(code1) && r.json.user.recovery === true, 'registro: devuelve un código de recuperación (XXXX-XXXX-XXXX-XXXX)');
-    const acc = () => JSON.parse(Buffer.from(files.get('users/olvido/account.json').content, 'base64').toString());
+    const acc = () => udoc('olvido', 'account');
     ok(acc().recovery && acc().recovery.hash && !JSON.stringify(acc()).includes(code1.replace(/-/g, '')), 'account.json guarda sólo el hash del código');
     r = await call('POST', '/api/recover', { name: 'olvido', code: 'AAAA-BBBB-CCCC-DDDD', password: 'nueva123' });
     ok(r.status === 401 && r.json.code === 'bad_recovery', 'código incorrecto → 401');
@@ -658,7 +711,7 @@ ok(n429 > 0, 'limitador de intentos de login → 429');
     const code3 = r.json.recoveryCode;
     ok(r.status === 200 && code3 && code3 !== code2 && (await call('POST', '/api/recover', { name: 'olvido', code: code2, password: 'otra1234' })).status === 401, 'nuevo código desde el perfil: el anterior deja de valer');
     // Cuenta antigua sin código + código temporal del administrador
-    const a = acc(); delete a.recovery; files.set('users/olvido/account.json', { ...files.get('users/olvido/account.json'), content: Buffer.from(JSON.stringify(a)).toString('base64') });
+    { const path = `${pdir('olvido')}/account.json`, a = readJson(path); delete a.recovery; files.set(path, { ...files.get(path), content: Buffer.from(JSON.stringify(a)).toString('base64') }); }
     r = await acall('POST', '/api/admin/reset-code', { name: 'olvido' });
     ok(r.status === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(r.json.code) && r.json.exp > Date.now(), 'panel: genera un código temporal (24 h)');
     const tmp = r.json.code;

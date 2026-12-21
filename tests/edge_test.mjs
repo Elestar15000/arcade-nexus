@@ -7,6 +7,7 @@ import worker, { setSystem } from '../backend/worker.js';
 import { installFakeGitHub } from '../tools/dev/memory-github.mjs';
 
 const gh = installFakeGitHub();
+const pdoc = (lname, f) => gh.readJson(`players/${gh.readJson(`indexes/names/${lname.slice(0, 2)}/${lname}.json`).id}/${f}.json`);
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const coreEnv = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SESSION_SECRET: 'secreto-de-prueba', ALLOWED_ORIGIN: '', ADMIN_USERS: 'Jefe' };
@@ -86,7 +87,7 @@ r = await A.call('POST', '/app/register', { ...reg, admin: true, tokenVersion: 9
 ok(r.status === 201 && r.json.user.name === 'Ana_01' && !('token' in r.json) && valid('POST /app/register', r.json), 'registro: respuesta del contrato público, sin token');
 const sess = r.set.find((c) => c.startsWith('nx_session='));
 ok(sess && /HttpOnly/.test(sess) && /SameSite=Strict/.test(sess) && /Secure/.test(sess) && /Max-Age=2592000/.test(sess), 'cookie nx_session: HttpOnly; Secure; SameSite=Strict; 30 días');
-const acc = gh.readJson('users/ana_01/account.json');
+const acc = pdoc('ana_01', 'account');
 ok(acc.tokenVersion === 1 && !acc.admin && acc.hash !== 'x', 'los campos que el contrato no declara se descartan (admin, tokenVersion, hash)');
 r = await A.call('GET', '/app/session');
 ok(r.status === 200 && r.json.user.name === 'Ana_01' && !('token' in r.json) && valid('GET /app/session', r.json), 'GET /app/session con la cookie');
@@ -102,7 +103,7 @@ ok(coreCalls.length === 0, 'las rutas que no están en el contrato no llegan al 
 r = await A.call('POST', '/app/register', { name: 'a b', password: 'x' });
 ok(r.status === 400 && r.json.code === 'bad_command' && coreCalls.length === 0, 'un comando que no cumple su esquema → 400 bad_command sin llamar al Core');
 r = await A.call('PUT', '/app/state', { settings: { tema: 'neon' }, xp: { level: 99, xp: 1, total: 1e6 }, stats: { snake: { bestScore: 1e9 } }, user: { admin: true } });
-ok(r.status === 200 && valid('PUT /app/state', r.json) && gh.readJson('users/ana_01/settings.json').tema === 'neon' && gh.readJson('users/ana_01/progress.json').xp.total === 0,
+ok(r.status === 200 && valid('PUT /app/state', r.json) && pdoc('ana_01', 'settings').tema === 'neon' && pdoc('ana_01', 'progress').xp.total === 0,
     'guardar el estado con la cookie: XP y estadísticas que no declara el comando se descartan (sólo los calcula el servidor)');
 r = await A.call('PUT', '/app/data', { data: { xp: { level: 99 } } });
 ok(r.status === 410 && r.json.code === 'outdated', 'PUT /app/data (web antigua) → 410 outdated: «recarga la página»');

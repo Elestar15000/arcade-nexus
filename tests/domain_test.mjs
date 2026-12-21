@@ -1,6 +1,6 @@
 // Pruebas unitarias del dominio (packages/domain): reglas puras, sin servidor ni navegador.
 //   node tests/domain_test.mjs
-import { player, progress, missions, economy, achievements, leaderboard, util, results, catalog, DomainError } from '../packages/domain/index.mjs';
+import { player, progress, missions, economy, achievements, leaderboard, util, results, catalog, documents, DomainError } from '../packages/domain/index.mjs';
 
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
@@ -179,6 +179,18 @@ ok(util.seededRng('x')() === util.seededRng('x')() && util.seededRng('x')() !== 
     ok(achievements.claimAchievements({}, ['ev_xmas_10'], { catalog: C, at: Date.parse('2026-12-24T12:00:00Z') }).accepted.length === 1, 'logro de evento dentro de su ventana');
     ok(achievements.pointsOf({ first_game: 1, wins_100: 1, nada: 1 }, C) === 110, 'puntos de logro según el catálogo');
     ok(Object.keys(G).length >= 20 && Object.keys(C).length >= 200 && C.cn_first.game === 'chinchon', 'catálogo generado desde la web: juegos y logros');
+}
+
+// ── Fase 5a: documentos versionados ──
+{
+    const w = documents.encodeDoc('wallet', { rombos: 5, _v: 9 });
+    ok(w._v === documents.DOC_VERSION && w._type === 'wallet' && w.rombos === 5 && JSON.stringify(documents.decodeDoc('wallet', w)) === '{"rombos":5}', 'objeto: { _v, _type, …campos } y vuelta');
+    const h = documents.encodeDoc('history', [{ game: 'snake' }]);
+    ok(Array.isArray(h.items) && documents.decodeDoc('history', h)[0].game === 'snake', 'lista: dentro de items y vuelta');
+    ok(documents.decodeDoc('history', [{ a: 1 }])[0].a === 1 && documents.decodeDoc('stats', { snake: {} }).snake, 'documentos de antes (sin _v): tal cual');
+    documents.MIGRATIONS.prueba = { 0: (d) => ({ ...d, nuevo: true }) };
+    ok(documents.decodeDoc('prueba', { _v: 0, _type: 'prueba', x: 1 }).nuevo === true, 'migrador por tipo: sube versiones antiguas al leer');
+    delete documents.MIGRATIONS.prueba;
 }
 
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

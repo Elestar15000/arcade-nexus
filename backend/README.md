@@ -58,8 +58,9 @@ La primera vez el workflow crea el proyecto de Pages. El Core se despliega con `
 ## Estructura del repositorio de datos
 Cada cuenta tiene su propia carpeta y cada tipo de dato su archivo JSON legible:
 ```
-users/
-  ana_01/                 ← una carpeta por usuario (nombre en minúsculas)
+players/
+  <id>/                   ← una carpeta por jugador (su id estable: cambiar de nombre no movería nada). Cada documento
+                            lleva su versión de esquema: { "_v": 1, "_type": "wallet", … } (las listas, en "items")
     account.json          perfil (nombre, avatar, color) y credenciales (hash PBKDF2 + sal)
     progress.json         XP, nivel, racha de días, tiempo jugado, última modificación
     stats.json            estadísticas por juego y por modo
@@ -89,6 +90,9 @@ shop/
 banners/
     index.json            orden de los banners del carrusel de Inicio
     <id>.html|.css|.svg   contenido de cada banner (marcadores {{…}}; ver src/ui/banners.js)
+indexes/names/<ab>/<nombre>.json  { id, name }: nombre único sin distinguir mayúsculas (se crea en el mismo commit que la
+                          cuenta; <ab> = sus dos primeras letras, para que ninguna carpeta crezca demasiado)
+meta/schema.json          versión del formato de la base de datos (5) y de los documentos
 admin.json                mantenimiento, suspensiones, pop-ups enviados (y si se leyeron) y registro del panel
 avatars/
     catalog.json          iconos de perfil de serie: colecciones, iconos (nombre, etiquetas, oculto), icono por defecto y retirados
@@ -136,7 +140,7 @@ otras clases); también entiende el `cosmetics/catalog.json` de la v2 (todo junt
 lectura a GitHub, porque Cloudflare limita las subpeticiones) en **`GET /api/cosmetics`**, con una `version`. La web lo guarda
 con su versión y lo comprueba una vez por sesión, cada 30 min y al abrir la tienda con `?v=<versión>`: si no cambió, la respuesta
 es `{ unchanged: true }` (`rewards.loadCatalog`, `rewards.applyBundle`); sin servidor usa su copia de respaldo
-`assets/cosmetics/catalog.js`. Lo que tiene cada jugador y lo que lleva puesto sigue en `users/<nombre>/cosmetics.json`
+`assets/cosmetics/catalog.js`. Lo que tiene cada jugador y lo que lleva puesto sigue en `players/<id>/cosmetics.json`
 (`owned`, `equipped`). Se edita con el **panel de escritorio** o con `POST /api/admin/catalog` (`{ catalog: { items, retired },
 svg: { id: texto | null } }`): no se puede borrar un cosmético que existe, hay que retirarlo (sustituto) o **eliminarlo**
 (`/api/admin/catalog/delete`, confirmando con «BORRAR»: se quita de todas las cuentas devolviendo su precio actual, con un pop-up,
@@ -152,7 +156,11 @@ del repo de datos y sube cada cambio con `git push` (exporta `localAdmin` para e
 cosméticos y fijar la racha y los escudos de Nexito. Cada ajuste queda en el registro del panel y en el de la cuenta. Si hubiera cuentas creadas con una versión anterior
 (un único `users/<nombre>.json`), no se leen: hay que volver a registrarlas.
 
-**Inicio de sesión:** sólo funciona con cuentas que existan en esa carpeta `users/`. Un usuario inexistente recibe «No existe ninguna
+**Cuentas de antes de la fase 5a** (`users/<nombre>/`, sin versión): se siguen leyendo; la primera vez que se guardan pasan
+solas a `players/<id>/`, y el panel de escritorio migra todas las que queden al arrancar, en un commit
+(`/api/admin/players/migrate`, idempotente).
+
+**Inicio de sesión:** sólo funciona con cuentas que existan en la base de datos. Un usuario inexistente recibe «No existe ninguna
 cuenta». Para desarrollar: `node tools/dev/server.mjs` (el Edge y el Core de verdad con una base de datos en memoria).
 
 ## El Edge (`packages/edge`, `functions/app/[[path]].js`)
@@ -173,7 +181,7 @@ Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como peti
 - **Progreso calculado por el servidor** (fase 4): XP, estadísticas, récords, historial y logros sólo cambian con `game.finish` (y `achievements` para los logros fuera de partida), nunca con lo que mande el navegador. Lo que el servidor no puede comprobar es la partida en sí (un cliente modificado puede declarar un resultado inventado): los validadores acotan la XP y anotan lo poco creíble (`progress.json → guard.flags`, en la ficha del panel). Con `RESULTS = "enforce"` en `wrangler.toml` también recortan duración y puntuación. Los logros se comprueban contra el catálogo (existen, una vez, en su ventana); su evaluación completa en el servidor llegará con los juegos como módulos (fase 5).
 - **Rate limit**: el Edge y el Core limitan peticiones por IP y por sesión en memoria (por instancia). Turnstile protege registro, inicio de sesión y recuperación; para más, una *Rate limiting rule* de Cloudflare sobre `/app/login` y `/app/register`.
 - **API de GitHub**: ~5.000 peticiones/hora por token y escrituras serializadas por repo; cada guardado es UN commit (≈ 5–7 peticiones). El cliente debe agrupar guardados (p. ej. al terminar partida). Si hay escrituras simultáneas el Worker rehace el commit encima o repite la operación (hasta 5 veces).
-- Las carpetas se listan con `/contents` (máximo 1.000 entradas por carpeta): `users/` admite hasta 1.000 cuentas para el resumen del panel.
+- Las carpetas se listan con `/contents` (máximo 1.000 entradas por carpeta): el índice de nombres se reparte por las dos primeras letras para no llegar a ese límite.
 - Las contraseñas se guardan con PBKDF2-SHA256 (100.000 iteraciones, sal aleatoria). La recuperación es con el código de recuperación de la cuenta o un código temporal del panel.
 - Cuenta máxima de datos: 256 KB por usuario. Coste: el plan gratuito de Workers (100.000 peticiones/día) sobra; GitHub gratis.
 - El historial de commits del repo privado conserva versiones antiguas de los datos.

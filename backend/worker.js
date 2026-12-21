@@ -3,7 +3,7 @@
    API de cuentas y rankings para Cloudflare Workers.
    Persiste en un repo PRIVADO de GitHub a través del puerto DocumentStore (packages/storage; en producción
    GitHubDocumentStore, Git Data API): cada operación es UN commit con todo lo que cambia.
-     users/<nombre-minúsculas>/       UNA CARPETA POR USUARIO:
+     players/<id>/                    UNA CARPETA POR JUGADOR (fase 5a; documentos versionados { _v, _type, … }):
          account.json                 perfil + credenciales (hash PBKDF2, sal, versión de token, código de recuperación)
          progress.json                XP, nivel, racha de días, tiempo jugado, última modificación
          stats.json                   estadísticas por juego y modo
@@ -31,7 +31,7 @@
    ============================================================ */
 
 // Reglas de negocio: paquete de dominio compartido con la web y el panel (sin dependencias; ver packages/domain)
-import { player as Player, economy as Economy, leaderboard as Board, util as DU, progress as Progress, achievements as Ach, results as Results, catalog as Catalog, DomainError } from '../packages/domain/index.mjs';
+import { player as Player, economy as Economy, leaderboard as Board, util as DU, progress as Progress, achievements as Ach, results as Results, catalog as Catalog, documents as Docs, DomainError } from '../packages/domain/index.mjs';
 // Persistencia: puerto DocumentStore + unidad de trabajo (packages/storage)
 import { GitHubDocumentStore, UnitOfWork, ConflictError, isStale, viewAt, toText, b64decode, blobSha as storeBlobSha } from '../packages/storage/index.mjs';
 
@@ -352,7 +352,7 @@ function cosmeticInfo(id) {
  * Ficha: { id, kind, name, desc, price, shop?:false (oculto en la tienda), exclusive?:true (exclusivo: nunca a la
  *          venta; sólo lo da el equipo o una ruleta), earn?:true (se gana jugando), icon, tone, colors (títulos) ·
  *          css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito y el icono de los títulos) · dome { glass[4], base[5] } (cúpulas) · image (+ fit) }
- * Lo que tiene y lleva puesto cada jugador está en users/<nombre>/cosmetics.json (owned, equipped).
+ * Lo que tiene y lleva puesto cada jugador está en players/<id>/cosmetics.json (owned, equipped).
  * El Worker mira el listado de cosmetics/ (caché de 60 s) y sólo descarga los archivos que cambiaron.
  * Formatos anteriores que aún se leen: cosmetics/catalog.json (v2, todo junto: el panel lo divide al arrancar) y,
  * sin nada en la base de datos, el bloque @cosmetics de arriba con los cambios del catalog.json antiguo de la raíz.
@@ -1000,14 +1000,26 @@ const newData = () => ({ v: 2, xp: { level: 1, xp: 0, total: 0 }, stats: {}, his
 function cleanProfile(avatar, color) { return { avatar: avatarId(avatar), color: Player.cleanColor(color) }; }
 const { validateName, validatePassword } = Player;
 
-// ── Carpeta de usuario: users/<nombre>/{account,progress,stats,…}.json ──
+// ── Carpeta del jugador (fase 5a): players/<id>/{account,progress,stats,…}.json + índice de nombres ──
+//   players/<id>/<documento>.json        un documento por agregado, con esquema versionado { _v, _type, … } (documents.mjs)
+//   indexes/names/<2 letras>/<nombre>.json  { id, name }: nombre único sin distinguir mayúsculas (mismo commit que la cuenta)
+// Las cuentas de antes siguen en users/<nombre>/ (sin versión) hasta que se migran: al guardarlas por primera vez o
+// todas a la vez desde el panel (/api/admin/players/migrate). Mientras tanto se leen igual.
 // wallet (Rombos), cosmetics (cosméticos) y streak (Nexito y su racha) van antes que rewards: si un guardado se corta a
 // medias, al leer mandan sobre los mismos campos que pudiera tener un rewards.json antiguo.
 const DATA_FILES = ['progress', 'stats', 'achievements', 'history', 'settings', 'saves', 'wallet', 'cosmetics', 'streak', 'rewards'];
 const WALLET_KEYS = ['rombos', 'earned', 'spent', 'day', 'srv', 'log', 'audit'];
-const userDir = (lname) => `users/${lname}`;
-const filePath = (lname, f) => `${userDir(lname)}/${f}.json`;
-const userCache = new Map();     // lname → { archivo: { sha, json } } (se valida con el sha del listado)
+const LEGACY_DIR = 'users';
+const SCHEMA_FILE = 'meta/schema.json';      // versión del formato de la base de datos
+const LAYOUT_VERSION = 5;
+const PLAYERS_DIR = 'players';
+const NAMES_DIR = 'indexes/names';
+const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
+const legacyDir = (lname) => `${LEGACY_DIR}/${lname}`;
+const playerDir = (id) => `${PLAYERS_DIR}/${id}`;
+const nameIndex = (lname) => `${NAMES_DIR}/${lname.slice(0, 2)}/${lname}.json`;
+const filePath = (u, f) => `${u.dir}/${f}.json`;
+const userCache = new Map();     // carpeta → { archivo: { sha, json } } (se valida con el sha del listado)
 
 function splitData(d, updatedAt) {
     const rw = isObj(d.rewards) ? { ...d.rewards } : {}, wallet = {};
@@ -1035,18 +1047,37 @@ function joinData(f) {
     };
 }
 
-/** Abre la carpeta del usuario (sólo el listado). null si la cuenta no existe. */
-async function openUser(env, name) {
-    const lname = String(name).toLowerCase();
-    if (!NAME_RE.test(lname)) return null;
-    const listing = await listDir(env, userDir(lname));
+/** Abre una carpeta de jugador (sólo el listado). null si no hay cuenta. */
+async function openDir(env, dir, lname, legacy) {
+    const listing = await listDir(env, dir);
     if (!listing || !listing.some((x) => x.name === 'account.json')) return null;
     const shas = {};
     for (const x of listing) shas[x.name.replace(/\.json$/, '')] = x.sha;
-    return { lname, shas, loaded: {}, account: null, data: null, updatedAt: 0 };
+    return { lname, dir, legacy, shas, loaded: {}, account: null, data: null, updatedAt: 0 };
+}
+/** Abre la cuenta por su nombre (índice de nombres; si aún no está migrada, users/<nombre>). null si no existe. */
+async function openUser(env, name) {
+    const lname = String(name).toLowerCase();
+    if (!NAME_RE.test(lname)) return null;
+    const idx = await getFile(env, nameIndex(lname));
+    const id = idx && isObj(idx.json) ? Docs.decodeDoc('name', idx.json).id : null;
+    if (id && ID_RE.test(id)) { const u = await openDir(env, playerDir(id), lname, false); if (u) { u.indexSha = idx.sha; return u; } }
+    return openDir(env, legacyDir(lname), lname, true);
+}
+/** Abre la cuenta de una sesión: por su id (sin pasar por el índice) o, si es de antes, por su nombre. */
+async function openSessionUser(env, tok) {
+    const u = ID_RE.test(String(tok.u || '')) ? await openDir(env, playerDir(tok.u), tok.n, false) : null;
+    return u || openUser(env, tok.n);
+}
+/** Nombres (en minúsculas) de todas las cuentas: las migradas (índice) y las que aún están en users/. */
+async function allNames(env) {
+    const out = new Set();
+    for (const shard of await listDirs(env, NAMES_DIR)) for (const f of (await listDir(env, `${NAMES_DIR}/${shard}`)) || []) if (f.name.endsWith('.json')) out.add(f.name.slice(0, -5));
+    for (const d of await listDirs(env, LEGACY_DIR)) if (NAME_RE.test(d)) out.add(d);
+    return [...out].filter((n) => NAME_RE.test(n)).sort();
 }
 async function readFiles(env, u, names) {
-    const cache = userCache.get(u.lname) || {}, out = {};
+    const cache = userCache.get(u.dir) || {}, out = {};
     await Promise.all(names.map(async (f) => {
         const sha = u.shas[f];
         if (!sha) return;
@@ -1054,13 +1085,16 @@ async function readFiles(env, u, names) {
         // Por blob: el contenido corresponde exactamente al sha del listado (sin lecturas desfasadas)
         const json = await getBlob(env, sha);
         if (json !== null) { out[f] = { sha, json }; return; }
-        const got = await getFile(env, filePath(u.lname, f));
+        const got = await getFile(env, filePath(u, f));
         if (got) out[f] = { sha: got.sha, json: got.json };
     }));
     for (const [f, v] of Object.entries(out)) { u.loaded[f] = serialize(v.json); if (v.sha !== u.shas[f]) u.shas[f] = v.sha; }
-    userCache.set(u.lname, { ...cache, ...out });
+    userCache.set(u.dir, { ...cache, ...out });
     if (userCache.size > 300) userCache.delete(userCache.keys().next().value);
-    return out;
+    // Lo guardado (versionado o no) → valores del dominio
+    const decoded = {};
+    for (const [f, v] of Object.entries(out)) decoded[f] = { sha: v.sha, json: Docs.decodeDoc(f, v.json) };
+    return decoded;
 }
 async function loadAccount(env, u) {
     const f = await readFiles(env, u, ['account']);
@@ -1076,30 +1110,52 @@ async function loadData(env, u) {
     u.guard = f.progress && isObj(f.progress.json.guard) ? f.progress.json.guard : null;      // control de partidas (fase 4)
     return u;
 }
-/** Escribe un archivo sólo si su contenido cambió. Lanza Conflict si alguien lo modificó antes. */
+/** Escribe un documento sólo si su contenido cambió (versionado en players/; tal cual en users/). Conflict si alguien lo cambió antes. */
 async function writeFile(env, u, name, obj, label) {
-    const text = serialize(obj);
+    const doc = u.legacy ? obj : Docs.encodeDoc(name, obj);
+    const text = serialize(doc);
     // Sin cambios respecto a lo leído → no se escribe (p. ej. guardar datos no reescribe account.json)
     if (u.shas[name] && (u.loaded && u.loaded[name] === text || u.shas[name] === (await blobSha(text)))) return false;
-    const sha = await putText(env, filePath(u.lname, name), text, u.shas[name] || null, label);
-    u.shas[name] = sha;
-    const c = userCache.get(u.lname) || {}; c[name] = { sha, json: obj }; userCache.set(u.lname, c);
+    const sha = await putText(env, filePath(u, name), text, u.shas[name] || null, label);
+    u.shas[name] = sha; u.loaded[name] = text;
+    const c = userCache.get(u.dir) || {}; c[name] = { sha, json: doc }; userCache.set(u.dir, c);
     return true;
 }
-/** Guarda la carpeta del usuario (sólo lo que cambió) en UN commit. */
+/**
+ * Pasa una cuenta de users/<nombre>/ a players/<id>/ (documentos versionados + índice de nombre) dentro de la
+ * transacción en curso. Necesita sus datos cargados (loadData).
+ */
+async function migrateUser(tx, u) {
+    if (!u.legacy) return false;
+    const id = String(u.account.id || '');
+    if (!ID_RE.test(id)) throw new HttpError(500, `La cuenta ${u.lname} no tiene un id válido.`);
+    const old = { dir: u.dir, shas: { ...u.shas } };
+    Object.assign(u, { dir: playerDir(id), legacy: false, shas: {}, loaded: {} });
+    // Si ya hay algo en players/<id> (una migración a medias), se sobrescribe con lo de users/
+    for (const x of (await listDir(tx, u.dir)) || []) u.shas[x.name.replace(/\.json$/, '')] = x.sha;
+    const idx = await getFile(tx, nameIndex(u.lname));
+    if (idx && Docs.decodeDoc('name', idx.json).id !== id) throw new HttpError(409, `El nombre ${u.lname} ya está en el índice con otra cuenta.`);
+    if (!idx) u.indexSha = await putFile(tx, nameIndex(u.lname), Docs.encodeDoc('name', { id, name: u.account.name }), null, `índice: ${u.lname}`);
+    for (const [f, sha] of Object.entries(old.shas)) await deleteFile(tx, `${old.dir}/${f}.json`, sha, `migra ${u.lname}`);
+    userCache.delete(old.dir);
+    return true;
+}
+/** Guarda la carpeta del usuario (sólo lo que cambió) en UN commit. Una cuenta de antes se migra en ese mismo commit. */
 async function saveUser(env, u, label) {
     const parts = { account: u.account, ...splitData(u.data, u.updatedAt) };
     if (u.guard) parts.progress = { ...parts.progress, guard: u.guard };
     await transaction(env, `${label}: ${u.account.name}`, async (tx) => {
+        await migrateUser(tx, u);
         for (const name of ['account', ...DATA_FILES]) await writeFile(tx, u, name, parts[name], label);
     });
 }
-/** Borra la carpeta entera del usuario en UN commit. */
+/** Borra la carpeta entera del usuario (y su entrada del índice de nombres) en UN commit. */
 async function deleteUser(env, u) {
     await transaction(env, `cuenta eliminada: ${u.lname}`, async (tx) => {
-        for (const f of [...DATA_FILES, 'account'].filter((x) => u.shas[x])) await deleteFile(tx, filePath(u.lname, f), u.shas[f]);
+        for (const f of Object.keys(u.shas)) await deleteFile(tx, filePath(u, f), u.shas[f]);
+        if (!u.legacy) { const idx = await getFile(tx, nameIndex(u.lname)); if (idx) await deleteFile(tx, nameIndex(u.lname), idx.sha); }
     });
-    userCache.delete(u.lname);
+    userCache.delete(u.dir);
 }
 
 /**
@@ -1108,7 +1164,7 @@ async function deleteUser(env, u) {
  */
 async function mutateUser(env, tok, fn, label, { board = false } = {}) {
     return transaction(env, `${label}: ${tok.n}`, async (tx) => {
-        const u = await openUser(tx, tok.n);
+        const u = await openSessionUser(tx, tok);
         if (!u) throw new HttpError(401, 'Sesión no válida o caducada.');
         await loadData(tx, u);
         checkSession(u, tok);
@@ -1277,7 +1333,7 @@ async function adminOps(env, by, pathname, method, body, url) {
     await Promise.all([loadCatalog(env), loadAvatars(env)]);
 
     if (pathname === '/api/admin/overview' && method === 'GET') {
-        const [dirs, lb, st] = await Promise.all([listDirs(env, 'users'), readBoard(env), readAdmin(env, true)]);
+        const [dirs, lb, st] = await Promise.all([allNames(env), readBoard(env), readAdmin(env, true)]);
         const byName = {};
         for (const p of Object.values(lb.players)) if (p && p.name) byName[String(p.name).toLowerCase()] = p;
         const msgs = st.json.messages;
@@ -1364,7 +1420,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         if (!title || !text) throw new HttpError(400, 'Escribe un título y un mensaje.');
         const to = [...new Set((Array.isArray(body.to) ? body.to : []).map((n) => String(n).toLowerCase()))].slice(0, 500);
         if (!to.length) throw new HttpError(400, 'Elige al menos una cuenta.');
-        const dirs = new Set(await listDirs(env, 'users'));
+        const dirs = new Set(await allNames(env));
         const missing = to.filter((n) => !dirs.has(n));
         if (missing.length) throw new HttpError(400, 'No existen estas cuentas: ' + missing.slice(0, 10).join(', '));
         const msg = { id: crypto.randomUUID(), title, body: text, kind, at: clockNow(), by, readAt: null };
@@ -1392,8 +1448,22 @@ async function adminOps(env, by, pathname, method, body, url) {
         const st = await loadCatalog(env, true);
         const src = await bundleSources(env);
         const bf = st.cat ? await getFile(env, BUNDLE_FILE) : null;
-        return [200, { catalog: st.fmt, board: await boardFormat(env), avatars: !!(avatarsState && avatarsState.cat), roulettes: !!(roulettesState && roulettesState.db), banners: !!bannersState,
+        return [200, { catalog: st.fmt, board: await boardFormat(env), players: (await listDirs(env, LEGACY_DIR)).some((n) => NAME_RE.test(n)) ? 'legacy' : 'ok', avatars: !!(avatarsState && avatarsState.cat), roulettes: !!(roulettesState && roulettesState.db), banners: !!bannersState,
             bundleFresh: !!(bf && isObj(bf.json) && JSON.stringify(bf.json.src) === JSON.stringify(src)) }];
+    }
+    // users/<nombre>/ (sin versión) → players/<id>/ (documentos versionados) + indexes/names, todas las cuentas en UN commit
+    if (pathname === '/api/admin/players/migrate' && method === 'POST') {
+        const names = (await listDirs(env, LEGACY_DIR)).filter((n) => NAME_RE.test(n));
+        const done = [];
+        for (const lname of names) {
+            const u = await openDir(env, legacyDir(lname), lname, true);
+            if (!u) continue;
+            await loadData(env, u);
+            await saveUser(env, u, 'migra a players/');      // dentro de la transacción del panel: todo en un commit
+            done.push(lname);
+        }
+        if (done.length || !(await getFile(env, SCHEMA_FILE))) await putFile(env, SCHEMA_FILE, { v: LAYOUT_VERSION, players: 'players/<id>', docs: Docs.DOC_VERSION, migratedAt: clockNow(), by }, ((await getFile(env, SCHEMA_FILE)) || {}).sha || null, 'esquema de datos');
+        return [200, { ok: true, migrated: done.length, names: done }];
     }
     // leaderboard.json (un único archivo) → leaderboard/profiles/<trozo>.json + leaderboard/games/<juego>.json
     if (pathname === '/api/admin/leaderboard/migrate' && method === 'POST') {
@@ -1437,7 +1507,7 @@ async function adminOps(env, by, pathname, method, body, url) {
     if (pathname === '/api/admin/catalog/owners' && method === 'GET') {
         const id = String(url.searchParams.get('id') || '');
         const names = [];
-        for (const lname of (await listDirs(env, 'users')).filter((n) => NAME_RE.test(n))) {
+        for (const lname of (await allNames(env))) {
             const u = await openUser(env, lname);
             if (!u) continue;
             await loadData(env, u);
@@ -1559,7 +1629,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const id = String(body.id || ''), it = st.cat.items.find((x) => x.id === id);
         if (!it) throw new HttpError(404, 'Ese cosmético no está en el catálogo.');
         const price = it.price || 0, now = clockNow(), owners = [];
-        for (const lname of (await listDirs(env, 'users')).filter((n) => NAME_RE.test(n))) {
+        for (const lname of (await allNames(env))) {
             const u = await openUser(env, lname);
             if (!u) continue;
             await loadData(env, u);
@@ -1776,11 +1846,15 @@ async function route(request, env, url, body) {
             id: crypto.randomUUID(), name: body.name, ...cleanProfile(body.avatar, body.color), ...(await newCredentials(body.password)),
             recovery: rc.rec, tokenVersion: 1, createdAt: now, lastLoginAt: now
         };
-        const u = { lname: body.name.toLowerCase(), shas: {}, account, data: newData(), updatedAt: now };
+        const lname = body.name.toLowerCase();
+        const u = { lname, dir: playerDir(account.id), legacy: false, shas: {}, loaded: {}, account, data: newData(), updatedAt: now };
         // Un commit: account.json (con la expectativa «no existe»: si el nombre ya está cogido, conflicto → unicidad
         // atómica), progress.json y su resumen en el ranking
         try {
             await transaction(env, `cuenta nueva: ${account.name}`, async (tx) => {
+                // Nombre único: la entrada del índice no debe existir (ni una cuenta de antes con ese nombre en users/)
+                if (await getFile(tx, `${legacyDir(lname)}/account.json`)) throw new Conflict(legacyDir(lname));
+                await putFile(tx, nameIndex(lname), Docs.encodeDoc('name', { id: account.id, name: account.name }), null, 'cuenta nueva');
                 await writeFile(tx, u, 'account', account, 'cuenta nueva');
                 await writeFile(tx, u, 'progress', splitData(u.data, now).progress, 'cuenta nueva');
                 await updateLeaderboard(tx, account.id, summaryOf(u), `alta ${account.name}`);
@@ -1854,7 +1928,7 @@ async function route(request, env, url, body) {
     }
 
     if (pathname === '/api/session' && method === 'GET') {
-        const u = await openUser(env, tok.n);
+        const u = await openSessionUser(env, tok);
         if (!u) throw new HttpError(401, 'Sesión no válida o caducada.');
         await loadData(env, u);
         checkSession(u, tok);
