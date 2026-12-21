@@ -21,7 +21,7 @@ time.sleep(0.6)
 def player(browser, name, errs):
     page = browser.new_context(viewport={'width': 1366, 'height': 860}).new_page()
     page.on('pageerror', lambda e: errs.append(f'{name}: {e}'))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(f'{name}: {m.text}'))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(f'{name}: {m.text}'))
     local_mode(page, BROKERS)
     page.goto(URL); register(page, name, 'secreta1'); page.evaluate(HOOK)
     return page

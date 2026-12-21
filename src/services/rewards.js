@@ -23,29 +23,14 @@
     const U = () => Nexus.services.users;
     const A = () => Nexus.services.achievements;
 
-    const DAILY_CAP = 3000;            // Rombos máximos por día (salvo compras)
-    const SEASON_DAYS = 42;            // periodo de la meta de comunidad
-    const SEASON_EPOCH = '2026-11-02'; // lunes en que empieza la temporada 1
-    const COMMUNITY_GOAL = 2000;       // partidas entre todos por temporada
+    // Reglas de Rombos, misiones, temporada y ruletas: packages/domain (las mismas que aplica el servidor)
+    const DM = Nexus.domain.missions, DE = Nexus.domain.economy, DU = Nexus.domain.util;
+    const { COMMUNITY_GOAL } = DM;
 
-    // ── Utilidades de fechas y azar con semilla ──────────────
     const keyOf = (d) => dayKey(d);
-    const weekKey = (d = new Date()) => { const x = new Date(d); const wd = (x.getDay() + 6) % 7; x.setDate(x.getDate() - wd); return keyOf(x); };
-    const addDays = (k, n) => { const [y, m, dd] = k.split('-').map(Number); const x = new Date(y, m - 1, dd + n); return keyOf(x); };
-    const isWeekend = (d = new Date()) => d.getDay() === 0 || d.getDay() === 6;
-    function rng(seed) {
-        let h = 1779033703 ^ seed.length;
-        for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-        let a = h >>> 0;
-        return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    }
-    const pick = (r, list) => list[Math.floor(r() * list.length)];
-    function seasonOf(d = new Date()) {
-        const days = daysBetween(SEASON_EPOCH, keyOf(d));
-        const id = Math.max(1, Math.floor(Math.max(0, days) / SEASON_DAYS) + 1);
-        const start = addDays(SEASON_EPOCH, (id - 1) * SEASON_DAYS);
-        return { id, start, end: addDays(start, SEASON_DAYS - 1), daysLeft: Math.max(0, SEASON_DAYS - (days - (id - 1) * SEASON_DAYS)) };
-    }
+    const weekKey = (d = Nexus.clock.date()) => DU.weekKey(d);
+    const isWeekend = (d = Nexus.clock.date()) => DU.isWeekend(d);
+    const seasonOf = (d = Nexus.clock.date()) => DM.seasonOf(d);
 
     // ── Catálogo de cosméticos (viene de la BASE DE DATOS) ──
     // Los cosméticos ya no están en el código: se guardan en el repo de datos (cosmetics/catalog.json
@@ -70,7 +55,7 @@
     const RETIRED = {};
     /** Ruletas de la Tienda (base de datos: shop/roulettes.json): { id, name, desc, items:[{id, weight}], cost, spins, startsAt, endsAt }. */
     const ROULETTES = [];
-    const LEGACY_RID = 'titulos-2026-12';
+    const { LEGACY_RID } = DE;
     /** Ids de los premios de la Ruleta de títulos (compatibilidad con la versión anterior). */
     const ROULETTE = [];
     /** Banners del carrusel de Inicio de la base de datos (null = los de la web: assets/home/banners.js). */
@@ -85,40 +70,12 @@
     /** Cosmético por id. */
     function item(id) { return BY_ID.get(id) || null; }
 
-    // ── Rangos ──────────────────────────────────────────────
-    const RANK_REWARDS = { 5: ['fr-silver'], 10: ['bn-arcade'], 15: ['fr-gold'], 20: ['av:rw-crown-neon'], 25: ['nx-cupula-espacio'], 30: ['av:rw-legend'] };
+    const { RANK_REWARDS } = DE;
 
-    // ── Misiones ────────────────────────────────────────────
-    const isDailyMode = (e) => /diari|daily|phrase|frase/.test(e.mode || '');
-    const colOf = (e) => Nexus.games.collections.of(e.game).id;
-    const COLS = () => Nexus.games.collections.withGames().map(c => ({ id: c.id, name: c.name }));
-    /** Plantillas: inc(evento, misión) → +n, o 'reset' para volver a 0. */
-    function templates() {
-        const T = [];
-        const add = (tier, id, text, n, inc) => T.push({ tier, id, text, n, inc });
-        add('easy', 'e_play3', 'Juega 3 partidas', 3, () => 1);
-        add('easy', 'e_win1', 'Gana 1 partida', 1, (e) => (e.won ? 1 : 0));
-        add('easy', 'e_daily1', 'Juega un reto diario', 1, (e) => (isDailyMode(e) ? 1 : 0));
-        for (const c of COLS()) add('easy', 'e_col_' + c.id, `Juega 2 partidas de ${c.name}`, 2, (e) => (colOf(e) === c.id ? 1 : 0));
-        add('medium', 'm_win3', 'Gana 3 partidas', 3, (e) => (e.won ? 1 : 0));
-        add('medium', 'm_distinct3', 'Juega a 3 juegos distintos', 3, (e, m) => distinct(e, m));
-        add('medium', 'm_daily2', 'Completa 2 retos diarios', 2, (e) => (isDailyMode(e) && (e.won || e.endless) ? 1 : 0));
-        for (const c of COLS()) add('medium', 'm_colwin_' + c.id, `Gana 2 partidas de ${c.name}`, 2, (e) => (e.won && colOf(e) === c.id ? 1 : 0));
-        add('hard', 'h_win5', 'Gana 5 partidas', 5, (e) => (e.won ? 1 : 0));
-        add('hard', 'h_streak3', 'Gana 3 partidas seguidas', 3, (e) => (e.won ? 1 : e.endless ? 0 : 'reset'));
-        add('hard', 'h_distinct5', 'Juega a 5 juegos distintos', 5, (e, m) => distinct(e, m));
-        add('hard', 'h_record1', 'Bate uno de tus récords', 1, (e) => (e.record ? 1 : 0));
-        add('hard', 'h_daily3', 'Completa 3 retos diarios', 3, (e) => (isDailyMode(e) && (e.won || e.endless) ? 1 : 0));
-        add('weekly', 'w_distinct6', 'Juega a 6 juegos distintos esta semana', 6, (e, m) => distinct(e, m));
-        add('weekly', 'w_win15', 'Gana 15 partidas esta semana', 15, (e) => (e.won ? 1 : 0));
-        add('weekly', 'w_play30', 'Juega 30 partidas esta semana', 30, () => 1);
-        add('weekly', 'w_daily7', 'Completa 7 retos diarios esta semana', 7, (e) => (isDailyMode(e) && (e.won || e.endless) ? 1 : 0));
-        return T;
-    }
-    function distinct(e, m) { m.seen = m.seen || []; if (m.seen.includes(e.game)) return 0; m.seen.push(e.game); return 1; }
-    const MISSION_ROMBOS = { easy: 20, medium: 40, hard: 70, weekly: 250 };
-    const TIER_LABEL = { easy: 'Fácil', medium: 'Media', hard: 'Difícil', weekly: 'Semanal' };
-    const STREAK_PRIZES = { 3: 60, 7: 200, 30: 1000 };
+    // ── Misiones (plantillas y sorteo: packages/domain/missions.mjs; las colecciones de juegos son datos) ──
+    const colOf = (gameId) => Nexus.games.collections.of(gameId).id;
+    const templates = () => DM.templates(Nexus.games.collections.withGames().map(c => ({ id: c.id, name: c.name })), colOf);
+    const { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES } = DM;
 
     const Rewards = {
         CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
@@ -133,11 +90,10 @@
             const r = this.data(); if (!r || !(n > 0)) return 0;
             const today = keyOf();
             if (r.day.key !== today) r.day = { key: today, earned: 0 };
-            if (opts.double && isWeekend()) n *= 2;
-            n = Math.max(0, Math.min(n, DAILY_CAP - r.day.earned));
+            n = DE.earnAmount(n, { double: !!opts.double, at: Nexus.clock.now(), earnedToday: r.day.earned });
             if (!n) return 0;
             r.rombos += n; r.earned += n; r.day.earned += n;
-            r.log.unshift({ at: Date.now(), n, why: String(why || '').slice(0, 60) });
+            r.log.unshift({ at: Nexus.clock.now(), n, why: String(why || '').slice(0, 60) });
             if (r.log.length > 30) r.log.length = 30;
             Nexus.bus.emit('rewards:change', { kind: 'rombos', n, why });
             return n;
@@ -145,7 +101,7 @@
         spend(n, why) {
             const r = this.data(); if (!r || r.rombos < n) return false;
             r.rombos -= n; r.spent = (r.spent | 0) + n;
-            r.log.unshift({ at: Date.now(), n: -n, why: String(why || '').slice(0, 60) });
+            r.log.unshift({ at: Nexus.clock.now(), n: -n, why: String(why || '').slice(0, 60) });
             if (r.log.length > 30) r.log.length = 30;
             Nexus.bus.emit('rewards:change', { kind: 'spend', n });
             return true;
@@ -191,7 +147,7 @@
                 c.owned.splice(c.owned.indexOf(id), 1); changed = true;
                 const to = RETIRED[id];
                 if (typeof to === 'string') { if (!c.owned.includes(to)) c.owned.push(to); if (eq['pet-base'] === id && !eq['pet-dome']) eq['pet-dome'] = to; }
-                else if (to > 0) { r.rombos += to; r.earned += to; r.log.unshift({ at: Date.now(), n: to, why: 'Reembolso: cosmético retirado' }); }
+                else if (to > 0) { r.rombos += to; r.earned += to; r.log.unshift({ at: Nexus.clock.now(), n: to, why: 'Reembolso: cosmético retirado' }); }
             }
             // Del pase de temporada retirado sólo queda el periodo de la meta de comunidad
             if (r.season && ('earned' in r.season || 'level' in r.season)) { r.season = { id: r.season.id | 0, played: r.season.played | 0 }; changed = true; }
@@ -211,7 +167,7 @@
             const games = new Set(unlocked.map(d => d.game).filter(g => g !== 'general'));
             for (const g of games) {
                 if (r.mastery[g] || !A().mastery(g).done) continue;
-                r.mastery[g] = Date.now();
+                r.mastery[g] = Nexus.clock.now();
                 this.earn(500, `Maestría: ${(Nexus.games.registry.get(g) || {}).name || g}`, { double: false });
                 this.grant('fr-mastery', 'Maestría');
                 Nexus.bus.emit('rewards:mastery', { game: g });
@@ -251,7 +207,7 @@
          * { ...def, prizes:[cosmético], st:{n,got}, left (giros que quedan), missing (premios que aún no tienes),
          *   done (no se puede girar más), last (último premio) }
          */
-        roulettes(now = Date.now()) {
+        roulettes(now = Nexus.clock.now()) {
             const spins = this.spins();
             return ROULETTES.filter(ro => (!ro.startsAt || now >= ro.startsAt) && (!ro.endsAt || now < ro.endsAt)).map(ro => {
                 const prizes = ro.items.map(x => item(x.id)).filter(Boolean);
@@ -284,31 +240,6 @@
                 return { ok: true, item: it, roulette: ro };
             } catch (e) { return { ok: false, error: e.message || 'No se pudo girar la ruleta.' }; }
         },
-        /**
-         * El giro tal y como lo hace el servidor (backend/worker.js → spinRoulette), para el modo local sin servidor.
-         * Modifica rw y devuelve { id } o { error, status }.
-         */
-        spinOn(rw, ro, now = Date.now(), rand = Math.random) {
-            if (ro.startsAt && now < ro.startsAt) return { error: 'Esta ruleta aún no ha empezado.', status: 409 };
-            if (ro.endsAt && now >= ro.endsAt) return { error: 'Esta ruleta ya ha terminado.', status: 409 };
-            const c = rw.cosmetics;
-            rw.roulettes = rw.roulettes || {};
-            if (rw.roulette && rw.roulette.id && !rw.roulettes[LEGACY_RID]) rw.roulettes[LEGACY_RID] = { n: 1, got: [rw.roulette.id], at: rw.roulette.at || 0 };
-            const st = rw.roulettes[ro.id] || { n: 0, got: [], at: 0 };
-            if (st.n >= ro.spins) return { error: ro.spins === 1 ? 'Ya has girado esta ruleta.' : `Ya has usado tus ${ro.spins} giros de esta ruleta.`, status: 409 };
-            const pool = ro.items.filter(x => item(x.id) && !c.owned.includes(x.id));
-            if (!pool.length) return { error: 'Ya tienes todos los premios de esta ruleta.', status: 409 };
-            if (ro.cost > rw.rombos) return { error: `Te faltan ${ro.cost - rw.rombos} Rombos para girar.`, status: 400 };
-            const total = pool.reduce((n, x) => n + x.weight, 0);
-            let t = rand() * total, pick = pool[pool.length - 1];
-            for (const x of pool) { if (t < x.weight) { pick = x; break; } t -= x.weight; }
-            if (ro.cost) { rw.rombos -= ro.cost; rw.spent = (rw.spent | 0) + ro.cost; rw.log.unshift({ at: now, n: -ro.cost, why: `Ruleta: ${ro.name}`.slice(0, 60) }); if (rw.log.length > 30) rw.log.length = 30; }
-            c.owned.push(pick.id);
-            if (c.via) delete c.via[pick.id];
-            rw.roulettes[ro.id] = { n: st.n + 1, got: (st.got || []).concat(pick.id).slice(-100), at: now };
-            return { id: pick.id };
-        },
-
         // ── Novedades ───────────────────────────────────────
         /** Novedades que esta cuenta aún no ha visto. */
         unseenNews() {
@@ -322,7 +253,7 @@
         /** Lo que se ve en la tienda: todo menos lo oculto y lo exclusivo (lo que no tiene precio indica cómo se consigue). */
         shopItems() { return CATALOG.filter(it => !it.exclusive && it.shop !== false); },
         /** Se puede comprar con Rombos. */
-        forSale(it) { return !!(it && it.price && !it.exclusive && it.shop !== false); },
+        forSale(it) { return DE.forSale(it); },
         buy(id) {
             const it = item(id), r = this.data();
             if (!it || !r || !this.forSale(it) || this.owns(id)) return { ok: false, error: this.owns(id) ? 'Ya lo tienes.' : 'No está a la venta.' };
@@ -334,24 +265,14 @@
         },
 
         // ── Misiones ────────────────────────────────────────
-        _make(tpl) { return { id: tpl.id, tier: tpl.tier, text: tpl.text, n: tpl.n, prog: 0, done: false, seen: [] }; },
-        _daily(day) {
-            const T = templates(), r = rng('missions:' + day);
-            return ['easy', 'medium', 'hard'].map(t => this._make(pick(r, T.filter(x => x.tier === t))));
-        },
-        _weekly(week) { const T = templates().filter(x => x.tier === 'weekly'); return this._make(pick(rng('weekly:' + week), T)); },
+        _daily(day) { return DM.dailyMissions(day, templates()); },
+        _weekly(week) { return DM.weeklyMission(week, templates()); },
         /** Renueva las misiones si ha cambiado el día o la semana y cierra la racha del día anterior. */
         ensureMissions() {
             const r = this.data(); if (!r) return null;
             const M = r.missions, today = keyOf(), week = weekKey();
             if (M.day !== today) {
-                const st = M.streak;
-                if (st.last && st.last !== today) {
-                    const gap = daysBetween(st.last, today);
-                    // La racha perdona un día por semana
-                    if (gap === 2 && st.freezeWeek !== week) st.freezeWeek = week;
-                    else if (gap > 1) st.count = 0;
-                }
+                DM.streakOnNewDay(M.streak, today, week);     // la racha perdona un día por semana
                 M.day = today; M.list = this._daily(today); M.rerolled = false;
             }
             if (M.week !== week || !M.weekly) { M.week = week; M.weekly = this._weekly(week); }
@@ -362,34 +283,25 @@
         reroll(index) {
             const M = this.ensureMissions(); if (!M || M.rerolled) return false;
             const cur = M.list[index]; if (!cur || cur.done) return false;
-            const options = templates().filter(t => t.tier === cur.tier && !M.list.some(m => m.id === t.id));
-            if (!options.length) return false;
-            M.list[index] = this._make(pick(rng('reroll:' + M.day + ':' + index), options));
+            const next = DM.rerollMission(M.day, index, M.list, templates());
+            if (!next) return false;
+            M.list[index] = next;
             M.rerolled = true; U().saveData();
             Nexus.bus.emit('rewards:change', { kind: 'missions' });
             return true;
         },
-        _progress(m, e, done) {
-            if (m.done) return;
-            const tpl = templates().find(t => t.id === m.id); if (!tpl) return;
-            const v = tpl.inc(e, m);
-            if (v === 'reset') m.prog = 0; else m.prog = Math.min(m.n, m.prog + (v | 0));
-            if (m.prog >= m.n) {
-                m.done = true;
+        _progress(m, e, done, T = templates()) {
+            if (DM.progressMission(m, e, T)) {
                 const M = this.data().missions; M.completed++;
                 this.earn(MISSION_ROMBOS[m.tier], `Misión: ${m.text}`, { double: true });
                 m.food = Nexus.services.pet ? Nexus.services.pet.giveFood(m.tier) : null;   // cada misión da una comida a Nexito
                 done.push(m);
             }
         },
+        /** Sin premios: la racha diaria es la de Nexito (services/pet.js). Este contador sólo alimenta el logro «Disciplina». */
         _streakUpdate() {
-            const M = this.data().missions, st = M.streak, today = keyOf();
-            if (!M.list.length || !M.list.every(m => m.done) || st.last === today) return null;
-            const gap = st.last ? daysBetween(st.last, today) : 0;
-            st.count = gap === 1 || (gap === 2 && st.freezeWeek === weekKey()) ? st.count + 1 : 1;
-            st.last = today; st.best = Math.max(st.best, st.count);
-            // Sin premios: la racha diaria es la de Nexito (services/pet.js). Este contador sólo alimenta el logro «Disciplina».
-            return st.count;
+            const M = this.data().missions;
+            return DM.streakAfterAllDone(M.streak, M.list, keyOf(), weekKey());
         },
 
         // ── Tras cada partida ───────────────────────────────
@@ -414,15 +326,16 @@
                 const ev = r.events[def.window.event] = r.events[def.window.event] || { played: 0, wins: {}, at: 0 };
                 if (ev.at === e.at) continue;
                 ev.at = e.at; ev.played++;
-                if (e.won) { const col = colOf(e); ev.wins[col] = (ev.wins[col] || 0) + 1; }
+                if (e.won) { const col = colOf(e.game); ev.wins[col] = (ev.wins[col] || 0) + 1; }
             }
             // Partidas del periodo (meta de comunidad)
             this.ensureSeason(); r.season.played++;
             // Misiones
             this.ensureMissions();
             const done = [];
-            r.missions.list.forEach(m => this._progress(m, e, done));
-            if (r.missions.weekly) this._progress(r.missions.weekly, e, done);
+            const T = templates();
+            r.missions.list.forEach(m => this._progress(m, e, done, T));
+            if (r.missions.weekly) this._progress(r.missions.weekly, e, done, T);
             this._streakUpdate();
             // Las 3 misiones diarias rescatan la racha de Nexito si está en peligro
             const rescued = r.missions.list.length && r.missions.list.every(m => m.done) && Nexus.services.pet ? Nexus.services.pet.onAllMissions(e.at) : false;

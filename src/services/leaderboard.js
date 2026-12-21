@@ -31,7 +31,7 @@
         _all() {
             const me = Nexus.services.users.current(), data = Nexus.services.users.data();
             const list = this.players.filter(p => !me || p.id !== me.id);
-            if (me && data) list.push(Nexus.core.summarize(me, data));
+            if (me && data) list.push(Nexus.domain.leaderboard.summarize(Object.assign({}, me, { data })));
             return list;
         },
 

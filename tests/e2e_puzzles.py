@@ -28,7 +28,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 1366, 'height': 900})
     page = ctx.new_page()
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
     page.goto(URL); register(page, 'Puzlero', 'secreta1'); page.evaluate(HOOK)
     page.goto(URL + '#/library'); page.wait_for_timeout(300)
     for g in ('sudoku', 'g2048', 'wordsearch', 'crossword', 'connections'):

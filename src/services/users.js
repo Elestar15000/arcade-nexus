@@ -2,7 +2,7 @@
    NEXUS ARCADE · services/users.js
    Cuentas y sesión del jugador:
    - Registro / inicio de sesión contra Nexus.backend (servidor
-     global o modo local). Contraseña obligatoria.
+     global). Contraseña obligatoria.
    - Sesión persistente en este navegador: al recargar se entra
      directamente con los datos en caché y se sincroniza en segundo
      plano.
@@ -16,7 +16,8 @@
     const store = Nexus.storage;
     const B = () => Nexus.backend;
 
-    const NAME_MIN = 3, NAME_MAX = 16, PASS_MIN = 6, PASS_MAX = 64;
+    const P = Nexus.domain.player;
+    const NAME_MIN = 3, NAME_MAX = 16, PASS_MIN = P.PASSWORD_MIN, PASS_MAX = P.PASSWORD_MAX;
     const PUSH_DELAY = 2500, RETRY_EVERY = 20000;
 
     // Avatares: ids del catálogo PNG (assets/avatars/manifest.js). El color de la cuenta es el acento del avatar.
@@ -64,8 +65,7 @@
             if (!/^[A-Za-z0-9_-]+$/.test(name)) return 'Usa sólo letras, números, guion y guion bajo (sin espacios ni acentos).';
             if (name.length < NAME_MIN) return `El usuario debe tener al menos ${NAME_MIN} caracteres.`;
             if (name.length > NAME_MAX) return `El usuario no puede superar ${NAME_MAX} caracteres.`;
-            if (B().RESERVED.includes(name.toLowerCase())) return 'Ese nombre está reservado.';
-            return null;
+            return P.nameProblem(name) || null;     // la regla del servidor (reservados incluidos)
         }
         validatePassword(pw) {
             if (!pw) return 'Escribe una contraseña.';
@@ -263,7 +263,7 @@
         /** Guarda en local al instante y programa el envío al servidor. */
         saveData() {
             if (!this._user || !this._data) return true;
-            this._data.meta.updatedAt = Date.now();
+            this._data.meta.updatedAt = Nexus.clock.now();
             this._dirty = true;
             this._writeCache();
             this._setSync('pending');

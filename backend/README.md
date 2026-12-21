@@ -19,7 +19,7 @@ y escribe solo la URL del Worker en `config.js`. Configuración única:
      no ven la pantalla de mantenimiento). La administración se hace con el panel de escritorio `nexus-admin`, no desde la web.
 5. *Settings → Pages → Source*: **GitHub Actions**. Haz un push (o *Actions → Deploy → Run workflow*).
 
-Si falta algún dato, la web se publica igualmente en modo local (sin ranking global) y el log lo avisa.
+Si falta algún dato, la web se publica igualmente, pero sin cuentas ni ranking (no hay modo sin servidor), y el log lo avisa.
 
 ## Puesta en marcha manual
 
@@ -120,7 +120,7 @@ cosméticos y fijar la racha y los escudos de Nexito. Cada ajuste queda en el re
 (un único `users/<nombre>.json`), no se leen: hay que volver a registrarlas.
 
 **Inicio de sesión:** sólo funciona con cuentas que existan en esa carpeta `users/`. Un usuario inexistente recibe «No existe ninguna
-cuenta». Un sitio publicado sin `API_URL` no permite iniciar sesión (el modo local sólo existe en desarrollo: `file://` o `localhost`).
+cuenta». Un sitio publicado sin `API_URL` no permite iniciar sesión. Para desarrollar: `node tools/dev/server.mjs` (el Worker con una base de datos en memoria).
 
 ## CORS
 Sólo se aceptan peticiones de los orígenes de `ALLOWED_ORIGIN` (lista separada por comas; para probar en local añade `http://localhost:8000`). `*` sólo si lo pones explícitamente. Se compara el origen: `https://usuario.github.io/arcade-nexus` vale para `https://usuario.github.io`.

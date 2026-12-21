@@ -3,8 +3,9 @@
    Configuración del sitio. Tras desplegar el Worker de /backend
    (ver backend/README.md) pon aquí su URL, sin barra final:
        API_URL: 'https://nexus-arcade-api.TU-CUENTA.workers.dev'
-   Con API_URL vacío la web funciona en "modo local": las cuentas y
-   el ranking viven sólo en este navegador (útil para desarrollar).
+   Con API_URL vacío no hay cuentas (la web no lleva un backend propio).
+   Para desarrollar: node tools/dev/server.mjs  y abre la dirección que
+   indica (ejecuta el Worker de verdad con una base de datos en memoria).
    ============================================================ */
 window.NEXUS_CONFIG = {
     API_URL: 'https://nexus-arcade-api.elestar150.workers.dev'
@@ -13,10 +14,8 @@ window.NEXUS_CONFIG = {
     // para ejercer los derechos de protección de datos. Rellénalos antes de publicar.
     , LEGAL: { OWNER: '', EMAIL: '', CITY: '' }
 
-    // Panel de administración en MODO LOCAL (sólo desarrollo, sin API_URL). Con servidor se configura en el Worker
-    // (ADMIN_USERS y ADMIN_KEY, ver backend/README.md), nunca aquí.
-    // (key = clave de alta para vincular Google Authenticator; luego se entra con los códigos de la app)
-    // , LOCAL_ADMIN: { users: ['TuCuenta'] }   // sólo modo local: cuentas que no ven la pantalla de mantenimiento
+    // Cuentas administradoras: se configuran en el Worker (ADMIN_USERS, ver backend/README.md), nunca aquí.
+    // En el servidor de desarrollo (tools/dev/server.mjs) son «Jefe» y «Admin».
 
     // Multijugador (opcional). Por defecto se usan brokers MQTT públicos y STUN de Google/Cloudflare.
     // Si muchos jugadores no logran conexión directa, añade un servidor TURN en ICE_SERVERS.

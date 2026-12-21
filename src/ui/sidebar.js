@@ -163,9 +163,8 @@
             const st = Nexus.services.users.sync;
             const labels = { synced: 'Guardado en el servidor', pending: 'Cambios pendientes de guardar', syncing: 'Guardando…',
                 offline: 'Sin conexión: se guardará al volver', error: 'Error al guardar', idle: '' };
-            const local = Nexus.backend.kind === 'local';
             dot.dataset.state = st;
-            dot.title = (local ? 'Modo local · ' : '') + (labels[st] || '');
+            dot.title = labels[st] || '';
         },
 
         // ── Plegar / desplegar ──────────────────────────────

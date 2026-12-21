@@ -28,6 +28,9 @@
    (nexus-admin), que ejecuta este archivo en local sobre una copia del repo de datos.
    ============================================================ */
 
+// Reglas de negocio: paquete de dominio compartido con la web y el panel (sin dependencias; ver packages/domain)
+import { player as Player, economy as Economy, leaderboard as Board, util as DU, DomainError } from '../packages/domain/index.mjs';
+
 const PBKDF2_ITER = 100000;          // máximo permitido en Workers
 const TOKEN_TTL = 30 * 24 * 3600 * 1000;
 const MAX_DATA_BYTES = 256 * 1024;
@@ -35,8 +38,7 @@ const LB_TTL = 20000;
 const ADMIN_FILE = 'admin.json';
 const ADMIN_CACHE_MS = 15000;
 const MSG_KINDS = ['info', 'warn', 'alert'];
-const RESERVED = ['admin', 'root', 'nexus', 'system', 'invitado', 'guest', 'null', 'undefined'];
-const NAME_RE = /^[A-Za-z0-9_-]{3,16}$/;
+const { NAME_RE, RESERVED } = Player;
 
 // ── Avatares (copia de assets/avatars/manifest.js; la regenera  node tools/avatars/export.mjs --sync) ──
 // @avatars-begin
@@ -55,8 +57,20 @@ function avatarId(v) {
     } else if (AVATAR_IDS.has(v) || CAT.avatars.has(v)) return v;
     return AVATAR_LEGACY[v.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || def;
 }
-const KEY_RE = /^[a-z0-9_-]{1,24}$/;
+const { KEY_RE, ACH_RE, DAY_RE, COSMETIC_RE, isObj, clampInt, dayNum } = DU;
 const enc = new TextEncoder(), dec = new TextDecoder();
+
+// ── Reloj y aleatoriedad (puertos Clock y RandomSource) ─────
+// Las reglas de negocio (caducidades, días, temporadas, sorteos) piden la hora y el azar aquí y no a Date.now() /
+// crypto directamente, para que las pruebas y el panel puedan fijarlos con setSystem(). La infraestructura
+// (reintentos, evitar cachés de GitHub) sigue usando el reloj real.
+const SYS = { now: () => Date.now(), random: () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; } };
+/** Sustituye el reloj (`now(): ms`) o el azar (`random(): [0,1)`); sin argumentos, restaura los reales. */
+export function setSystem(o = {}) {
+    SYS.now = typeof o.now === 'function' ? o.now : () => Date.now();
+    SYS.random = typeof o.random === 'function' ? o.random : () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
+}
+const clockNow = () => SYS.now();
 
 class HttpError extends Error {
     constructor(status, message, extra) { super(message); this.status = status; this.extra = extra || null; }
@@ -71,7 +85,6 @@ const b64url = (bytes) => toB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').r
 const unb64url = (s) => fromB64(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const clampInt = (v, max) => { v = Math.floor(Number(v)); return Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0; };
 
 function timingSafeEqual(a, b) {
     if (a.length !== b.length) return false;
@@ -101,17 +114,12 @@ async function newCredentials(password) {
 //   Sólo se guarda su hash (PBKDF2, como la contraseña). Al usarlo se cambia por uno nuevo.
 // · Código temporal: lo genera un administrador desde el panel (8 caracteres, válido 24 h, un solo uso) para quien
 //   no tenga o haya perdido su código de recuperación.
-const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';     // sin 0/O/1/I para que no se confundan al copiarlo
-const RESET_TTL = 24 * 3600 * 1000;
-function randomCode(len) {
-    const b = crypto.getRandomValues(new Uint8Array(len));
-    return Array.from(b, (x) => RC_ALPHA[x & 31]).join('').match(/.{4}/g).join('-');
-}
-const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+const { RESET_TTL, normCode } = Player;
+const randomCode = (len) => Player.recoveryCode(len, (n) => crypto.getRandomValues(new Uint8Array(n)));
 /** Nuevo código de recuperación: { code (se enseña una vez), rec (lo que se guarda en account.json) }. */
 async function newRecovery() {
     const code = randomCode(16);
-    return { code, rec: { ...(await newCredentials(normCode(code))), at: Date.now() } };
+    return { code, rec: { ...(await newCredentials(normCode(code))), at: clockNow() } };
 }
 
 // ── Tokens (HMAC-SHA256) ────────────────────────────────────
@@ -120,7 +128,7 @@ async function hmacKey(env) {
     return crypto.subtle.importKey('raw', enc.encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 async function signToken(env, rec) {
-    const body = { u: rec.id, n: rec.name.toLowerCase(), v: rec.tokenVersion, exp: Date.now() + TOKEN_TTL };
+    const body = { u: rec.id, n: rec.name.toLowerCase(), v: rec.tokenVersion, exp: clockNow() + TOKEN_TTL };
     const payload = b64url(enc.encode(JSON.stringify(body)));
     const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(payload)));
     return payload + '.' + b64url(sig);
@@ -135,7 +143,7 @@ async function readToken(env, request) {
         const expect = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(payload)));
         if (!timingSafeEqual(expect, unb64url(sig))) throw bad;
         const p = JSON.parse(dec.decode(unb64url(payload)));
-        if (!p || typeof p.n !== 'string' || !(p.exp > Date.now())) throw bad;
+        if (!p || typeof p.n !== 'string' || !(p.exp > clockNow())) throw bad;
         return p;
     } catch (e) { throw e instanceof HttpError ? e : bad; }
 }
@@ -186,14 +194,14 @@ const shaHints = new Map();          // ruta → { prev, sha, at }
 const HINT_MS = 10 * 60 * 1000;
 function hintSha(path, prev, sha) {
     if (!sha || prev === sha) return;
-    shaHints.set(path, { prev: prev || null, sha, at: Date.now() });
+    shaHints.set(path, { prev: prev || null, sha, at: clockNow() });
     if (shaHints.size > 2000) shaHints.delete(shaHints.keys().next().value);
 }
 /** sha vigente de una ruta dado el que devolvió GitHub (corrige lecturas desfasadas). */
 function freshSha(path, listed) {
     const h = shaHints.get(path);
     if (!h) return listed;
-    if (Date.now() - h.at > HINT_MS || listed === h.sha) { shaHints.delete(path); return listed; }
+    if (clockNow() - h.at > HINT_MS || listed === h.sha) { shaHints.delete(path); return listed; }
     return listed === h.prev || (!listed && !h.prev) ? h.sha : listed;
 }
 const storageError = () => new HttpError(502, 'El almacenamiento no responde correctamente. Inténtalo de nuevo.');
@@ -283,7 +291,6 @@ function plain(v, depth = 0) {
     }
     return null;
 }
-const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
 
 function sanitizeData(d) {
     if (!isObj(d) || !isObj(d.xp) || !isObj(d.stats)) throw new HttpError(400, 'Datos de juego no válidos.');
@@ -302,7 +309,6 @@ function sanitizeData(d) {
 
 // ── Recompensas (Rombos, misiones, temporada, cosméticos) ─
 // Se acotan tipos y tamaños; después controlRewards() compara con lo guardado (ver más abajo)
-const ACH_RE = /^[a-z0-9_]{1,32}$/;
 const MAX_ROMBOS = 10000000;
 function sanitizeRewards(r) {
     const out = plain(r);
@@ -331,9 +337,8 @@ function sanitizeRewards(r) {
 }
 
 // ── Nexito (mascota de racha) ─────────────────────────────
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const day = (v) => (typeof v === 'string' && DAY_RE.test(v) ? v : '');
-const daysSince = (k) => (k ? Math.floor((Date.now() - Date.parse(k + 'T00:00:00Z')) / 864e5) + 2 : 0);
+const daysSince = (k) => (k ? Math.floor((clockNow() - Date.parse(k + 'T00:00:00Z')) / 864e5) + 2 : 0);
 function sanitizePet(p) {
     const out = plain(p);
     const n = isObj(p.needs) ? p.needs : {};
@@ -344,7 +349,7 @@ function sanitizePet(p) {
     // Días cuidados: nunca más que los días desde que nació (+1 de margen por husos horarios)
     const maxDays = out.born ? Math.max(1, daysSince(out.born)) : 4000;
     out.caredDays = Math.min(clampInt(p.caredDays, 4000), maxDays);
-    const now = Date.now();
+    const now = clockNow();
     for (const k of ['tick', 'lastPlay', 'sessionStart', 'tiredAt', 'restedUntil', 'happyUntil', 'wokeUntil']) {
         // Sin fechas en el futuro: el reloj del dispositivo no adelanta a Nexito
         const v = Number(p[k]) || 0; out[k] = Math.max(0, Math.min(v, now + (k.endsWith('Until') ? 25 * 36e5 : 10 * 60e3)));
@@ -374,9 +379,8 @@ const COSMETICS = {"fr-silver":["frame",400],"fr-gold":["frame",700],"fr-neon":[
 const EARNABLE = new Set(["av:rw-crown-neon","av:rw-ghost","av:rw-legend","av:rw-nexito","av:rw-xmas","bn-arcade","bn-comunidad","fr-gold","fr-legend","fr-mastery","fr-nexito","fr-silver","nx-aureola","nx-bufanda","nx-cupula-espacio","nx-cupula-estrellas","nx-cupula-leyenda","nx-reno","t-criminal","t-domao","t-este-tio","t-muy-bueno"]);
 const RETIRED_COSMETICS = {"nx-base-oro":"nx-cupula-oro","nx-base-arcade":"nx-cupula-arcade","nx-base-leyenda":"nx-cupula-leyenda","th-oro":1200,"th-nocturno":1200,"pt-rombos":600,"pt-estrellas":900,"sk-snake-gold":500,"sk-snake-ice":500,"sk-snake-lava":500,"sk-cards-indigo":400,"sk-cards-gold":400,"sk-cards-xmas":400,"sk-chess-wood":500,"sk-chess-ocean":500,"sk-tetris-pastel":500,"sk-tetris-neon":500,"t-pixel":250,"t-tahur":250,"t-cerebro":250,"t-campeon":0,"t-explorador":0,"t-coleccionista":0,"t-kamikaze":0,"t-insomne":0,"t-maratoniano":0,"t-buscador":0,"t-cazafantasmas":0,"t-leyenda":0,"t-veterano":0,"t-inseparables":0};
 const ROULETTE_TITLES = ["t-muy-bueno","t-domao","t-criminal","t-este-tio"];
-const DAILY_ROMBOS = 3000;
 // @cosmetics-end
-const COSMETIC_RE = /^(?:fr|t|th|pt|bn|sk|nx|av:rw)-[a-z0-9-]{1,40}$/;
+const { DAILY_ROMBOS } = Economy;      // tope de Rombos por día: regla del dominio
 /** [tipo, precio] de un cosmético del catálogo (con los cambios de catalog.json), o null. */
 function cosmeticInfo(id) {
     return typeof id === 'string' && Object.prototype.hasOwnProperty.call(CAT.info, id) ? CAT.info[id] : null;
@@ -582,7 +586,7 @@ let catalogState = null;       // { at, sha (firma), cat, fmt: 'v3'|'v2'|'legacy
  * (por blob, exacto) los archivos de tipo cuyo sha cambió. Si falla, sigue con el último bueno.
  */
 async function loadCatalog(env, fresh = false) {
-    if (!fresh && catalogState && Date.now() - catalogState.at < CATALOG_TTL) return catalogState;
+    if (!fresh && catalogState && clockNow() - catalogState.at < CATALOG_TTL) return catalogState;
     try {
         const listing = (await listDir(env, CATALOG_DIR)) || [];
         const shas = new Map(listing.map((f) => [f.name, freshSha(`${CATALOG_DIR}/${f.name}`, f.sha)]));
@@ -607,22 +611,22 @@ async function loadCatalog(env, fresh = false) {
                 const cat = sanitizeCatalog(merged).catalog;
                 cat.updatedAt = merged.updatedAt;
                 CAT = buildCat(cat, null);
-                catalogState = { at: Date.now(), sha: sig, cat, fmt: 'v3', parts };
-            } else catalogState.at = Date.now();
+                catalogState = { at: clockNow(), sha: sig, cat, fmt: 'v3', parts };
+            } else catalogState.at = clockNow();
         } else if (shas.has('catalog.json')) {
             const sha = shas.get('catalog.json');
             if (!catalogState || catalogState.sha !== sha) {
                 const cat = sanitizeCatalog(await getBlob(env, sha)).catalog;
                 CAT = buildCat(cat, null);
-                catalogState = { at: Date.now(), sha, cat, fmt: 'v2', parts: {} };
-            } else catalogState.at = Date.now();
+                catalogState = { at: clockNow(), sha, cat, fmt: 'v2', parts: {} };
+            } else catalogState.at = clockNow();
         } else {
             const old = await getFile(env, LEGACY_CATALOG);
             const sha = 'legacy:' + (old ? old.sha : '');
             if (!catalogState || catalogState.sha !== sha) CAT = buildCat(null, old ? legacyOverlay(old.json) : null);
-            catalogState = { at: Date.now(), sha, cat: null, fmt: 'legacy', parts: {} };
+            catalogState = { at: clockNow(), sha, cat: null, fmt: 'legacy', parts: {} };
         }
-    } catch (e) { if (!catalogState) throw e; catalogState.at = Date.now() - CATALOG_TTL / 2; }
+    } catch (e) { if (!catalogState) throw e; catalogState.at = clockNow() - CATALOG_TTL / 2; }
     return catalogState;
 }
 
@@ -632,7 +636,7 @@ async function loadCatalog(env, fresh = false) {
  */
 async function writeCatalogFiles(env, catalog, by, note) {
     const listing = new Map(((await listDir(env, CATALOG_DIR)) || []).map((f) => [f.name, freshSha(`${CATALOG_DIR}/${f.name}`, f.sha)]));
-    const now = Date.now(), written = [];
+    const now = clockNow(), written = [];
     const put = async (name, obj, sameAs) => {
         const sha = listing.get(name) || null;
         if (sha) { const cur = await getBlob(env, sha); if (cur && sameAs(cur)) return; }
@@ -665,15 +669,15 @@ const AV_IMG_RE = /^data:image\/(png|webp);base64,([A-Za-z0-9+/]+=*)$/;
 let AV = { db: false, ids: new Set(), img: {}, retired: {}, default: '' };
 let avatarsState = null;
 async function loadAvatars(env, fresh = false) {
-    if (!fresh && avatarsState && Date.now() - avatarsState.at < CATALOG_TTL) return avatarsState;
+    if (!fresh && avatarsState && clockNow() - avatarsState.at < CATALOG_TTL) return avatarsState;
     try {
         const f = await getFile(env, AVATARS_FILE);
         if (!avatarsState || (f ? f.sha : null) !== avatarsState.sha) {
             const cat = f ? sanitizeAvatars(f.json).catalog : null;
             AV = cat ? { db: true, ids: new Set(cat.avatars.map((a) => a.id)), img: Object.fromEntries(cat.avatars.filter((a) => a.img).map((a) => [a.id, a.img])), retired: cat.retired, default: cat.default } : { db: false, ids: new Set(), img: {}, retired: {}, default: '' };
-            avatarsState = { at: Date.now(), sha: f ? f.sha : null, cat };
-        } else avatarsState.at = Date.now();
-    } catch (e) { if (!avatarsState) throw e; avatarsState.at = Date.now() - CATALOG_TTL / 2; }
+            avatarsState = { at: clockNow(), sha: f ? f.sha : null, cat };
+        } else avatarsState.at = clockNow();
+    } catch (e) { if (!avatarsState) throw e; avatarsState.at = clockNow() - CATALOG_TTL / 2; }
     return avatarsState;
 }
 /** Catálogo de iconos saneado. prev: el anterior (no se borra ninguno: se retira con un sustituto). */
@@ -736,8 +740,7 @@ async function avatarImage(env, sha) {
  * Sin shop/roulettes.json (catálogos v2) vale la Ruleta de títulos de siempre (títulos con roulette:true).
  */
 const ROULETTES_FILE = 'shop/roulettes.json';
-const RID_RE = /^[a-z0-9-]{2,40}$/;
-const LEGACY_RID = 'titulos-2026-12';
+const { RID_RE, LEGACY_RID, rouletteOf, rouletteSpins } = Economy;
 const legacyRoulette = (ids) => ({ id: LEGACY_RID, name: 'Ruleta de títulos', desc: 'Un giro gratis por cuenta: te tocará uno de estos títulos exclusivos.', items: ids.map((id) => ({ id, weight: 1 })), cost: 0, spins: 1, startsAt: 0, endsAt: 0 });
 /** Ruletas saneadas. known(id): si el cosmético existe (si se pasa, los que no existan son error). */
 function sanitizeRoulettes(j, { known = null } = {}) {
@@ -767,60 +770,20 @@ function sanitizeRoulettes(j, { known = null } = {}) {
 let roulettesState = null;     // { at, sha, list, db }
 /** Ruletas vigentes en la base de datos (caché de 60 s) o la de títulos de siempre si aún no hay archivo. */
 async function loadRoulettes(env, fresh = false) {
-    if (!fresh && roulettesState && Date.now() - roulettesState.at < CATALOG_TTL && roulettesState.cat === CAT) return roulettesState;
+    if (!fresh && roulettesState && clockNow() - roulettesState.at < CATALOG_TTL && roulettesState.cat === CAT) return roulettesState;
     try {
         const f = await getFile(env, ROULETTES_FILE);
         const all = f ? sanitizeRoulettes(f.json).file : null;
         // Sólo premios que existen en el catálogo
         const list = (all ? all.roulettes : CAT.roulette.length ? [legacyRoulette(CAT.roulette)] : [])
             .map((r) => ({ ...r, items: r.items.filter((x) => cosmeticInfo(x.id)) })).filter((r) => r.items.length);
-        roulettesState = { at: Date.now(), sha: f ? f.sha : null, list, all, db: !!f, cat: CAT, prizes: new Set(list.flatMap((r) => r.items.map((x) => x.id))) };
-    } catch (e) { if (!roulettesState) throw e; roulettesState.at = Date.now() - CATALOG_TTL / 2; }
+        roulettesState = { at: clockNow(), sha: f ? f.sha : null, list, all, db: !!f, cat: CAT, prizes: new Set(list.flatMap((r) => r.items.map((x) => x.id))) };
+    } catch (e) { if (!roulettesState) throw e; roulettesState.at = clockNow() - CATALOG_TTL / 2; }
     return roulettesState;
 }
-/** Estado de las ruletas de una cuenta ({ id: { n, got, at } }), con el giro de la ruleta de títulos antigua. */
-function rouletteSpins(rw) {
-    const out = {};
-    for (const [id, v] of Object.entries(isObj(rw && rw.roulettes) ? rw.roulettes : {}).slice(0, 200)) {
-        if (!RID_RE.test(id) || !isObj(v)) continue;
-        out[id] = { n: Math.min(100, clampInt(v.n, 100)), got: (Array.isArray(v.got) ? v.got : []).filter((x) => typeof x === 'string' && COSMETIC_RE.test(x)).slice(0, 100), at: clampInt(v.at, 1e13) };
-    }
-    const old = rw && isObj(rw.roulette) && typeof rw.roulette.id === 'string' ? rw.roulette : null;
-    if (old && !out[LEGACY_RID]) out[LEGACY_RID] = { n: 1, got: [old.id], at: clampInt(old.at, 1e13) };
-    return out;
-}
-const secureRandom = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
-/** Un giro (lo hace el servidor). Cobra, da el premio y lo apunta. Devuelve { id, name }. */
-function spinRoulette(rw, ro, now = Date.now(), rand = secureRandom) {
-    if (ro.startsAt && now < ro.startsAt) throw new HttpError(409, 'Esta ruleta aún no ha empezado.');
-    if (ro.endsAt && now >= ro.endsAt) throw new HttpError(409, 'Esta ruleta ya ha terminado.');
-    rw.earned = clampInt(rw.earned, 1e9); rw.rombos = clampInt(rw.rombos, 1e9);
-    rw.spent = rw.spent !== undefined ? clampInt(rw.spent, 1e9) : Math.max(0, rw.earned - rw.rombos);
-    rw.rombos = Math.max(0, rw.earned - rw.spent);
-    const c = rw.cosmetics = isObj(rw.cosmetics) ? rw.cosmetics : { owned: [], equipped: {} };
-    c.owned = Array.isArray(c.owned) ? c.owned : []; c.equipped = isObj(c.equipped) ? c.equipped : {};
-    c.acquired = isObj(c.acquired) ? c.acquired : {}; c.revoked = Array.isArray(c.revoked) ? c.revoked : [];
-    const spins = rw.roulettes = rouletteSpins(rw);
-    const st = spins[ro.id] || { n: 0, got: [], at: 0 };
-    if (st.n >= ro.spins) throw new HttpError(409, ro.spins === 1 ? 'Ya has girado esta ruleta.' : `Ya has usado tus ${ro.spins} giros de esta ruleta.`);
-    // Lo que ya tienes no cuenta para el giro
-    const pool = ro.items.filter((x) => cosmeticInfo(x.id) && !c.owned.includes(x.id));
-    if (!pool.length) throw new HttpError(409, 'Ya tienes todos los premios de esta ruleta.');
-    if (ro.cost > rw.rombos) throw new HttpError(400, `Te faltan ${ro.cost - rw.rombos} Rombos para girar.`);
-    const total = pool.reduce((n, x) => n + x.weight, 0);
-    let t = rand() * total, pick = pool[pool.length - 1];
-    for (const x of pool) { if (t < x.weight) { pick = x; break; } t -= x.weight; }
-    if (ro.cost) {
-        rw.spent += ro.cost; rw.rombos = rw.earned - rw.spent;
-        rw.log = [{ at: now, n: -ro.cost, why: `Ruleta: ${ro.name}`.slice(0, 60) }].concat(Array.isArray(rw.log) ? rw.log : []).slice(0, 30);
-    }
-    c.owned.push(pick.id);
-    c.acquired[pick.id] = { at: now, via: 'roulette' };
-    c.revoked = c.revoked.filter((x) => x !== pick.id);
-    if (isObj(c.via)) delete c.via[pick.id];
-    spins[ro.id] = { n: st.n + 1, got: st.got.concat(pick.id).slice(-100), at: now };
-    return { id: pick.id };
-}
+const secureRandom = () => SYS.random();
+/** Un giro (lo hace el servidor con las reglas del dominio). Cobra, da el premio y lo apunta. Devuelve { id }. */
+const spinRoulette = (rw, ro) => Economy.spinRoulette(rw, ro, { now: clockNow(), rand: secureRandom, exists: (id) => !!cosmeticInfo(id) });
 
 /** Títulos con roulette:true (catálogos v2): pasan a la Ruleta de títulos de shop/roulettes.json como exclusivos. */
 function legacyRouletteItems(items) {
@@ -837,29 +800,13 @@ async function pruneRoulettes(env, by) {
     for (const r of file.roulettes) { const n = r.items.length; r.items = r.items.filter((x) => cosmeticInfo(x.id)); if (r.items.length !== n) changed = true; }
     if (changed) {
         file.roulettes = file.roulettes.filter((r) => r.items.length);
-        file.updatedAt = Date.now(); file.by = by;
+        file.updatedAt = clockNow(); file.by = by;
         await putFile(env, ROULETTES_FILE, file, f.sha, `ruletas: sin los cosméticos que ya no existen (${by})`);
     }
     roulettesState = null;
 }
 /** Quita un cosmético eliminado de una cuenta y le devuelve su precio actual (sin pasar por el control: lo decide el administrador). */
-function removeCosmetic(r, it, by, now = Date.now()) {
-    r.earned = clampInt(r.earned, 1e9); r.rombos = clampInt(r.rombos, 1e9);
-    r.spent = r.spent !== undefined ? clampInt(r.spent, 1e9) : Math.max(0, r.earned - r.rombos);
-    const c = r.cosmetics = isObj(r.cosmetics) ? r.cosmetics : { owned: [], equipped: {} };
-    c.owned = (Array.isArray(c.owned) ? c.owned : []).filter((x) => x !== it.id);
-    c.equipped = isObj(c.equipped) ? c.equipped : {};
-    for (const k of Object.keys(c.equipped)) if (c.equipped[k] === it.id) c.equipped[k] = '';
-    if (isObj(c.acquired)) delete c.acquired[it.id];
-    if (isObj(c.via)) delete c.via[it.id];
-    if (Array.isArray(c.revoked)) c.revoked = c.revoked.filter((x) => x !== it.id);
-    const price = it.price || 0;
-    if (price) {
-        r.earned += price; r.rombos = r.earned - r.spent;
-        r.log = [{ at: now, n: price, why: `Reembolso: ${it.name}`.slice(0, 60) }].concat(Array.isArray(r.log) ? r.log : []).slice(0, 30);
-    }
-    r.audit = [{ at: now, by, what: `cosmético eliminado ${it.id}${price ? ` · +${price} Rombos` : ''}` }].concat(Array.isArray(r.audit) ? r.audit : []).slice(0, AUDIT_MAX);
-}
+const removeCosmetic = (r, it, by, now = clockNow()) => Economy.removeCosmetic(r, it, by, now);
 
 // ── Banners de la página de Inicio (base de datos: banners/) ──
 /*
@@ -943,7 +890,7 @@ async function loadBanners(env) {
         list.push(o);
     }
     const sig = await blobSha([...shas].filter(([n]) => n === 'index.json' || /\.(html|css|svg)$/.test(n)).map(([n, s]) => `${n}:${s}`).sort().join('\n'));
-    bannersState = { at: Date.now(), sig, list };
+    bannersState = { at: clockNow(), sig, list };
     return bannersState;
 }
 
@@ -960,7 +907,7 @@ let bundleState = null;        // { at, key, json }
 async function cosmeticsBundle(env, fresh = false) {
     const st = await loadCatalog(env, fresh);
     if (!st.cat) return null;
-    if (!fresh && bundleState && bundleState.cat === st.sha && Date.now() - bundleState.at < CATALOG_TTL) return bundleState.json;
+    if (!fresh && bundleState && bundleState.cat === st.sha && clockNow() - bundleState.at < CATALOG_TTL) return bundleState.json;
     const f = await getFile(env, BUNDLE_FILE);
     const b = f && isObj(f.json) ? f.json : {};
     const wanted = new Set(st.cat.items.filter((x) => x.svg).map((x) => x.id));
@@ -969,7 +916,7 @@ async function cosmeticsBundle(env, fresh = false) {
     const version = `${st.sha.replace(/^v3:/, '').slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
     const json = { v: 3, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
         ...(isObj(b.avatars) ? { avatars: b.avatars } : {}), ...(Array.isArray(b.roulettes) ? { roulettes: b.roulettes } : {}), ...(Array.isArray(b.banners) ? { banners: b.banners } : {}) };
-    bundleState = { at: Date.now(), cat: st.sha, json };
+    bundleState = { at: clockNow(), cat: st.sha, json };
     return json;
 }
 /** Firmas de lo que entra en bundle.json (para saber si está al día). */
@@ -1013,165 +960,17 @@ async function currentSvgs(env, ids, files) {
 }
 
 /** Giro guardado de la Ruleta de títulos antigua ({ at, id }) o null (se conserva tal cual: lo migra rouletteSpins). */
-function rouletteOf(v) {
-    return isObj(v) && typeof v.id === 'string' && COSMETIC_RE.test(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null;
-}
+const utcDay = (t = clockNow()) => DU.utcDay(t);
+const { AUDIT_MAX } = Economy;
 
-const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
-const dayNum = (k) => (DAY_RE.test(k || '') ? Math.floor(Date.parse(k + 'T00:00:00Z') / 864e5) : null);
-const AUDIT_MAX = 60;
+/** Catálogo vigente como puerto de lectura para las reglas del dominio. */
+const catalogPort = () => ({ info: cosmeticInfo, retired: CAT.retired, earn: CAT.earn, nosale: CAT.nosale, roulette: CAT.roulette,
+    prizes: roulettesState ? roulettesState.prizes : new Set(CAT.roulette) });
+/** Control de lo que manda el cliente en PUT /api/data (reglas en packages/domain/economy.mjs). */
+const controlRewards = (prev, next, now = clockNow()) => Economy.controlRewards(prev, next, { now, catalog: catalogPort() });
 
-/**
- * Compara lo que manda el cliente (next) con lo guardado (prev) y deja sólo lo que se puede justificar:
- *   · Rombos: lo ganado y lo gastado nunca bajan; lo ganado sube como mucho el doble del tope diario por día (UTC)
- *     más los reembolsos de cosméticos retirados; el saldo es siempre ganado − gastado.
- *   · Cosméticos: sólo ids del catálogo; los de pago nuevos tienen que estar pagados (lo gastado sube al menos su
- *     precio) salvo que también sean premios; lo retirado por un administrador sólo vuelve comprándolo;
- *     nunca se pierden cosméticos (se une con lo guardado); lo equipado tiene que ser propio y del tipo correcto.
- *   · Racha de Nexito: la racha y los días cuidados suben como mucho un día por cada día que avanza «último día»,
- *     que no puede estar en el futuro.
- * Devuelve { rewards, notes } (notes = correcciones hechas, que se apuntan en el registro de control).
- */
-function controlRewards(prev, next, now = Date.now()) {
-    const notes = [], today = utcDay(now);
-    const p = isObj(prev) ? prev : {}, n = isObj(next) ? next : {};
-    if (!Object.keys(n).length) return { rewards: p, notes };   // el cliente no manda recompensas: se queda lo guardado
-    const fresh = p.earned === undefined && p.rombos === undefined;   // primera vez que el servidor ve recompensas
-    const out = { ...n };
-
-    // ── Cosméticos retirados que tenía guardados: se convierten o se reembolsan (como hace el cliente) ──
-    const pc = isObj(p.cosmetics) ? p.cosmetics : {}, nc = isObj(n.cosmetics) ? n.cosmetics : {};
-    const prevOwnedRaw = Array.isArray(pc.owned) ? pc.owned.filter((x) => typeof x === 'string') : [];
-    let refund = 0;
-    const converted = [];
-    for (const id of prevOwnedRaw) {
-        const to = CAT.retired[id];
-        if (typeof to === 'number') refund += to; else if (typeof to === 'string') converted.push(to);
-    }
-
-    // ── Rombos ──
-    const pEarned = clampInt(p.earned, 1e9), pRombos = clampInt(p.rombos, 1e9);
-    const pSpent = p.spent !== undefined ? clampInt(p.spent, 1e9) : Math.max(0, pEarned - pRombos);
-    let nEarned = clampInt(n.earned, 1e9);
-    let nSpent = n.spent !== undefined ? clampInt(n.spent, 1e9) : Math.max(0, nEarned - clampInt(n.rombos, 1e9));
-    const srv = isObj(p.srv) && p.srv.day === today ? { day: today, earned: clampInt(p.srv.earned, 1e9) } : { day: today, earned: 0 };
-    let earned, spent;
-    if (fresh) { earned = nEarned; spent = Math.min(nSpent, nEarned); }
-    else {
-        let gain = Math.max(0, nEarned - pEarned);
-        const allow = Math.max(0, 2 * DAILY_ROMBOS - srv.earned) + refund;
-        if (gain > allow) { notes.push(`Rombos ganados recortados: +${gain} → +${allow}`); gain = allow; }
-        srv.earned += gain;
-        earned = pEarned + gain;
-        if (nSpent < pSpent) nSpent = pSpent;      // lo gastado nunca baja (p. ej. datos de otro dispositivo)
-        spent = nSpent;
-    }
-    if (spent > earned) { notes.push(`Gasto mayor que lo ganado (${spent} > ${earned})`); spent = earned; }
-    out.earned = earned; out.spent = spent; out.rombos = earned - spent; out.srv = srv;
-
-    // ── Cosméticos ──
-    const acquired = isObj(pc.acquired) ? { ...pc.acquired } : {};
-    const revoked = new Set(Array.isArray(pc.revoked) ? pc.revoked.filter((x) => typeof x === 'string') : []);
-    const owned = [];
-    const have = new Set();
-    const keep = (id, via) => { if (have.has(id) || !cosmeticInfo(id)) return; have.add(id); owned.push(id); if (!acquired[id]) acquired[id] = { at: now, via }; };
-    for (const id of prevOwnedRaw) if (CAT.retired[id] === undefined) keep(id, 'migrated');
-    for (const id of converted) keep(id, 'migrated');
-    let paid = fresh ? Infinity : Math.max(0, spent - pSpent);
-    const via = isObj(nc.via) ? nc.via : {};
-    // Ruletas: los giros los hace y los apunta el servidor (POST /api/roulette/spin); el cliente no los decide
-    out.roulette = rouletteOf(p.roulette);
-    out.roulettes = rouletteSpins(p);
-    const prizes = roulettesState ? roulettesState.prizes : new Set(CAT.roulette);
-    for (const id of Array.isArray(nc.owned) ? nc.owned : []) {
-        if (have.has(id) || typeof id !== 'string') continue;
-        const info = cosmeticInfo(id);
-        if (!info) continue;
-        if (fresh && !revoked.has(id) && !CAT.roulette.includes(id)) { keep(id, 'migrated'); continue; }
-        // Los premios de ruleta sólo llegan girando (o comprándolos, si además están a la venta)
-        const mustPay = revoked.has(id) || via[id] === 'shop' || !CAT.earn.has(id) || prizes.has(id);
-        if (!mustPay) { keep(id, 'earned'); continue; }
-        if (info[1] > 0 && !CAT.nosale.has(id) && paid >= info[1]) { paid -= info[1]; revoked.delete(id); keep(id, 'shop'); continue; }
-        notes.push(prizes.has(id) ? `Premio de ruleta no justificado: ${id}` : `Cosmético sin pagar descartado: ${id}`);
-    }
-    const eq = {};
-    const neq = isObj(nc.equipped) ? nc.equipped : {};
-    for (const [k, v] of Object.entries(neq).slice(0, 20)) {
-        if (!KEY_RE.test(k)) continue;
-        if (v === '') { eq[k] = ''; continue; }
-        const info = cosmeticInfo(v);
-        if (info && have.has(v) && info[0] === k && k !== 'avatar') eq[k] = v;
-        else notes.push(`Equipado no válido: ${k} = ${String(v).slice(0, 40)}`);
-    }
-    for (const id of Object.keys(acquired)) if (!have.has(id)) delete acquired[id];
-    out.cosmetics = { owned, equipped: eq, via: Object.fromEntries(owned.filter((id) => typeof via[id] === 'string').map((id) => [id, via[id].slice(0, 12)])), acquired, revoked: [...revoked].slice(0, 200) };
-
-    // ── Racha de Nexito ──
-    if (isObj(n.pet) && isObj(p.pet) && isObj(p.pet.streak) && !fresh) {
-        const ps = p.pet.streak, ns = isObj(n.pet.streak) ? { ...n.pet.streak } : {};
-        const pd = dayNum(ps.last), max = dayNum(today) + 1;
-        let nd = dayNum(ns.last);
-        const pet = { ...n.pet };
-        if (nd !== null && nd > max) { notes.push(`Racha con fecha futura (${ns.last})`); ns.last = ps.last || ''; nd = pd; }
-        if (pd !== null && (nd === null || nd < pd)) {
-            // El cliente trae una racha más antigua que la guardada (otro dispositivo): manda la guardada
-            Object.assign(ns, { count: clampInt(ps.count, 4000), last: ps.last, best: Math.max(clampInt(ps.best, 4000), clampInt(ns.best, 4000)) });
-            nd = pd;
-        }
-        const steps = pd === null ? 1 : Math.max(0, nd - pd);
-        const capCount = clampInt(ps.count, 4000) + steps;
-        if (clampInt(ns.count, 4000) > capCount) { notes.push(`Racha recortada: ${ns.count} → ${capCount}`); ns.count = capCount; }
-        const capDays = clampInt(p.pet.caredDays, 4000) + steps;
-        if (clampInt(pet.caredDays, 4000) > capDays) { notes.push(`Días cuidados recortados: ${pet.caredDays} → ${capDays}`); pet.caredDays = capDays; }
-        ns.best = Math.max(clampInt(ps.best, 4000), Math.min(clampInt(ns.best, 4000), Math.max(clampInt(ps.best, 4000), clampInt(ns.count, 4000))));
-        pet.streak = ns;
-        out.pet = pet;
-    }
-
-    // Registro de control (sólo lo escribe el servidor)
-    const audit = Array.isArray(p.audit) ? p.audit.filter(isObj).slice(0, AUDIT_MAX) : [];
-    if (notes.length) audit.unshift({ at: now, by: 'control', what: notes.join(' · ').slice(0, 400) });
-    out.audit = audit.slice(0, AUDIT_MAX);
-    return { rewards: out, notes };
-}
-
-const PET_STAGES = [[365, 'legend'], [100, 'gold'], [30, 'pro'], [7, 'nexito'], [3, 'baby'], [0, 'egg']];
-const bestTime = (t) => (t === null || t === undefined || !Number.isFinite(Number(t)) || Number(t) < 0 ? null : Math.floor(Number(t)));
-const modeStats = (m) => ({ played: clampInt(m && m.played, 1e9), wins: clampInt(m && m.wins, 1e9), bestScore: clampInt(m && m.bestScore, 1e9), bestTime: bestTime(m && m.bestTime) });
-
-function summarize(rec) {
-    const d = rec.data, stats = {};
-    let played = 0, wins = 0;
-    for (const g of Object.keys(d.stats).filter((k) => KEY_RE.test(k) && isObj(d.stats[k])).slice(0, 48)) {
-        const gs = d.stats[g], byMode = {};
-        for (const m of Object.keys(isObj(gs.byMode) ? gs.byMode : {}).filter((k) => KEY_RE.test(k)).slice(0, 12)) byMode[m] = modeStats(gs.byMode[m]);
-        stats[g] = { ...modeStats(gs), bestStreak: clampInt(gs.bestStreak, 1e9), byMode };
-        played += stats[g].played; wins += stats[g].wins;
-    }
-    const rw = isObj(d.rewards) ? d.rewards : {}, eq = isObj(rw.cosmetics) && isObj(rw.cosmetics.equipped) ? rw.cosmetics.equipped : {};
-    const season = isObj(rw.season) ? rw.season : {};
-    return {
-        id: rec.id, name: rec.name, avatar: avatarId(rec.avatar), color: rec.color,
-        level: d.xp.level, totalXP: d.xp.total, played, wins,
-        achievements: Object.keys(d.achievements).length, stats,
-        // Para la rareza real, los puntos de logro, el escaparate y la meta de comunidad
-        ach: Object.keys(d.achievements).filter((k) => ACH_RE.test(k)).slice(0, 400),
-        points: clampInt(rw.points, 1e7),
-        showcase: (Array.isArray(rw.showcase) ? rw.showcase : []).filter((x) => typeof x === 'string' && ACH_RE.test(x)).slice(0, 3),
-        title: typeof eq.title === 'string' && COSMETIC_RE.test(eq.title) ? eq.title : '',
-        frame: typeof eq.frame === 'string' && COSMETIC_RE.test(eq.frame) ? eq.frame : '',
-        banner: typeof eq.banner === 'string' && /^bn-/.test(eq.banner) && COSMETIC_RE.test(eq.banner) ? eq.banner : '',
-        season: { id: clampInt(season.id, 9999), played: clampInt(season.played, 1e6) },
-        // Nexito: mejor racha, racha actual, fase y sombrero (perfil, ranking de rachas y «visitar»)
-        pet: (() => {
-            const p = isObj(rw.pet) ? rw.pet : {}, s = isObj(p.streak) ? p.streak : {}, days = clampInt(p.caredDays, 4000);
-            const hat = typeof eq['pet-hat'] === 'string' && COSMETIC_RE.test(eq['pet-hat']) ? eq['pet-hat'] : '';
-            const dome = typeof eq['pet-dome'] === 'string' && COSMETIC_RE.test(eq['pet-dome']) ? eq['pet-dome'] : '';
-            return { name: typeof p.name === 'string' ? p.name.slice(0, 16) : 'Nexito', best: clampInt(s.best, 4000), count: clampInt(s.count, 4000),
-                days, stage: PET_STAGES.find(([n]) => days >= n)[1], hat, dome, hidden: !!p.hidden };
-        })()
-    };
-}
+/** Resumen público de un jugador para el ranking (packages/domain/leaderboard.mjs). */
+const summarize = (rec) => Board.summarize(rec, { avatarId });
 
 // ── Ranking (leaderboard.json) ──────────────────────────────
 let lbCache = null;       // { json, sha } última versión conocida (se valida con el sha al escribir)
@@ -1184,7 +983,7 @@ async function updateLeaderboard(env, id, summary, label) {
             const players = { ...lbCache.json.players };
             if (summary) players[id] = summary; else delete players[id];
             if (JSON.stringify(players[id] || null) === JSON.stringify(lbCache.json.players[id] || null)) return;   // sin cambios
-            const json = { updatedAt: Date.now(), players };
+            const json = { updatedAt: clockNow(), players };
             const sha = await putFile(env, 'leaderboard.json', json, lbCache.sha, `ranking: ${label}`);
             lbCache = { json, sha }; lbPublic = null;
             return;
@@ -1202,19 +1001,8 @@ const publicUser = (r, env) => ({ id: r.id, name: r.name, avatar: avatarId(r.ava
 const newData = () => ({ v: 2, xp: { level: 1, xp: 0, total: 0 }, stats: {}, history: [], achievements: {}, settings: {},
     meta: { playTime: 0, daysPlayed: 0, dayStreak: 0, bestDayStreak: 0, lastDay: null }, saves: {} });
 
-function cleanProfile(avatar, color) {
-    return {
-        avatar: avatarId(avatar),
-        color: typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : '#6c5ce7'
-    };
-}
-function validateName(name) {
-    if (typeof name !== 'string' || !NAME_RE.test(name)) throw new HttpError(400, 'El usuario debe tener 3–16 caracteres: letras, números, guion o guion bajo.');
-    if (RESERVED.includes(name.toLowerCase())) throw new HttpError(400, 'Ese nombre está reservado.');
-}
-function validatePassword(pw) {
-    if (typeof pw !== 'string' || pw.length < 6 || pw.length > 64) throw new HttpError(400, 'La contraseña debe tener entre 6 y 64 caracteres.');
-}
+function cleanProfile(avatar, color) { return { avatar: avatarId(avatar), color: Player.cleanColor(color) }; }
+const { validateName, validatePassword } = Player;
 
 // ── Carpeta de usuario: users/<nombre>/{account,progress,stats,…}.json ──
 // wallet (Rombos), cosmetics (cosméticos) y streak (Nexito y su racha) van antes que rewards: si un guardado se corta a
@@ -1345,11 +1133,11 @@ const summaryOf = (u) => summarize({ ...u.account, data: u.data });
 const adminNames = (env) => String(env.ADMIN_USERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const isAdminName = (env, n) => adminNames(env).includes(String(n || '').toLowerCase());
 /** Suspensión vigente (las temporales caducan solas). */
-const activeSusp = (s) => (isObj(s) && (!s.until || s.until > Date.now()) ? s : null);
-const suspendedError = (s) => new HttpError(403, `Tu cuenta está suspendida${s.until ? ' hasta el ' + new Date(s.until).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' }) : ''}${s.reason ? ': ' + s.reason : '.'}`,
+const activeSusp = (s) => Player.activeSuspension(s, clockNow());
+const suspendedError = (s) => new HttpError(403, Player.suspensionMessage(s),
     { code: 'suspended', reason: s.reason || '', until: s.until || null });
 const maintenanceError = (m) => new HttpError(503, m.message ? `Página en mantenimiento: ${m.message}` : 'La página está en mantenimiento. Vuelve en un rato.', { code: 'maintenance' });
-const publicMaint = (m) => ({ on: !!m.on, message: m.message || '', since: m.since || 0 });
+const publicMaint = Player.publicMaintenance;
 
 function normalizeAdmin(j) {
     j = isObj(j) ? j : {};
@@ -1362,9 +1150,9 @@ function normalizeAdmin(j) {
 }
 let adminCache = null;     // { json, sha, at }
 async function readAdmin(env, fresh = false) {
-    if (!fresh && adminCache && Date.now() - adminCache.at < ADMIN_CACHE_MS) return adminCache;
+    if (!fresh && adminCache && clockNow() - adminCache.at < ADMIN_CACHE_MS) return adminCache;
     const f = await getFile(env, ADMIN_FILE);
-    adminCache = { json: normalizeAdmin(f && f.json), sha: f ? f.sha : null, at: Date.now() };
+    adminCache = { json: normalizeAdmin(f && f.json), sha: f ? f.sha : null, at: clockNow() };
     return adminCache;
 }
 /** Lee admin.json, aplica fn(json) y lo guarda (reintenta si alguien lo cambió a la vez). fn → false = sin cambios. */
@@ -1376,7 +1164,7 @@ async function mutateAdmin(env, fn, label) {
         if (out === false) return st.json;
         try {
             const sha = await putFile(env, ADMIN_FILE, json, st.sha, `admin: ${label}`);
-            adminCache = { json, sha, at: Date.now() };
+            adminCache = { json, sha, at: clockNow() };
             return json;
         } catch (e) {
             if (!(e instanceof Conflict)) throw e;
@@ -1387,7 +1175,7 @@ async function mutateAdmin(env, fn, label) {
     throw new HttpError(409, 'Conflicto al guardar. Inténtalo de nuevo.', { code: 'conflict' });
 }
 const logAction = (json, by, action, target, detail) => {
-    json.log.unshift({ at: Date.now(), by, action, target: target || '', detail: detail ? String(detail).slice(0, 300) : '' });
+    json.log.unshift({ at: clockNow(), by, action, target: target || '', detail: detail ? String(detail).slice(0, 300) : '' });
     json.log = json.log.slice(0, 200);
 };
 /** Abre la cuenta objetivo de una acción de administración (nunca otra cuenta administradora). */
@@ -1435,7 +1223,7 @@ function rewardsView(rw) {
     };
 }
 /** Ajuste de un administrador sobre las recompensas guardadas (no pasa por el control: lo decide el administrador). */
-function adminRewardsOp(rw, body, by, now = Date.now()) {
+function adminRewardsOp(rw, body, by, now = clockNow()) {
     const r = rw, note = cleanText(body.reason, 120);
     r.earned = clampInt(r.earned, 1e9); r.rombos = clampInt(r.rombos, 1e9);
     r.spent = r.spent !== undefined ? clampInt(r.spent, 1e9) : Math.max(0, r.earned - r.rombos);
@@ -1510,7 +1298,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const messages = [];
         for (const [to, list] of Object.entries(msgs)) for (const m of Array.isArray(list) ? list : []) messages.push({ to, ...m });
         messages.sort((a, b) => b.at - a.at);
-        return [200, { users, maintenance: st.json.maintenance, messages: messages.slice(0, 300), log: st.json.log.slice(0, 120), now: Date.now() }];
+        return [200, { users, maintenance: st.json.maintenance, messages: messages.slice(0, 300), log: st.json.log.slice(0, 120), now: clockNow() }];
     }
 
     if (pathname === '/api/admin/user' && method === 'GET') {
@@ -1521,7 +1309,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         return [200, {
             account: { id: a.id, name: a.name, avatar: avatarId(a.avatar), color: a.color, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt || null,
                 admin: isAdminName(env, a.name), suspended: activeSusp(a.suspended),
-                recovery: a.recovery ? { at: a.recovery.at || null } : null, reset: a.reset && a.reset.exp > Date.now() ? { exp: a.reset.exp, by: a.reset.by || '' } : null },
+                recovery: a.recovery ? { at: a.recovery.at || null } : null, reset: a.reset && a.reset.exp > clockNow() ? { exp: a.reset.exp, by: a.reset.by || '' } : null },
             updatedAt: u.updatedAt,
             data: { xp: d.xp, meta: d.meta, stats: d.stats, achievements: d.achievements, history: d.history.slice(0, 40) },
             rewards: rewardsView(d.rewards),
@@ -1542,7 +1330,7 @@ async function adminOps(env, by, pathname, method, body, url) {
     if (pathname === '/api/admin/suspend' && method === 'POST') {
         const days = Math.max(0, Math.min(3650, Number(body.days) || 0));
         const reason = cleanText(body.reason, 200);
-        const susp = { at: Date.now(), until: days ? Date.now() + days * 86400000 : null, reason, by };
+        const susp = { at: clockNow(), until: days ? clockNow() + days * 86400000 : null, reason, by };
         // tokenVersion++ cierra al instante todas sus sesiones abiertas
         const u = await mutateAccount(env, body.name, (a) => { a.suspended = susp; a.tokenVersion++; }, 'suspensión');
         await mutateAdmin(env, (j) => { j.suspended[u.lname] = { ...susp, name: u.account.name }; logAction(j, by, 'suspend', u.account.name, (days ? days + ' días' : 'indefinida') + (reason ? ' · ' + reason : '')); }, `suspende ${u.lname}`);
@@ -1551,9 +1339,9 @@ async function adminOps(env, by, pathname, method, body, url) {
 
     // Código temporal para que un jugador restablezca su contraseña («¿Has olvidado tu contraseña?» en la web)
     if (pathname === '/api/admin/reset-code' && method === 'POST') {
-        const code = randomCode(8), exp = Date.now() + RESET_TTL;
+        const code = randomCode(8), exp = clockNow() + RESET_TTL;
         const creds = await newCredentials(normCode(code));
-        const u = await mutateAccount(env, body.name, (a) => { a.reset = { ...creds, exp, by, at: Date.now() }; }, 'código temporal de contraseña');
+        const u = await mutateAccount(env, body.name, (a) => { a.reset = { ...creds, exp, by, at: clockNow() }; }, 'código temporal de contraseña');
         await mutateAdmin(env, (j) => logAction(j, by, 'reset-code', u.account.name, 'válido 24 h'), `código temporal ${u.lname}`);
         return [200, { ok: true, code, exp }];
     }
@@ -1587,7 +1375,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const dirs = new Set(await listDirs(env, 'users'));
         const missing = to.filter((n) => !dirs.has(n));
         if (missing.length) throw new HttpError(400, 'No existen estas cuentas: ' + missing.slice(0, 10).join(', '));
-        const msg = { id: crypto.randomUUID(), title, body: text, kind, at: Date.now(), by, readAt: null };
+        const msg = { id: crypto.randomUUID(), title, body: text, kind, at: clockNow(), by, readAt: null };
         await mutateAdmin(env, (j) => {
             for (const n of to) j.messages[n] = [...(Array.isArray(j.messages[n]) ? j.messages[n] : []), msg].slice(-30);
             logAction(j, by, 'message', to.length === 1 ? to[0] : `${to.length} cuentas`, title);
@@ -1622,7 +1410,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const ids = legacyRouletteItems(cat.items);
         const written = await writeCatalogFiles(env, cat, by, 'un archivo por tipo de cosmético');
         if (ids.length && !(await getFile(env, ROULETTES_FILE))) {
-            await putFile(env, ROULETTES_FILE, { v: 1, updatedAt: Date.now(), by, roulettes: [legacyRoulette(ids)] }, null, `ruletas: la Ruleta de títulos pasa a la base de datos (${by})`);
+            await putFile(env, ROULETTES_FILE, { v: 1, updatedAt: clockNow(), by, roulettes: [legacyRoulette(ids)] }, null, `ruletas: la Ruleta de títulos pasa a la base de datos (${by})`);
             written.push('shop/roulettes.json');
         }
         roulettesState = null;
@@ -1690,7 +1478,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         }
         const { catalog, errors } = sanitizeAvatars({ ...cat0, avatars: list }, { prev: st.cat });
         if (errors.length) throw new HttpError(400, 'Iconos no válidos: ' + errors.slice(0, 6).join(' · '));
-        catalog.updatedAt = Date.now(); catalog.by = by;
+        catalog.updatedAt = clockNow(); catalog.by = by;
         for (const [id, b64, sha] of uploads) {
             if (files.get(id) === sha) continue;
             try { await putB64(env, `${AV_IMG_DIR}/${id}.png`, b64, files.get(id) || null, `icono ${id}: imagen (${by})`); }
@@ -1756,7 +1544,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         if (seed) {
             const old = await getFile(env, LEGACY_CATALOG);
             if (old) await deleteFile(env, LEGACY_CATALOG, old.sha, `catálogo antiguo: pasa a cosmetics/ (${by})`);
-            if (legacyIds.length && !(await getFile(env, ROULETTES_FILE))) await putFile(env, ROULETTES_FILE, { v: 1, updatedAt: Date.now(), by, roulettes: [legacyRoulette(legacyIds)] }, null, `ruletas: Ruleta de títulos (${by})`);
+            if (legacyIds.length && !(await getFile(env, ROULETTES_FILE))) await putFile(env, ROULETTES_FILE, { v: 1, updatedAt: clockNow(), by, roulettes: [legacyRoulette(legacyIds)] }, null, `ruletas: Ruleta de títulos (${by})`);
             catalogState = null; await loadCatalog(env, true);
         }
         await pruneRoulettes(env, by);
@@ -1772,7 +1560,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         if (!st.cat) throw new HttpError(409, 'La base de datos aún no tiene el catálogo.');
         const id = String(body.id || ''), it = st.cat.items.find((x) => x.id === id);
         if (!it) throw new HttpError(404, 'Ese cosmético no está en el catálogo.');
-        const price = it.price || 0, now = Date.now(), owners = [];
+        const price = it.price || 0, now = clockNow(), owners = [];
         for (const lname of (await listDirs(env, 'users')).filter((n) => NAME_RE.test(n))) {
             const u = await openUser(env, lname);
             if (!u) continue;
@@ -1798,14 +1586,14 @@ async function adminOps(env, by, pathname, method, body, url) {
     // ── Ruletas de la Tienda (shop/roulettes.json) ──
     if (pathname === '/api/admin/roulettes' && method === 'GET') {
         const rs = await loadRoulettes(env, true);
-        return [200, { db: rs.db, roulettes: rs.all ? rs.all.roulettes : rs.list, now: Date.now() }];
+        return [200, { db: rs.db, roulettes: rs.all ? rs.all.roulettes : rs.list, now: clockNow() }];
     }
     if (pathname === '/api/admin/roulettes' && method === 'POST') {
         const st = await loadCatalog(env, true);
         if (!st.cat) throw new HttpError(409, 'Vuelca antes el catálogo de cosméticos a la base de datos.');
         const { file, errors } = sanitizeRoulettes({ roulettes: body.roulettes }, { known: (id) => !!cosmeticInfo(id) });
         if (errors.length) throw new HttpError(400, 'Ruletas no válidas: ' + errors.slice(0, 6).join(' · '));
-        file.updatedAt = Date.now(); file.by = by;
+        file.updatedAt = clockNow(); file.by = by;
         const cur = await getFile(env, ROULETTES_FILE);
         try { await putFile(env, ROULETTES_FILE, file, cur ? cur.sha : null, `ruletas: ${cleanText(body.note, 120) || 'cambios'} (${by})`); }
         catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
@@ -1860,7 +1648,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         }
         const orderChanged = JSON.stringify(order) !== JSON.stringify(curOrder);
         if (seed || orderChanged) {
-            try { await putFile(env, `${BANNERS_DIR}/index.json`, { v: 1, updatedAt: Date.now(), by, banners: order }, listing.get('index.json') || null, seed ? `banners: volcado inicial (${by})` : `banners: orden (${by})`); changed++; }
+            try { await putFile(env, `${BANNERS_DIR}/index.json`, { v: 1, updatedAt: clockNow(), by, banners: order }, listing.get('index.json') || null, seed ? `banners: volcado inicial (${by})` : `banners: orden (${by})`); changed++; }
             catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
         }
         await writeBundle(env, by);
@@ -1872,7 +1660,7 @@ async function adminOps(env, by, pathname, method, body, url) {
     if (pathname === '/api/admin/maintenance' && method === 'POST') {
         const on = !!body.on, message = cleanText(body.message, 300);
         const j = await mutateAdmin(env, (x) => {
-            x.maintenance = { on, message, since: on ? (x.maintenance.on ? x.maintenance.since : Date.now()) : 0, by };
+            x.maintenance = { on, message, since: on ? (x.maintenance.on ? x.maintenance.since : clockNow()) : 0, by };
             logAction(x, by, on ? 'maintenance-on' : 'maintenance-off', '', message);
         }, on ? 'mantenimiento activado' : 'mantenimiento desactivado');
         return [200, { maintenance: j.maintenance }];
@@ -1884,7 +1672,7 @@ async function adminOps(env, by, pathname, method, body, url) {
 // ── Limitador sencillo en memoria (por instancia; ver README) ──
 const hits = new Map();
 function rateLimit(key, max, windowMs = 60000) {
-    const now = Date.now();
+    const now = clockNow();
     const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
     if (arr.length >= max) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
     arr.push(now); hits.set(key, arr);
@@ -1916,11 +1704,11 @@ async function route(request, env, url, body) {
     }
 
     if (pathname === '/api/leaderboard' && method === 'GET') {
-        if (!lbPublic || Date.now() - lbPublic.at > LB_TTL) {
-            const f = lbCache && Date.now() - (lbCache.at || 0) < 0 ? lbCache : await getFile(env, 'leaderboard.json');
+        if (!lbPublic || clockNow() - lbPublic.at > LB_TTL) {
+            const f = lbCache && clockNow() - (lbCache.at || 0) < 0 ? lbCache : await getFile(env, 'leaderboard.json');
             const json = f ? f.json : { updatedAt: 0, players: {} };
-            if (f) lbCache = { ...f, at: Date.now() };
-            lbPublic = { at: Date.now(), json: { updatedAt: json.updatedAt, players: Object.values(json.players).sort((a, b) => b.totalXP - a.totalXP) } };
+            if (f) lbCache = { ...f, at: clockNow() };
+            lbPublic = { at: clockNow(), json: { updatedAt: json.updatedAt, players: Object.values(json.players).sort((a, b) => b.totalXP - a.totalXP) } };
         }
         return [200, lbPublic.json, { 'Cache-Control': 'public, max-age=20' }];
     }
@@ -1929,7 +1717,7 @@ async function route(request, env, url, body) {
         rateLimit('reg:' + ip, 10);
         { const m = (await readAdmin(env)).json.maintenance; if (m.on) throw maintenanceError(m); }
         validateName(body.name); validatePassword(body.password);
-        const now = Date.now();
+        const now = clockNow();
         const rc = await newRecovery();
         const account = {
             id: crypto.randomUUID(), name: body.name, ...cleanProfile(body.avatar, body.color), ...(await newCredentials(body.password)),
@@ -1954,7 +1742,7 @@ async function route(request, env, url, body) {
         if (!(await checkPassword(u.account, body.password))) throw new HttpError(401, 'Contraseña incorrecta.');
         { const s = activeSusp(u.account.suspended); if (s) throw suspendedError(s); }
         await loadData(env, u);
-        u.account.lastLoginAt = Date.now();
+        u.account.lastLoginAt = clockNow();
         try { await writeFile(env, u, 'account', u.account, `login: ${u.account.name}`); } catch (e) { /* no crítico */ }
         return [200, { token: await signToken(env, u.account), user: publicUser(u.account, env), data: u.data, updatedAt: u.updatedAt }];
     }
@@ -1971,13 +1759,13 @@ async function route(request, env, url, body) {
         if (!u || code.length < 8) { await checkPassword(null, code); throw bad; }
         await loadAccount(env, u);
         const a = u.account;
-        const viaReset = !!(a.reset && a.reset.exp > Date.now() && (await checkPassword(a.reset, code)));
+        const viaReset = !!(a.reset && a.reset.exp > clockNow() && (await checkPassword(a.reset, code)));
         const viaCode = !viaReset && !!a.recovery && (await checkPassword(a.recovery, code));
         if (!viaReset && !viaCode) throw bad;
         { const s = activeSusp(a.suspended); if (s) throw suspendedError(s); }
         const creds = await newCredentials(body.password), rc = await newRecovery();
         // Contraseña nueva, se cierran todas las sesiones abiertas y el código usado deja de valer (se da uno nuevo)
-        const v = await mutateAccount(env, name, (x) => { Object.assign(x, creds); x.tokenVersion++; x.recovery = rc.rec; delete x.reset; x.lastLoginAt = Date.now(); },
+        const v = await mutateAccount(env, name, (x) => { Object.assign(x, creds); x.tokenVersion++; x.recovery = rc.rec; delete x.reset; x.lastLoginAt = clockNow(); },
             viaReset ? 'contraseña restablecida (código temporal)' : 'contraseña recuperada', true);
         await loadData(env, v);
         return [200, { token: await signToken(env, v.account), user: publicUser(v.account, env), data: v.data, updatedAt: v.updatedAt, recoveryCode: rc.code, via: viaReset ? 'temporal' : 'recovery' }];
@@ -2002,7 +1790,7 @@ async function route(request, env, url, body) {
         await mutateAdmin(env, (j) => {
             const list = Array.isArray(j.messages[tok.n]) ? j.messages[tok.n] : [];
             let changed = false;
-            for (const m of list) if (ids.has(m.id) && !m.readAt) { m.readAt = Date.now(); changed = true; }
+            for (const m of list) if (ids.has(m.id) && !m.readAt) { m.readAt = clockNow(); changed = true; }
             return changed ? undefined : false;
         }, `${tok.n} leyó pop-ups`);
         return [200, { ok: true }];
@@ -2037,7 +1825,7 @@ async function route(request, env, url, body) {
             const d = { ...data };
             ctl = controlRewards(x.data.rewards, d.rewards);
             d.rewards = ctl.rewards;
-            x.data = d; x.updatedAt = Date.now();
+            x.data = d; x.updatedAt = clockNow();
         }, 'datos');
         await updateLeaderboard(env, u.account.id, summaryOf(u), u.account.name);
         // Si el servidor corrigió algo o tiene cosas que el cliente no (p. ej. un ajuste del administrador), le devuelve sus recompensas
@@ -2140,7 +1928,7 @@ export class NexusRelay {
     att(ws) { return ws.deserializeAttachment() || { subs: [], will: null }; }
     async loadRetained() {
         if (this.retained) return this.retained;
-        const map = new Map(), now = Date.now();
+        const map = new Map(), now = clockNow();
         const all = await this.ctx.storage.list({ prefix: 'r:' });
         for (const [k, v] of all) {
             if (!v || now - v.t > RELAY.RETAIN_TTL) { await this.ctx.storage.delete(k); continue; }
@@ -2149,7 +1937,7 @@ export class NexusRelay {
         return (this.retained = map);
     }
     async retain(topic, payload) {
-        const map = await this.loadRetained(), now = Date.now();
+        const map = await this.loadRetained(), now = clockNow();
         if (!payload) { if (map.delete(topic)) await this.ctx.storage.delete('r:' + topic); return; }
         const k = stripId(payload), prev = map.get(topic);
         const entry = { p: payload, t: now, w: prev ? prev.w : 0, k };
@@ -2172,7 +1960,7 @@ export class NexusRelay {
         if (payload) this.broadcast(topic, payload);
     }
     limited(ws) {
-        const now = Date.now();
+        const now = clockNow();
         let r = this.rate.get(ws);
         if (!r || now - r.s >= 1000) { r = { s: now, n: 0 }; this.rate.set(ws, r); }
         return ++r.n > RELAY.RATE;
@@ -2188,7 +1976,7 @@ export class NexusRelay {
             case 'sub': {
                 if (!relayTopic(m.f, true) || a.subs.includes(m.f) || a.subs.length >= RELAY.MAX_SUBS) return;
                 a.subs.push(m.f); ws.serializeAttachment(a);
-                const map = await this.loadRetained(), now = Date.now();
+                const map = await this.loadRetained(), now = clockNow();
                 for (const [topic, e] of map) {
                     if (now - e.t > RELAY.RETAIN_TTL) { map.delete(topic); await this.ctx.storage.delete('r:' + topic); continue; }
                     if (topicMatch(m.f, topic)) { try { ws.send(JSON.stringify({ t: topic, p: e.p, r: 1 })); } catch (_) { /* cerrado */ } }
@@ -2288,6 +2076,7 @@ export default {
             return reply(status, obj, extra);
         } catch (e) {
             if (e instanceof HttpError) return reply(e.status, { error: e.message, ...(e.extra || {}) });
+            if (e instanceof DomainError) return reply(e.status, { error: e.message, code: e.code, ...(e.extra || {}) });
             console.error(e);
             return reply(500, { error: 'Error interno del servidor.' });
         }

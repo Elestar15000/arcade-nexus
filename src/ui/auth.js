@@ -30,7 +30,6 @@
             const games = Nexus.games.registry.available();
             const registering = this.mode === 'register', recovering = this.mode === 'recover';
             const U = users();
-            const remote = Nexus.backend.kind === 'remote';
             const blocked = !!Nexus.backend.unavailable;
 
             const B = Nexus.ui.brand;
@@ -62,9 +61,9 @@
                                     : '¿Aún no tienes cuenta? <button type="button" data-tab="register">Créala gratis</button>'}</p>
                             </form>
                             <div class="auth-foot">
-                                <div class="auth-status" id="au-status" data-state="${blocked ? 'offline' : remote ? 'checking' : 'local'}">${blocked
-                                    ? 'Servidor de cuentas no configurado: sólo se puede entrar con cuentas del repositorio de datos (ver backend/README.md).'
-                                    : remote ? 'Conectando con el servidor…' : 'Modo local de desarrollo: las cuentas se guardan sólo en este navegador'}</div>
+                                <div class="auth-status" id="au-status" data-state="${blocked ? 'offline' : 'checking'}">${blocked
+                                    ? 'Servidor de cuentas no configurado (API_URL en config.js). Para desarrollar: node tools/dev/server.mjs'
+                                    : 'Conectando con el servidor…'}</div>
                                 <p class="auth-legal"><a href="#" data-legal="privacy">Política de privacidad</a> · <a href="#" data-legal="terms">Términos y condiciones</a></p>
                             </div>
                         </div>
@@ -73,7 +72,7 @@
                 </div>`;
 
             this.bind(el);
-            if (remote) this.ping();
+            if (!blocked) this.ping();
             const first = $(registering ? '#au-name' : recovering ? ($('#au-name', el).value ? '#au-code' : '#au-name') : (U.lastUsername() ? '#au-pass' : '#au-name'), el);
             if (first) first.focus({ preventScroll: true });
         },

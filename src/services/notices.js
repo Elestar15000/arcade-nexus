@@ -7,7 +7,6 @@
        marcan como leídos al cerrarlos
      · suspensión → cierra la sesión y explica el motivo
    Se consulta al arrancar, al volver a la pestaña y cada minuto
-   (cada pocos segundos en modo local).
    ============================================================ */
 (function () {
     'use strict';
@@ -25,7 +24,7 @@
         busy: false,
 
         start() {
-            this.every = B().kind === 'local' ? 4000 : 60000;
+            this.every = 60000;
             Nexus.bus.on('user:login', () => setTimeout(() => this.check(), 300));
             Nexus.bus.on('user:logout', () => { this.queue = []; setTimeout(() => this.check(), 300); });
             document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });

@@ -1,0 +1,50 @@
+# Pruebas en cada push y pull request.
+#   · checks: pruebas de Node (Worker, contrato de la API, arquitectura, lógica de juegos). Rápidas.
+#   · e2e:    pruebas de la web en un navegador (Playwright). Más lentas.
+# deploy.yml repite «checks» antes de desplegar: si fallan, no se publica nada.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Pruebas de Node
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Pruebas
+        run: bash tools/ci/node-tests.sh
+
+  e2e:
+    name: Pruebas de la web (Playwright)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Instalar Playwright
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Pruebas e2e
+        run: bash tools/ci/e2e-tests.sh
+      - name: Capturas de los fallos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: capturas, path: /tmp/shots, if-no-files-found: ignore }

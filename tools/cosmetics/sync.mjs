@@ -33,7 +33,6 @@ const COSMETICS = ${JSON.stringify(catalog)};
 const EARNABLE = new Set(${JSON.stringify(earn.sort())});
 const RETIRED_COSMETICS = ${JSON.stringify(b.retired || {})};
 const ROULETTE_TITLES = ${JSON.stringify(b.items.filter((c) => c.roulette).map((c) => c.id))};
-const DAILY_ROMBOS = ${Number((src.match(/const DAILY_CAP = (\d+)/) || [])[1]) || 3000};
 // @cosmetics-end`;
 }
 

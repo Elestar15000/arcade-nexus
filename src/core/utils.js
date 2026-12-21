@@ -51,7 +51,7 @@
     });
 
     U.timeAgo = (ts) => {
-        const diff = Math.max(0, Date.now() - ts);
+        const diff = Math.max(0, Nexus.clock.now() - ts);
         const min = Math.floor(diff / 60000);
         if (min < 1) return 'ahora mismo';
         if (min < 60) return `hace ${min} min`;
@@ -66,7 +66,7 @@
 
     // ── Fechas (siempre en hora local del usuario) ───────────
     U.dayKey = (date) => {
-        const d = date ? new Date(date) : new Date();
+        const d = date ? new Date(date) : Nexus.clock.date();
         const p = (n) => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
     };
@@ -81,14 +81,14 @@
 
     // ── Números / colecciones ────────────────────────────────
     U.clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-    U.randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-    U.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    U.randInt = (min, max) => Math.floor(Nexus.clock.random() * (max - min + 1)) + min;
+    U.pick = (arr) => arr[Math.floor(Nexus.clock.random() * arr.length)];
 
     /** Fisher-Yates (el `sort(() => Math.random() - .5)` original está sesgado). */
     U.shuffle = (arr) => {
         const a = arr.slice();
         for (let i = a.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
+            const j = Math.floor(Nexus.clock.random() * (i + 1));
             [a[i], a[j]] = [a[j], a[i]];
         }
         return a;

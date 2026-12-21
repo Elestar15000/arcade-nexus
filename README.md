@@ -10,7 +10,7 @@ Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejec
 - **Datos en el servidor de GitHub**: con el backend de `backend/` (Cloudflare Worker + repo privado de GitHub) las cuentas
   y el progreso viven en GitHub, **una carpeta por usuario** (`users/<nombre>/` con `account`, `progress`, `stats`, `achievements`,
   `history`, `settings` y `saves`), y los **rankings son globales**. Sólo se puede iniciar sesión con cuentas existentes en ese
-  repositorio. El modo local (sin servidor) existe únicamente para desarrollo (`file://` o `localhost`).
+  repositorio. Para desarrollar en local se arranca el Worker de verdad con `node tools/dev/server.mjs` (ver «Desarrollo en local»).
 - **Sesión local y partidas persistentes**: al recargar sigues dentro de tu cuenta y las partidas de Tetris, Pac-Man y Snake
   (y las de Wordle y Pasapalabra) se restauran en pausa con «Continuar». El progreso se guarda al instante en local y se sincroniza en
   segundo plano (se reintenta solo si no hay conexión; indicador de estado junto al avatar).
@@ -151,10 +151,9 @@ quedándose con la mejor de las dos.
 
 1. Despliega el Worker siguiendo [`backend/README.md`](backend/README.md) (repo privado de datos + token + Worker).
 2. Pon su URL en `config.js`: `window.NEXUS_CONFIG = { API_URL: 'https://nexus-arcade-api.<cuenta>.workers.dev' };`
-3. Publica el sitio en GitHub Pages. Con `API_URL` vacío la web funciona en modo local.
+3. Publica el sitio en GitHub Pages. Con `API_URL` vacío no se puede iniciar sesión.
 
-Avisos: el cliente es de confianza (los rankings no son a prueba de trampas), las contraseñas no se pueden recuperar y las
-cuentas del modo local no se migran al servidor.
+Aviso: hasta la fase 4 de la migración el cliente es de confianza para el progreso (los rankings no son a prueba de trampas).
 
 ## Buscaminas Quantum
 
@@ -489,6 +488,42 @@ Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.j
 - **Logros** (12): ganar en cada nivel, ganar a 6, comer una y cinco fichas en una partida, ganar sin que te coman, ganar antes de
   que ningún rival meta ficha, tres 6 seguidos, jugar y ganar online y 10 victorias.
 
+## Arquitectura y pruebas (migración por capas)
+
+La web está migrando a la arquitectura por capas de la auditoría (cliente MVC, Edge, Core sin URL pública, dominio
+puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada una deja la web funcionando.
+
+| Fase | Estado | Qué deja |
+| --- | --- | --- |
+| 0 · Preparación | Hecha | Reloj y azar inyectables, contrato de la API, prueba de capas, CI |
+| 1 · Dominio compartido | Hecha | Reglas en `packages/domain` (Worker y web), servidor de desarrollo; sin backend «Local» en el navegador |
+| 2 · Repositorios | Pendiente | `DocumentStore` + unidad de trabajo (un commit por operación), ranking por juego |
+| 3 · Edge | Pendiente | Web y API en Cloudflare Pages, Core sin ruta pública, cookie `HttpOnly` |
+| 4 · Servidor autoritativo | Pendiente | `game.finish` validado; se retira `PUT /api/data` |
+| 5 · MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
+
+**Reloj y azar.** La lógica de negocio pide la hora y los números aleatorios a `Nexus.clock` (web, `src/core/clock.js`)
+y a `clockNow()` / `SYS.random()` (Worker). Las pruebas los fijan: en la web con
+`window.NEXUS_TEST_CLOCK = { at: '2026-12-02T10:00:00', seed: 7 }` (en Python, `fixed_clock(page)` de `tests/helpers.py`)
+y en el Worker con `setSystem({ now, random })`.
+
+**Contrato de la API.** `packages/contracts/api.mjs` describe cada ruta pública (petición y respuesta) con el validador
+sin dependencias de `packages/contracts/schema.mjs`. `node tests/contract_test.mjs` recorre todas las rutas contra el
+Worker y falla si alguna no cumple o si aparece una ruta nueva sin contrato.
+
+**Capas.** `node tests/architecture_test.mjs` comprueba las reglas de dependencia (core no usa servicios ni interfaz,
+servicios no usan la interfaz, un juego no usa otro…). Las violaciones antiguas están en `tests/architecture-baseline.json`:
+la prueba falla si aparece una nueva; cuando se arregla una, `--update` la quita de la lista.
+
+**Dominio.** `packages/domain/` tiene las reglas de negocio puras (cuentas, XP y niveles, misiones, Rombos, ruletas, control
+de lo que manda el cliente, logros y resumen del ranking), sin dependencias: la hora, el azar y el catálogo llegan por
+parámetro. El Worker las importa; la web las carga desde `src/core/domain.js`, que se genera con
+`node tools/build/domain-bundle.mjs` (la web aún no usa módulos ES; CI comprueba que está al día). Pruebas unitarias:
+`node tests/domain_test.mjs`.
+
+**CI.** `.github/workflows/ci.yml` pasa las pruebas en cada push (`tools/ci/node-tests.sh` y `tools/ci/e2e-tests.sh`).
+`deploy.yml` repite las de Node antes de desplegar: si fallan, no se publica ni la web ni el Worker.
+
 ## Administración: sólo en el panel de escritorio
 
 La web **no tiene panel de administración** (ni rutas `/api/admin/*` en el Worker). Todo se gestiona con el **panel de
@@ -709,6 +744,17 @@ node tools/cosmetics/sync.mjs     # bloque de respaldo del Worker desde assets/c
 node tests/avatars_test.mjs       # catálogo de avatares, equivalencias, lista del Worker e imágenes (--strict: exige todas)
 ```
 
-Las pruebas arrancan siempre en modo local (`tests/helpers.py` lo aplica a cada página), aunque `config.js` tenga `API_URL`.
+Las pruebas usan siempre el servidor de desarrollo (`tests/helpers.py` lo arranca y lo aplica a cada página), aunque
+`config.js` tenga `API_URL`: cada contexto del navegador tiene su propia base de datos en memoria.
+
+### Desarrollo en local
+
+```
+node tools/dev/server.mjs            # http://127.0.0.1:8787 (otro puerto: --port 9000)
+```
+
+Sirve la web y ejecuta `backend/worker.js` (el mismo que se despliega) con una base de datos en memoria que empieza con el
+catálogo de respaldo de la web. No hay ninguna copia de las reglas del servidor en el navegador. Cuentas administradoras:
+`Jefe` y `Admin`. Se pierde todo al cerrarlo.
 
 Las fuentes (Bricolage Grotesque, Manrope) se cargan de Google Fonts; sin conexión se usan fuentes del sistema.

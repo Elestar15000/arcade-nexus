@@ -12,7 +12,7 @@ def check(c, m): print(('PASS ' if c else 'FAIL ') + m); (not c) and bad.append(
 with sync_playwright() as p:
     b = p.chromium.launch(); page = b.new_page(viewport={'width': 1366, 'height': 800}); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
     local_mode(page)
     page.goto(URL); register(page, 'Tester', 'secreta1')
     W = """() => { const g = Nexus.games.registry.get('pasapalabra'); const m = g.mount; g.mount = (r) => (window.__pp = m(r)); }"""

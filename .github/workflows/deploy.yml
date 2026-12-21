@@ -20,8 +20,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Puerta: si las pruebas de Node fallan (Worker, contrato de la API, capas) no se despliega nada
+  checks:
+    name: Pruebas antes de desplegar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bash tools/ci/node-tests.sh
+
   backend:
     name: Backend del ranking (Cloudflare Worker)
+    needs: checks
     runs-on: ubuntu-latest
     outputs:
       api_url: ${{ steps.deploy.outputs.api_url }}
@@ -54,9 +65,10 @@ jobs:
 
   build:
     name: Preparar la web
-    needs: backend
-    # La web se publica aunque falle el despliegue del Worker (antes, un fallo del backend dejaba la web sin actualizar)
-    if: ${{ !cancelled() }}
+    needs: [checks, backend]
+    # La web se publica aunque falle el despliegue del Worker (antes, un fallo del backend dejaba la web sin actualizar),
+    # pero nunca si fallan las pruebas
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

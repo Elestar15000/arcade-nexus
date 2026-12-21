@@ -1,0 +1,661 @@
+/* ============================================================
+   NEXUS ARCADE · core/domain.js
+   GENERADO con  node tools/build/domain-bundle.mjs  a partir de packages/domain/ — no se edita a mano.
+   Reglas de negocio compartidas con el Worker: Nexus.domain.{errors, util, player, progress, missions, economy, achievements, leaderboard}
+   ============================================================ */
+(function () {
+    'use strict';
+    const __m = {};
+
+    // ── packages/domain/errors.mjs ──
+    __m.errors = (function () {
+/* NEXUS ARCADE · packages/domain/errors.mjs
+   Error de una regla de negocio. No sabe nada de HTTP: `status` es sólo una pista para quien lo traduzca
+   (el Worker lo convierte en una respuesta; la web lo muestra tal cual). */
+class DomainError extends Error {
+    constructor(code, message, status = 400, extra = null) {
+        super(message);
+        this.name = 'DomainError';
+        this.code = code;
+        this.status = status;
+        this.extra = extra;
+    }
+}
+return { DomainError };
+    })();
+
+    // ── packages/domain/util.mjs ──
+    __m.util = (function () {
+/* NEXUS ARCADE · packages/domain/util.mjs
+   Utilidades puras que comparten las reglas: tipos, fechas y azar con semilla.
+   Las fechas «locales» usan la zona horaria de quien ejecuta (la del jugador en la web). */
+
+const KEY_RE = /^[a-z0-9_-]{1,24}$/;
+const ACH_RE = /^[a-z0-9_]{1,32}$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const COSMETIC_RE = /^(?:fr|t|th|pt|bn|sk|nx|av:rw)-[a-z0-9-]{1,40}$/;
+
+function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+/** Entero en [0, max]; cualquier otra cosa → 0. */
+function clampInt(v, max) { v = Math.floor(Number(v)); return Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0; }
+function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+const pad2 = (n) => String(n).padStart(2, '0');
+/** Clave AAAA-MM-DD de un instante (ms o Date) en hora local. */
+function dayKey(t) {
+    const d = t instanceof Date ? t : new Date(t);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+/** Clave AAAA-MM-DD en UTC. */
+function utcDay(t) { return new Date(t).toISOString().slice(0, 10); }
+/** Días desde 1970 de una clave AAAA-MM-DD (null si no es válida). */
+function dayNum(k) { return DAY_RE.test(k || '') ? Math.floor(Date.parse(k + 'T00:00:00Z') / 864e5) : null; }
+/** Días enteros entre dos claves AAAA-MM-DD (b − a). */
+function daysBetween(a, b) {
+    const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+    return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+}
+/** Clave AAAA-MM-DD n días después (hora local). */
+function addDays(k, n) { const [y, m, d] = k.split('-').map(Number); return dayKey(new Date(y, m - 1, d + n)); }
+/** Lunes de la semana de un instante, como clave AAAA-MM-DD (hora local). */
+function weekKey(t) { const x = new Date(t instanceof Date ? t.getTime() : t); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return dayKey(x); }
+function isWeekend(t) { const d = t instanceof Date ? t : new Date(t); return d.getDay() === 0 || d.getDay() === 6; }
+
+/** Generador determinista a partir de un texto (mismas misiones para todos el mismo día). */
+function seededRng(seed) {
+    let h = 1779033703 ^ seed.length;
+    for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+    let a = h >>> 0;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function pickFrom(rand, list) { return list[Math.floor(rand() * list.length)]; }
+return { KEY_RE, ACH_RE, DAY_RE, COSMETIC_RE, isObj, clampInt, hasOwn, dayKey, utcDay, dayNum, daysBetween, addDays, weekKey, isWeekend, seededRng, pickFrom };
+    })();
+
+    // ── packages/domain/player.mjs ──
+    __m.player = (function () {
+/* NEXUS ARCADE · packages/domain/player.mjs
+   Agregado Player: nombre, contraseña, código de recuperación, suspensión y mantenimiento. */
+const { DomainError } = __m.errors;
+const { isObj } = __m.util;
+
+const NAME_RE = /^[A-Za-z0-9_-]{3,16}$/;
+const RESERVED = ['admin', 'root', 'nexus', 'system', 'invitado', 'guest', 'null', 'undefined'];
+const PASSWORD_MIN = 6;
+const PASSWORD_MAX = 64;
+const DEFAULT_COLOR = '#6c5ce7';
+
+/** Motivo por el que un nombre no vale, o '' si vale. */
+function nameProblem(name) {
+    if (typeof name !== 'string' || !NAME_RE.test(name)) return 'El usuario debe tener 3–16 caracteres: letras, números, guion o guion bajo.';
+    if (RESERVED.includes(name.toLowerCase())) return 'Ese nombre está reservado.';
+    return '';
+}
+function validateName(name) { const p = nameProblem(name); if (p) throw new DomainError('bad_name', p, 400); }
+
+/** Motivo por el que una contraseña no vale, o ''. */
+function passwordProblem(pw) {
+    return typeof pw !== 'string' || pw.length < PASSWORD_MIN || pw.length > PASSWORD_MAX ? `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.` : '';
+}
+function validatePassword(pw) { const p = passwordProblem(pw); if (p) throw new DomainError('bad_password', p, 400); }
+
+/** Color de perfil válido (#rrggbb en minúsculas) o el de serie. */
+function cleanColor(color) { return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : DEFAULT_COLOR; }
+
+// ── Códigos de recuperación ──
+// Sin 0/O/1/I para que no se confundan al copiarlos. 16 caracteres ≈ 80 bits; el temporal del panel, 8.
+const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const RESET_TTL = 24 * 3600 * 1000;
+/** Código XXXX-XXXX-… de `len` caracteres. bytes(n) → n números aleatorios en [0, 255] (puerto RandomSource). */
+function recoveryCode(len, bytes) {
+    return Array.from(bytes(len), (x) => RC_ALPHA[x & 31]).join('').match(/.{4}/g).join('-');
+}
+/** Lo que se compara: mayúsculas, sin guiones ni espacios. */
+function normCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32); }
+
+// ── Suspensión y mantenimiento ──
+/** La suspensión si sigue vigente a esa hora; si no, null. */
+function activeSuspension(s, now) { return isObj(s) && (!s.until || s.until > now) ? s : null; }
+function suspensionMessage(s) {
+    return `Tu cuenta está suspendida${s.until ? ' hasta el ' + new Date(s.until).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' }) : ''}${s.reason ? ': ' + s.reason : '.'}`;
+}
+/** Lo que el jugador puede ver del mantenimiento. */
+function publicMaintenance(m) { m = isObj(m) ? m : {}; return { on: !!m.on, message: m.message || '', since: m.since || 0 }; }
+return { NAME_RE, RESERVED, PASSWORD_MIN, PASSWORD_MAX, DEFAULT_COLOR, nameProblem, validateName, passwordProblem, validatePassword, cleanColor, RC_ALPHA, RESET_TTL, recoveryCode, normCode, activeSuspension, suspensionMessage, publicMaintenance };
+    })();
+
+    // ── packages/domain/progress.mjs ──
+    __m.progress = (function () {
+/* NEXUS ARCADE · packages/domain/progress.mjs
+   Agregado Progress: XP y niveles, rangos, estadísticas por juego y modo, historial y racha de días.
+   Funciones puras sobre los datos del jugador (las llama la web hoy y el servidor en la fase 4). */
+const { daysBetween } = __m.util;
+
+const XP_BASE = 100;
+const XP_SCALING = 1.12;     // cada nivel exige un 12 % más que el anterior…
+const XP_CAP = 1500;         // …hasta un máximo de 1.500 XP por nivel
+const HISTORY_MAX = 100;
+const RANKS = [
+    { min: 1, name: 'Novato', icon: '🌱' },
+    { min: 5, name: 'Aprendiz', icon: '🎯' },
+    { min: 10, name: 'Jugador', icon: '🎮' },
+    { min: 15, name: 'Experto', icon: '⚔️' },
+    { min: 20, name: 'Maestro', icon: '💎' },
+    { min: 30, name: 'Leyenda', icon: '👑' }
+];
+
+/** XP que hace falta para pasar del nivel `level` al siguiente. */
+function xpForLevel(level) { return Math.min(XP_CAP, Math.floor(XP_BASE * Math.pow(XP_SCALING, Math.max(0, level - 1)))); }
+
+/** Nivel y XP dentro del nivel a partir de la XP total. */
+function levelFromTotal(total) {
+    let level = 1, rest = Math.max(0, total | 0);
+    while (rest >= xpForLevel(level) && level < 999) { rest -= xpForLevel(level); level++; }
+    return { level, xp: rest };
+}
+
+function rankFor(level) { let rank = RANKS[0]; for (const r of RANKS) if (level >= r.min) rank = r; return rank; }
+
+/** Suma XP a { level, xp, total } (lo modifica). → { levelsGained, newLevel } */
+function addXp(x, amount) {
+    if (!(amount > 0)) return { levelsGained: 0, newLevel: x.level };
+    x.xp += amount; x.total += amount;
+    let gained = 0;
+    while (x.xp >= xpForLevel(x.level)) { x.xp -= xpForLevel(x.level); x.level++; gained++; }
+    return { levelsGained: gained, newLevel: x.level };
+}
+
+/** XP base de una partida: la que da el juego o, si no, la puntuación / 10. */
+function baseXp(p) { return p.xp !== undefined ? p.xp : Math.round((p.score || 0) / 10); }
+
+function newGameStats() { return { played: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, bestScore: 0, bestTime: null, totalScore: 0, totalTime: 0, byMode: {}, extra: {} }; }
+function newModeStats() { return { played: 0, wins: 0, bestScore: 0, bestTime: null, streak: 0, bestStreak: 0 }; }
+
+/**
+ * Aplica el final de una partida a las estadísticas del juego (gs) y del modo (ms). Las modifica.
+ * r = { won, endless, score, time } con score y time ya redondeados y ≥ 0.
+ * → { score: récord de puntuación, time: récord de tiempo } (la primera victoria no cuenta como récord)
+ */
+function applyGame(gs, ms, r) {
+    const records = { score: false, time: false };
+    const prevBestScore = ms.bestScore, prevBestTime = ms.bestTime;
+    gs.played++; ms.played++;
+    gs.totalScore += r.score; gs.totalTime += r.time;
+    if (r.endless) {
+        // Juegos infinitos: no hay victoria ni derrota; cada partida puede batir el récord de puntuación
+        if (r.score > gs.bestScore) gs.bestScore = r.score;
+        if (r.score > ms.bestScore) ms.bestScore = r.score;
+        records.score = prevBestScore > 0 && r.score > prevBestScore;
+    } else if (r.won) {
+        gs.wins++; ms.wins++;
+        gs.streak++; gs.bestStreak = Math.max(gs.bestStreak, gs.streak);
+        ms.streak = (ms.streak || 0) + 1; ms.bestStreak = Math.max(ms.bestStreak || 0, ms.streak);
+        if (r.score > gs.bestScore) gs.bestScore = r.score;
+        if (gs.bestTime === null || r.time < gs.bestTime) gs.bestTime = r.time;
+        if (r.score > ms.bestScore) ms.bestScore = r.score;
+        if (ms.bestTime === null || r.time < ms.bestTime) ms.bestTime = r.time;
+        records.score = prevBestScore > 0 && r.score > prevBestScore;
+        records.time = prevBestTime !== null && r.time < prevBestTime;
+    } else {
+        gs.losses++;
+        gs.streak = 0; ms.streak = 0;
+    }
+    return records;
+}
+
+/** Añade una entrada al principio del historial (máximo HISTORY_MAX). */
+function pushHistory(history, entry) {
+    history.unshift(entry);
+    if (history.length > HISTORY_MAX) history.length = HISTORY_MAX;
+}
+
+/** Tiempo jugado y racha de días (meta se modifica). today = clave AAAA-MM-DD del jugador. */
+function applyDay(meta, today, time) {
+    meta.playTime += time;
+    if (meta.lastDay === today) return;
+    const gap = meta.lastDay ? daysBetween(meta.lastDay, today) : null;
+    meta.dayStreak = gap === 1 ? meta.dayStreak + 1 : 1;
+    meta.bestDayStreak = Math.max(meta.bestDayStreak, meta.dayStreak);
+    meta.daysPlayed++;
+    meta.lastDay = today;
+}
+
+/** Totales de todas las estadísticas. */
+function totals(stats) {
+    const t = { played: 0, wins: 0, losses: 0, score: 0, time: 0 };
+    for (const gs of Object.values(stats || {})) { t.played += gs.played; t.wins += gs.wins; t.losses += gs.losses; t.score += gs.totalScore; t.time += gs.totalTime; }
+    return t;
+}
+return { XP_BASE, XP_SCALING, XP_CAP, HISTORY_MAX, RANKS, xpForLevel, levelFromTotal, rankFor, addXp, baseXp, newGameStats, newModeStats, applyGame, pushHistory, applyDay, totals };
+    })();
+
+    // ── packages/domain/missions.mjs ──
+    __m.missions = (function () {
+/* NEXUS ARCADE · packages/domain/missions.mjs
+   Misiones diarias y semanales: plantillas, sorteo determinista por día y avance con cada partida.
+   Las colecciones de juegos (Clásicos, Cartas…) llegan como dato: cols = [{ id, name }], colOf(gameId) → id. */
+const { seededRng, pickFrom, addDays, daysBetween, dayKey } = __m.util;
+
+const MISSION_ROMBOS = { easy: 20, medium: 40, hard: 70, weekly: 250 };
+const TIER_LABEL = { easy: 'Fácil', medium: 'Media', hard: 'Difícil', weekly: 'Semanal' };
+const STREAK_PRIZES = { 3: 60, 7: 200, 30: 1000 };
+const SEASON_DAYS = 42;              // periodo de la meta de comunidad
+const SEASON_EPOCH = '2026-11-02';   // lunes en que empieza la temporada 1
+const COMMUNITY_GOAL = 2000;         // partidas entre todos por temporada
+
+function isDailyMode(e) { return /diari|daily|phrase|frase/.test(e.mode || ''); }
+function distinct(e, m) { m.seen = m.seen || []; if (m.seen.includes(e.game)) return 0; m.seen.push(e.game); return 1; }
+
+/** Plantillas: { tier, id, text, n, inc(evento, misión) → +n | 'reset' }. El orden importa (sorteo determinista). */
+function templates(cols, colOf) {
+    const T = [];
+    const add = (tier, id, text, n, inc) => T.push({ tier, id, text, n, inc });
+    add('easy', 'e_play3', 'Juega 3 partidas', 3, () => 1);
+    add('easy', 'e_win1', 'Gana 1 partida', 1, (e) => (e.won ? 1 : 0));
+    add('easy', 'e_daily1', 'Juega un reto diario', 1, (e) => (isDailyMode(e) ? 1 : 0));
+    for (const c of cols) add('easy', 'e_col_' + c.id, `Juega 2 partidas de ${c.name}`, 2, (e) => (colOf(e.game) === c.id ? 1 : 0));
+    add('medium', 'm_win3', 'Gana 3 partidas', 3, (e) => (e.won ? 1 : 0));
+    add('medium', 'm_distinct3', 'Juega a 3 juegos distintos', 3, (e, m) => distinct(e, m));
+    add('medium', 'm_daily2', 'Completa 2 retos diarios', 2, (e) => (isDailyMode(e) && (e.won || e.endless) ? 1 : 0));
+    for (const c of cols) add('medium', 'm_colwin_' + c.id, `Gana 2 partidas de ${c.name}`, 2, (e) => (e.won && colOf(e.game) === c.id ? 1 : 0));
+    add('hard', 'h_win5', 'Gana 5 partidas', 5, (e) => (e.won ? 1 : 0));
+    add('hard', 'h_streak3', 'Gana 3 partidas seguidas', 3, (e) => (e.won ? 1 : e.endless ? 0 : 'reset'));
+    add('hard', 'h_distinct5', 'Juega a 5 juegos distintos', 5, (e, m) => distinct(e, m));
+    add('hard', 'h_record1', 'Bate uno de tus récords', 1, (e) => (e.record ? 1 : 0));
+    add('hard', 'h_daily3', 'Completa 3 retos diarios', 3, (e) => (isDailyMode(e) && (e.won || e.endless) ? 1 : 0));
+    add('weekly', 'w_distinct6', 'Juega a 6 juegos distintos esta semana', 6, (e, m) => distinct(e, m));
+    add('weekly', 'w_win15', 'Gana 15 partidas esta semana', 15, (e) => (e.won ? 1 : 0));
+    add('weekly', 'w_play30', 'Juega 30 partidas esta semana', 30, () => 1);
+    add('weekly', 'w_daily7', 'Completa 7 retos diarios esta semana', 7, (e) => (isDailyMode(e) && (e.won || e.endless) ? 1 : 0));
+    return T;
+}
+
+function makeMission(tpl) { return { id: tpl.id, tier: tpl.tier, text: tpl.text, n: tpl.n, prog: 0, done: false, seen: [] }; }
+/** Las 3 misiones del día (fácil, media, difícil): las mismas para todos ese día. */
+function dailyMissions(day, T) {
+    const r = seededRng('missions:' + day);
+    return ['easy', 'medium', 'hard'].map((t) => makeMission(pickFrom(r, T.filter((x) => x.tier === t))));
+}
+function weeklyMission(week, T) { return makeMission(pickFrom(seededRng('weekly:' + week), T.filter((x) => x.tier === 'weekly'))); }
+/** Otra misión del mismo nivel para cambiar la `index` del día (o null si no hay alternativa). */
+function rerollMission(day, index, list, T) {
+    const cur = list[index];
+    const options = T.filter((t) => t.tier === cur.tier && !list.some((m) => m.id === t.id));
+    return options.length ? makeMission(pickFrom(seededRng('reroll:' + day + ':' + index), options)) : null;
+}
+/** Avanza una misión con una partida. → true si se acaba de completar. */
+function progressMission(m, e, T) {
+    if (m.done) return false;
+    const tpl = T.find((t) => t.id === m.id); if (!tpl) return false;
+    const v = tpl.inc(e, m);
+    if (v === 'reset') m.prog = 0; else m.prog = Math.min(m.n, m.prog + (v | 0));
+    if (m.prog >= m.n) { m.done = true; return true; }
+    return false;
+}
+/**
+ * Cierra el día en la racha de misiones (todas hechas hoy). La racha perdona un día por semana.
+ * st = { count, best, last, freezeWeek } (se modifica). → la cuenta nueva o null si no cambia.
+ */
+function streakAfterAllDone(st, list, today, week) {
+    if (!list.length || !list.every((m) => m.done) || st.last === today) return null;
+    const gap = st.last ? daysBetween(st.last, today) : 0;
+    st.count = gap === 1 || (gap === 2 && st.freezeWeek === week) ? st.count + 1 : 1;
+    st.last = today; st.best = Math.max(st.best, st.count);
+    return st.count;
+}
+/** Al cambiar de día: corta la racha si se saltó más de un día (o gasta el perdón de la semana). */
+function streakOnNewDay(st, today, week) {
+    if (!st.last || st.last === today) return;
+    const gap = daysBetween(st.last, today);
+    if (gap === 2 && st.freezeWeek !== week) st.freezeWeek = week;
+    else if (gap > 1) st.count = 0;
+}
+
+/** Periodo de la meta de comunidad que contiene el instante t. */
+function seasonOf(t) {
+    const days = daysBetween(SEASON_EPOCH, dayKey(t));
+    const id = Math.max(1, Math.floor(Math.max(0, days) / SEASON_DAYS) + 1);
+    const start = addDays(SEASON_EPOCH, (id - 1) * SEASON_DAYS);
+    return { id, start, end: addDays(start, SEASON_DAYS - 1), daysLeft: Math.max(0, SEASON_DAYS - (days - (id - 1) * SEASON_DAYS)) };
+}
+return { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES, SEASON_DAYS, SEASON_EPOCH, COMMUNITY_GOAL, isDailyMode, templates, makeMission, dailyMissions, weeklyMission, rerollMission, progressMission, streakAfterAllDone, streakOnNewDay, seasonOf };
+    })();
+
+    // ── packages/domain/economy.mjs ──
+    __m.economy = (function () {
+/* NEXUS ARCADE · packages/domain/economy.mjs
+   Agregados Wallet y Collection: Rombos, cosméticos propios y equipados, ruletas y control de lo que manda el cliente.
+   El catálogo llega por parámetro (puerto de lectura), nunca como estado global:
+     catalog = { info(id) → [tipo, precio] | null, retired: { id: sustituto | Rombos }, earn: Set (se ganan jugando),
+                 nosale: Set (no se venden), roulette: [ids de la ruleta de títulos antigua], prizes: Set (premios de ruletas) } */
+const { DomainError } = __m.errors;
+const { isObj, clampInt, utcDay, dayNum, isWeekend, KEY_RE, COSMETIC_RE } = __m.util;
+
+const DAILY_ROMBOS = 3000;     // Rombos máximos por día jugando (el servidor admite el doble: fines de semana ×2)
+const LOG_MAX = 30;
+const AUDIT_MAX = 60;
+const LEGACY_RID = 'titulos-2026-12';
+const RID_RE = /^[a-z0-9-]{2,40}$/;
+/** Cosméticos por subir de nivel. */
+const RANK_REWARDS = { 5: ['fr-silver'], 10: ['bn-arcade'], 15: ['fr-gold'], 20: ['av:rw-crown-neon'], 25: ['nx-cupula-espacio'], 30: ['av:rw-legend'] };
+
+/** Rombos que se suman de verdad: ×2 en fin de semana si `double`, y nunca más del tope del día. */
+function earnAmount(n, { double = false, at, earnedToday = 0 } = {}) {
+    if (!(n > 0)) return 0;
+    if (double && isWeekend(at)) n *= 2;
+    return Math.max(0, Math.min(n, DAILY_ROMBOS - earnedToday));
+}
+/** Se puede comprar con Rombos. */
+function forSale(it) { return !!(it && it.price && !it.exclusive && it.shop !== false); }
+
+const pushLog = (r, entry) => { r.log = [entry].concat(Array.isArray(r.log) ? r.log : []).slice(0, LOG_MAX); };
+/** Deja la cartera coherente: ganado y gastado enteros, saldo = ganado − gastado. */
+function normalizeWallet(rw) {
+    rw.earned = clampInt(rw.earned, 1e9); rw.rombos = clampInt(rw.rombos, 1e9);
+    rw.spent = rw.spent !== undefined ? clampInt(rw.spent, 1e9) : Math.max(0, rw.earned - rw.rombos);
+    rw.rombos = Math.max(0, rw.earned - rw.spent);
+}
+function normalizeCollection(rw) {
+    const c = rw.cosmetics = isObj(rw.cosmetics) ? rw.cosmetics : { owned: [], equipped: {} };
+    c.owned = Array.isArray(c.owned) ? c.owned : []; c.equipped = isObj(c.equipped) ? c.equipped : {};
+    c.acquired = isObj(c.acquired) ? c.acquired : {}; c.revoked = Array.isArray(c.revoked) ? c.revoked : [];
+    return c;
+}
+
+// ── Ruletas ──
+function rouletteOf(v) { return isObj(v) && typeof v.id === 'string' && COSMETIC_RE.test(v.id) ? { at: clampInt(v.at, 1e13), id: v.id } : null; }
+/** Giros de una cuenta ({ id: { n, got, at } }), con el de la ruleta de títulos antigua. */
+function rouletteSpins(rw) {
+    const out = {};
+    for (const [id, v] of Object.entries(isObj(rw && rw.roulettes) ? rw.roulettes : {}).slice(0, 200)) {
+        if (!RID_RE.test(id) || !isObj(v)) continue;
+        out[id] = { n: Math.min(100, clampInt(v.n, 100)), got: (Array.isArray(v.got) ? v.got : []).filter((x) => typeof x === 'string' && COSMETIC_RE.test(x)).slice(0, 100), at: clampInt(v.at, 1e13) };
+    }
+    const old = rw && isObj(rw.roulette) && typeof rw.roulette.id === 'string' ? rw.roulette : null;
+    if (old && !out[LEGACY_RID]) out[LEGACY_RID] = { n: 1, got: [old.id], at: clampInt(old.at, 1e13) };
+    return out;
+}
+/** ¿Está abierta la ruleta a esa hora? */
+function rouletteOpen(ro, now) { return (!ro.startsAt || now >= ro.startsAt) && (!ro.endsAt || now < ro.endsAt); }
+/**
+ * Un giro. Cobra, sortea entre los premios que aún no tienes (por peso), lo da y lo apunta. Modifica rw.
+ * { now, rand: () → [0,1), exists(id) → bool }   → { id }
+ */
+function spinRoulette(rw, ro, { now, rand, exists }) {
+    if (ro.startsAt && now < ro.startsAt) throw new DomainError('roulette_not_started', 'Esta ruleta aún no ha empezado.', 409);
+    if (ro.endsAt && now >= ro.endsAt) throw new DomainError('roulette_ended', 'Esta ruleta ya ha terminado.', 409);
+    normalizeWallet(rw);
+    const c = normalizeCollection(rw);
+    const spins = rw.roulettes = rouletteSpins(rw);
+    const st = spins[ro.id] || { n: 0, got: [], at: 0 };
+    if (st.n >= ro.spins) throw new DomainError('roulette_used', ro.spins === 1 ? 'Ya has girado esta ruleta.' : `Ya has usado tus ${ro.spins} giros de esta ruleta.`, 409);
+    const pool = ro.items.filter((x) => exists(x.id) && !c.owned.includes(x.id));
+    if (!pool.length) throw new DomainError('roulette_complete', 'Ya tienes todos los premios de esta ruleta.', 409);
+    if (ro.cost > rw.rombos) throw new DomainError('not_enough_rombos', `Te faltan ${ro.cost - rw.rombos} Rombos para girar.`, 400);
+    const total = pool.reduce((n, x) => n + x.weight, 0);
+    let t = rand() * total, pick = pool[pool.length - 1];
+    for (const x of pool) { if (t < x.weight) { pick = x; break; } t -= x.weight; }
+    if (ro.cost) { rw.spent += ro.cost; rw.rombos = rw.earned - rw.spent; pushLog(rw, { at: now, n: -ro.cost, why: `Ruleta: ${ro.name}`.slice(0, 60) }); }
+    c.owned.push(pick.id);
+    c.acquired[pick.id] = { at: now, via: 'roulette' };
+    c.revoked = c.revoked.filter((x) => x !== pick.id);
+    if (isObj(c.via)) delete c.via[pick.id];
+    spins[ro.id] = { n: st.n + 1, got: st.got.concat(pick.id).slice(-100), at: now };
+    return { id: pick.id };
+}
+
+/** Quita un cosmético eliminado del catálogo y devuelve su precio (lo decide un administrador). Modifica r. */
+function removeCosmetic(r, it, by, now) {
+    normalizeWallet(r);
+    const c = r.cosmetics = isObj(r.cosmetics) ? r.cosmetics : { owned: [], equipped: {} };
+    c.owned = (Array.isArray(c.owned) ? c.owned : []).filter((x) => x !== it.id);
+    c.equipped = isObj(c.equipped) ? c.equipped : {};
+    for (const k of Object.keys(c.equipped)) if (c.equipped[k] === it.id) c.equipped[k] = '';
+    if (isObj(c.acquired)) delete c.acquired[it.id];
+    if (isObj(c.via)) delete c.via[it.id];
+    if (Array.isArray(c.revoked)) c.revoked = c.revoked.filter((x) => x !== it.id);
+    const price = it.price || 0;
+    if (price) { r.earned += price; r.rombos = r.earned - r.spent; pushLog(r, { at: now, n: price, why: `Reembolso: ${it.name}`.slice(0, 60) }); }
+    r.audit = [{ at: now, by, what: `cosmético eliminado ${it.id}${price ? ` · +${price} Rombos` : ''}` }].concat(Array.isArray(r.audit) ? r.audit : []).slice(0, AUDIT_MAX);
+}
+
+/**
+ * Compara lo que manda el cliente (next) con lo guardado (prev) y deja sólo lo que se puede justificar:
+ *   · Rombos: lo ganado y lo gastado nunca bajan; lo ganado sube como mucho el doble del tope diario por día (UTC)
+ *     más los reembolsos de cosméticos retirados; el saldo es siempre ganado − gastado.
+ *   · Cosméticos: sólo ids del catálogo; los de pago nuevos tienen que estar pagados (lo gastado sube al menos su
+ *     precio) salvo que también sean premios; lo retirado por un administrador sólo vuelve comprándolo;
+ *     nunca se pierden cosméticos (se une con lo guardado); lo equipado tiene que ser propio y del tipo correcto.
+ *   · Racha de Nexito: la racha y los días cuidados suben como mucho un día por cada día que avanza «último día»,
+ *     que no puede estar en el futuro.
+ * { now, catalog } → { rewards, notes } (notes = correcciones hechas, que se apuntan en el registro de control)
+ * (Se retira en la fase 4, cuando el cliente deje de mandar su estado.)
+ */
+function controlRewards(prev, next, { now, catalog }) {
+    const notes = [], today = utcDay(now);
+    const info = (id) => catalog.info(id);
+    const p = isObj(prev) ? prev : {}, n = isObj(next) ? next : {};
+    if (!Object.keys(n).length) return { rewards: p, notes };   // el cliente no manda recompensas: se queda lo guardado
+    const fresh = p.earned === undefined && p.rombos === undefined;   // primera vez que el servidor ve recompensas
+    const out = { ...n };
+
+    // ── Cosméticos retirados que tenía guardados: se convierten o se reembolsan (como hace el cliente) ──
+    const pc = isObj(p.cosmetics) ? p.cosmetics : {}, nc = isObj(n.cosmetics) ? n.cosmetics : {};
+    const prevOwnedRaw = Array.isArray(pc.owned) ? pc.owned.filter((x) => typeof x === 'string') : [];
+    let refund = 0;
+    const converted = [];
+    for (const id of prevOwnedRaw) {
+        const to = catalog.retired[id];
+        if (typeof to === 'number') refund += to; else if (typeof to === 'string') converted.push(to);
+    }
+
+    // ── Rombos ──
+    const pEarned = clampInt(p.earned, 1e9), pRombos = clampInt(p.rombos, 1e9);
+    const pSpent = p.spent !== undefined ? clampInt(p.spent, 1e9) : Math.max(0, pEarned - pRombos);
+    const nEarned = clampInt(n.earned, 1e9);
+    let nSpent = n.spent !== undefined ? clampInt(n.spent, 1e9) : Math.max(0, nEarned - clampInt(n.rombos, 1e9));
+    const srv = isObj(p.srv) && p.srv.day === today ? { day: today, earned: clampInt(p.srv.earned, 1e9) } : { day: today, earned: 0 };
+    let earned, spent;
+    if (fresh) { earned = nEarned; spent = Math.min(nSpent, nEarned); }
+    else {
+        let gain = Math.max(0, nEarned - pEarned);
+        const allow = Math.max(0, 2 * DAILY_ROMBOS - srv.earned) + refund;
+        if (gain > allow) { notes.push(`Rombos ganados recortados: +${gain} → +${allow}`); gain = allow; }
+        srv.earned += gain;
+        earned = pEarned + gain;
+        if (nSpent < pSpent) nSpent = pSpent;      // lo gastado nunca baja (p. ej. datos de otro dispositivo)
+        spent = nSpent;
+    }
+    if (spent > earned) { notes.push(`Gasto mayor que lo ganado (${spent} > ${earned})`); spent = earned; }
+    out.earned = earned; out.spent = spent; out.rombos = earned - spent; out.srv = srv;
+
+    // ── Cosméticos ──
+    const acquired = isObj(pc.acquired) ? { ...pc.acquired } : {};
+    const revoked = new Set(Array.isArray(pc.revoked) ? pc.revoked.filter((x) => typeof x === 'string') : []);
+    const owned = [];
+    const have = new Set();
+    const keep = (id, via) => { if (have.has(id) || !info(id)) return; have.add(id); owned.push(id); if (!acquired[id]) acquired[id] = { at: now, via }; };
+    for (const id of prevOwnedRaw) if (catalog.retired[id] === undefined) keep(id, 'migrated');
+    for (const id of converted) keep(id, 'migrated');
+    let paid = fresh ? Infinity : Math.max(0, spent - pSpent);
+    const via = isObj(nc.via) ? nc.via : {};
+    // Ruletas: los giros los hace y los apunta el servidor; el cliente no los decide
+    out.roulette = rouletteOf(p.roulette);
+    out.roulettes = rouletteSpins(p);
+    const prizes = catalog.prizes;
+    for (const id of Array.isArray(nc.owned) ? nc.owned : []) {
+        if (have.has(id) || typeof id !== 'string') continue;
+        const it = info(id);
+        if (!it) continue;
+        if (fresh && !revoked.has(id) && !catalog.roulette.includes(id)) { keep(id, 'migrated'); continue; }
+        // Los premios de ruleta sólo llegan girando (o comprándolos, si además están a la venta)
+        const mustPay = revoked.has(id) || via[id] === 'shop' || !catalog.earn.has(id) || prizes.has(id);
+        if (!mustPay) { keep(id, 'earned'); continue; }
+        if (it[1] > 0 && !catalog.nosale.has(id) && paid >= it[1]) { paid -= it[1]; revoked.delete(id); keep(id, 'shop'); continue; }
+        notes.push(prizes.has(id) ? `Premio de ruleta no justificado: ${id}` : `Cosmético sin pagar descartado: ${id}`);
+    }
+    const eq = {};
+    const neq = isObj(nc.equipped) ? nc.equipped : {};
+    for (const [k, v] of Object.entries(neq).slice(0, 20)) {
+        if (!KEY_RE.test(k)) continue;
+        if (v === '') { eq[k] = ''; continue; }
+        const it = info(v);
+        if (it && have.has(v) && it[0] === k && k !== 'avatar') eq[k] = v;
+        else notes.push(`Equipado no válido: ${k} = ${String(v).slice(0, 40)}`);
+    }
+    for (const id of Object.keys(acquired)) if (!have.has(id)) delete acquired[id];
+    out.cosmetics = { owned, equipped: eq, via: Object.fromEntries(owned.filter((id) => typeof via[id] === 'string').map((id) => [id, via[id].slice(0, 12)])), acquired, revoked: [...revoked].slice(0, 200) };
+
+    // ── Racha de Nexito ──
+    if (isObj(n.pet) && isObj(p.pet) && isObj(p.pet.streak) && !fresh) {
+        const ps = p.pet.streak, ns = isObj(n.pet.streak) ? { ...n.pet.streak } : {};
+        const pd = dayNum(ps.last), max = dayNum(today) + 1;
+        let nd = dayNum(ns.last);
+        const pet = { ...n.pet };
+        if (nd !== null && nd > max) { notes.push(`Racha con fecha futura (${ns.last})`); ns.last = ps.last || ''; nd = pd; }
+        if (pd !== null && (nd === null || nd < pd)) {
+            // El cliente trae una racha más antigua que la guardada (otro dispositivo): manda la guardada
+            Object.assign(ns, { count: clampInt(ps.count, 4000), last: ps.last, best: Math.max(clampInt(ps.best, 4000), clampInt(ns.best, 4000)) });
+            nd = pd;
+        }
+        const steps = pd === null ? 1 : Math.max(0, nd - pd);
+        const capCount = clampInt(ps.count, 4000) + steps;
+        if (clampInt(ns.count, 4000) > capCount) { notes.push(`Racha recortada: ${ns.count} → ${capCount}`); ns.count = capCount; }
+        const capDays = clampInt(p.pet.caredDays, 4000) + steps;
+        if (clampInt(pet.caredDays, 4000) > capDays) { notes.push(`Días cuidados recortados: ${pet.caredDays} → ${capDays}`); pet.caredDays = capDays; }
+        ns.best = Math.max(clampInt(ps.best, 4000), Math.min(clampInt(ns.best, 4000), Math.max(clampInt(ps.best, 4000), clampInt(ns.count, 4000))));
+        pet.streak = ns;
+        out.pet = pet;
+    }
+
+    // Registro de control (sólo lo escribe el servidor)
+    const audit = Array.isArray(p.audit) ? p.audit.filter(isObj).slice(0, AUDIT_MAX) : [];
+    if (notes.length) audit.unshift({ at: now, by: 'control', what: notes.join(' · ').slice(0, 400) });
+    out.audit = audit.slice(0, AUDIT_MAX);
+    return { rewards: out, notes };
+}
+return { DAILY_ROMBOS, LOG_MAX, AUDIT_MAX, LEGACY_RID, RID_RE, RANK_REWARDS, earnAmount, forSale, rouletteOf, rouletteSpins, rouletteOpen, spinRoulette, removeCosmetic, controlRewards };
+    })();
+
+    // ── packages/domain/achievements.mjs ──
+    __m.achievements = (function () {
+/* NEXUS ARCADE · packages/domain/achievements.mjs
+   Reglas de los logros: rarezas y lo que da cada una, ventanas de evento y el evaluador.
+   Las definiciones ({ id, game, rarity, test(ctx), window? … }) las aporta cada juego. */
+
+const RARITY = {
+    common: { label: 'Común', xp: 25, rombos: 10, points: 10, order: 0 },
+    rare: { label: 'Raro', xp: 60, rombos: 25, points: 25, order: 1 },
+    epic: { label: 'Épico', xp: 120, rombos: 60, points: 50, order: 2 },
+    legendary: { label: 'Legendario', xp: 300, rombos: 150, points: 100, order: 3 }
+};
+const GRADES = [
+    { id: 'bronze', name: 'Bronce', color: '#d08a4b' },
+    { id: 'silver', name: 'Plata', color: '#c7d0de' },
+    { id: 'gold', name: 'Oro', color: '#FFD43B' },
+    { id: 'platinum', name: 'Platino', color: '#7fe3f0' },
+    { id: 'nexus', name: 'Nexus', color: '#FFD43B' }
+];
+const MIN_PLAYERS_FOR_REAL = 20;
+const MASTERY_ROMBOS = 500;
+
+/** Lo que da un logro según su rareza. */
+function rewardOf(rarity) { return RARITY[rarity] || RARITY.common; }
+/** Rareza «real» según el % de jugadores que lo tienen. */
+function tierFromPct(p) { return p >= 50 ? 'common' : p >= 20 ? 'rare' : p >= 5 ? 'epic' : 'legendary'; }
+
+const mmdd = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** ¿Cae el instante dentro de la ventana { from:'MM-DD', to:'MM-DD' }? (las que cruzan el año, como Navidad, también) */
+function inWindow(w, at) {
+    if (!w) return true;
+    const k = mmdd(new Date(at));
+    return w.from <= w.to ? (k >= w.from && k <= w.to) : (k >= w.from || k <= w.to);
+}
+/** Partida de madrugada (antes de las 5, hora local). */
+function isNight(at) { return new Date(at).getHours() < 5; }
+
+/** Logro de contador: barra { value, target } y prueba automática. */
+function counter(valueFn, target) {
+    return { progress: (ctx) => ({ value: Math.min(target, valueFn(ctx)), target }), test: (ctx) => valueFn(ctx) >= target };
+}
+
+/**
+ * Evalúa los logros pendientes. Tras desbloquear alguno vuelve a pasar (sin evento) por si eso abre otros.
+ * defs: definiciones candidatas · has(id) → ya lo tiene · ctxFor(evento|null) → contexto para test()
+ * unlock(def) → lo apunta y da sus premios (XP, Rombos…) · at: hora del evento
+ * → definiciones desbloqueadas, en orden
+ */
+function evaluate(defs, { event = null, at, has, ctxFor, unlock, onError = null }) {
+    const unlocked = [];
+    let evt = event, again = true;
+    while (again) {
+        again = false;
+        const ctx = ctxFor(evt);
+        for (const def of defs) {
+            if (has(def.id)) continue;
+            if (def.window && !inWindow(def.window, evt ? evt.at : at)) continue;
+            let ok = false;
+            try { ok = !!def.test(ctx); } catch (e) { if (onError) onError(def, e); }
+            if (!ok) continue;
+            unlock(def);
+            unlocked.push(def);
+            again = true;
+        }
+        evt = null;   // en la segunda pasada sólo logros «de estado»
+    }
+    return unlocked;
+}
+return { RARITY, GRADES, MIN_PLAYERS_FOR_REAL, MASTERY_ROMBOS, rewardOf, tierFromPct, inWindow, isNight, counter, evaluate };
+    })();
+
+    // ── packages/domain/leaderboard.mjs ──
+    __m.leaderboard = (function () {
+/* NEXUS ARCADE · packages/domain/leaderboard.mjs
+   Proyección Leaderboard: el resumen público de un jugador (lo que ven los demás en rankings y perfiles). */
+const { isObj, clampInt, KEY_RE, ACH_RE, COSMETIC_RE } = __m.util;
+
+const PET_STAGES = [[365, 'legend'], [100, 'gold'], [30, 'pro'], [7, 'nexito'], [3, 'baby'], [0, 'egg']];
+const bestTime = (t) => (t === null || t === undefined || !Number.isFinite(Number(t)) || Number(t) < 0 ? null : Math.floor(Number(t)));
+const modeStats = (m) => ({ played: clampInt(m && m.played, 1e9), wins: clampInt(m && m.wins, 1e9), bestScore: clampInt(m && m.bestScore, 1e9), bestTime: bestTime(m && m.bestTime) });
+const cosmetic = (v, re = null) => (typeof v === 'string' && COSMETIC_RE.test(v) && (!re || re.test(v)) ? v : '');
+
+/** Fase de Nexito según los días cuidados. */
+function petStage(days) { return PET_STAGES.find(([n]) => days >= n)[1]; }
+
+/**
+ * Resumen público. rec = { id, name, avatar, color, data } · avatarId(v) → id de avatar válido.
+ */
+function summarize(rec, { avatarId = (v) => v } = {}) {
+    const d = rec.data, stats = {};
+    let played = 0, wins = 0;
+    const allStats = isObj(d.stats) ? d.stats : {};
+    for (const g of Object.keys(allStats).filter((k) => KEY_RE.test(k) && isObj(allStats[k])).slice(0, 48)) {
+        const gs = allStats[g], byMode = {};
+        for (const m of Object.keys(isObj(gs.byMode) ? gs.byMode : {}).filter((k) => KEY_RE.test(k)).slice(0, 12)) byMode[m] = modeStats(gs.byMode[m]);
+        stats[g] = { ...modeStats(gs), bestStreak: clampInt(gs.bestStreak, 1e9), byMode };
+        played += stats[g].played; wins += stats[g].wins;
+    }
+    const ach = isObj(d.achievements) ? d.achievements : {};
+    const rw = isObj(d.rewards) ? d.rewards : {}, eq = isObj(rw.cosmetics) && isObj(rw.cosmetics.equipped) ? rw.cosmetics.equipped : {};
+    const season = isObj(rw.season) ? rw.season : {};
+    const p = isObj(rw.pet) ? rw.pet : {}, s = isObj(p.streak) ? p.streak : {}, days = clampInt(p.caredDays, 4000);
+    return {
+        id: rec.id, name: rec.name, avatar: avatarId(rec.avatar), color: rec.color,
+        level: d.xp.level, totalXP: d.xp.total, played, wins,
+        achievements: Object.keys(ach).length, stats,
+        // Para la rareza real, los puntos de logro, el escaparate y la meta de comunidad
+        ach: Object.keys(ach).filter((k) => ACH_RE.test(k)).slice(0, 400),
+        points: clampInt(rw.points, 1e7),
+        showcase: (Array.isArray(rw.showcase) ? rw.showcase : []).filter((x) => typeof x === 'string' && ACH_RE.test(x)).slice(0, 3),
+        title: cosmetic(eq.title), frame: cosmetic(eq.frame), banner: cosmetic(eq.banner, /^bn-/),
+        season: { id: clampInt(season.id, 9999), played: clampInt(season.played, 1e6) },
+        // Nexito: mejor racha, racha actual, fase y sombrero (perfil, ranking de rachas y «visitar»)
+        pet: { name: typeof p.name === 'string' ? p.name.slice(0, 16) : 'Nexito', best: clampInt(s.best, 4000), count: clampInt(s.count, 4000),
+            days, stage: petStage(days), hat: cosmetic(eq['pet-hat']), dome: cosmetic(eq['pet-dome']), hidden: !!p.hidden }
+    };
+}
+return { PET_STAGES, petStage, summarize };
+    })();
+
+    Nexus.domain = Object.freeze({ errors: __m.errors, util: __m.util, player: __m.player, progress: __m.progress, missions: __m.missions, economy: __m.economy, achievements: __m.achievements, leaderboard: __m.leaderboard, DomainError: __m.errors.DomainError });
+})();

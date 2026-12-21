@@ -22,31 +22,16 @@
 (function () {
     'use strict';
 
-    const RARITY = {
-        common:    { label: 'Común',      xp: 25,  rombos: 10,  points: 10,  order: 0 },
-        rare:      { label: 'Raro',       xp: 60,  rombos: 25,  points: 25,  order: 1 },
-        epic:      { label: 'Épico',      xp: 120, rombos: 60,  points: 50,  order: 2 },
-        legendary: { label: 'Legendario', xp: 300, rombos: 150, points: 100, order: 3 }
-    };
-    const GRADES = [
-        { id: 'bronze',   name: 'Bronce',  color: '#d08a4b' },
-        { id: 'silver',   name: 'Plata',   color: '#c7d0de' },
-        { id: 'gold',     name: 'Oro',     color: '#FFD43B' },
-        { id: 'platinum', name: 'Platino', color: '#7fe3f0' },
-        { id: 'nexus',    name: 'Nexus',   color: '#FFD43B' }
-    ];
+    // Rarezas, premios, ventanas de evento y evaluador: packages/domain/achievements.mjs
+    const DA = Nexus.domain.achievements;
+    const { RARITY, GRADES } = DA;
 
     const defs = [];
     const byId = new Map();
     const byGame = new Map();
 
     /** Atajo para logros de contador: { value, target } + test automático. */
-    function counter(valueFn, target) {
-        return {
-            progress: (ctx) => ({ value: Math.min(target, valueFn(ctx)), target }),
-            test: (ctx) => valueFn(ctx) >= target
-        };
-    }
+    const counter = DA.counter;
 
     // ── Escaleras (logros de contador agrupados en grados) ──
     const LADDERS = [
@@ -75,18 +60,12 @@
         tt_score20k: bestScore('tetris', 20000), ms_score5k: bestScore('minesweeper', 5000)
     };
 
-    const mmdd = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const inWindow = (w, at) => {
-        if (!w) return true;
-        const k = mmdd(new Date(at || Date.now()));
-        return w.from <= w.to ? (k >= w.from && k <= w.to) : (k >= w.from || k <= w.to);   // ventanas que cruzan el año (Navidad)
-    };
+    const inWindow = (w, at) => DA.inWindow(w, at || Nexus.clock.now());   // ventanas que cruzan el año (Navidad) incluidas
 
     /** Rareza real: % de jugadores que tienen cada logro (lo calcula el ranking). */
     let realPct = null;   // { id: pct } | null
     let realPlayers = 0;
-    const MIN_PLAYERS_FOR_REAL = 20;
-    const tierFromPct = (p) => (p >= 50 ? 'common' : p >= 20 ? 'rare' : p >= 5 ? 'epic' : 'legendary');
+    const { MIN_PLAYERS_FOR_REAL, tierFromPct } = DA;
 
     const Achievements = {
         RARITY, GRADES, LADDERS, counter,
@@ -186,29 +165,18 @@
             const users = Nexus.services.users;
             const data = users.data();
             if (!data) return [];
-            const unlocked = [];
-            let evt = event || null;
-            let again = true;
             const pool = event ? defs.filter(d => d.game === 'general' || d.game === event.game || d.meta) : defs;
-
-            while (again) {
-                again = false;
-                const ctx = this._ctx(evt);
-                for (const def of pool) {
-                    if (data.achievements[def.id]) continue;
-                    if (def.window && !inWindow(def.window, evt ? evt.at : Date.now())) continue;
-                    let ok = false;
-                    try { ok = !!def.test(ctx); } catch (e) { console.error('[achievements]', def.id, e); }
-                    if (ok) {
-                        data.achievements[def.id] = Date.now();
-                        Nexus.services.progress.addXP(def.xp);
-                        if (Nexus.services.rewards) Nexus.services.rewards.onAchievement(def);
-                        unlocked.push(def);
-                        again = true;
-                    }
-                }
-                evt = null; // en la segunda pasada sólo logros "de estado"
-            }
+            const unlocked = DA.evaluate(pool, {
+                event: event || null, at: Nexus.clock.now(),
+                has: (id) => !!data.achievements[id],
+                ctxFor: (evt) => this._ctx(evt),
+                unlock: (def) => {
+                    data.achievements[def.id] = Nexus.clock.now();
+                    Nexus.services.progress.addXP(def.xp);
+                    if (Nexus.services.rewards) Nexus.services.rewards.onAchievement(def);
+                },
+                onError: (def, e) => console.error('[achievements]', def.id, e)
+            });
 
             if (unlocked.length) {
                 if (Nexus.services.rewards) Nexus.services.rewards.checkMastery(unlocked);
@@ -301,7 +269,7 @@
     ]);
 
     // ── Logros secretos ─────────────────────────────────────
-    const isNight = (at) => new Date(at).getHours() < 5;
+    const isNight = DA.isNight;
     Achievements.register([
         { id: 'sx_kamikaze', name: 'Kamikaze', desc: 'Pierde en Snake en 3 segundos o menos.', hint: 'Las paredes también son tuyas', hidden: true,
             icon: '💥', rarity: 'rare',

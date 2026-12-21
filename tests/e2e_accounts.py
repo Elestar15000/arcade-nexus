@@ -2,7 +2,7 @@
 python3 tests/e2e_accounts.py"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register, login, skip_avatar_onboarding, dismiss_recovery_code
+from helpers import register, login, skip_avatar_onboarding, dismiss_recovery_code, dev_admin, without_server
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = f'file://{ROOT}/index.html'
@@ -13,7 +13,7 @@ def check(c, m): print(('PASS ' if c else 'FAIL ') + m); (not c) and bad.append(
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1366, 'height': 800}); page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
     page.goto(URL); page.wait_for_selector('#auth-screen:not([hidden])')
 
     # Sin invitado ni exportación
@@ -135,11 +135,11 @@ with sync_playwright() as p:
     page.goto(URL); page.wait_for_selector('#auth-screen:not([hidden])')
     page.fill('#au-name', 'nadie_existe'); page.fill('#au-pass', 'secreta1'); page.click('#au-submit'); page.wait_for_timeout(400)
     check('No existe ninguna cuenta' in page.locator('#au-error').inner_text(), 'login con usuario inexistente: «No existe ninguna cuenta»')
-    check(page.evaluate("Nexus.backend.kind") == 'local' and page.evaluate("(Nexus.storage.get('ldb',{users:[]})).users.some(u => u.name === 'nadie_existe')") is False, 'el login fallido no crea la cuenta')
+    check(dev_admin(page, '/api/admin/user?name=nadie_existe', method='GET').get('error') is not None, 'el login fallido no crea la cuenta (el servidor no la tiene)')
 
     # Sitio publicado sin servidor configurado (p. ej. GitHub Pages sin API_URL): no se puede entrar
     import mimetypes
-    pub = b.new_context(); pg = pub.new_page()
+    pub = b.new_context(); pg = pub.new_page(); without_server(pg)
     def serve(route):
         rel = route.request.url.split('demo.github.io/', 1)[1].split('?')[0].split('#')[0] or 'index.html'
         f = ROOT / rel

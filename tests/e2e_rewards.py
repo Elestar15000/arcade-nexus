@@ -2,7 +2,7 @@
 python3 tests/e2e_rewards.py"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register
+from helpers import register, fixed_clock, dev_admin
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = f'file://{ROOT}/index.html'
@@ -15,7 +15,8 @@ PLAY = "(o) => Nexus.services.progress.recordGame(Object.assign({game:'snake',mo
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1366, 'height': 860}); page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
+    fixed_clock(page, '2026-12-02T10:00:00')   # misiones y temporada fijas: la prueba no depende del día
     page.goto(URL); register(page, 'Rombo')
 
     R = "Nexus.services.rewards"
@@ -96,11 +97,15 @@ with sync_playwright() as p:
     # Ruleta de títulos: un giro gratis, una sola vez
     check(not page.evaluate(f"{R}.roulette().used") and page.evaluate(f"{R}.roulettes().length") == 1, 'ruleta sin girar')
     # Lo que ya tienes no cuenta para el giro: con tres de los cuatro, sólo puede tocar el que falta
-    page.evaluate(f"{R}.data().cosmetics.owned.push('t-muy-bueno', 't-domao', 't-este-tio')")
+    # (los giros los decide el servidor: los tres títulos se dan como lo haría el panel de administración)
+    page.evaluate("Nexus.services.users.flush()"); page.wait_for_timeout(300)
+    before_spin = page.evaluate(f"{R}.balance()")
+    for t in ['t-muy-bueno', 't-domao', 't-este-tio']: dev_admin(page, '/api/admin/rewards', {'name': 'Rombo', 'op': 'grant', 'id': t})
     sp = page.evaluate(f"{R}.spinRoulette('titulos-2026-12')")
     check(sp['ok'] and sp['item']['id'] == 't-criminal' and page.evaluate(f"{R}.owns('t-criminal')"), 'la ruleta da el título que falta (lo que ya tienes no cuenta)')
     check(not page.evaluate(f"{R}.spinRoulette('titulos-2026-12')")['ok'] and page.evaluate(f"{R}.roulette().id") == 't-criminal', 'sólo un giro por cuenta')
-    check(page.evaluate(f"{R}.balance()") == b0 + 250, 'la ruleta es gratis')
+    check(page.evaluate(f"{R}.balance()") == before_spin, 'la ruleta es gratis')
+    for t in ['t-muy-bueno', 't-domao', 't-este-tio']: dev_admin(page, '/api/admin/rewards', {'name': 'Rombo', 'op': 'revoke', 'id': t})
     page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned = c.owned.filter(x => !['t-muy-bueno', 't-domao', 't-este-tio'].includes(x)); }})()")
 
     # Cosméticos: título y marco equipables

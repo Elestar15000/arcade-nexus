@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
-import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, sanitizeRoulettes } from '../backend/worker.js';
+import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, sanitizeRoulettes, setSystem } from '../backend/worker.js';
 import { readBackup } from '../tools/cosmetics/db.mjs';
 /** Acción del panel de escritorio (localAdmin) con la forma de una respuesta HTTP. */
 async function acall(method, path, body = {}) {
@@ -15,49 +15,9 @@ import { readFileSync } from 'node:fs';
 import { build as cosmeticsBlock } from '../tools/cosmetics/sync.mjs';
 // Código TOTP como Google Authenticator (RFC 6238)
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const files = new Map();            // path -> {content(b64), sha}  (sha = sha de blob de Git, como GitHub)
-let forceConflicts = 0, puts = [];
-// Como el GitHub real: tras escribir, las lecturas de /contents pueden devolver la versión anterior un rato
-// (réplicas). staleMs > 0 lo simula. Los blobs por sha (/git/blobs/<sha>) son inmutables y siempre exactos.
-let staleMs = 0;
-const lagged = new Map();           // path -> { old: {content, sha}|null, until }
-const blobs = new Map();            // sha -> content(b64)
-const view = (path) => { const l = lagged.get(path); if (l && Date.now() < l.until) return l.old; return files.get(path) || null; };
-const gitSha = (b64) => { const buf = Buffer.from(b64, 'base64'); return createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${buf.length}\0`), buf])).digest('hex'); };
-const realFetch = globalThis.fetch;
-globalThis.fetch = async (url, init = {}) => {
-    const u = new URL(url);
-    if (u.hostname !== 'api.github.com') return realFetch(url, init);
-    const json = (status, obj) => new Response(JSON.stringify(obj), { status });
-    const bm = u.pathname.match(/^\/repos\/[^/]+\/[^/]+\/git\/blobs\/([0-9a-f]{40})$/);
-    if (bm) return blobs.has(bm[1]) ? json(200, { sha: bm[1], content: blobs.get(bm[1]), encoding: 'base64' }) : json(404, { message: 'Not Found' });
-    const path = decodeURIComponent(u.pathname.replace(/^\/repos\/[^/]+\/[^/]+\/contents\//, ''));
-    const method = init.method || 'GET';
-    if (method === 'GET') {
-        const f = view(path);
-        if (f) return json(200, { type: 'file', content: f.content, sha: f.sha });
-        const keys = new Set([...files.keys(), ...lagged.keys()]);
-        const list = [...keys].map(k => [k, view(k)]).filter(([k, v]) => v && k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/'))
-            .map(([k, v]) => ({ type: 'file', name: k.slice(path.length + 1), path: k, sha: v.sha }));
-        const dirs = new Set([...files.keys()].filter(k => k.startsWith(path + '/') && k.slice(path.length + 1).includes('/')).map(k => k.slice(path.length + 1).split('/')[0]));
-        for (const d of dirs) list.push({ type: 'dir', name: d, path: path + '/' + d });
-        return list.length ? json(200, list) : json(404, {});     // las carpetas vacías no existen en Git
-    }
-    const body = JSON.parse(init.body);
-    const cur = files.get(path);
-    if (method === 'PUT') {
-        if (forceConflicts > 0 && path === 'leaderboard.json') { forceConflicts--; return json(409, {}); }
-        if (cur && body.sha !== cur.sha) return body.sha ? json(409, { message: `is at ${cur.sha} but expected ${body.sha}` }) : json(422, { message: 'Invalid request.\n\n"sha" wasn\'t supplied.' });
-        if (!cur && body.sha) return json(404, {});
-        const sha = gitSha(body.content);
-        if (staleMs) lagged.set(path, { old: cur || null, until: Date.now() + staleMs });
-        files.set(path, { content: body.content, sha }); blobs.set(sha, body.content); puts.push(path);
-        return json(200, { content: { sha } });
-    }
-    if (method === 'DELETE') { if (!cur) return json(404, {}); if (body.sha !== cur.sha) return json(409, {}); files.delete(path); return json(200, {}); }
-    return json(405, {});
-};
-const readJson = (path) => JSON.parse(Buffer.from(files.get(path).content, 'base64').toString('utf8'));
+import { installFakeGitHub } from '../tools/dev/memory-github.mjs';
+const gh = installFakeGitHub();
+const { files, blobs, lagged, gitSha, readJson } = gh;
 
 const env = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SESSION_SECRET: 'secreto-de-prueba', ALLOWED_ORIGIN: 'https://yo.github.io', ADMIN_USERS: 'Jefe' };
 const O = 'https://yo.github.io';
@@ -110,8 +70,8 @@ r = await call('PUT', '/api/data', { data: data(1234) }, ana); ok(r.status === 2
     ok(readJson('users/ana_01/progress.json').xp.level === 3 && readJson('users/ana_01/progress.json').updatedAt > 0, 'progress.json contiene XP/nivel y updatedAt');
     const acc = readJson('users/ana_01/account.json');
     ok(acc.name === 'Ana_01' && acc.hash && acc.salt && !acc.xp && !acc.stats && !acc.data, 'account.json sólo tiene perfil y credenciales');
-    puts = []; await call('PUT', '/api/data', { data: { ...data(1234), history: [{ game: 'snake', at: 1 }] } }, ana);
-    ok(puts.filter(p => p.startsWith('users/')).sort().join() === 'users/ana_01/history.json,users/ana_01/progress.json', 'un guardado sólo reescribe los archivos que cambian: ' + puts.join(','));
+    gh.state.puts = []; await call('PUT', '/api/data', { data: { ...data(1234), history: [{ game: 'snake', at: 1 }] } }, ana);
+    ok(gh.state.puts.filter(p => p.startsWith('users/')).sort().join() === 'users/ana_01/history.json,users/ana_01/progress.json', 'un guardado sólo reescribe los archivos que cambian: ' + gh.state.puts.join(','));
     r = await call('GET', '/api/session', null, ana); ok(r.json.data.history.length === 1 && r.json.data.stats.snake.bestScore === 1234 && r.json.data.achievements.b === 2, 'session reconstruye los datos desde los archivos');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.json.data.xp.level === 3 && r.json.data.history.length === 1, 'login devuelve los datos reconstruidos');
 }
@@ -152,7 +112,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.json.players.length === 2 && r.j
     ok(!r.json.players.find(p => p.name === 'Ana_01').stats.pasapalabra, 'quien no ha jugado no aparece en el ranking de ese juego');
 }
 
-forceConflicts = 2; r = await call('PUT', '/api/data', { data: data(77, 4) }, b);
+gh.state.forceConflicts = 2; r = await call('PUT', '/api/data', { data: data(77, 4) }, b);
 ok(r.status === 200, 'conflicto de escritura en ranking reintentado');
 r = await call('GET', '/api/leaderboard'); ok(r.json.players.find(p => p.name === 'Beto').level === 4, 'tras el reintento el ranking está actualizado');
 
@@ -179,7 +139,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
 
 // ── Lecturas desfasadas de GitHub (réplicas): login seguido de guardar al momento no debe dar 409 ──
 {
-    staleMs = 1500;
+    gh.state.staleMs = 1500;
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' });
     const t = r.json.token;
     r = await call('PUT', '/api/data', { data: data(4321) }, t);
@@ -199,7 +159,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await call('PUT', '/api/data', { data: data(7777) }, t);
     ok(r.status === 200 && readJson(pth).snake.bestScore === 7777, `un cambio hecho por otra instancia tampoco da 409: se usa el sha real que indica GitHub (${r.status}, ${Date.now() - t0} ms)`);
     await new Promise(res => setTimeout(res, 1600));
-    staleMs = 0;
+    gh.state.staleMs = 0;
 }
 
 // ── Administración ──
@@ -387,9 +347,9 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(pub.version && readJson('cosmetics/bundle.json').svg['nx-casco'] && !readJson('cosmetics/bundle.json').svg['nx-cupula-neon'], 'bundle.json al día tras guardar (versión nueva)');
     const rb = await localAdmin(env, 'Jefe', '/api/admin/catalog/rebuild', 'POST', {});
     ok(rb[1].svg === Object.keys(readJson('cosmetics/bundle.json').svg).length && rb[1].items === items.length, 'regenerar bundle.json desde los archivos por tipo + svg/');
-    puts = [];
+    gh.state.puts = [];
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 't-crack' ? { ...x, price: 120 } : x)), retired: { ...B.retired, 'nx-corona': 77 } } });
-    ok(puts.includes('cosmetics/titles.json') && !puts.includes('cosmetics/frames.json') && !puts.includes('cosmetics/pet-hats.json'), 'sólo se reescribe el archivo del tipo que cambia');
+    ok(gh.state.puts.includes('cosmetics/titles.json') && !gh.state.puts.includes('cosmetics/frames.json') && !gh.state.puts.includes('cosmetics/pet-hats.json'), 'sólo se reescribe el archivo del tipo que cambia');
     const AV = 'data:image/png;base64,iVBORw0KGgoAAAA=';
     await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { catalog: { items: items.map((x) => (x.id === 'av:rw-crown-neon' ? { ...x, image: AV } : x.id === 'nx-gorra' ? { ...x, name: 'Gorra nueva' } : x)), retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-gorra': HAT } });
     pub = (await call('GET', '/api/cosmetics')).json;
@@ -629,6 +589,11 @@ ok(n429 > 0, 'limitador de intentos de login → 429');
     r = await call('POST', '/api/recover', { name: 'olvido', code: tmp, password: 'temporal1' });
     ok(r.status === 200 && r.json.via === 'temporal' && r.json.recoveryCode && r.json.user.recovery, 'código temporal: cambia la contraseña y crea un código de recuperación');
     ok(!acc().reset && (await call('POST', '/api/recover', { name: 'olvido', code: tmp, password: 'otra1234' })).status === 401, 'el código temporal es de un solo uso');
+    // Reloj inyectable (setSystem): un código temporal caduca a las 24 h
+    r = await acall('POST', '/api/admin/reset-code', { name: 'olvido' }); const tmpOld = r.json.code;
+    setSystem({ now: () => Date.now() + 25 * 3600e3 });
+    ok((await call('POST', '/api/recover', { name: 'olvido', code: tmpOld, password: 'otra1234' })).status === 401, 'reloj inyectado: el código temporal caduca a las 24 h');
+    setSystem();
     r = await acall('POST', '/api/admin/reset-code', { name: 'olvido' }); const tmp2 = r.json.code;
     await acall('POST', '/api/admin/reset-code/cancel', { name: 'olvido' });
     ok((await call('POST', '/api/recover', { name: 'olvido', code: tmp2, password: 'otra1234' })).status === 401, 'código temporal anulado → ya no vale');

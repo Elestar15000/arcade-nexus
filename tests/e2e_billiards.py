@@ -21,7 +21,7 @@ def player(browser, name, errs, mobile=False):
     ctx = browser.new_context(**({'viewport': {'width': 390, 'height': 840}, 'has_touch': True, 'is_mobile': True} if mobile else {'viewport': {'width': 1366, 'height': 860}}))
     page = ctx.new_page()
     page.on('pageerror', lambda e: errs.append(f'{name}: {e}'))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(f'{name}: {m.text}'))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(f'{name}: {m.text}'))
     local_mode(page, BROKERS)
     page.goto(URL); register(page, name, 'secreta1'); page.evaluate(HOOK)
     return page

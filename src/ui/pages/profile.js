@@ -123,7 +123,6 @@
             const data = U.data();
             const lv = Nexus.services.progress.level();
             const A = Nexus.services.achievements;
-            const local = Nexus.backend.kind === 'local';
             const recent = Object.entries(data.achievements).filter(([id]) => A.get(id)).sort((a, b) => b[1] - a[1]).slice(0, 6);
             const RW = Nexus.services.rewards, showcase = RW ? RW.showcase() : [];
 
@@ -169,7 +168,7 @@
 
                     <section class="section card-surface">
                         <h2 class="section-title"><span>🔐</span> Cuenta y seguridad</h2>
-                        <p class="muted" id="pf-sync">${local ? 'Modo local: tu cuenta vive sólo en este navegador.' : esc(SYNC_TEXT[U.sync] || '')}</p>
+                        <p class="muted" id="pf-sync">${esc(SYNC_TEXT[U.sync] || '')}</p>
                         <div class="pf-rc${user.recovery ? '' : ' is-missing'}"><span>${user.recovery
                             ? '🔑 Tienes un <b>código de recuperación</b>. Si lo has perdido, crea otro (el anterior dejará de valer).'
                             : '⚠️ No tienes <b>código de recuperación</b>: si olvidas la contraseña no podrás entrar. Créalo y guárdalo.'}</span>
@@ -204,7 +203,7 @@
             });
             on('pf-delete', openDelete);
 
-            const off = Nexus.bus.on('sync:state', () => { const el = $('#pf-sync', root); if (el && !local) el.textContent = SYNC_TEXT[U.sync] || ''; });
+            const off = Nexus.bus.on('sync:state', () => { const el = $('#pf-sync', root); if (el) el.textContent = SYNC_TEXT[U.sync] || ''; });
             return () => off();
         }
     };

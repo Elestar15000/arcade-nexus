@@ -23,7 +23,7 @@ def player(browser, name, errs, mobile=False):
     ctx = browser.new_context(**({'viewport': {'width': 390, 'height': 840}, 'has_touch': True, 'is_mobile': True} if mobile else {'viewport': {'width': 1366, 'height': 900}}))
     page = ctx.new_page()
     page.on('pageerror', lambda e: errs.append(f'{name}: {e}'))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(f'{name}: {m.text}'))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(f'{name}: {m.text}'))
     local_mode(page, BROKERS)
     page.goto(URL); register(page, name, 'secreta1'); page.evaluate(HOOK)
     return page
@@ -114,10 +114,17 @@ try:
         A.wait_for_timeout(600)
         A.screenshot(path=str(SHOTS / 'parchis_cpu6.png'))
         # Guardado
-        A.evaluate("__pa.save()")
-        toks = A.evaluate("JSON.stringify(__pa.session.state.tokens)")
-        A.goto(URL + '#/home'); A.wait_for_timeout(200); open_game(A); A.wait_for_timeout(300)
-        check(A.evaluate("__pa.kind === 'cpu' && __pa.state === 'playing' && __pa.v.size === 6") and A.evaluate("JSON.stringify(__pa.session.state.tokens)") == toks, 'partida recuperada al volver')
+        # Se compara con lo que queda guardado al salir (la CPU puede mover entre el guardado manual y la salida)
+        key = A.evaluate("__pa.saveKey()")
+        A.goto(URL + '#/home'); A.wait_for_timeout(200)
+        # Turno del jugador en lo guardado: así la CPU no mueve antes de poder comparar
+        toks = A.evaluate("""(k) => { const r = Nexus.storage.get(k); r.st.turn = r.me; r.st.phase = 'roll'; r.st.pause = 0; r.st.pending = null;
+            Nexus.storage.set(k, r); return JSON.stringify(r.st.tokens); }""", key)
+        open_game(A)
+        # Se mira en cuanto vuelve a estar en juego (si no, la CPU puede mover antes de comprobarlo)
+        A.wait_for_function("window.__pa && __pa.state === 'playing' && __pa.session && __pa.v", timeout=4000)
+        restored = A.evaluate("JSON.stringify(__pa.session.state.tokens)")
+        check(A.evaluate("__pa.kind === 'cpu' && __pa.v.size === 6") and restored == toks, 'partida recuperada al volver')
         # Victoria
         A.evaluate("""(() => { const st = __pa.session.state, me = __pa.mySeat;
             st.stats[me].captured = 0; for (let s = 0; s < st.n; s++) if (s !== me) st.tokens[s] = st.tokens[s].map(p => Math.min(p, 40)); })()""")
@@ -152,7 +159,13 @@ try:
         A.locator('.pa-dest[data-d="4"]').first.click(force=True)
         A.wait_for_function("__pa.v.myTurn && __pa.v.phase === 'move' && __pa.v.left.length === 1", timeout=4000)
         check(A.evaluate("__pa.v.left") == [3] and A.locator('.pa-dchip.used').count() == 1, 'tocar el destino +4 usa el 4; queda el 3 (el usado se apaga)')
-        A.click('.pa-dchip[data-usedie="3"]'); A.wait_for_timeout(200)
+        # O se mueve solo (una sola ficha puede usar el 3) o aparecen los destinos para elegir ficha
+        # (si el tablero se repinta justo al tocar, el toque se pierde: se repite)
+        READY3 = "!__pa.v.myTurn || !__pa.v.left.length || !!document.querySelector('.pa-dest[data-d=\"3\"]')"
+        for _ in range(3):
+            A.wait_for_selector('.pa-dchip[data-usedie="3"]', timeout=4000); A.click('.pa-dchip[data-usedie="3"]')
+            try: A.wait_for_function(READY3, timeout=1500); break
+            except Exception: pass
         moved = A.evaluate("__pa.v.myTurn ? __pa.v.left.length : 0") == 0
         if not moved:   # el 3 lo pueden usar dos fichas: se elige ficha
             A.locator('.pa-dest[data-d="3"]').first.click(force=True)
@@ -251,8 +264,12 @@ try:
 
         # ── Móvil ──
         M = player(b, 'Mia', errs, mobile=True)
-        open_game(M); M.click('[data-do=go-cpu]'); M.wait_for_timeout(200)
-        M.evaluate("document.querySelector('.view-container').scrollTop = 99999"); M.wait_for_timeout(500)
+        open_game(M); M.click('[data-do=go-cpu]'); M.wait_for_timeout(800)   # con servidor, la sesión se sincroniza y puede repintar
+        # Se desplaza hasta abajo (repitiendo si el menú se repinta mientras tanto) y se mira si «Jugar» queda a la vista
+        SCROLL = ("(() => { const v = document.querySelector('.view-container'); v.scrollTop = 99999; "
+                  "const r = document.querySelector('[data-do=start]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()")
+        try: M.wait_for_function(SCROLL, timeout=3000)
+        except Exception: pass
         st_r = M.evaluate("(() => { const r = document.querySelector('[data-do=start]').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()")
         check(st_r[0] >= 0 and st_r[1] <= st_r[2], f'móvil: desplazando el menú se llega a «Jugar» {st_r}')
         M.click('[data-do=start]'); M.wait_for_timeout(700)

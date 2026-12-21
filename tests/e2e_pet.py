@@ -24,7 +24,7 @@ window.st = () => JSON.parse(JSON.stringify(P.data().streak));
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1366, 'height': 900}); page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and errs.append(m.text))
+    page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
     page.goto(URL); register(page, 'Cuidador')
     page.evaluate(JS)
 

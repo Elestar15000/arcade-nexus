@@ -7,7 +7,6 @@
      cache:<userId>   → { user, data, serverAt, dirty }  copia local de los datos del usuario
      lastUser         → último nombre de usuario (para rellenar el login)
      run:<userId>:<g> → partida en curso de un juego (se restaura al recargar)
-     ldb              → base de datos del modo local (sin servidor)
      ui               → preferencias de interfaz globales (sidebar…)
    ============================================================ */
 (function () {
@@ -108,7 +107,7 @@
     /** Las dos rachas diarias anteriores (días seguidos y misiones) pasan a la de Nexito, quedándose con la mejor. */
     function migratePet(d) {
         const p = d.rewards.pet, m = d.meta, ms = d.rewards.missions.streak || {};
-        const U = Nexus.util, today = U.dayKey(), yesterday = U.dayKey(Date.now() - 864e5);
+        const U = Nexus.util, today = U.dayKey(), yesterday = U.dayKey(Nexus.clock.now() - 864e5);
         p.migrated = true;
         p.born = m.lastDay || today;
         p.caredDays = Math.max(0, m.daysPlayed | 0);

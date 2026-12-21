@@ -84,7 +84,7 @@
     const emit = (n, p) => Nexus.bus.emit(n, p || {});
 
     // ── Reloj: hora del servidor cuando la hay (core/backend.js fija el desfase) ──
-    const clock = Nexus.clock = Nexus.clock || { offset: 0, now() { return Date.now() + this.offset; } };
+    const clock = Nexus.clock;
 
     const Pet = {
         STAGES, MILESTONES, FOOD, TIER_FOOD, SLOTS, MOODS, MAX_SHIELDS, SHIELD_PRICE, VACATION_DAYS, RESCUE_EVERY, RATE,
