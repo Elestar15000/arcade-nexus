@@ -2,7 +2,7 @@
 python3 tests/e2e_rewards.py"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register, fixed_clock, dev_admin
+from helpers import register, fixed_clock, dev_admin, toasts_passthrough, server_rewards
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = f'file://{ROOT}/index.html'
@@ -17,6 +17,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
     fixed_clock(page, '2026-12-02T10:00:00')   # misiones y temporada fijas: la prueba no depende del día
+    toasts_passthrough(page)
     page.goto(URL); register(page, 'Rombo')
 
     R = "Nexus.services.rewards"
@@ -32,15 +33,19 @@ with sync_playwright() as p:
     check(page.evaluate(f"[...new Set({R}.CATALOG.map(c => c.kind))].sort().join()") == 'avatar,banner,frame,pet-dome,pet-glasses,pet-hat,pet-scarf,title', 'solo cosméticos de jugador y de Nexito')
     check(page.evaluate(f"{R}.CATALOG.filter(c => c.kind === 'pet-dome').length") >= 10 and page.evaluate(f"!!{R}.item('nx-cupula-navidad')"), 'muchas cúpulas, incluida la de Navidad')
     # Migración: los cosméticos retirados se cambian o se reembolsan
-    page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned.push('th-oro', 'nx-base-arcade'); c.equipped.theme = 'th-oro'; c.equipped['pet-base'] = 'nx-base-arcade'; }})()")
-    b0 = page.evaluate(f"{R}.balance()"); page.evaluate(f"{R}.migrate()")
-    check(page.evaluate(f"{R}.owns('nx-cupula-arcade') && !{R}.owns('th-oro') && !{R}.owns('nx-base-arcade')") and page.evaluate(f"{R}.balance()") == b0 + 1200, 'migración: pedestal → cúpula y tema reembolsado')
-    check(page.evaluate(f"Object.keys({R}.data().cosmetics.equipped).every(k => {R}.KINDS[k])"), 'migración: sin tipos retirados equipados')
+    # (las secuencias que tocan recompensas a mano van en una sola llamada: una respuesta del servidor a mitad las corregiría)
+    mig, noold = page.evaluate(f"""(() => {{ const c = {R}.data().cosmetics; c.owned.push('th-oro', 'nx-base-arcade'); c.equipped.theme = 'th-oro'; c.equipped['pet-base'] = 'nx-base-arcade';
+        const b0 = {R}.balance(); {R}.migrate();
+        return [{R}.owns('nx-cupula-arcade') && !{R}.owns('th-oro') && !{R}.owns('nx-base-arcade') && {R}.balance() === b0 + 1200,
+            Object.keys({R}.data().cosmetics.equipped).every(k => {R}.KINDS[k])]; }})()""")
+    check(mig, 'migración: pedestal → cúpula y tema reembolsado')
+    check(noold, 'migración: sin tipos retirados equipados')
     # Control del servidor: lo gastado se lleva aparte (saldo = ganado − gastado) y las compras se marcan para que el servidor exija el pago
-    page.evaluate(f"{R}.data().rombos += 2000; {R}.data().earned += 2000")
-    s0 = page.evaluate(f"{R}.data().spent"); bought = page.evaluate(f"{R}.buy('nx-corona').ok")
-    check(bought and page.evaluate(f"{R}.data().spent") == s0 + 900 and page.evaluate(f"{R}.data().cosmetics.via['nx-corona']") == 'shop', 'compra: suma a lo gastado y queda marcada como compra')
-    check(page.evaluate(f"(() => {{ const r = {R}.data(); return r.rombos === r.earned - r.spent; }})()"), 'saldo = ganado − gastado')
+    shop, coherent = page.evaluate(f"""(() => {{ const r = {R}.data(); r.rombos += 2000; r.earned += 2000; const s0 = r.spent;
+        const ok = {R}.buy('nx-corona').ok;
+        return [ok && {R}.data().spent === s0 + 900 && {R}.data().cosmetics.via['nx-corona'] === 'shop', {R}.data().rombos === {R}.data().earned - {R}.data().spent]; }})()""")
+    check(shop, 'compra: suma a lo gastado y queda marcada como compra')
+    check(coherent, 'saldo = ganado − gastado')
     # Si el servidor corrige (o hay un ajuste del administrador), el cliente adopta sus recompensas
     page.evaluate(f"""(() => {{ const r = JSON.parse(JSON.stringify({R}.data())); r.rombos = 7; r.earned = r.spent + 7; r.cosmetics.owned = r.cosmetics.owned.filter(x => x !== 'nx-corona');
         Nexus.services.users._adoptRewards(r, ['Cosmético sin pagar descartado: nx-corona']); }})()""")
@@ -70,10 +75,10 @@ with sync_playwright() as p:
     item = page.evaluate(f"{R}.shopItems().find(i => i.price > 0 && !{R}.owns(i.id))")
     page.evaluate(f"{R}.data().rombos = 0")
     check(not page.evaluate(f"{R}.buy('{item['id']}').ok"), 'sin saldo no se compra')
-    page.evaluate(f"{R}.data().rombos = 5000")
-    before = page.evaluate(f"{R}.balance()")
-    check(page.evaluate(f"{R}.buy('{item['id']}').ok") and page.evaluate(f"{R}.owns('{item['id']}')"), f"compra de {item['id']}")
-    check(page.evaluate(f"{R}.balance()") == before - item['price'], 'el precio se descuenta')
+    # (en una sola llamada: si entretanto llega la respuesta de un guardado, el servidor corrige el saldo puesto a mano)
+    bought, after, before = page.evaluate(f"(() => {{ {R}.data().rombos = 5000; const b = {R}.balance(); const ok = {R}.buy('{item['id']}').ok && {R}.owns('{item['id']}'); return [ok, {R}.balance(), b]; }})()")
+    check(bought, f"compra de {item['id']}")
+    check(after == before - item['price'], 'el precio se descuenta')
     check(not page.evaluate(f"{R}.buy('{item['id']}').ok"), 'no se compra dos veces')
 
     # Sin pase de temporada
@@ -88,23 +93,24 @@ with sync_playwright() as p:
     check(page.evaluate(f"{R}.ROULETTE.every(id => {R}.item(id).exclusive && !{R}.shopItems().some(c => c.id === id))"), 'los títulos de la ruleta son exclusivos: no salen en la tienda')
     check(page.evaluate("Nexus.services.achievements.all().every(d => !d.title)"), 'los logros ya no dan títulos')
     # Migración: títulos retirados (reembolso de los que se vendían) y de Maestría
-    page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned.push('t-pixel', 't-campeon', 't-master-chess'); c.equipped.title = 't-pixel'; }})()")
-    b0 = page.evaluate(f"{R}.balance()")
-    page.evaluate(f"{R}.migrate()")
-    check(page.evaluate(f"!{R}.owns('t-pixel') && !{R}.owns('t-campeon') && !{R}.owns('t-master-chess') && !{R}.equipped('title')"), 'títulos retirados fuera (y desequipados)')
-    check(page.evaluate(f"{R}.balance()") == b0 + 250, 'reembolso del título que se vendía')
+    # (en una sola llamada: una respuesta del servidor a mitad podría corregir lo puesto a mano)
+    out, b0, b1 = page.evaluate(f"""(() => {{ const c = {R}.data().cosmetics; c.owned.push('t-pixel', 't-campeon', 't-master-chess'); c.equipped.title = 't-pixel';
+        const b0 = {R}.balance(); {R}.migrate();
+        return [!{R}.owns('t-pixel') && !{R}.owns('t-campeon') && !{R}.owns('t-master-chess') && !{R}.equipped('title'), b0, {R}.balance()]; }})()""")
+    check(out, 'títulos retirados fuera (y desequipados)')
+    check(b1 == b0 + 250, 'reembolso del título que se vendía')
 
     # Ruleta de títulos: un giro gratis, una sola vez
     check(not page.evaluate(f"{R}.roulette().used") and page.evaluate(f"{R}.roulettes().length") == 1, 'ruleta sin girar')
     # Lo que ya tienes no cuenta para el giro: con tres de los cuatro, sólo puede tocar el que falta
     # (los giros los decide el servidor: los tres títulos se dan como lo haría el panel de administración)
     page.evaluate("Nexus.services.users.flush()"); page.wait_for_timeout(300)
-    before_spin = page.evaluate(f"{R}.balance()")
+    before_spin = server_rewards(page, 'Rombo')['rombos']      # el giro lo cobra el servidor: se mira su saldo
     for t in ['t-muy-bueno', 't-domao', 't-este-tio']: dev_admin(page, '/api/admin/rewards', {'name': 'Rombo', 'op': 'grant', 'id': t})
     sp = page.evaluate(f"{R}.spinRoulette('titulos-2026-12')")
     check(sp['ok'] and sp['item']['id'] == 't-criminal' and page.evaluate(f"{R}.owns('t-criminal')"), 'la ruleta da el título que falta (lo que ya tienes no cuenta)')
     check(not page.evaluate(f"{R}.spinRoulette('titulos-2026-12')")['ok'] and page.evaluate(f"{R}.roulette().id") == 't-criminal', 'sólo un giro por cuenta')
-    check(page.evaluate(f"{R}.balance()") == before_spin, 'la ruleta es gratis')
+    check(server_rewards(page, 'Rombo')['rombos'] == before_spin, 'la ruleta es gratis')
     for t in ['t-muy-bueno', 't-domao', 't-este-tio']: dev_admin(page, '/api/admin/rewards', {'name': 'Rombo', 'op': 'revoke', 'id': t})
     page.evaluate(f"(() => {{ const c = {R}.data().cosmetics; c.owned = c.owned.filter(x => !['t-muy-bueno', 't-domao', 't-este-tio'].includes(x)); }})()")
 
@@ -139,54 +145,59 @@ with sync_playwright() as p:
     check(int(page.inner_text('#topbar-rombos-n').replace('.', '').replace(',', '') or 0) == bal, 'saldo en la barra superior')
 
     # Páginas
+    # Los avisos del panel (p. ej. «te han dado estos títulos») salen en una ventana cuando llegan del servidor y,
+    # según cuándo, tapan el botón siguiente: antes de cada clic se cierran las ventanas abiertas
+    def click(sel, **kw):
+        page.evaluate("Nexus.ui.modal && Nexus.ui.modal.closeAll()")
+        page.click(sel, **kw)
     page.goto(URL + '#/achievements'); page.wait_for_selector('.ac-hero')
     page.wait_for_timeout(700); page.screenshot(path=str(OUT / 'rw_1_logros.png'), full_page=True)
     check(page.locator('.ac-stat').count() == 4, 'logros: 4 cifras bajo la cabecera')
     check(page.locator('.ac-card.r-ladder').count() >= 10, 'escaleras visibles')
     check(page.locator('.ac-chip').count() == 4, 'filtros Todos · Por categoría · Por rareza · Secretos')
     n0 = page.locator('.ac-card').count()
-    page.click('[data-more]'); page.wait_for_timeout(300)
+    click('[data-more]'); page.wait_for_timeout(300)
     check(page.locator('.ac-card').count() > n0, '«Mostrar más» carga otra tanda')
-    page.click('.ac-chip[data-mode=secretos]'); page.wait_for_timeout(300)
+    click('.ac-chip[data-mode=secretos]'); page.wait_for_timeout(300)
     check(page.locator('.ac-card.r-secret').count() >= 5, 'logros secretos ocultos (???)')
-    page.click('.ac-chip[data-mode=rareza]'); page.wait_for_timeout(300)
+    click('.ac-chip[data-mode=rareza]'); page.wait_for_timeout(300)
     check(page.locator('.ac-sec').count() >= 3, 'agrupados por rareza')
-    page.click('.ac-chip[data-mode=categoria]'); page.wait_for_timeout(300)
+    click('.ac-chip[data-mode=categoria]'); page.wait_for_timeout(300)
     check(page.locator('.ac-mastery').count() >= 5, 'por categoría, con Maestría por juego')
     page.screenshot(path=str(OUT / 'rw_1b_categoria.png'))
     page.select_option('.ac-select select', 'unlocked'); page.wait_for_timeout(300)
     check(page.locator('.ac-card.locked').count() == 0, 'filtro de estado: sólo desbloqueados')
-    page.click('.ac-switch a[href="#/achievements/misiones"]'); page.wait_for_selector('.mx-tabs')
+    click('.ac-switch a[href="#/achievements/misiones"]'); page.wait_for_selector('.mx-tabs')
     page.wait_for_timeout(500); page.screenshot(path=str(OUT / 'rw_misiones.png'), full_page=True)
     check(page.locator('.mx-list .mx-row').count() == 3, 'misiones diarias: 3 filas')
     check(page.locator('.mx-feat').count() == 1, 'recompensa destacada')
-    page.click('.mx-tab[data-mtab=semanales]'); page.wait_for_timeout(200)
+    click('.mx-tab[data-mtab=semanales]'); page.wait_for_timeout(200)
     check(page.locator('.mx-list .mx-row').count() == 1, 'pestaña semanal')
-    page.click('.mx-tab[data-mtab=especiales]'); page.wait_for_timeout(200)
+    click('.mx-tab[data-mtab=especiales]'); page.wait_for_timeout(200)
     page.screenshot(path=str(OUT / 'rw_especiales.png'), full_page=True)
     check(page.locator('.mx-card').count() >= 2, 'pestaña de especiales')
-    page.click('.mx-tab[data-mtab=diarias]'); page.wait_for_timeout(200)
+    click('.mx-tab[data-mtab=diarias]'); page.wait_for_timeout(200)
     page.locator('.mx-go').first.click(); page.wait_for_timeout(400)
     check(page.evaluate("location.hash") == '#/library', '«Ir» lleva a la biblioteca')
 
     # Cosméticos: página propia con acceso en el menú lateral y en el de la cuenta
     check(page.locator('.sidebar [href="#/cosmetics"], #sidebar [href="#/cosmetics"], [data-route=cosmetics]').count() >= 1, 'acceso «Cosméticos» en el menú')
-    page.click('#topbar-rombos'); page.wait_for_selector('.cos-page')
+    click('#topbar-rombos'); page.wait_for_selector('.cos-page')
     check(page.locator('.rw-tab').count() == 2, 'Cosméticos: Tienda y Colección (sin pase)')
     check(page.locator('.rl.used .rl-list li.won').count() == 1, 'ruleta ya girada en la tienda')
     for tab in ['tienda', 'coleccion']:
-        page.click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(300)
+        click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / f'rw_{tab}.png'), full_page=True)
-    page.click('.rw-tab[data-tab=tienda]'); page.wait_for_timeout(200)
+    click('.rw-tab[data-tab=tienda]'); page.wait_for_timeout(200)
     check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.shopItems().length"), 'tienda: todo lo visible')
-    page.click('[data-family=pet]'); page.wait_for_timeout(200)
+    click('[data-family=pet]'); page.wait_for_timeout(200)
     check(page.locator('.rw-shop .rw-item').count() == page.evaluate(f"{R}.shopItems().filter(c => /^pet-/.test(c.kind)).length"), 'tienda: filtro Nexito')
-    page.click('.rw-tab[data-tab=coleccion]'); page.wait_for_timeout(200)
-    page.click('[data-family=all]'); page.wait_for_timeout(200)
+    click('.rw-tab[data-tab=coleccion]'); page.wait_for_timeout(200)
+    click('[data-family=all]'); page.wait_for_timeout(200)
     owned = page.evaluate(f"{R}.data().cosmetics.owned.filter(id => {R}.item(id) && {R}.KINDS[{R}.item(id).kind]).length")
     check(page.locator('.rw-shop .rw-item[data-item]').count() == owned and page.locator('.rw-item.locked').count() == 0, f'colección: solo lo que se tiene ({owned})')
     page.goto(URL + '#/profile'); page.wait_for_timeout(400)
-    page.click('[data-cos-tab=coleccion]'); page.wait_for_selector('.cos-page')
+    click('[data-cos-tab=coleccion]'); page.wait_for_selector('.cos-page')
     check(page.locator('.rw-tab.active[data-tab=coleccion]').count() == 1, 'Perfil → Personalizar abre la Colección')
 
     page.goto(URL + '#/home'); page.wait_for_timeout(600)
@@ -195,9 +206,9 @@ with sync_playwright() as p:
     page.goto(URL + '#/profile'); page.wait_for_timeout(500)
     page.screenshot(path=str(OUT / 'rw_profile.png'), full_page=True)
     page.goto(URL + '#/rankings'); page.wait_for_timeout(600)
-    page.click('.tab[data-tab=points]'); page.wait_for_timeout(300)
+    click('.tab[data-tab=points]'); page.wait_for_timeout(300)
     check(page.locator('.rk-player').count() >= 1, 'ranking por puntos de logro')
-    page.click('.rk-player'); page.wait_for_selector('.modal-overlay.active')
+    click('.rk-player'); page.wait_for_selector('.modal-overlay.active')
     check(page.locator('.rk-cmp-head').count() == 1, 'comparar logros con otro jugador')
     page.screenshot(path=str(OUT / 'rw_compare.png'))
     page.keyboard.press('Escape'); page.wait_for_timeout(300)
@@ -218,7 +229,7 @@ with sync_playwright() as p:
     for route, tabs in [('cosmetics', ['tienda', 'coleccion'])]:
         page.goto(URL + '#/' + route); page.wait_for_timeout(500)
         for tab in tabs:
-            page.click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(200)
+            click(f'.rw-tab[data-tab={tab}]'); page.wait_for_timeout(200)
             w = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             check(w <= 1, f'móvil {tab}: sin scroll horizontal')
     page.screenshot(path=str(OUT / 'rw_mobile.png'), full_page=True)

@@ -139,10 +139,13 @@ try:
         A.click('#cg-hand .pc.playable >> nth=0')
         A.wait_for_function('__g.v.turn !== __g.v.me || __g.v.phase === "draw"', timeout=3000)
         check(len(A.evaluate('__g.v.hand')) == 7, 'chinchón: tras descartar vuelvo a 7')
+        # Con el juego automático el recuento puede durar poco en pantalla (en máquinas lentas, menos de lo que tarda
+        # en comprobarse): un observador apunta si llegó a mostrarse
+        A.evaluate("() => { window.__sawRound = false; new MutationObserver(() => { if (document.querySelector('.cg-round')) window.__sawRound = true; }).observe(document.body, { childList: true, subtree: true }); }")
         A.evaluate('__autoOn(true)')
-        A.wait_for_function('__g.v.roundResult || __g.v.over', timeout=60000)
+        A.wait_for_function('window.__sawRound || __g.v.over', timeout=60000)
         A.screenshot(path=str(SHOTS / 'cards_chinchon_round.png'))
-        check(A.locator('.cg-round').count() == 1, 'chinchón: se muestra el recuento de la ronda')
+        check(A.evaluate('window.__sawRound'), 'chinchón: se muestra el recuento de la ronda')
         A.wait_for_function('__g.v.history.length >= 1', timeout=20000)
         check(A.locator('.ch-sum tbody tr').count() >= 1 and A.locator('.ch-sum tfoot').count() == 1, 'chinchón: marcador como una suma por rondas con total')
         wait_over(A, 240000)

@@ -1,7 +1,8 @@
 """Copia de respaldo del catálogo (assets/cosmetics/bundle.json): si el servidor no responde, la web la usa."""
-import subprocess, time, json
+import subprocess, time, json, pathlib
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 from playwright.sync_api import sync_playwright
-srv = subprocess.Popen(['python3','-m','http.server','8765','--bind','127.0.0.1'], cwd='/home/claude/src', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+srv = subprocess.Popen(['python3','-m','http.server','8765','--bind','127.0.0.1'], cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(); errs=[]

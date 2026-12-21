@@ -86,6 +86,16 @@ def _dev_post(page, action, body):
         with _ur.urlopen(req, timeout=30) as r: return _json.loads(r.read() or b'{}')
     except _ur.HTTPError as e: return _json.loads(e.read() or b'{}')
 
+def toasts_passthrough(page):
+    """Los avisos (toasts) se pueden tocar para cerrarlos, así que tapan lo que hay debajo. En las pruebas que hacen clic
+    por la interfaz mientras llegan avisos (correcciones del servidor, racha…), que los clics los atraviesen."""
+    page.add_init_script("""document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style');
+        s.textContent = '#toast-root, #toast-root * { pointer-events: none !important; }'; document.head.appendChild(s); });""")
+
+def server_rewards(page, name):
+    """Recompensas de una cuenta tal como están en el servidor (vista del panel)."""
+    return dev_admin(page, '/api/admin/user?name=' + name, method='GET')['rewards']
+
 def dev_admin(page, path, body=None, method='POST'):
     """Acción de administración en la sesión de la página, como la haría el panel de escritorio (localAdmin)."""
     return _dev_post(page, 'admin', {'path': path, 'method': method, 'body': body or {}})

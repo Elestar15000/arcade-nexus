@@ -3,7 +3,7 @@ hitos, forma única (sin evolución), comida de misiones, migración de las rach
 python3 tests/e2e_pet.py"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register
+from helpers import register, toasts_passthrough, dev_admin
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = f'file://{ROOT}/index.html'
@@ -25,6 +25,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1366, 'height': 900}); page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.on('console', lambda m: m.type == 'error' and 'ERR_' not in m.text and 'Failed to load resource' not in m.text and errs.append(m.text))
+    toasts_passthrough(page)
     page.goto(URL); register(page, 'Cuidador')
     page.evaluate(JS)
 
@@ -116,7 +117,12 @@ with sync_playwright() as p:
     check(page.evaluate("Nexus.services.rewards.balance()") == 0, 'un hito no se cobra dos veces')
 
     # ── Vestir y logro secreto ──
-    for it in ['nx-gorra', 'nx-gafas-sol', 'nx-cupula-navidad']: page.evaluate(f"Nexus.services.rewards.grant('{it}', 'test')")
+    # Se dan como lo haría el panel (en el servidor): uno dado sólo en el navegador lo descarta el servidor en el siguiente
+    # guardado, y según cuándo llegue esa respuesta la prueba fallaba. Luego un guardado trae al cliente lo del servidor.
+    page.evaluate("Nexus.services.users.saveData(); Nexus.services.users.flush()"); page.wait_for_timeout(300)
+    for it in ['nx-gorra', 'nx-gafas-sol', 'nx-cupula-navidad']: dev_admin(page, '/api/admin/rewards', {'name': 'Cuidador', 'op': 'grant', 'id': it})
+    page.evaluate("Nexus.services.users.saveData(); Nexus.services.users.flush()")
+    page.wait_for_function("['nx-gorra', 'nx-gafas-sol', 'nx-cupula-navidad'].every((id) => Nexus.services.rewards.owns(id))", timeout=20000)
     page.evaluate("['pet-hat','nx-gorra','pet-glasses','nx-gafas-sol','pet-scarf','nx-bufanda','pet-dome','nx-cupula-navidad'].forEach((v, i, a) => { if (i % 2 === 0) P.equip(v, a[i + 1]); })")
     check(page.evaluate("Object.keys(P.SLOTS).join()") == 'pet-hat,pet-glasses,pet-scarf,pet-dome', 'Nexito: sombrero, accesorio, ropa y cúpula')
     check(page.evaluate("Object.values(P.outfit()).filter(Boolean).length") == 4, 'Nexito vestido con 4 prendas')
@@ -140,22 +146,35 @@ with sync_playwright() as p:
     check(lb >= 1, 'ranking de rachas de Nexito')
 
     # ── Interfaz ──
-    page.evaluate("Nexus.services.pet.data().streak.count = 12; Nexus.services.pet.data().caredDays = 30; Nexus.services.users.saveData()")
-    page.goto(URL + '#/pet'); page.wait_for_selector('.nxt-scene'); page.wait_for_timeout(500)
+    # La racha la controla el servidor: un 12 puesto en el navegador lo corregiría el siguiente guardado. Se guarda lo
+    # pendiente, se pone la racha sólo en la página (sin guardar) y se abre Nexito sin recargar.
+    page.evaluate("async () => { Nexus.services.users.saveData(); await Nexus.services.users.flush(); }"); page.wait_for_timeout(300)
+    page.evaluate("Nexus.services.pet.data().streak.count = 12; Nexus.services.pet.data().caredDays = 30; location.hash = '#/home'")
+    page.wait_for_timeout(300)
+    page.evaluate("location.hash = '#/pet'")
+    page.wait_for_selector('.nxt-scene'); page.wait_for_timeout(500)
+
+    def open_panel(name, sel):
+        # Si llega una respuesta del servidor justo después del clic, la página se repinta y cierra el panel: se reintenta
+        for _ in range(6):
+            page.click(f'.nxt-act[data-panel={name}]')
+            try: page.wait_for_selector(sel, timeout=4000); page.wait_for_timeout(300)
+            except Exception: continue
+            if page.locator(sel).count(): return
     page.screenshot(path=str(OUT / 'pet_1.png'))
     check(page.locator('.nxt-need').count() == 3, 'página: 3 necesidades')
     check('12' in page.inner_text('.nxt-streak'), 'página: racha actual visible')
     check(page.locator('.nav-item[data-route="pet"]').count() == 1, 'entrada «Nexito» en el menú')
-    page.click('.nxt-act[data-panel=dress]'); page.wait_for_timeout(300)
+    open_panel('dress', '.nxt-slot')
     check(page.locator('.nxt-slot').count() == 4, 'vestir: 4 huecos')
     check(page.locator('.nxt-wear-it.locked').count() == 0 and page.locator('.nxt-wear-it[data-id=nx-corona]').count() == 0, 'vestir: solo lo que tiene')
     check(page.locator('.nxt-scene .nxp-snow').count() > 10, 'cúpula de Navidad con nieve')
     page.screenshot(path=str(OUT / 'pet_dress.png'), full_page=True)
     check(page.locator('.nxt-act[data-panel=evo]').count() == 0 and page.locator('.nxt-act[data-panel=rules]').count() == 1, 'sin panel de evolución')
     check(page.locator('.nxt-scene svg.nx-scene .nxp-face').count() == 1 and page.locator('.nxt-scene .nxp-egg').count() == 0, 'nuevo diseño en la cúpula')
-    page.click('.nxt-act[data-panel=food]'); page.wait_for_timeout(300)
+    open_panel('food', '.nxt-food')
     check(page.locator('.nxt-food').count() == 7, 'despensa: 7 comidas')
-    page.click('.nxt-gear'); page.wait_for_timeout(300)
+    page.click('.nxt-gear'); page.wait_for_selector('[data-hidden]'); page.wait_for_timeout(200)
     page.screenshot(path=str(OUT / 'pet_settings.png'), full_page=True)
     page.check('[data-hidden]'); page.wait_for_timeout(300)
     check(not page.locator('.nav-item[data-route="pet"]').is_visible(), 'ocultar a Nexito lo quita del menú')
