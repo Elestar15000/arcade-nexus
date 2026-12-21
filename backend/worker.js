@@ -1,7 +1,8 @@
 /* ============================================================
    NEXUS ARCADE · backend/worker.js
    API de cuentas y rankings para Cloudflare Workers.
-   Persiste en un repo PRIVADO de GitHub (Contents API):
+   Persiste en un repo PRIVADO de GitHub a través del puerto DocumentStore (packages/storage; en producción
+   GitHubDocumentStore, Git Data API): cada operación es UN commit con todo lo que cambia.
      users/<nombre-minúsculas>/       UNA CARPETA POR USUARIO:
          account.json                 perfil + credenciales (hash PBKDF2, sal, versión de token, código de recuperación)
          progress.json                XP, nivel, racha de días, tiempo jugado, última modificación
@@ -14,7 +15,8 @@
          cosmetics.json               cosméticos propios (fecha y origen), equipados y retirados
          streak.json                  Nexito y su racha
          rewards.json                 el resto: misiones, temporada, escaparate…
-     leaderboard.json                 resumen público de cada jugador
+     leaderboard/profiles/<0-f>.json  resumen público de cada jugador (16 trozos)
+     leaderboard/games/<juego>.json   marcas de cada jugador en ese juego
      catalog.json                     cambios del catálogo de cosméticos hechos desde el panel
                                       (precios, nombres, novedades, retirados): ver sanitizeCatalog
      admin.json                       estado de administración: mantenimiento, cuentas
@@ -30,6 +32,8 @@
 
 // Reglas de negocio: paquete de dominio compartido con la web y el panel (sin dependencias; ver packages/domain)
 import { player as Player, economy as Economy, leaderboard as Board, util as DU, DomainError } from '../packages/domain/index.mjs';
+// Persistencia: puerto DocumentStore + unidad de trabajo (packages/storage)
+import { GitHubDocumentStore, UnitOfWork, ConflictError, isStale, viewAt, toText, b64decode, blobSha as storeBlobSha } from '../packages/storage/index.mjs';
 
 const PBKDF2_ITER = 100000;          // máximo permitido en Workers
 const TOKEN_TTL = 30 * 24 * 3600 * 1000;
@@ -40,22 +44,19 @@ const ADMIN_CACHE_MS = 15000;
 const MSG_KINDS = ['info', 'warn', 'alert'];
 const { NAME_RE, RESERVED } = Player;
 
-// ── Avatares (copia de assets/avatars/manifest.js; la regenera  node tools/avatars/export.mjs --sync) ──
-// @avatars-begin
-const AVATAR_IDS = new Set(['nx-nexo', 'nx-gamepad', 'nx-crown', 'nx-gem', 'nx-star', 'nx-bolt', 'ar-joystick', 'ar-invader', 'ar-robot', 'ar-rocket', 'ar-snake', 'ar-blocks', 'ca-joker', 'ca-sota', 'ca-copas', 'ca-ace', 'ca-shark', 'ca-bluff', 'me-brain', 'me-owl', 'me-sphinx', 'me-wordsmith', 'me-archer', 'me-puzzle', 'es-knight', 'es-queen', 'es-captain', 'es-dragon', 'es-lion', 'es-paddle', 'mi-detective', 'mi-explorer', 'mi-alchemist', 'mi-astronaut', 'mi-pharaoh', 'mi-octopus', 'fa-fox', 'fa-panda', 'fa-frog', 'fa-unicorn', 'fa-phoenix', 'fa-axolotl', 'rw-nexo-gold', 'rw-pad-gold', 'rw-detective-gold', 'rw-crown-neon', 'rw-phoenix-gold', 'rw-legend', 'rw-ghost', 'rw-xmas', 'rw-nexito']);
-const AVATAR_DEFAULT = 'nx-nexo';
-const AVATAR_LEGACY = {"🎮": "nx-gamepad", "🕹": "ar-joystick", "👾": "ar-invader", "🤖": "ar-robot", "🦊": "fa-fox", "🐱": "mi-detective", "🐼": "fa-panda", "🦁": "es-lion", "🐸": "fa-frog", "🐙": "mi-octopus", "🦄": "fa-unicorn", "🐲": "es-dragon", "🚀": "ar-rocket", "⚡": "nx-bolt", "🔥": "fa-phoenix", "💎": "nx-gem", "🎯": "me-archer", "🧠": "me-brain", "👑": "nx-crown", "🌟": "nx-star"};
-// @avatars-end
+// ── Avatares ──
+// La lista de iconos de serie está SÓLO en la base de datos (avatars/catalog.json) y los de recompensa (rw-*) en el
+// catálogo de cosméticos. Las equivalencias de los emojis de versiones antiguas y el icono por defecto (mientras la
+// base de datos no tiene catálogo) son reglas del dominio (packages/domain/player.mjs).
 /** Id de avatar válido para cualquier valor: id del catálogo, emoji de la versión anterior o nada. */
 function avatarId(v) {
-    const def = AV.db && AV.default ? AV.default : AVATAR_DEFAULT;
+    const def = AV.db && AV.default ? AV.default : Player.AVATAR_DEFAULT;
     if (typeof v !== 'string') return def;
     if (AV.db) {
-        // Iconos de la base de datos (avatars/catalog.json) + los de recompensa (rw-*, catálogo de cosméticos)
-        if (AV.ids.has(v) || CAT.avatars.has(v) || (v.startsWith('rw-') && AVATAR_IDS.has(v))) return v;
+        if (AV.ids.has(v) || CAT.avatars.has(v)) return v;
         if (AV.retired[v] && AV.ids.has(AV.retired[v])) return AV.retired[v];
-    } else if (AVATAR_IDS.has(v) || CAT.avatars.has(v)) return v;
-    return AVATAR_LEGACY[v.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || def;
+    } else if (AV_ID_RE.test(v) || CAT.avatars.has(v)) return v;      // aún sin catálogo de iconos: vale cualquier id bien formado
+    return Player.legacyAvatar(v) || def;
 }
 const { KEY_RE, ACH_RE, DAY_RE, COSMETIC_RE, isObj, clampInt, dayNum } = DU;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -76,7 +77,8 @@ class HttpError extends Error {
     constructor(status, message, extra) { super(message); this.status = status; this.extra = extra || null; }
 }
 /** El archivo cambió en GitHub desde que lo leímos. `current` = su sha real si GitHub lo dice. */
-class Conflict extends Error { constructor(current) { super('conflict'); this.current = current || null; } }
+/** Alguien cambió antes un documento que se leyó para decidir la escritura (ver packages/storage). */
+const Conflict = ConflictError;
 
 // ── Utilidades ──────────────────────────────────────────────
 const toB64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
@@ -148,129 +150,96 @@ async function readToken(env, request) {
     } catch (e) { throw e instanceof HttpError ? e : bad; }
 }
 
-// ── GitHub Contents API ─────────────────────────────────────
-function ghUrl(env, path) {
-    return `https://api.github.com/repos/${env.GITHUB_REPO}/contents/${path}`;
+// ── Almacén de documentos (puerto DocumentStore, packages/storage) ──
+// Producción: GitHubDocumentStore (Git Data API: UN commit por operación). El panel de escritorio y el servidor de
+// desarrollo pueden pasar otro almacén en env.STORE (archivos de la copia local, memoria…).
+// Las operaciones que escriben varios documentos van en una transacción: transaction(env, …, (tx) => …) da un `tx`
+// que sirve donde se espera `env`; todo lo que lee ve sus propias escrituras y todo lo que escribe se guarda junto.
+const stores = new Map();
+function storeOf(env) {
+    if (env.STORE) return env.STORE;
+    const key = `${env.GITHUB_REPO}#${env.GITHUB_BRANCH || 'main'}`;
+    if (!stores.has(key)) stores.set(key, new GitHubDocumentStore({ repo: env.GITHUB_REPO, token: env.GITHUB_TOKEN, branch: env.GITHUB_BRANCH || 'main' }));
+    return stores.get(key);
 }
-const GH_HEADERS = (env) => ({
-    Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json',
-    'User-Agent': 'nexus-arcade-api', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json', 'Cache-Control': 'no-cache'
-});
-async function gh(env, method, path, body) {
-    let res;
-    try {
-        // Las lecturas llevan un parámetro único para que ninguna caché intermedia devuelva una versión vieja
-        res = await fetch(ghUrl(env, path) + (method === 'GET' ? `?ref=${encodeURIComponent(env.GITHUB_BRANCH || 'main')}&_=${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` : ''), {
-            method, headers: GH_HEADERS(env), body: body ? JSON.stringify(body) : undefined
-        });
-    } catch (e) { throw new HttpError(502, 'No se pudo contactar con el almacenamiento.'); }
-    return res;
-}
-/** Contenido exacto de un blob por su sha (inmutable: nunca devuelve una versión desfasada). */
-async function getBlobText(env, sha) {
-    let res;
-    try { res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${sha}`, { headers: GH_HEADERS(env) }); }
-    catch (e) { throw new HttpError(502, 'No se pudo contactar con el almacenamiento.'); }
-    if (!res.ok) return null;
-    try { const b = await res.json(); return dec.decode(fromB64(String(b.content).replace(/\s/g, ''))); }
-    catch (e) { throw storageError(); }
-}
-async function getBlob(env, sha) {
-    let res;
-    try { res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${sha}`, { headers: GH_HEADERS(env) }); }
-    catch (e) { throw new HttpError(502, 'No se pudo contactar con el almacenamiento.'); }
-    if (!res.ok) return null;
-    try { const b = await res.json(); return JSON.parse(dec.decode(fromB64(String(b.content).replace(/\s/g, '')))); }
-    catch (e) { throw storageError(); }
-}
-
-/*
- * GitHub tarda un poco en reflejar una escritura en las lecturas de /contents (réplicas): durante ese rato el
- * listado y el archivo siguen dando el sha ANTERIOR, y escribir con él devuelve 409. Por eso se recuerda, por
- * ruta, el sha que sustituyó a cada uno (lo sabemos por nuestras escrituras o porque el 409 dice cuál es el real)
- * y, si una lectura devuelve el viejo, se usa el nuevo y su contenido se pide por blob, que siempre es exacto.
- */
-const shaHints = new Map();          // ruta → { prev, sha, at }
-const HINT_MS = 10 * 60 * 1000;
-function hintSha(path, prev, sha) {
-    if (!sha || prev === sha) return;
-    shaHints.set(path, { prev: prev || null, sha, at: clockNow() });
-    if (shaHints.size > 2000) shaHints.delete(shaHints.keys().next().value);
-}
-/** sha vigente de una ruta dado el que devolvió GitHub (corrige lecturas desfasadas). */
-function freshSha(path, listed) {
-    const h = shaHints.get(path);
-    if (!h) return listed;
-    if (clockNow() - h.at > HINT_MS || listed === h.sha) { shaHints.delete(path); return listed; }
-    return listed === h.prev || (!listed && !h.prev) ? h.sha : listed;
+/** Lectura: la transacción en curso o la versión actual del almacén. */
+async function view(env) {
+    if (env.TX) return env.TX;
+    const s = storeOf(env);
+    return viewAt(s, await s.head());
 }
 const storageError = () => new HttpError(502, 'El almacenamiento no responde correctamente. Inténtalo de nuevo.');
+const parseJson = (bytes) => { try { return JSON.parse(toText(bytes)); } catch (e) { throw storageError(); } };
+/** Contenido exacto de un blob por su sha (inmutable). */
+async function getBlobBytes(env, sha) { return env.TX ? env.TX.blob(sha) : storeOf(env).read(sha); }
+async function getBlobText(env, sha) { const b = await getBlobBytes(env, sha); return b ? toText(b) : null; }
+async function getBlob(env, sha) { const b = await getBlobBytes(env, sha); return b ? parseJson(b) : null; }
 
 /** @returns {{json:any, sha:string}|null} */
 async function getFile(env, path) {
-    const res = await gh(env, 'GET', path);
-    if (res.status !== 404 && !res.ok) throw storageError();
-    let f = null;
-    if (res.status !== 404) {
-        try { const x = await res.json(); f = { json: JSON.parse(dec.decode(fromB64(String(x.content).replace(/\s/g, '')))), sha: x.sha }; }
-        catch (e) { throw storageError(); }
-    }
-    const sha = freshSha(path, f ? f.sha : null);
-    if (sha && (!f || sha !== f.sha)) { const json = await getBlob(env, sha); if (json !== null) return { json, sha }; }
-    return f;
+    const f = await (await view(env)).read(path);
+    return f ? { json: parseJson(f.bytes), sha: f.sha } : null;
 }
-/** Lista los archivos de una carpeta del repo → [{name, sha}] o null si no existe. */
+/** Lista los archivos de una carpeta → [{name, sha}] o null si no existe. */
 async function listDir(env, path) {
-    const res = await gh(env, 'GET', path);
-    if (res.status === 404) return null;
-    if (!res.ok) throw storageError();
-    try {
-        const arr = await res.json();
-        return Array.isArray(arr) ? arr.filter((x) => x.type === 'file').map((x) => ({ name: x.name, sha: x.sha })) : null;
-    } catch (e) { throw storageError(); }
+    const l = await (await view(env)).list(path);
+    return l ? l.filter((x) => x.type === 'file').map((x) => ({ name: x.name, sha: x.sha })) : null;
 }
-/** Subcarpetas de una carpeta del repo → [nombre] ([] si no existe). */
+/** Subcarpetas de una carpeta → [nombre] ([] si no existe). */
 async function listDirs(env, path) {
-    const res = await gh(env, 'GET', path);
-    if (res.status === 404) return [];
-    if (!res.ok) throw storageError();
-    try { const arr = await res.json(); return Array.isArray(arr) ? arr.filter((x) => x.type === 'dir').map((x) => x.name) : []; }
-    catch (e) { throw storageError(); }
+    const l = await (await view(env)).list(path);
+    return l ? l.filter((x) => x.type === 'dir').map((x) => x.name) : [];
 }
-/** Crea (sha=null) o actualiza. Lanza Conflict si el sha no coincide / ya existe. */
 const serialize = (obj) => JSON.stringify(obj, null, 2) + '\n';
-/** sha de blob de Git (el que devuelve GitHub) de un texto: permite saber si un archivo cambió sin leerlo. */
-async function blobSha(text) { return blobShaBytes(enc.encode(text)); }
-async function blobShaBytes(body) {
-    const head = enc.encode(`blob ${body.length}\0`);
-    const all = new Uint8Array(head.length + body.length); all.set(head); all.set(body, head.length);
-    return hex(new Uint8Array(await crypto.subtle.digest('SHA-1', all)));
-}
-async function putFile(env, path, obj, sha, message) { return putText(env, path, serialize(obj), sha, message); }
-async function putText(env, path, text, sha, message) { return putB64(env, path, toB64(enc.encode(text)), sha, message); }
-async function putB64(env, path, content, sha, message) {
-    const body = { message, content, branch: env.GITHUB_BRANCH || 'main' };
-    if (sha) body.sha = sha;
-    const res = await gh(env, 'PUT', path, body);
-    if (res.status === 409 || res.status === 422 || (sha && res.status === 404)) {
-        // GitHub suele decir el sha real: «is at <real> but expected <el nuestro>»
-        let current = null;
-        try { const m = String((await res.json()).message || '').match(/\b[0-9a-f]{40}\b/g) || []; current = m.find((x) => x !== sha) || null; } catch (e) { /* sin cuerpo */ }
-        if (current) hintSha(path, sha, current);
-        throw new Conflict(current);
-    }
-    if (!res.ok) throw storageError();
-    let out;
-    try { out = (await res.json()).content.sha; } catch (e) { throw storageError(); }
-    hintSha(path, sha, out);
+/** sha de blob de Git de un texto: permite saber si un archivo cambió sin leerlo. */
+const blobSha = (text) => storeBlobSha(text);
+/**
+ * Crea (sha=null) o actualiza (sha = el que tenía al leerlo). Lanza Conflict si el sha no coincide / ya existe.
+ * Dentro de una transacción sólo se anota (se guarda con el resto al final); fuera, es un commit de un archivo.
+ */
+async function putFile(env, path, obj, sha, message) { return putData(env, path, serialize(obj), sha, message); }
+async function putText(env, path, text, sha, message) { return putData(env, path, text, sha, message); }
+async function putB64(env, path, content, sha, message) { return putData(env, path, b64decode(content), sha, message); }
+async function putData(env, path, data, sha, message) {
+    if (env.TX) return env.TX.put(path, data, sha || null);
+    const uow = await new UnitOfWork(storeOf(env)).begin();
+    const out = await uow.put(path, data, sha || null);
+    await uow.commit(message);
     return out;
 }
-/** Espera creciente entre reintentos por conflicto (≈ 0,15 s · 0,3 · 0,6 · 1,2 · 2,4), lo que tarda GitHub en ponerse al día. */
-const backoff = (attempt) => sleep(150 * 2 ** attempt + Math.random() * 120);
 async function deleteFile(env, path, sha, message) {
-    const res = await gh(env, 'DELETE', path, { message, sha, branch: env.GITHUB_BRANCH || 'main' });
-    if (res.status === 409 || res.status === 422) throw new Conflict();
-    if (!res.ok && res.status !== 404) throw storageError();
+    if (env.TX) return env.TX.remove(path, sha);
+    const uow = await new UnitOfWork(storeOf(env)).begin();
+    await uow.remove(path, sha);
+    await uow.commit(message);
+}
+/** Espera creciente entre reintentos por conflicto (≈ 0,15 s · 0,3 · 0,6 · 1,2 · 2,4). */
+const backoff = (attempt) => sleep(150 * 2 ** attempt + Math.random() * 120);
+/** Si una transacción no llega a guardarse, las cachés que leyeron sus escrituras se descartan. */
+function dropCaches() {
+    catalogState = null; bundleState = null; avatarsState = null; roulettesState = null; bannersState = null; adminCache = null; lbPublic = null;
+}
+/**
+ * Ejecuta fn(tx) leyendo en una única versión y guarda TODO lo que escriba en UN commit. Si otro escribió a la vez
+ * algo que fn leyó, se repite entera (hasta `attempts` veces). Dentro de otra transacción, se une a ella.
+ * label: mensaje del commit (o función del resultado).
+ */
+async function transaction(env, label, fn, { attempts = 5 } = {}) {
+    if (env.TX) return fn(env);
+    for (let attempt = 0; ; attempt++) {
+        const tx = Object.create(env);
+        tx.TX = await new UnitOfWork(storeOf(env)).begin();
+        try {
+            const out = await fn(tx);
+            if (tx.TX.dirty) await tx.TX.commit(typeof label === 'function' ? label(out) : label);
+            return out;
+        } catch (e) {
+            if (tx.TX.dirty) dropCaches();
+            if (!(e instanceof Conflict) && !isStale(e)) throw e;          // Stale: la versión leída ya no está (otro almacén)
+            if (attempt >= attempts - 1) throw new HttpError(409, 'Conflicto al guardar. Inténtalo de nuevo.', { code: 'conflict' });
+            await backoff(attempt);
+        }
+    }
 }
 
 // ── Saneado de datos y resumen del ranking ──────────────────
@@ -525,7 +494,8 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
             if (kind !== 'pet-dome' && !o.svg && !o.image) { bad('falta el dibujo (SVG o imagen)'); continue; }
             if (isObj(x.fit) && o.image) o.fit = { x: Math.max(-60, Math.min(60, Number(x.fit.x) || 0)), y: Math.max(-60, Math.min(60, Number(x.fit.y) || 0)), s: Math.max(.3, Math.min(3, Number(x.fit.s) || 1)) };
         }
-        if (kind === 'avatar' && !o.image && !AVATAR_IDS.has(id.slice(3))) { bad('falta la imagen del icono'); continue; }
+        // Sin imagen sólo los que ya existían (su PNG está en la web): uno nuevo tiene que traerla
+        if (kind === 'avatar' && !o.image && prev && !prevKinds.has(id)) { bad('falta la imagen del icono'); continue; }
         items.push(o);
     }
     const retired = {}, inRet = isObj(j.retired) ? j.retired : {};
@@ -589,7 +559,7 @@ async function loadCatalog(env, fresh = false) {
     if (!fresh && catalogState && clockNow() - catalogState.at < CATALOG_TTL) return catalogState;
     try {
         const listing = (await listDir(env, CATALOG_DIR)) || [];
-        const shas = new Map(listing.map((f) => [f.name, freshSha(`${CATALOG_DIR}/${f.name}`, f.sha)]));
+        const shas = new Map(listing.map((f) => [f.name, f.sha]));
         const names = CATALOG_NAMES.filter((n) => shas.has(n));
         if (names.length) {
             const sig = 'v3:' + (await blobSha(names.map((n) => `${n}:${shas.get(n)}`).join('\n')));
@@ -635,7 +605,7 @@ async function loadCatalog(env, fresh = false) {
  * Si aún existe el catalog.json de la v2, se borra (migración). Devuelve los archivos escritos.
  */
 async function writeCatalogFiles(env, catalog, by, note) {
-    const listing = new Map(((await listDir(env, CATALOG_DIR)) || []).map((f) => [f.name, freshSha(`${CATALOG_DIR}/${f.name}`, f.sha)]));
+    const listing = new Map(((await listDir(env, CATALOG_DIR)) || []).map((f) => [f.name, f.sha]));
     const now = clockNow(), written = [];
     const put = async (name, obj, sameAs) => {
         const sha = listing.get(name) || null;
@@ -660,7 +630,7 @@ async function writeCatalogFiles(env, catalog, by, note) {
  *                            avatars: [{ id, collection, name, tags, hidden?, img? }], retired: { id: id que lo sustituye } }
  *   avatars/img/<id>.png   PNG subido desde el panel (img = su sha). Sin img, la web usa su PNG de assets/avatars.
  * Los de recompensa (rw-*) siguen en el catálogo de cosméticos. Mientras no exista avatars/catalog.json valen los de
- * la web (AVATAR_IDS). Los PNG se sirven en GET /api/avatars/<id>.png?v=<sha> (caché larga).
+ * la web (cualquier id bien formado). Los PNG se sirven en GET /api/avatars/<id>.png?v=<sha> (caché larga).
  */
 const AVATARS_FILE = 'avatars/catalog.json';
 const AV_IMG_DIR = 'avatars/img';
@@ -717,10 +687,9 @@ function sanitizeAvatars(j, { prev = null } = {}) {
 const avImgCache = new Map();
 async function avatarImage(env, sha) {
     if (avImgCache.has(sha)) return avImgCache.get(sha);
-    let res;
-    try { res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/git/blobs/${sha}`, { headers: GH_HEADERS(env) }); } catch (e) { return null; }
-    if (!res.ok) return null;
-    const bytes = fromB64(String((await res.json()).content || '').replace(/\s/g, ''));
+    let bytes;
+    try { bytes = await getBlobBytes(env, sha); } catch (e) { return null; }
+    if (!bytes) return null;
     const type = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png' : bytes[8] === 0x57 && bytes[9] === 0x45 ? 'image/webp' : 'application/octet-stream';
     const out = { bytes, type };
     if (avImgCache.size > 80) avImgCache.clear();
@@ -879,7 +848,7 @@ let bannersState = null;       // { at, sig, list: [{ id, on, html, css, svg }] 
 async function loadBanners(env) {
     const listing = await listDir(env, BANNERS_DIR);
     if (!listing || !listing.some((f) => f.name === 'index.json')) { bannersState = null; return null; }
-    const shas = new Map(listing.map((f) => [f.name, freshSha(`${BANNERS_DIR}/${f.name}`, f.sha)]));
+    const shas = new Map(listing.map((f) => [f.name, f.sha]));
     const idx = await getBlob(env, shas.get('index.json'));
     const list = [];
     for (const b of isObj(idx) && Array.isArray(idx.banners) ? idx.banners : []) {
@@ -942,7 +911,7 @@ async function writeBundle(env, by) {
         ...(bn ? { banners: bn } : {}) });
     for (let attempt = 0; attempt < 5; attempt++) {
         const cur = ((await listDir(env, CATALOG_DIR)) || []).find((x) => x.name === 'bundle.json');
-        try { await putText(env, BUNDLE_FILE, text, cur ? freshSha(BUNDLE_FILE, cur.sha) : null, `catálogo para la web (${by})`); break; }
+        try { await putText(env, BUNDLE_FILE, text, cur ? cur.sha : null, `catálogo para la web (${by})`); break; }
         catch (e) { if (!(e instanceof Conflict) || attempt === 4) throw e; await backoff(attempt); }
     }
     bundleState = null;
@@ -972,28 +941,69 @@ const controlRewards = (prev, next, now = clockNow()) => Economy.controlRewards(
 /** Resumen público de un jugador para el ranking (packages/domain/leaderboard.mjs). */
 const summarize = (rec) => Board.summarize(rec, { avatarId });
 
-// ── Ranking (leaderboard.json) ──────────────────────────────
-let lbCache = null;       // { json, sha } última versión conocida (se valida con el sha al escribir)
+// ── Ranking (leaderboard/: un documento por trozo de perfiles y por juego, ver packages/domain/leaderboard.mjs) ──
 let lbPublic = null;      // { at, json } caché de lectura pública
 
-async function updateLeaderboard(env, id, summary, label) {
-    for (let attempt = 0; attempt < 5; attempt++) {
-        try {
-            if (!lbCache) lbCache = (await getFile(env, 'leaderboard.json')) || { json: { updatedAt: 0, players: {} }, sha: null };
-            const players = { ...lbCache.json.players };
-            if (summary) players[id] = summary; else delete players[id];
-            if (JSON.stringify(players[id] || null) === JSON.stringify(lbCache.json.players[id] || null)) return;   // sin cambios
-            const json = { updatedAt: clockNow(), players };
-            const sha = await putFile(env, 'leaderboard.json', json, lbCache.sha, `ranking: ${label}`);
-            lbCache = { json, sha }; lbPublic = null;
-            return;
-        } catch (e) {
-            if (!(e instanceof Conflict)) { lbCache = null; console.warn('ranking:', e.message); return; }
-            lbCache = null;
-            await backoff(attempt);
-        }
+/** Lee los documentos del ranking de una vista (o los crea desde el leaderboard.json antiguo). */
+async function boardDocs(v) {
+    const [pl, gl] = await Promise.all([v.list(Board.PROFILES_DIR), v.list(Board.GAMES_DIR)]);
+    if (!pl && !gl) {
+        const legacy = await v.read(Board.LEGACY_BOARD);
+        return { docs: legacy ? Board.boardFromLegacy(parseJson(legacy.bytes)) : { profiles: {}, games: {} }, legacy: !!legacy, shas: {} };
     }
-    console.warn('ranking: demasiados conflictos');
+    const docs = { profiles: {}, games: {} }, shas = {};
+    const load = async (dir, kind, list) => Promise.all((list || []).filter((f) => f.type === 'file' && f.name.endsWith('.json')).map(async (f) => {
+        const b = await v.blob(f.sha);
+        if (b) { docs[kind][f.name.slice(0, -5)] = parseJson(b); shas[`${dir}/${f.name}`] = f.sha; }
+    }));
+    await Promise.all([load(Board.PROFILES_DIR, 'profiles', pl), load(Board.GAMES_DIR, 'games', gl)]);
+    return { docs, legacy: false, shas };
+}
+/** { updatedAt, players: { id: resumen } } de todo el ranking. */
+async function readBoard(env) {
+    const { docs } = await boardDocs(await view(env));
+    const updatedAt = Math.max(0, ...[...Object.values(docs.profiles), ...Object.values(docs.games)].map((d) => clampInt(d && d.updatedAt, 1e13)));
+    return { updatedAt, players: Board.joinBoard(docs) };
+}
+/**
+ * Cambia (o quita, summary = null) el resumen de un jugador. Dentro de una transacción va en su mismo commit y se
+ * recalcula sobre la cabeza real al guardar (no choca con otros guardados). Fuera, es un commit propio.
+ */
+async function updateLeaderboard(env, id, summary, label) {
+    lbPublic = null;
+    if (!env.TX) {
+        try { await transaction(env, `ranking: ${label}`, (tx) => updateLeaderboard(tx, id, summary, label)); }
+        catch (e) { console.warn('ranking:', e.message); }
+        return;
+    }
+    boardTx(env).set(id, summary || null);
+}
+/** Cambios del ranking de la transacción en curso (Map id → resumen | null); el primero registra la derivación. */
+function boardTx(env) {
+    const tx = env.TX;
+    if (!tx.board) {
+        tx.board = new Map();
+        tx.derive(async (v) => {
+            const { docs, legacy } = await boardDocs(v);
+            const touched = Board.applyBoardUpdates(docs, tx.board, clockNow());
+            const out = [];
+            const paths = legacy ? [...Object.keys(docs.profiles).map((k) => `${Board.PROFILES_DIR}/${k}.json`), ...Object.keys(docs.games).map((k) => `${Board.GAMES_DIR}/${k}.json`)] : [...touched];
+            for (const p of paths) {
+                const [dir, name] = [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1, -5)];
+                const d = (dir === Board.PROFILES_DIR ? docs.profiles : docs.games)[name];
+                out.push({ path: p, data: d && Object.keys(d.players).length ? serialize(d) : null });
+            }
+            if (legacy) out.push({ path: Board.LEGACY_BOARD, data: null });         // migración: el archivo único desaparece
+            return out;
+        });
+    }
+    return tx.board;
+}
+/** Formato del ranking en la base de datos: 'docs' (leaderboard/), 'legacy' (leaderboard.json) o 'none'. */
+async function boardFormat(env) {
+    const v = await view(env);
+    if ((await v.list(Board.PROFILES_DIR)) || (await v.list(Board.GAMES_DIR))) return 'docs';
+    return (await v.stat(Board.LEGACY_BOARD)) ? 'legacy' : 'none';
 }
 
 // ── Cuentas ─────────────────────────────────────────────────
@@ -1046,8 +1056,7 @@ async function openUser(env, name) {
     const listing = await listDir(env, userDir(lname));
     if (!listing || !listing.some((x) => x.name === 'account.json')) return null;
     const shas = {};
-    for (const x of listing) shas[x.name.replace(/\.json$/, '')] = freshSha(filePath(lname, x.name.replace(/\.json$/, '')), x.sha);
-    for (const f of ['account', ...DATA_FILES]) if (!shas[f]) { const h = freshSha(filePath(lname, f), null); if (h) shas[f] = h; }   // creado hace un momento
+    for (const x of listing) shas[x.name.replace(/\.json$/, '')] = x.sha;
     return { lname, shas, loaded: {}, account: null, data: null, updatedAt: 0 };
 }
 async function readFiles(env, u, names) {
@@ -1085,40 +1094,41 @@ async function writeFile(env, u, name, obj, label) {
     const text = serialize(obj);
     // Sin cambios respecto a lo leído → no se escribe (p. ej. guardar datos no reescribe account.json)
     if (u.shas[name] && (u.loaded && u.loaded[name] === text || u.shas[name] === (await blobSha(text)))) return false;
-    const sha = await putFile(env, filePath(u.lname, name), obj, u.shas[name] || null, label);
+    const sha = await putText(env, filePath(u.lname, name), text, u.shas[name] || null, label);
     u.shas[name] = sha;
     const c = userCache.get(u.lname) || {}; c[name] = { sha, json: obj }; userCache.set(u.lname, c);
     return true;
 }
+/** Guarda la carpeta del usuario (sólo lo que cambió) en UN commit. */
 async function saveUser(env, u, label) {
     const parts = { account: u.account, ...splitData(u.data, u.updatedAt) };
-    for (const name of ['account', ...DATA_FILES]) await writeFile(env, u, name, parts[name], `${label}: ${u.account.name} (${name})`);
+    await transaction(env, `${label}: ${u.account.name}`, async (tx) => {
+        for (const name of ['account', ...DATA_FILES]) await writeFile(tx, u, name, parts[name], label);
+    });
 }
+/** Borra la carpeta entera del usuario en UN commit. */
 async function deleteUser(env, u) {
-    // account.json se borra el último: si algo falla a medias, la cuenta sigue existiendo y se puede reintentar
-    const order = [...DATA_FILES, 'account'].filter((f) => u.shas[f]);
-    for (const f of order) await deleteFile(env, filePath(u.lname, f), u.shas[f], `cuenta eliminada: ${u.lname}/${f}`);
+    await transaction(env, `cuenta eliminada: ${u.lname}`, async (tx) => {
+        for (const f of [...DATA_FILES, 'account'].filter((x) => u.shas[x])) await deleteFile(tx, filePath(u.lname, f), u.shas[f]);
+    });
     userCache.delete(u.lname);
 }
 
-/** Abre la cuenta del token, aplica fn(u) y guarda los archivos que cambien (reintenta si hay conflicto). */
-async function mutateUser(env, tok, fn, label) {
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const u = await openUser(env, tok.n);
+/**
+ * Abre la cuenta del token, aplica fn(u) y guarda lo que cambie en UN commit (si alguien escribió a la vez, se
+ * repite). board: el resumen del ranking va en el mismo commit.
+ */
+async function mutateUser(env, tok, fn, label, { board = false } = {}) {
+    return transaction(env, `${label}: ${tok.n}`, async (tx) => {
+        const u = await openUser(tx, tok.n);
         if (!u) throw new HttpError(401, 'Sesión no válida o caducada.');
-        await loadData(env, u);
+        await loadData(tx, u);
         checkSession(u, tok);
         const out = await fn(u);
-        try {
-            if (out && out.remove) await deleteUser(env, u); else await saveUser(env, u, label);
-            return { u, out };
-        } catch (e) {
-            if (!(e instanceof Conflict)) throw e;
-            userCache.delete(u.lname);
-            await backoff(attempt);
-        }
-    }
-    throw new HttpError(409, 'Conflicto al guardar. Inténtalo de nuevo.', { code: 'conflict' });
+        if (out && out.remove) await deleteUser(tx, u); else await saveUser(tx, u, label);
+        if (board) await updateLeaderboard(tx, u.account.id, out && out.remove ? null : summaryOf(u), u.account.name);
+        return { u, out };
+    });
 }
 /** La cuenta del token sigue siendo la misma, no está suspendida y no se cerraron sus sesiones. */
 function checkSession(u, tok) {
@@ -1155,24 +1165,19 @@ async function readAdmin(env, fresh = false) {
     adminCache = { json: normalizeAdmin(f && f.json), sha: f ? f.sha : null, at: clockNow() };
     return adminCache;
 }
-/** Lee admin.json, aplica fn(json) y lo guarda (reintenta si alguien lo cambió a la vez). fn → false = sin cambios. */
+/** Lee admin.json, aplica fn(json) y lo guarda (se repite si alguien lo cambió a la vez). fn → false = sin cambios. */
 async function mutateAdmin(env, fn, label) {
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const st = await readAdmin(env, true);
+    let saved = null;
+    const out = await transaction(env, `admin: ${label}`, async (tx) => {
+        const st = await readAdmin(tx, true);
         const json = JSON.parse(JSON.stringify(st.json));
-        const out = await fn(json);
-        if (out === false) return st.json;
-        try {
-            const sha = await putFile(env, ADMIN_FILE, json, st.sha, `admin: ${label}`);
-            adminCache = { json, sha, at: clockNow() };
-            return json;
-        } catch (e) {
-            if (!(e instanceof Conflict)) throw e;
-            adminCache = null;
-            await backoff(attempt);
-        }
-    }
-    throw new HttpError(409, 'Conflicto al guardar. Inténtalo de nuevo.', { code: 'conflict' });
+        if ((await fn(json)) === false) return st.json;
+        saved = { json, sha: await putFile(tx, ADMIN_FILE, json, st.sha, `admin: ${label}`) };
+        return json;
+    });
+    if (saved && !env.TX) adminCache = { ...saved, at: clockNow() };
+    else if (saved) adminCache = null;
+    return out;
 }
 const logAction = (json, by, action, target, detail) => {
     json.log.unshift({ at: clockNow(), by, action, target: target || '', detail: detail ? String(detail).slice(0, 300) : '' });
@@ -1186,26 +1191,25 @@ async function targetUser(env, name, allowAdmin = false) {
     if (!allowAdmin && isAdminName(env, u.lname)) throw new HttpError(403, 'No se puede aplicar a una cuenta administradora.');
     return u;
 }
-/** Cambia account.json de una cuenta con reintentos. */
+/** Cambia account.json de una cuenta (se repite si alguien escribió a la vez). */
 async function mutateAccount(env, name, fn, label, allowAdmin = false) {
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const u = await targetUser(env, name, allowAdmin);
+    return transaction(env, `${label}: ${name}`, async (tx) => {
+        const u = await targetUser(tx, name, allowAdmin);
         fn(u.account);
-        try { await writeFile(env, u, 'account', u.account, `${label}: ${u.account.name}`); return u; }
-        catch (e) { if (!(e instanceof Conflict)) throw e; userCache.delete(u.lname); await backoff(attempt); }
-    }
-    throw new HttpError(409, 'Conflicto al guardar. Inténtalo de nuevo.', { code: 'conflict' });
+        await writeFile(tx, u, 'account', u.account, label);
+        return u;
+    });
 }
-/** Abre la cuenta objetivo con todos sus datos, aplica fn(u) y guarda (reintenta si hay conflicto). */
-async function mutateTarget(env, name, fn, label, allowAdmin = false) {
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const u = await targetUser(env, name, allowAdmin);
-        await loadData(env, u);
+/** Abre la cuenta objetivo con todos sus datos, aplica fn(u) y guarda en UN commit (con su resumen del ranking). */
+async function mutateTarget(env, name, fn, label, allowAdmin = false, { board = true } = {}) {
+    return transaction(env, `${label}: ${name}`, async (tx) => {
+        const u = await targetUser(tx, name, allowAdmin);
+        await loadData(tx, u);
         const out = await fn(u);
-        try { await saveUser(env, u, label); return { u, out }; }
-        catch (e) { if (!(e instanceof Conflict)) throw e; userCache.delete(u.lname); await backoff(attempt); }
-    }
-    throw new HttpError(409, 'Conflicto al guardar. Inténtalo de nuevo.', { code: 'conflict' });
+        await saveUser(tx, u, label);
+        if (board) await updateLeaderboard(tx, u.account.id, summaryOf(u), u.account.name);
+        return { u, out };
+    });
 }
 /** Ficha de Rombos, cosméticos y racha de una cuenta para el panel. */
 function rewardsView(rw) {
@@ -1285,9 +1289,9 @@ async function adminOps(env, by, pathname, method, body, url) {
     await Promise.all([loadCatalog(env), loadAvatars(env)]);
 
     if (pathname === '/api/admin/overview' && method === 'GET') {
-        const [dirs, lb, st] = await Promise.all([listDirs(env, 'users'), getFile(env, 'leaderboard.json'), readAdmin(env, true)]);
+        const [dirs, lb, st] = await Promise.all([listDirs(env, 'users'), readBoard(env), readAdmin(env, true)]);
         const byName = {};
-        for (const p of Object.values((lb && lb.json.players) || {})) if (p && p.name) byName[String(p.name).toLowerCase()] = p;
+        for (const p of Object.values(lb.players)) if (p && p.name) byName[String(p.name).toLowerCase()] = p;
         const msgs = st.json.messages;
         const users = dirs.filter((d) => NAME_RE.test(d)).map((lname) => {
             const p = byName[lname] || {}, list = Array.isArray(msgs[lname]) ? msgs[lname] : [];
@@ -1322,7 +1326,6 @@ async function adminOps(env, by, pathname, method, body, url) {
         // Las cuentas administradoras sólo pueden tocar las suyas propias
         const self = String(body.name || '').toLowerCase() === String(by).toLowerCase();
         const { u, out } = await mutateTarget(env, body.name, (x) => adminRewardsOp(x.data.rewards = isObj(x.data.rewards) ? x.data.rewards : {}, body, by), `recompensas (admin ${by})`, self);
-        await updateLeaderboard(env, u.account.id, summaryOf(u), u.account.name);
         await mutateAdmin(env, (j) => logAction(j, by, 'rewards', u.account.name, out), `recompensas ${u.lname}`);
         return [200, { ok: true, rewards: rewardsView(u.data.rewards) }];
     }
@@ -1361,7 +1364,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const u = await targetUser(env, body.name);
         if (String(body.confirm || '').toLowerCase() !== u.lname) throw new HttpError(400, 'Escribe el nombre de la cuenta para confirmar.');
         await deleteUser(env, u);
-        await updateLeaderboard(env, u.account.id, null, `baja (admin) ${u.account.name}`);
+        await updateLeaderboard(env, u.account.id, null, `baja (admin) ${u.account.name}`);      // mismo commit (transacción del panel)
         await mutateAdmin(env, (j) => { delete j.suspended[u.lname]; delete j.messages[u.lname]; logAction(j, by, 'delete', u.account.name); }, `elimina ${u.lname}`);
         return [200, { ok: true }];
     }
@@ -1400,8 +1403,14 @@ async function adminOps(env, by, pathname, method, body, url) {
         const st = await loadCatalog(env, true);
         const src = await bundleSources(env);
         const bf = st.cat ? await getFile(env, BUNDLE_FILE) : null;
-        return [200, { catalog: st.fmt, avatars: !!(avatarsState && avatarsState.cat), roulettes: !!(roulettesState && roulettesState.db), banners: !!bannersState,
+        return [200, { catalog: st.fmt, board: await boardFormat(env), avatars: !!(avatarsState && avatarsState.cat), roulettes: !!(roulettesState && roulettesState.db), banners: !!bannersState,
             bundleFresh: !!(bf && isObj(bf.json) && JSON.stringify(bf.json.src) === JSON.stringify(src)) }];
+    }
+    // leaderboard.json (un único archivo) → leaderboard/profiles/<trozo>.json + leaderboard/games/<juego>.json
+    if (pathname === '/api/admin/leaderboard/migrate' && method === 'POST') {
+        if ((await boardFormat(env)) !== 'legacy') return [200, { ok: true, migrated: false }];
+        if (env.TX) boardTx(env);                 // la derivación del ranking hace la migración al guardar
+        return [200, { ok: true, migrated: !!env.TX }];
     }
     if (pathname === '/api/admin/catalog/migrate' && method === 'POST') {
         const st = await loadCatalog(env, true);
@@ -1471,7 +1480,7 @@ async function adminOps(env, by, pathname, method, body, url) {
                 const m = v.length <= 400000 && AV_IMG_RE.exec(v);
                 if (!m) throw new HttpError(400, `Imagen de ${a.id} no válida (PNG o WebP de menos de 300 KB).`);
                 const bytes = fromB64(m[2]);
-                a.img = await blobShaBytes(bytes);
+                a.img = await storeBlobSha(bytes);
                 uploads.push([a.id, m[2], a.img]);
             } else if (v === null) delete a.img;
             else if (a.img && files.get(a.id) !== a.img) delete a.img;       // sin archivo, sin imagen
@@ -1625,7 +1634,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         const created = order.filter((b) => !curOrder.some((x) => x.id === b.id)).map((b) => b.id);
         const removed = newOrder ? curOrder.filter((b) => !order.some((x) => x.id === b.id)).map((b) => b.id) : [];
         if (!seed) for (const id of created) if (!incoming.some((b) => String(b.id || '') === id)) throw new HttpError(400, `El banner nuevo «${id}» llega sin contenido.`);
-        const listing = new Map(((await listDir(env, BANNERS_DIR)) || []).map((f) => [f.name, freshSha(`${BANNERS_DIR}/${f.name}`, f.sha)]));
+        const listing = new Map(((await listDir(env, BANNERS_DIR)) || []).map((f) => [f.name, f.sha]));
         let changed = 0;
         for (const b of incoming) {
             const id = String(b.id || '');
@@ -1705,9 +1714,7 @@ async function route(request, env, url, body) {
 
     if (pathname === '/api/leaderboard' && method === 'GET') {
         if (!lbPublic || clockNow() - lbPublic.at > LB_TTL) {
-            const f = lbCache && clockNow() - (lbCache.at || 0) < 0 ? lbCache : await getFile(env, 'leaderboard.json');
-            const json = f ? f.json : { updatedAt: 0, players: {} };
-            if (f) lbCache = { ...f, at: clockNow() };
+            const json = await readBoard(env);
             lbPublic = { at: clockNow(), json: { updatedAt: json.updatedAt, players: Object.values(json.players).sort((a, b) => b.totalXP - a.totalXP) } };
         }
         return [200, lbPublic.json, { 'Cache-Control': 'public, max-age=20' }];
@@ -1724,11 +1731,15 @@ async function route(request, env, url, body) {
             recovery: rc.rec, tokenVersion: 1, createdAt: now, lastLoginAt: now
         };
         const u = { lname: body.name.toLowerCase(), shas: {}, account, data: newData(), updatedAt: now };
-        // account.json se crea sin sha: si el nombre ya existe, GitHub lo rechaza (unicidad atómica)
-        try { await writeFile(env, u, 'account', account, `cuenta nueva: ${account.name}`); }
-        catch (e) { throw e instanceof Conflict ? new HttpError(409, 'Ese nombre de usuario ya está en uso.') : e; }
-        try { await writeFile(env, u, 'progress', splitData(u.data, now).progress, `cuenta nueva: ${account.name} (progress)`); } catch (e) { /* se creará en el primer guardado */ }
-        await updateLeaderboard(env, account.id, summaryOf(u), `alta ${account.name}`);
+        // Un commit: account.json (con la expectativa «no existe»: si el nombre ya está cogido, conflicto → unicidad
+        // atómica), progress.json y su resumen en el ranking
+        try {
+            await transaction(env, `cuenta nueva: ${account.name}`, async (tx) => {
+                await writeFile(tx, u, 'account', account, 'cuenta nueva');
+                await writeFile(tx, u, 'progress', splitData(u.data, now).progress, 'cuenta nueva');
+                await updateLeaderboard(tx, account.id, summaryOf(u), `alta ${account.name}`);
+            }, { attempts: 1 });
+        } catch (e) { throw e instanceof HttpError && e.status === 409 ? new HttpError(409, 'Ese nombre de usuario ya está en uso.') : e; }
         return [201, { token: await signToken(env, account), user: publicUser(account, env), data: u.data, updatedAt: now, recoveryCode: rc.code }];
     }
 
@@ -1826,8 +1837,7 @@ async function route(request, env, url, body) {
             ctl = controlRewards(x.data.rewards, d.rewards);
             d.rewards = ctl.rewards;
             x.data = d; x.updatedAt = clockNow();
-        }, 'datos');
-        await updateLeaderboard(env, u.account.id, summaryOf(u), u.account.name);
+        }, 'datos', { board: true });
         // Si el servidor corrigió algo o tiene cosas que el cliente no (p. ej. un ajuste del administrador), le devuelve sus recompensas
         const key = (r) => { const c = isObj(r.cosmetics) ? r.cosmetics : {}, s = isObj(r.pet) && isObj(r.pet.streak) ? r.pet.streak : {};
             return JSON.stringify([r.rombos | 0, r.earned | 0, (c.owned || []).length, c.equipped || {}, s.count | 0, s.best | 0, s.shields | 0, isObj(r.pet) ? r.pet.caredDays | 0 : 0]); };
@@ -1836,8 +1846,7 @@ async function route(request, env, url, body) {
     }
 
     if (pathname === '/api/profile' && method === 'PATCH') {
-        const { u } = await mutateUser(env, tok, (x) => Object.assign(x.account, cleanProfile(body.avatar === undefined ? x.account.avatar : body.avatar, body.color === undefined ? x.account.color : body.color)), 'perfil');
-        await updateLeaderboard(env, u.account.id, summaryOf(u), u.account.name);
+        const { u } = await mutateUser(env, tok, (x) => Object.assign(x.account, cleanProfile(body.avatar === undefined ? x.account.avatar : body.avatar, body.color === undefined ? x.account.color : body.color)), 'perfil', { board: true });
         return [200, { user: publicUser(u.account, env) }];
     }
 
@@ -1868,8 +1877,7 @@ async function route(request, env, url, body) {
         const { u } = await mutateUser(env, tok, async (x) => {
             if (!(await checkPassword(x.account, body.password))) throw new HttpError(401, 'La contraseña no es correcta.');
             return { remove: true };
-        }, 'baja');
-        await updateLeaderboard(env, u.account.id, null, `baja ${u.account.name}`);
+        }, 'baja', { board: true });
         return [200, { ok: true }];
     }
 
@@ -2023,7 +2031,10 @@ function allowedOrigin(env, origin) {
 }
 
 /** Para el panel de escritorio (nexus-admin): acciones de administración sin sesión web y validación del catálogo. */
-export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('http://local' + pathname)) => adminOps(env, by, pathname, method, body, url);
+export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('http://local' + pathname)) => (method === 'GET'
+    ? adminOps(env, by, pathname, method, body, url)
+    // Cada acción del panel que escribe es UNA transacción: todo lo que cambia va en un solo commit
+    : transaction(env, `panel (${by}): ${pathname.replace('/api/admin/', '')}`, (tx) => adminOps(tx, by, pathname, method, body, url)));
 export { sanitizeCatalog, sanitizeAvatars, sanitizeRoulettes, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, spinRoulette, summarize, CATALOG_KINDS, KIND_FILES, TITLE_TONES, BANNER_PATTERNS, BANNER_KEYS, BANNER_FLAGS };
 
 export default {

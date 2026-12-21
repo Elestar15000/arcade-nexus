@@ -497,7 +497,7 @@ puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada
 | --- | --- | --- |
 | 0 · Preparación | Hecha | Reloj y azar inyectables, contrato de la API, prueba de capas, CI |
 | 1 · Dominio compartido | Hecha | Reglas en `packages/domain` (Worker y web), servidor de desarrollo; sin backend «Local» en el navegador |
-| 2 · Repositorios | Pendiente | `DocumentStore` + unidad de trabajo (un commit por operación), ranking por juego |
+| 2 · Repositorios | Hecha | `DocumentStore` + unidad de trabajo (un commit por operación), ranking por juego, iconos sólo en la base de datos |
 | 3 · Edge | Pendiente | Web y API en Cloudflare Pages, Core sin ruta pública, cookie `HttpOnly` |
 | 4 · Servidor autoritativo | Pendiente | `game.finish` validado; se retira `PUT /api/data` |
 | 5 · MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
@@ -520,6 +520,14 @@ de lo que manda el cliente, logros y resumen del ranking), sin dependencias: la 
 parámetro. El Worker las importa; la web las carga desde `src/core/domain.js`, que se genera con
 `node tools/build/domain-bundle.mjs` (la web aún no usa módulos ES; CI comprueba que está al día). Pruebas unitarias:
 `node tests/domain_test.mjs`.
+
+**Almacén de documentos.** `packages/storage/` es el puerto `DocumentStore` (base de datos NoSQL de documentos JSON
+versionada como Git: `head`, `list`, `read`, `commit`) con sus adaptadores: `GitHubDocumentStore` (Worker, Git Data API) y
+`MemoryDocumentStore` (pruebas); el panel tiene el suyo sobre la copia local. Encima, `UnitOfWork`: una operación lee en una
+versión, acumula lo que escribe y lo guarda en **un commit**; si alguien se adelantó, se rehace encima o se repite la
+operación. El ranking está repartido en `leaderboard/profiles/<trozo>.json` y `leaderboard/games/<juego>.json`. La suite de
+contrato (`packages/storage/contract.mjs`) la pasan los tres almacenes: `node tests/storage_test.mjs` (memoria y GitHub
+emulado) y las pruebas del panel (archivos). La lista de iconos de perfil sólo está en la base de datos (`avatars/catalog.json`).
 
 **CI.** `.github/workflows/ci.yml` pasa las pruebas en cada push (`tools/ci/node-tests.sh` y `tools/ci/e2e-tests.sh`).
 `deploy.yml` repite las de Node antes de desplegar: si fallan, no se publica ni la web ni el Worker.

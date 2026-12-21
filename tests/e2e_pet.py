@@ -97,7 +97,9 @@ with sync_playwright() as p:
     page.evaluate("noWeekly(T(11)); P.tick(T(11))")           # días 9 y 10 de vacaciones
     s = page.evaluate("st()")
     check(s['count'] == 1 and s['shields'] == 2 and s['danger'] == '', 'en vacaciones no se gasta escudo ni se rompe')
-    check(page.evaluate("P.vacationLeft(T(11))") == 12, 'quedan 12 días de vacaciones este año')
+    # (si T(11) ya cae en el año siguiente, el cupo vuelve a estar entero: la prueba no depende del día en que se ejecuta)
+    left, full, same = page.evaluate("[P.vacationLeft(T(11)), P.vacationLeft(T(8)) + 2, new Date(T(8)).getFullYear() === new Date(T(11)).getFullYear()]")
+    check(left == (full - 2 if same else full), f'quedan {left} días de vacaciones este año')
 
     # ── Comida de misiones ──
     page.evaluate("P.giveFood('easy'); P.giveFood('hard'); P.giveFood('weekly')")

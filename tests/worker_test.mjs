@@ -17,7 +17,7 @@ import { build as cosmeticsBlock } from '../tools/cosmetics/sync.mjs';
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 import { installFakeGitHub } from '../tools/dev/memory-github.mjs';
 const gh = installFakeGitHub();
-const { files, blobs, lagged, gitSha, readJson } = gh;
+const { files, blobs, gitSha, readJson } = gh;
 
 const env = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SESSION_SECRET: 'secreto-de-prueba', ALLOWED_ORIGIN: 'https://yo.github.io', ADMIN_USERS: 'Jefe' };
 const O = 'https://yo.github.io';
@@ -39,7 +39,8 @@ r = await call('POST', '/api/register', { name: 'Ana_01', password: 'secreta1', 
 ok(r.status === 201 && r.json.token && r.json.user.name === 'Ana_01' && r.json.data.xp.level === 1, 'registro correcto');
 ok(r.json.user.avatar === 'fa-fox', 'registro: el emoji 🦊 de un cliente antiguo se guarda como fa-fox');
 const ana = r.json.token;
-ok(files.has('users/ana_01/account.json') && files.has('users/ana_01/progress.json') && files.has('leaderboard.json'), 'se crea la carpeta users/ana_01/ y leaderboard.json en el repo');
+ok(files.has('users/ana_01/account.json') && files.has('users/ana_01/progress.json') && [...files.keys()].some((k) => k.startsWith('leaderboard/profiles/')), 'se crea la carpeta users/ana_01/ y su ficha en leaderboard/profiles/');
+ok(gh.repo.commits.get(gh.repo.head).parent === null && gh.state.commits === 1, 'el alta (cuenta + progreso + ranking) es UN commit');
 ok(!files.has('users/ana_01.json'), 'ya no hay un único archivo por usuario');
 ok(!JSON.stringify(r.json).includes('hash'), 'la respuesta no filtra hash ni sal');
 r = await call('POST', '/api/register', { name: 'ANA_01', password: 'otra-clave' }); ok(r.status === 409, 'nombre duplicado (sin distinguir mayúsculas) → 409');
@@ -70,7 +71,8 @@ r = await call('PUT', '/api/data', { data: data(1234) }, ana); ok(r.status === 2
     ok(readJson('users/ana_01/progress.json').xp.level === 3 && readJson('users/ana_01/progress.json').updatedAt > 0, 'progress.json contiene XP/nivel y updatedAt');
     const acc = readJson('users/ana_01/account.json');
     ok(acc.name === 'Ana_01' && acc.hash && acc.salt && !acc.xp && !acc.stats && !acc.data, 'account.json sólo tiene perfil y credenciales');
-    gh.state.puts = []; await call('PUT', '/api/data', { data: { ...data(1234), history: [{ game: 'snake', at: 1 }] } }, ana);
+    gh.state.puts = []; const c0 = gh.state.commits; await call('PUT', '/api/data', { data: { ...data(1234), history: [{ game: 'snake', at: 1 }] } }, ana);
+    ok(gh.state.commits === c0 + 1, 'un guardado es UN commit (todos sus archivos y su ficha del ranking)');
     ok(gh.state.puts.filter(p => p.startsWith('users/')).sort().join() === 'users/ana_01/history.json,users/ana_01/progress.json', 'un guardado sólo reescribe los archivos que cambian: ' + gh.state.puts.join(','));
     r = await call('GET', '/api/session', null, ana); ok(r.json.data.history.length === 1 && r.json.data.stats.snake.bestScore === 1234 && r.json.data.achievements.b === 2, 'session reconstruye los datos desde los archivos');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.json.data.xp.level === 3 && r.json.data.history.length === 1, 'login devuelve los datos reconstruidos');
@@ -151,15 +153,45 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await call('GET', '/api/session', null, t);
     ok(r.status === 200 && r.json.data.stats.snake.bestScore === 6666, 'la sesión devuelve los datos recién guardados aunque GitHub lea desfasado');
     // Otra instancia del Worker escribió stats.json hace un momento (esta no conoce el sha nuevo y GitHub aún lee el viejo)
-    const pth = 'users/ana_01/stats.json', old = files.get(pth);
+    // (un cambio a mano en `files` es un commit de otra instancia; con staleMs, leer la rama devuelve la anterior un rato)
+    const pth = 'users/ana_01/stats.json';
     const other = Buffer.from(JSON.stringify({ snake: { played: 9, wins: 9, bestScore: 1, bestTime: null, bestStreak: 0, byMode: {} } }, null, 2) + '\n').toString('base64');
     const osha = gitSha(other); files.set(pth, { content: other, sha: osha }); blobs.set(osha, other);
-    lagged.set(pth, { old, until: Date.now() + 1500 });
     const t0 = Date.now();
     r = await call('PUT', '/api/data', { data: data(7777) }, t);
-    ok(r.status === 200 && readJson(pth).snake.bestScore === 7777, `un cambio hecho por otra instancia tampoco da 409: se usa el sha real que indica GitHub (${r.status}, ${Date.now() - t0} ms)`);
+    ok(r.status === 200 && readJson(pth).snake.bestScore === 7777, `un cambio hecho por otra instancia tampoco da 409: la rama no avanza hasta ver la cabeza real y se repite (${r.status}, ${Date.now() - t0} ms)`);
     await new Promise(res => setTimeout(res, 1600));
     gh.state.staleMs = 0;
+}
+
+// ── Ranking: un documento por trozo de perfiles y por juego; migración desde el leaderboard.json antiguo ──
+{
+    const shards = () => [...files.keys()].filter((k) => k.startsWith('leaderboard/'));
+    const before = (await call('GET', '/api/leaderboard')).json.players;
+    ok(shards().some((k) => k.startsWith('leaderboard/games/snake')) && !files.has('leaderboard.json'), 'ranking en leaderboard/profiles/<trozo>.json + leaderboard/games/<juego>.json');
+    // Base de datos de antes de la fase 2: sólo leaderboard.json
+    const legacy = { updatedAt: 1, players: Object.fromEntries(before.map((p) => [p.id, p])) };
+    legacy.players['viejo-id'] = { ...before[0], id: 'viejo-id', name: 'Viejo' };
+    for (const k of shards()) files.delete(k);
+    const b64 = Buffer.from(JSON.stringify(legacy)).toString('base64'); files.set('leaderboard.json', { content: b64, sha: gitSha(b64) }); blobs.set(gitSha(b64), b64);
+    await new Promise((res) => setTimeout(res, 25));
+    await call('POST', '/api/login', { name: 'nadie', password: 'x' });        // (sólo para que el Worker vea el cambio)
+    const lbOld = await (await import('../backend/worker.js')).default.fetch(new Request('https://api.test/api/leaderboard?x=1'), env);
+    r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' });
+    const c0 = gh.state.commits;
+    r = await call('PUT', '/api/data', { data: data(8888) }, r.json.token);
+    ok(r.status === 200 && gh.state.commits === c0 + 1 && !files.has('leaderboard.json') && shards().length > 1, 'el primer guardado migra leaderboard.json a documentos (en el mismo commit)');
+    const migrated = Object.values(JSON.parse(JSON.stringify(Object.fromEntries(shards().filter((k) => k.includes('/profiles/')).flatMap((k) => Object.entries(readJson(k).players))))));
+    ok(migrated.some((p) => p.name === 'Viejo') && migrated.length === before.length + 1, 'la migración conserva a todos los jugadores');
+    ok(lbOld.status === 200, 'mientras tanto, el ranking se lee del leaderboard.json antiguo');
+    // El panel lo migra al arrancar (/api/admin/db → board: 'legacy' → /api/admin/leaderboard/migrate)
+    const all = Object.fromEntries(migrated.map((p) => [p.id, p]));
+    for (const k of shards()) files.delete(k);
+    files.set('leaderboard.json', { content: b64, sha: gitSha(b64) });
+    ok((await acall('GET', '/api/admin/db')).json.board === 'legacy', 'panel: /api/admin/db dice que el ranking está en el formato antiguo');
+    r = await acall('POST', '/api/admin/leaderboard/migrate', {});
+    ok(r.json.migrated && !files.has('leaderboard.json') && (await acall('GET', '/api/admin/db')).json.board === 'docs', 'panel: migración del ranking en un commit');
+    ok((await call('GET', '/api/leaderboard')).status === 200 && Object.keys(all).length > 1, 'el ranking sigue respondiendo tras migrar');
 }
 
 // ── Administración ──
@@ -345,6 +377,10 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(pub.items.find((x) => x.id === 'nx-gorra').price === 5 && pub.svg['nx-casco'] && !pub.svg['nx-cupula-neon'] && pub.retired['nx-corona'] === 77 && readJson('cosmetics/pet-hats.json').by === 'Jefe', 'cambios guardados en la base de datos (ficha, SVG nuevo, SVG quitado, retirado)');
     ok(!files.has('cosmetics/svg/nx-cupula-neon.svg') && files.has('cosmetics/svg/nx-casco.svg'), 'los .svg se crean y se borran en cosmetics/svg/');
     ok(pub.version && readJson('cosmetics/bundle.json').svg['nx-casco'] && !readJson('cosmetics/bundle.json').svg['nx-cupula-neon'], 'bundle.json al día tras guardar (versión nueva)');
+    { const c0 = gh.state.commits; await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { note: 'un commit', catalog: { items: items.map((x) => (x.id === 'nx-casco' ? { ...x, price: 201 } : x)), retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-casco': HAT.replace('<svg', '<svg data-v="2"') } });
+      const msg = gh.repo.commits.get(gh.repo.head).message;
+      ok(gh.state.commits === c0 + 1 && msg.startsWith('panel (Jefe): catalog'), `guardar el catálogo (tipo + SVG + bundle.json + registro) es UN commit (${gh.state.commits - c0}: ${msg})`);
+      await localAdmin(env, 'Jefe', '/api/admin/catalog', 'POST', { note: 'vuelta', catalog: { items, retired: { ...B.retired, 'nx-corona': 77 } }, svg: { 'nx-casco': HAT } }); }
     const rb = await localAdmin(env, 'Jefe', '/api/admin/catalog/rebuild', 'POST', {});
     ok(rb[1].svg === Object.keys(readJson('cosmetics/bundle.json').svg).length && rb[1].items === items.length, 'regenerar bundle.json desde los archivos por tipo + svg/');
     gh.state.puts = [];

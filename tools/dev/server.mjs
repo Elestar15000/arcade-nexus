@@ -5,7 +5,7 @@
 // mismo backend/worker.js que se despliega en Cloudflare.
 //
 // Sesiones aisladas (para las pruebas): todo lo que va a /sb/<id>/… usa una base de datos y una instancia del
-// Worker propias (el resto, la sesión «dev»). Cada sesión empieza con el catálogo de cosméticos de respaldo de la web.
+// Worker propias (el resto, la sesión «dev»). Cada sesión empieza con el catálogo de cosméticos de respaldo de la web y los iconos de serie (avatars/catalog.json).
 //   /sb/<id>/api/…          API del Worker de esa sesión
 //   POST /sb/<id>/__dev/admin   { path, method?, body? }  acción de administración (como el panel de escritorio)
 //   POST /sb/<id>/__dev/clock   { at: ms | 'AAAA-MM-DDTHH:MM' | null }  fija el reloj del Worker (null = el real)
@@ -14,6 +14,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import { installMemoryGitHub } from './memory-github.mjs';
 import { readBackup } from '../cosmetics/db.mjs';
 
@@ -26,6 +27,14 @@ const QUIET = process.argv.includes('--quiet');
 
 installMemoryGitHub();
 const backup = readBackup();
+// Iconos de serie: la base de datos es su única fuente (como en producción tras volcarlos desde el panel)
+const avatarsSeed = (() => {
+    const ctx = { window: { Nexus: { data: {} } } }; ctx.Nexus = ctx.window.Nexus;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets/avatars/manifest.js'), 'utf8'), ctx);
+    const M = ctx.window.Nexus.data.avatars;
+    return { default: M.default, collections: M.collections.filter((c) => c.id !== 'recompensas'),
+        avatars: M.avatars.filter((a) => a.collection !== 'recompensas').map((a) => ({ id: a.id, collection: a.collection, name: a.name, tags: a.tags || [] })), retired: {} };
+})();
 const sandboxes = new Map();   // id -> Promise<{ mod, env, ip }>
 let seq = 0;
 
@@ -35,6 +44,7 @@ function sandbox(id) {
         const mod = await import(WORKER + '?sb=' + encodeURIComponent(id));
         const env = { GITHUB_TOKEN: 'dev', GITHUB_REPO: 'dev/' + id, GITHUB_BRANCH: 'main', SESSION_SECRET: 'dev-secret-' + id, ALLOWED_ORIGIN: '*', ADMIN_USERS: ADMINS };
         await mod.localAdmin(env, 'dev', '/api/admin/catalog', 'POST', { seed: true, catalog: { items: backup.items, retired: backup.retired }, svg: backup.svg });
+        await mod.localAdmin(env, 'dev', '/api/admin/avatars', 'POST', { seed: true, catalog: avatarsSeed });
         return { mod, env, ip: `10.${(++seq >> 8) & 255}.${seq & 255}.1` };
     })());
     return sandboxes.get(id);

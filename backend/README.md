@@ -52,7 +52,11 @@ users/
     cosmetics.json        cosméticos en propiedad (con fecha y origen: compra, premio, administrador…), equipados y retirados
     streak.json           Nexito: racha (actual, mejor, último día, escudos, hitos), días cuidados, comida y ajustes
     rewards.json          el resto de recompensas: misiones, temporada, escaparate, rangos, eventos…
-leaderboard.json          resumen público de todos los jugadores (ranking)
+leaderboard/              ranking repartido (así los guardados de distintos jugadores no se pisan):
+    profiles/<0-f>.json   perfil público de los jugadores (16 trozos por id): nivel, XP, logros, cosméticos equipados, Nexito…
+    games/<juego>.json    marcas de cada jugador en ese juego (por modo)
+                          (las bases de datos antiguas con un único leaderboard.json se migran solas: el panel al arrancar,
+                          o el primer guardado de cualquier jugador)
 cosmetics/                UN ARCHIVO POR TIPO: { v: 3, kind, updatedAt, by, items: [ficha…] }
     frames.json · titles.json · banners.json (fondos de perfil) · avatars.json (iconos de recompensa)
     pet-hats.json · pet-glasses.json · pet-scarves.json · pet-domes.json
@@ -73,6 +77,16 @@ avatars/
 ```
 En cada guardado sólo se reescriben los archivos cuyo contenido cambió. Las cuentas antiguas con todo en `rewards.json` se
 separan solas en el siguiente guardado.
+
+### Cómo escribe el Worker (un commit por operación)
+El Worker no habla con GitHub directamente: usa el puerto **DocumentStore** de `packages/storage` (base de datos NoSQL de
+documentos JSON versionada como Git). En producción lo implementa `GitHubDocumentStore` con la *Git Data API*: cada operación
+(un guardado, un alta, un cambio del panel…) lee en **una** versión (commit), reúne todo lo que escribe en una *unidad de
+trabajo* y lo guarda en **un solo commit** (`POST git/trees` → `POST git/commits` → `PATCH refs/heads/main` sin `force`).
+Si otra escritura se adelantó, la rama no avanza; si no tocó lo que esta operación leyó, el commit se rehace encima solo; si lo
+tocó, la operación se repite entera. El ranking se recalcula siempre sobre la última versión, así que nunca se pierde una marca.
+El panel de escritorio usa el mismo código con `lib/file-store.mjs` (la copia local) y las pruebas con `MemoryDocumentStore`.
+El token de GitHub necesita el mismo permiso que antes: *Contents: Read and write*.
 
 ### Control de Rombos, cosméticos y racha
 Al guardar, el Worker compara lo que manda el navegador con lo que hay en el repositorio (`controlRewards`):
@@ -132,8 +146,9 @@ Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como peti
 ## Límites y avisos reales
 - **Los rankings no son a prueba de trampas**: el navegador envía sus propios datos. El servidor valida forma, tamaño y rangos, y controla Rombos, cosméticos y racha frente a lo guardado (ver arriba); las estadísticas de juego no se pueden verificar.
 - **Rate limit**: el Worker limita intentos de registro/login por IP en memoria (por instancia, mejorable). Añade una *Rate limiting rule* de Cloudflare sobre `/api/login` y `/api/register` para protegerte de verdad.
-- **API de GitHub**: ~5.000 peticiones/hora por token y escrituras serializadas por repo; cada guardado hace 1–2 commits. El cliente debe agrupar guardados (p. ej. al terminar partida). Si hay escrituras simultáneas el Worker reintenta (hasta 5 veces); el ranking se corrige solo en el siguiente guardado.
-- Las contraseñas se guardan con PBKDF2-SHA256 (100.000 iteraciones, sal aleatoria). No hay recuperación de contraseña.
+- **API de GitHub**: ~5.000 peticiones/hora por token y escrituras serializadas por repo; cada guardado es UN commit (≈ 5–7 peticiones). El cliente debe agrupar guardados (p. ej. al terminar partida). Si hay escrituras simultáneas el Worker rehace el commit encima o repite la operación (hasta 5 veces).
+- Las carpetas se listan con `/contents` (máximo 1.000 entradas por carpeta): `users/` admite hasta 1.000 cuentas para el resumen del panel.
+- Las contraseñas se guardan con PBKDF2-SHA256 (100.000 iteraciones, sal aleatoria). La recuperación es con el código de recuperación de la cuenta o un código temporal del panel.
 - Cuenta máxima de datos: 256 KB por usuario. Coste: el plan gratuito de Workers (100.000 peticiones/día) sobra; GitHub gratis.
 - El historial de commits del repo privado conserva versiones antiguas de los datos.
 
@@ -151,4 +166,5 @@ Los avisos se leen de `admin.json` con una caché de 15 s por instancia, así qu
 Autenticación: `Authorization: Bearer <token>` (30 días). Errores: `{ "error": "mensaje" }`.
 
 ## Pruebas
-`node tests/worker_test.mjs` (Node 18+, usa un GitHub falso en memoria).
+`node tests/worker_test.mjs` (Node 18+, usa un GitHub falso en memoria que emula la Git Data API: `tools/dev/memory-github.mjs`).
+`node tests/storage_test.mjs`: suite de contrato del puerto DocumentStore con el almacén en memoria y con el de GitHub.

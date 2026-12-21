@@ -24,6 +24,20 @@ export function passwordProblem(pw) {
 export function validatePassword(pw) { const p = passwordProblem(pw); if (p) throw new DomainError('bad_password', p, 400); }
 
 /** Color de perfil válido (#rrggbb en minúsculas) o el de serie. */
+// ── Avatar ──
+// La lista de iconos vive en la base de datos (avatars/catalog.json); aquí sólo lo que no depende de ella.
+/** Icono por defecto mientras la base de datos no tiene catálogo de iconos. */
+export const AVATAR_DEFAULT = 'nx-nexo';
+/** Avatares de la versión con emojis → id equivalente (cuentas antiguas y clientes viejos). Tabla histórica: no cambia. */
+export const LEGACY_AVATARS = {
+    '🎮': 'nx-gamepad', '🕹': 'ar-joystick', '👾': 'ar-invader', '🤖': 'ar-robot', '🦊': 'fa-fox',
+    '🐱': 'mi-detective', '🐼': 'fa-panda', '🦁': 'es-lion', '🐸': 'fa-frog', '🐙': 'mi-octopus',
+    '🦄': 'fa-unicorn', '🐲': 'es-dragon', '🚀': 'ar-rocket', '⚡': 'nx-bolt', '🔥': 'fa-phoenix',
+    '💎': 'nx-gem', '🎯': 'me-archer', '🧠': 'me-brain', '👑': 'nx-crown', '🌟': 'nx-star'
+};
+/** Id equivalente a un emoji antiguo (sin selector de variante ni tono de piel) o null. */
+export function legacyAvatar(v) { return typeof v === 'string' ? LEGACY_AVATARS[v.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || null : null; }
+
 export function cleanColor(color) { return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : DEFAULT_COLOR; }
 
 // ── Códigos de recuperación ──

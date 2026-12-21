@@ -42,3 +42,59 @@ export function summarize(rec, { avatarId = (v) => v } = {}) {
             days, stage: petStage(days), hat: cosmetic(eq['pet-hat']), dome: cosmetic(eq['pet-dome']), hidden: !!p.hidden }
     };
 }
+
+// ── Ranking repartido en documentos (base de datos: leaderboard/) ──
+// Un único leaderboard.json lo reescribían todos los guardados a la vez. Ahora:
+//   leaderboard/profiles/<0-f>.json   { v, players: { id: perfil público sin stats } }   (16 trozos por id)
+//   leaderboard/games/<juego>.json    { v, players: { id: estadísticas de ese juego } }
+// Un guardado sólo toca su trozo de perfil y los juegos cuyas marcas cambiaron.
+export const BOARD_DIR = 'leaderboard';
+export const PROFILES_DIR = `${BOARD_DIR}/profiles`;
+export const GAMES_DIR = `${BOARD_DIR}/games`;
+export const LEGACY_BOARD = 'leaderboard.json';
+
+/** Trozo (0-f) del perfil de un jugador: estable para el mismo id. */
+export function profileShard(id) {
+    let h = 2166136261;
+    for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    return (h & 15).toString(16);
+}
+/** Resumen → { profile (sin stats), games: { juego: stats } }. */
+export function splitSummary(summary) {
+    const { stats, ...profile } = summary;
+    return { profile, games: isObj(stats) ? stats : {} };
+}
+/**
+ * Aplica cambios (Map id → resumen | null para quitarlo) a los documentos del ranking.
+ * docs = { profiles: { trozo: { players } }, games: { juego: { players } } } (se modifica) → rutas cambiadas
+ */
+export function applyBoardUpdates(docs, updates, now) {
+    const touched = new Set();
+    const doc = (kind, key) => (docs[kind][key] = isObj(docs[kind][key]) && isObj(docs[kind][key].players) ? docs[kind][key] : { v: 1, updatedAt: 0, players: {} });
+    const set = (kind, key, id, value) => {
+        const d = doc(kind, key), before = JSON.stringify(d.players[id] === undefined ? null : d.players[id]);
+        if (value === null) delete d.players[id]; else d.players[id] = value;
+        if (JSON.stringify(value) !== before) { d.updatedAt = now; touched.add(`${kind === 'profiles' ? PROFILES_DIR : GAMES_DIR}/${key}.json`); }
+    };
+    for (const [id, summary] of updates) {
+        const { profile, games } = summary ? splitSummary(summary) : { profile: null, games: {} };
+        set('profiles', profileShard(id), id, profile);
+        for (const g of Object.keys(docs.games)) if (!games[g] && docs.games[g].players && docs.games[g].players[id] !== undefined) set('games', g, id, null);
+        for (const [g, st] of Object.entries(games)) if (KEY_RE.test(g)) set('games', g, id, st);
+    }
+    return touched;
+}
+/** Documentos del ranking a partir del leaderboard.json antiguo (migración). */
+export function boardFromLegacy(json) {
+    const docs = { profiles: {}, games: {} };
+    const players = isObj(json) && isObj(json.players) ? json.players : {};
+    applyBoardUpdates(docs, new Map(Object.entries(players).filter(([, p]) => isObj(p))), clampInt(json && json.updatedAt, 1e13));
+    return docs;
+}
+/** Une los documentos en { id: resumen } (lo que devolvía leaderboard.json). */
+export function joinBoard(docs) {
+    const players = {};
+    for (const d of Object.values(docs.profiles || {})) for (const [id, p] of Object.entries(isObj(d) && isObj(d.players) ? d.players : {})) players[id] = { ...p, stats: {} };
+    for (const [g, d] of Object.entries(docs.games || {})) for (const [id, st] of Object.entries(isObj(d) && isObj(d.players) ? d.players : {})) if (players[id]) players[id].stats[g] = st;
+    return players;
+}
