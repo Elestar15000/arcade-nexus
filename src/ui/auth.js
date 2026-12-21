@@ -62,7 +62,7 @@
                             </form>
                             <div class="auth-foot">
                                 <div class="auth-status" id="au-status" data-state="${blocked ? 'offline' : 'checking'}">${blocked
-                                    ? 'Servidor de cuentas no configurado (API_URL en config.js). Para desarrollar: node tools/dev/server.mjs'
+                                    ? 'Este sitio no tiene servidor de cuentas. Para desarrollar: node tools/dev/server.mjs'
                                     : 'Conectando con el servidor…'}</div>
                                 <p class="auth-legal"><a href="#" data-legal="privacy">Política de privacidad</a> · <a href="#" data-legal="terms">Términos y condiciones</a></p>
                             </div>

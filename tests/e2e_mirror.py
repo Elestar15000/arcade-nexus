@@ -7,7 +7,7 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(); errs=[]
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    cfg = "window.NEXUS_CONFIG = Object.assign(window.NEXUS_CONFIG || {}, { API_URL: 'http://127.0.0.1:9' });"
+    cfg = "window.NEXUS_CONFIG = Object.assign(window.NEXUS_CONFIG || {}, { APP_URL: 'http://127.0.0.1:9/app' });"
     # Catálogo de la base de datos simulado: el de la web + un banner y un título nuevos
     pg.route('**/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=cfg))
     hits=[]

@@ -100,8 +100,8 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
   jugador: `users/<nombre>/cosmetics.json`. Se gestionan desde el panel de escritorio (`nexus-admin`).
 - **Copia del catálogo en la web** (`assets/cosmetics/bundle.json`, la sube el panel de escritorio cada vez que se guarda):
-  si el Worker no responde en 8 s o da error (redes como eduroam que bloquean `*.workers.dev`, cortes de Cloudflare durante
-  el fútbol), la web lee esta copia desde GitHub Pages y la aplica si es más nueva que la que tiene. Así la tienda, las
+  si el servidor no responde en 8 s o da error (cortes de Cloudflare durante el fútbol, redes que bloquean algo), la web lee
+  esta copia del propio sitio y la aplica si es más nueva que la que tiene. Así la tienda, las
   ruletas y los banners de Inicio se ven al día aunque el servidor esté bloqueado (comprar o guardar sigue necesitándolo).
 - **Sin pase de temporada**: se retiró. Sólo queda la **meta de comunidad** por periodos de 6 semanas: si entre todos se
   juegan 2.000 partidas, quien haya jugado en ese periodo recibe un fondo y 300 Rombos.
@@ -149,9 +149,9 @@ quedándose con la mejor de las dos.
 
 ## Activar cuentas y rankings globales
 
-1. Despliega el Worker siguiendo [`backend/README.md`](backend/README.md) (repo privado de datos + token + Worker).
-2. Pon su URL en `config.js`: `window.NEXUS_CONFIG = { API_URL: 'https://nexus-arcade-api.<cuenta>.workers.dev' };`
-3. Publica el sitio en GitHub Pages. Con `API_URL` vacío no se puede iniciar sesión.
+Sigue [`backend/README.md`](backend/README.md): repo privado de datos + token + secrets en GitHub. La Action publica la web
+y su puerta de comandos (`/app/*`) en Cloudflare Pages y el backend como Worker sin dirección pública. No hay ninguna URL que
+poner en `config.js`: la web habla siempre con su propio sitio.
 
 Aviso: hasta la fase 4 de la migración el cliente es de confianza para el progreso (los rankings no son a prueba de trampas).
 
@@ -299,8 +299,8 @@ para estadísticas ni logros.
   pública es un mensaje *retenido*; el «último deseo» (LWT) del anfitrión la borra si cierra la pestaña.
 - **Redes que bloquean puertos** (wifi de universidades, eduroam, empresas): sólo dejan salir el 443 y cortan el UDP, así que los
   brokers públicos y el P2P fallan. El retransmisor del Worker (`NexusRelay`, un Durable Object con SQLite y API de hibernación,
-  apto para el plan gratuito) va por el 443 y hace de broker y de plan B: con él se juega igual. Su dirección sale sola de
-  `API_URL` (+ `/rt`); `P2P.RELAY_URL` la cambia y `RELAY_URL: ''` lo desactiva.
+  apto para el plan gratuito) va por el 443 y hace de broker y de plan B: con él se juega igual. Está en el propio
+  sitio (`/app/rt`); `P2P.RELAY_URL` la cambia y `RELAY_URL: ''` lo desactiva.
 - **Partida**: **WebRTC** (DataChannel P2P) entre los dos navegadores, con un canal fiable para eventos y otro sin reenvíos para
   el estado (30 Hz). El anfitrión es autoritativo; el invitado mueve su pala en local y extrapola la bola para no notar la latencia.
 - **Plan B**: si en 9 s no hay conexión directa (NAT estricta, redes corporativas…), los mensajes se **retransmiten** (por el Worker o el broker)
@@ -498,7 +498,7 @@ puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada
 | 0 · Preparación | Hecha | Reloj y azar inyectables, contrato de la API, prueba de capas, CI |
 | 1 · Dominio compartido | Hecha | Reglas en `packages/domain` (Worker y web), servidor de desarrollo; sin backend «Local» en el navegador |
 | 2 · Repositorios | Hecha | `DocumentStore` + unidad de trabajo (un commit por operación), ranking por juego, iconos sólo en la base de datos |
-| 3 · Edge | Pendiente | Web y API en Cloudflare Pages, Core sin ruta pública, cookie `HttpOnly` |
+| 3 · Edge | Hecha | Web y `/app` en Cloudflare Pages (mismo origen), Core sin ruta pública, cookie `HttpOnly`, anti-CSRF, Turnstile, errores opacos, CSP, sitio minificado |
 | 4 · Servidor autoritativo | Pendiente | `game.finish` validado; se retira `PUT /api/data` |
 | 5 · MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
 
@@ -528,6 +528,11 @@ versión, acumula lo que escribe y lo guarda en **un commit**; si alguien se ade
 operación. El ranking está repartido en `leaderboard/profiles/<trozo>.json` y `leaderboard/games/<juego>.json`. La suite de
 contrato (`packages/storage/contract.mjs`) la pasan los tres almacenes: `node tests/storage_test.mjs` (memoria y GitHub
 emulado) y las pruebas del panel (archivos). La lista de iconos de perfil sólo está en la base de datos (`avatars/catalog.json`).
+
+**Puerta pública (Edge).** La web y sus comandos comparten origen en Cloudflare Pages: `/app/*` lo atiende
+`packages/edge` (Pages Functions), que comprueba origen, token anti-CSRF, sesión (cookie `HttpOnly`), límites, Turnstile y el
+esquema de cada comando (`packages/contracts/app.mjs`) y lo pasa al Core por Service Binding. El Core (`backend/worker.js`)
+no tiene dirección pública. El sitio se publica empaquetado y minificado (`tools/build/site.mjs`) con las cabeceras de `_headers`.
 
 **CI.** `.github/workflows/ci.yml` pasa las pruebas en cada push (`tools/ci/node-tests.sh` y `tools/ci/e2e-tests.sh`).
 `deploy.yml` repite las de Node antes de desplegar: si fallan, no se publica ni la web ni el Worker.
@@ -685,8 +690,11 @@ src/
               tetris/ · pacman/ · snake/ · pong/ · chess/{engine,game}.js · battleship/
               cardgames/{core,rules-tricks,rules-chinchon,table,games}.js
               shared/puzzle.js · sudoku/ · crossword/ · wordsearch/ · connections/{bank,game}.js · g2048/   app.js  arranque
-backend/      Cloudflare Worker (API sobre repo privado de GitHub) + README de despliegue
-config.js     URL del backend (API_URL)
+backend/      el Core: Cloudflare Worker sin ruta pública (API sobre el repo privado de GitHub) + README de despliegue
+functions/    Cloudflare Pages Functions: /app/* → el Edge (packages/edge)
+packages/     domain (reglas) · contracts (API interna y pública) · storage (DocumentStore) · edge (puerta pública)
+_headers      cabeceras de seguridad del sitio (CSP…)
+config.js     ajustes del sitio (Turnstile, textos legales, multijugador)
 tests/        pruebas E2E (Playwright) y prueba del Worker (Node)
 tools/        avatars/export.mjs (prepara los PNG de avatar y sincroniza la lista con el Worker) · avatars/prompts-recompensas.md
 ```
@@ -747,13 +755,15 @@ node tests/puzzles_logic_test.mjs # generadores: sudoku único, crucigramas vál
 node tests/cardgames_rules_test.mjs # reglas de Brisca, Guiñote y Chinchón con cientos de partidas entre bots
 node tests/cards_more_test.mjs     # Póker (manos, botes secundarios, partidas de bots), Mentiroso y lógica del Solitario
 node tests/worker_test.mjs        # API del Worker contra un GitHub falso en memoria (incluye el control de Rombos, cosméticos y racha)
+node tests/edge_test.mjs          # el Edge (/app/*) con el Core detrás: origen, anti-CSRF, cookies, esquemas, Turnstile, errores opacos
 node tools/cosmetics/db.mjs pull ../arcade-nexus-data   # copia de respaldo de los cosméticos desde la base de datos (+ bloque del Worker)
 node tools/cosmetics/sync.mjs     # bloque de respaldo del Worker desde assets/cosmetics/catalog.js (--check sólo comprueba)
 node tests/avatars_test.mjs       # catálogo de avatares, equivalencias, lista del Worker e imágenes (--strict: exige todas)
 ```
 
-Las pruebas usan siempre el servidor de desarrollo (`tests/helpers.py` lo arranca y lo aplica a cada página), aunque
-`config.js` tenga `API_URL`: cada contexto del navegador tiene su propia base de datos en memoria.
+Las pruebas usan siempre el servidor de desarrollo (`tests/helpers.py` lo arranca y sirve desde él cada página, aunque la
+prueba abra `file://…/index.html`): cada contexto del navegador tiene su propia base de datos en memoria. Con
+`NEXUS_SITE=_site` prueban el sitio de producción ya construido (`node tools/build/site.mjs`), como hace la CI.
 
 ### Desarrollo en local
 
@@ -761,8 +771,9 @@ Las pruebas usan siempre el servidor de desarrollo (`tests/helpers.py` lo arranc
 node tools/dev/server.mjs            # http://127.0.0.1:8787 (otro puerto: --port 9000)
 ```
 
-Sirve la web y ejecuta `backend/worker.js` (el mismo que se despliega) con una base de datos en memoria que empieza con el
-catálogo de respaldo de la web. No hay ninguna copia de las reglas del servidor en el navegador. Cuentas administradoras:
+Como Cloudflare Pages: sirve la web con las cabeceras de `_headers` y atiende `/app/*` con el Edge de verdad, que pasa los
+comandos a `backend/worker.js` (el mismo que se despliega) con una base de datos en memoria que empieza con el catálogo de
+respaldo de la web. `--site _site` sirve el sitio construido (`node tools/build/site.mjs`: un script minificado). No hay ninguna copia de las reglas del servidor en el navegador. Cuentas administradoras:
 `Jefe` y `Admin`. Se pierde todo al cerrarlo.
 
 Las fuentes (Bricolage Grotesque, Manrope) se cargan de Google Fonts; sin conexión se usan fuentes del sistema.

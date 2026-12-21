@@ -5,7 +5,8 @@
      global). Contraseña obligatoria.
    - Sesión persistente en este navegador: al recargar se entra
      directamente con los datos en caché y se sincroniza en segundo
-     plano.
+     plano. La sesión va en una cookie HttpOnly que pone el servidor
+     (JavaScript nunca ve el token); aquí sólo se recuerda quién es.
    - Los datos de juego se guardan al instante en local y se envían
      al servidor agrupados (2,5 s) o de inmediato con flush().
    - Si hay cambios sin enviar (sin conexión), se reintentan solos.
@@ -19,6 +20,8 @@
     const P = Nexus.domain.player;
     const NAME_MIN = 3, NAME_MAX = 16, PASS_MIN = P.PASSWORD_MIN, PASS_MAX = P.PASSWORD_MAX;
     const PUSH_DELAY = 2500, RETRY_EVERY = 20000;
+    /** Marca de «hay sesión» (una por inicio de sesión, para reconocer respuestas de una sesión anterior). El token de verdad no lo ve JavaScript. */
+    const newSession = () => ({ session: true });
 
     // Avatares: ids del catálogo PNG (assets/avatars/manifest.js). El color de la cuenta es el acento del avatar.
     const AV = () => Nexus.services.avatars;
@@ -35,7 +38,7 @@
         constructor() {
             this._user = null;      // { id, name, avatar, color, createdAt }
             this._data = null;      // datos de juego del usuario activo
-            this._token = null;
+            this._token = null;     // marca de sesión abierta (la credencial real va en la cookie HttpOnly)
             this._serverAt = 0;     // updatedAt del servidor sobre el que se basan los datos locales
             this._dirty = false;    // hay cambios sin enviar
             this._timer = null;
@@ -87,6 +90,7 @@
 
         // ── Alta e inicio de sesión ─────────────────────────
         async register({ name, password, avatar, color }) {
+            if (this._leaving) await this._leaving;
             name = (name || '').trim();
             const err = this.validateName(name) || this.validatePassword(password);
             if (err) throw new Error(err);
@@ -100,6 +104,7 @@
         }
 
         async login(name, password) {
+            if (this._leaving) await this._leaving;
             name = (name || '').trim();
             if (!name || !password) throw new Error('Escribe tu usuario y tu contraseña.');
             const res = await B().login({ name, password });
@@ -109,6 +114,7 @@
 
         /** ¿Olvidaste tu contraseña?: usuario + código de recuperación + contraseña nueva. Entra y devuelve el código nuevo. */
         async recover(name, code, password) {
+            if (this._leaving) await this._leaving;
             name = (name || '').trim();
             const err = this.validatePassword(password);
             if (err) throw new Error(err);
@@ -137,8 +143,8 @@
                 const local = Nexus.schema.normalize(cache.data);
                 if (local.xp.total >= data.xp.total) { data = local; this._dirty = true; }
             }
-            this._user = normUser(res.user); this._token = res.token; this._data = data; this._serverAt = res.updatedAt || 0;
-            store.set('session', { token: res.token, id, name: res.user.name });
+            this._user = normUser(res.user); this._token = newSession(); this._data = data; this._serverAt = res.updatedAt || 0;
+            store.set('session', { id, name: res.user.name });
             store.set('lastUser', res.user.name);
             this._writeCache();
             this._setSync(this._dirty ? 'pending' : 'synced');
@@ -150,10 +156,10 @@
         /** Entra con la sesión guardada usando la caché local; sincroniza en segundo plano. */
         restoreSession() {
             const s = store.get('session');
-            if (!s || !s.token || !s.id) return false;
+            if (!s || !s.id) return false;
             const cache = store.get('cache:' + s.id);
             if (!cache || !cache.user || !cache.data) { store.remove('session'); return false; }
-            this._user = normUser(cache.user); this._token = s.token; this._serverAt = cache.serverAt || 0;
+            this._user = normUser(cache.user); this._token = newSession(); this._serverAt = cache.serverAt || 0;
             this._data = Nexus.schema.normalize(cache.data);
             this._dirty = !!cache.dirty;
             this._setSync(this._dirty ? 'pending' : 'synced');
@@ -238,12 +244,16 @@
 
         logout() {
             if (!this._user) return;
-            if (this._dirty) this.flush({ keepalive: true });
+            const flushing = this._dirty ? this.flush({ keepalive: true }) : null;
             const id = this._user.id;
             if (!this._dirty) store.remove('cache:' + id);
             this._user = null; this._data = null; this._token = null; this._dirty = false;
             clearTimeout(this._timer);
             store.remove('session');
+            // El servidor borra la cookie de sesión (después de enviar lo pendiente, que aún la necesita). Un inicio de
+            // sesión nuevo espera a que acabe, para que el cierre no le borre su cookie.
+            const leaving = this._leaving = Promise.resolve(flushing).catch(() => {}).then(() => B().logout())
+                .catch(() => { /* sin conexión: la cookie caduca sola */ }).then(() => { if (this._leaving === leaving) this._leaving = null; });
             this._setSync('idle');
             Nexus.bus.emit('user:logout');
         }
@@ -322,9 +332,7 @@
         async changePassword(current, next) {
             const err = this.validatePassword(next);
             if (err) throw new Error(err);
-            const r = await B().password(this._token, { current, next });
-            this._token = r.token;
-            store.set('session', { token: r.token, id: this._user.id, name: this._user.name });
+            await B().password(this._token, { current, next });     // el servidor renueva la cookie de sesión
         }
 
         async deleteAccount(password) {

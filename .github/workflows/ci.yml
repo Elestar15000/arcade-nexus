@@ -1,6 +1,7 @@
 # Pruebas en cada push y pull request.
 #   · checks: pruebas de Node (Worker, contrato de la API, arquitectura, lógica de juegos). Rápidas.
-#   · e2e:    pruebas de la web en un navegador (Playwright). Más lentas.
+#   · e2e:    pruebas de la web en un navegador (Playwright) sobre el sitio de PRODUCCIÓN ya construido (_site: un
+#             solo script minificado, CSP de _headers) con el Edge y el Core en local. Más lentas.
 # deploy.yml repite «checks» antes de desplegar: si fallan, no se publica nada.
 name: CI
 
@@ -42,7 +43,12 @@ jobs:
         run: |
           pip install playwright==1.49.1
           python -m playwright install --with-deps chromium
+      - name: Construir el sitio
+        run: |
+          npm install --no-save --no-package-lock --silent esbuild@0.24.2
+          node tools/build/site.mjs
       - name: Pruebas e2e
+        env: { NEXUS_SITE: _site }
         run: bash tools/ci/e2e-tests.sh
       - name: Capturas de los fallos
         if: failure()

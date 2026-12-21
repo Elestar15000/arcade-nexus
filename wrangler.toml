@@ -1,0 +1,14 @@
+# Cloudflare Pages: la web (estática, _site/) + el Edge (functions/app → packages/edge) en el MISMO origen.
+# Lo despliega .github/workflows/deploy.yml con  wrangler pages deploy  (el nombre del proyecto lo pone el
+# workflow a partir de la variable PAGES_PROJECT). El Core (backend/, Worker sin ruta pública) se despliega aparte.
+name = "arcade-nexus"
+pages_build_output_dir = "_site"
+compatibility_date = "2024-09-23"
+
+# Service Binding al Core: el Edge le pasa los comandos sin salir a Internet
+[[services]]
+binding = "CORE"
+service = "nexus-arcade-api"
+
+# Secrets de Pages (no van aquí; los crea el workflow con  wrangler pages secret put):
+#   TURNSTILE_SECRET   clave secreta de Turnstile (opcional: sin ella no se pide la verificación anti-bots)

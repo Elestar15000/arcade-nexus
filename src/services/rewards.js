@@ -34,7 +34,7 @@
 
     // ── Catálogo de cosméticos (viene de la BASE DE DATOS) ──
     // Los cosméticos ya no están en el código: se guardan en el repo de datos (cosmetics/catalog.json
-    // + cosmetics/svg/<id>.svg) y el Worker los sirve en GET /api/cosmetics. Mientras llega (o sin
+    // + cosmetics/svg/<id>.svg) y el servidor los sirve en GET /app/cosmetics. Mientras llega (o sin
     // servidor) se usa la última copia recibida o la de respaldo de la web (assets/cosmetics/catalog.js).
     // Dos familias:
     //   · Jugador: frame (marco) | title (título) | banner (fondo de perfil) | avatar (icono de perfil)
@@ -474,8 +474,8 @@
     Rewards.loadMirror = loadMirror;
     let checking = null;
     Rewards.loadCatalog = (force = false) => {
-        const cfg = (typeof window !== 'undefined' && window.NEXUS_CONFIG) || {};
-        const API = String(cfg.API_URL || '').trim().replace(/\/+$/, '');
+        // Comandos del servidor en el propio sitio (/app, ver core/backend.js); sin servidor, la copia de la web
+        const API = (typeof Nexus !== 'undefined' && Nexus.backend && Nexus.backend.base) || '';
         if (typeof fetch === 'undefined') return Promise.resolve(false);
         let last = 0;
         try { last = +sessionStorage.getItem(CHECK_KEY) || 0; } catch (e) { /* sin sessionStorage */ }
@@ -490,7 +490,7 @@
                 const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : 0;
                 let res;
-                try { res = await fetch(API + '/api/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''), { cache: 'no-cache', signal: ctl ? ctl.signal : undefined }); }
+                try { res = await fetch(API + '/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''), { cache: 'no-cache', signal: ctl ? ctl.signal : undefined }); }
                 finally { clearTimeout(timer); }
                 if (!res.ok) return await loadMirror();
                 const j = await res.json();

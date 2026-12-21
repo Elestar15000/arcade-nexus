@@ -66,3 +66,14 @@ export function assertValid(schema, value, what = 'valor') {
     if (e.length) { const err = new Error(`${what} no cumple el contrato: ${e.slice(0, 5).join('; ')}`); err.problems = e; throw err; }
     return value;
 }
+
+/**
+ * Copia de `value` sólo con los campos que declara el esquema (los objetos con `properties`; en profundidad).
+ * Los objetos sin `properties` (p. ej. `data`) se dejan enteros: los sanea quien los recibe.
+ */
+export function prune(schema, value) {
+    if (!schema || typeOf(value) !== 'object' || !schema.properties) return value;
+    const out = {};
+    for (const [k, s] of Object.entries(schema.properties)) if (Object.prototype.hasOwnProperty.call(value, k)) out[k] = prune(s, value[k]);
+    return out;
+}

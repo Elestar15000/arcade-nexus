@@ -10,7 +10,7 @@
    · syncRewards(items)                  → los de recompensa: los del catálogo de cosméticos, en su orden
                                             (avatars/catalog.json del repo de datos, vía el catálogo
                                             de cosméticos): nombres, colecciones, ocultos, nuevos y
-                                            PNG subidos desde el panel (se sirven en /api/avatars/<id>.png)
+                                            PNG subidos desde el panel (se sirven en /app/avatars/<id>.png)
    · add({ id, name, src })               → avatar de recompensa nuevo del catálogo editable
                                             (panel de administración; imagen en `src`)
    ============================================================ */
@@ -115,8 +115,8 @@
             if (!a) return '';
             if (a.src) return a.src;
             if (a.img) {
-                const API = String(((typeof window !== 'undefined' && window.NEXUS_CONFIG) || {}).API_URL || '').trim().replace(/\/+$/, '');
-                if (API) return `${API}/api/avatars/${a.id}.png?v=${a.img}`;
+                const API = (typeof Nexus !== 'undefined' && Nexus.backend && Nexus.backend.base) || '';
+                if (API) return `${API}/avatars/${a.id}.png?v=${a.img}`;
             }
             const s = size > 256 ? 512 : 256;
             return `${M.base}${ORIG_COL.get(a.id) || a.collection}/${a.id}-${s}.png`;

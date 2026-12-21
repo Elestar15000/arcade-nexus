@@ -1,40 +1,58 @@
-# Backend de Nexus Arcade (Cloudflare Worker + repo privado de GitHub)
+# Backend de Nexus Arcade (Edge en Cloudflare Pages + Core sin ruta pública + repo privado de GitHub)
 
-GitHub Pages sólo sirve ficheros estáticos, así que las cuentas y los rankings globales necesitan un
-pequeño intermediario. Este Worker guarda todo en un **repo privado** de GitHub; el token de GitHub
-vive únicamente como *secret* del Worker (nunca en el navegador).
+Desde la fase 3 la web y su servidor están en el **mismo sitio** (`https://<proyecto>.pages.dev`):
+
+```
+navegador ──▶ Cloudflare Pages ── web estática (_site/: un script minificado, CSP en _headers)
+                    └── /app/*  ── Edge (functions/app → packages/edge): origen, anti-CSRF, cookie de sesión,
+                                    límites, Turnstile, esquema del comando, errores opacos
+                                       │ Service Binding (no sale a Internet)
+                                       ▼
+                               Core (backend/worker.js, Worker «nexus-arcade-api», workers_dev = false: SIN dirección)
+                                       │ Git Data API (token sólo aquí, como secret)
+                                       ▼
+                               repo PRIVADO de datos (arcade-nexus-data)
+```
+
+El navegador no conoce ninguna URL de backend, no ve el token de sesión (cookie `HttpOnly; Secure; SameSite=Strict`) y sólo
+puede enviar los comandos del contrato público (`packages/contracts/app.mjs`). Una petición con curl a `/app/*` sin Origin, sin
+token anti-CSRF o sin sesión se rechaza; las de administración ni existen (las hace el panel de escritorio en local).
 
 ## Activación automática con GitHub Actions (recomendada)
 
-El repositorio incluye `.github/workflows/deploy.yml`: en cada `push` a `main` publica la web en GitHub Pages y despliega el Worker,
-y escribe solo la URL del Worker en `config.js`. Configuración única:
+`.github/workflows/deploy.yml` despliega en cada `push` a `main` el Core y luego la web con el Edge en Cloudflare Pages
+(y deja en GitHub Pages sólo una redirección a la dirección nueva). Configuración única:
 
-1. **Repo de datos** privado y vacío (p. ej. `nexus-arcade-data`) con un primer commit en `main`.
+1. **Repo de datos** privado (p. ej. `nexus-arcade-data`) con un primer commit en `main`.
 2. **Token de GitHub** (fine-grained, sólo ese repo, *Contents: Read and write*).
-3. **Cuenta gratuita de Cloudflare** → *API token* con la plantilla «Edit Cloudflare Workers» y tu *Account ID*.
+3. **Cuenta gratuita de Cloudflare** → *API token* con la plantilla «Edit Cloudflare Workers» **y además el permiso
+   *Account → Cloudflare Pages → Edit*** (para publicar la web), y tu *Account ID*.
 4. En el repo de la web → *Settings → Secrets and variables → Actions*:
    - **Secrets**: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DATA_TOKEN` (el token del paso 2) y `SESSION_SECRET` (`openssl rand -hex 32`).
-   - **Variable**: `DATA_REPO` = `tu-usuario/nexus-arcade-data`.
-   - Opcional: **variable** `ADMIN_USERS` = tus cuentas administradoras separadas por comas (no se pueden suspender ni borrar y
-     no ven la pantalla de mantenimiento). La administración se hace con el panel de escritorio `nexus-admin`, no desde la web.
-5. *Settings → Pages → Source*: **GitHub Actions**. Haz un push (o *Actions → Deploy → Run workflow*).
+   - **Variables**: `DATA_REPO` = `tu-usuario/nexus-arcade-data` y, opcionales, `ADMIN_USERS` (cuentas administradoras
+     separadas por comas), `PAGES_PROJECT` (nombre del proyecto de Pages; por defecto `arcade-nexus`) y `PAGES_URL` (sólo si
+     Cloudflare le da otra dirección porque el nombre estaba cogido).
+   - **Turnstile** (anti-bots en registro, inicio de sesión y recuperación; opcional y gratis): en Cloudflare → *Turnstile* →
+     *Add widget* con el dominio `<proyecto>.pages.dev` y modo *Managed* o *Invisible*. La clave del sitio va en la
+     **variable** `TURNSTILE_SITE_KEY` y la secreta en el **secret** `TURNSTILE_SECRET`. Sin ellas no se pide la verificación.
+5. *Settings → Pages → Source*: **GitHub Actions** (para la redirección). Haz un push (o *Actions → Deploy → Run workflow*).
 
-Si falta algún dato, la web se publica igualmente, pero sin cuentas ni ranking (no hay modo sin servidor), y el log lo avisa.
+La primera vez el workflow crea el proyecto de Pages. El Core se despliega con `workers_dev = false`: su antigua dirección
+`*.workers.dev` deja de responder (nadie la necesita: la web habla con `/app`).
 
 ## Puesta en marcha manual
 
-1. **Repo de datos**: crea un repositorio **privado** vacío (p. ej. `nexus-arcade-data`) con un primer commit en `main` (basta un README).
-2. **Token**: GitHub → Settings → Developer settings → *Fine-grained tokens* → acceso **sólo a ese repo**, permiso *Contents: Read and write*.
-3. **Despliegue** (con [Wrangler](https://developers.cloudflare.com/workers/wrangler/)):
+1. Repo de datos y token como arriba.
+2. **Core**: `cd backend`, edita `GITHUB_REPO` en `wrangler.toml` y:
    ```
-   cd backend
-   # edita wrangler.toml: GITHUB_REPO y ALLOWED_ORIGIN (https://<usuario>.github.io, sin barra final)
    npx wrangler secret put GITHUB_TOKEN
    npx wrangler secret put SESSION_SECRET      # p. ej. openssl rand -hex 32
    npx wrangler deploy
    ```
-4. **Sitio**: copia la URL que muestra `deploy` (`https://nexus-arcade-api.<cuenta>.workers.dev`) en `config.js` del sitio (`API_URL`) y publica en GitHub Pages.
-5. Comprueba: `curl https://…workers.dev/api/health` → `{"ok":true}`.
+3. **Web + Edge**: en la raíz del repo, `node tools/build/site.mjs` (necesita esbuild: `npm install --no-save esbuild`) y
+   `npx wrangler pages deploy _site --project-name arcade-nexus` (usa `wrangler.toml` de la raíz: `functions/` y el
+   Service Binding `CORE`).
+4. Comprueba: `https://<proyecto>.pages.dev/app/health` → `{"ok":true}`.
 
 ## Estructura del repositorio de datos
 Cada cuenta tiene su propia carpeta y cada tipo de dato su archivo JSON legible:
@@ -134,25 +152,32 @@ cosméticos y fijar la racha y los escudos de Nexito. Cada ajuste queda en el re
 (un único `users/<nombre>.json`), no se leen: hay que volver a registrarlas.
 
 **Inicio de sesión:** sólo funciona con cuentas que existan en esa carpeta `users/`. Un usuario inexistente recibe «No existe ninguna
-cuenta». Un sitio publicado sin `API_URL` no permite iniciar sesión. Para desarrollar: `node tools/dev/server.mjs` (el Worker con una base de datos en memoria).
+cuenta». Para desarrollar: `node tools/dev/server.mjs` (el Edge y el Core de verdad con una base de datos en memoria).
 
-## CORS
-Sólo se aceptan peticiones de los orígenes de `ALLOWED_ORIGIN` (lista separada por comas; para probar en local añade `http://localhost:8000`). `*` sólo si lo pones explícitamente. Se compara el origen: `https://usuario.github.io/arcade-nexus` vale para `https://usuario.github.io`.
+## El Edge (`packages/edge`, `functions/app/[[path]].js`)
+Cadena de filtros para cada `/app/*`: comando del contrato público → mismo origen (`Origin` obligatorio en lo que cambia algo;
+`Sec-Fetch-Site: cross-site` fuera) → anti-CSRF de doble envío (cookie `nx_csrf` = cabecera `X-CSRF-Token`, que el Edge
+devuelve en cada respuesta) → límites por IP y por sesión → tamaño, JSON y esquema (los campos no declarados se descartan) →
+Turnstile (si está configurado) → Core. La cookie `nx_session` guarda el token del Core (30 días; se renueva al consultar la
+sesión pasado un día y al cambiar la contraseña). Los errores salen con un código público (`unauthorized`, `csrf`,
+`suspended`…); los 5xx, siempre como `unavailable` sin detalle (el detalle va al log de Cloudflare).
+Las cabeceras de seguridad del sitio (CSP sin `unsafe-inline` en scripts, `X-Frame-Options`, `Referrer-Policy`,
+`Permissions-Policy`) están en `_headers`.
 
 ## Retransmisor del multijugador (`/rt`)
-WebSocket por el puerto 443 del Worker para jugar online en redes que bloquean los brokers MQTT públicos y el P2P (universidades, eduroam, empresas). Es la clase `NexusRelay` (Durable Object con SQLite, **disponible en el plan gratuito**) declarada en `wrangler.toml` (`[[durable_objects.bindings]]` y `[[migrations]]`): `wrangler deploy` (o la Action) la crea sola. Hace de broker tipo MQTT para los temas `nexusarcade/…` (suscripciones con `+`/`#`, mensajes retenidos con caducidad de 5 min, «último deseo») con límites por conexión (16 KB por mensaje, 64 suscripciones, 120 mensajes/s). La web la usa sola a partir de `API_URL` (`wss://…workers.dev/rt`).
+WebSocket por el puerto 443 del Worker para jugar online en redes que bloquean los brokers MQTT públicos y el P2P (universidades, eduroam, empresas). Es la clase `NexusRelay` (Durable Object con SQLite, **disponible en el plan gratuito**) declarada en `wrangler.toml` (`[[durable_objects.bindings]]` y `[[migrations]]`): `wrangler deploy` (o la Action) la crea sola. Hace de broker tipo MQTT para los temas `nexusarcade/…` (suscripciones con `+`/`#`, mensajes retenidos con caducidad de 5 min, «último deseo») con límites por conexión (16 KB por mensaje, 64 suscripciones, 120 mensajes/s). La web la usa en su propio sitio (`wss://<proyecto>.pages.dev/app/rt`): el Edge comprueba el origen y lo pasa al Core.
 Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como petición del Durable Object (100.000/día), con la API de hibernación no consume mientras no hay mensajes y las salas sólo se escriben en disco como mucho una vez por minuto. Una partida de futbolín por el retransmisor son ~60 mensajes/s (~11.000 peticiones por hora); las de turnos, casi nada.
 
 ## Límites y avisos reales
 - **Los rankings no son a prueba de trampas**: el navegador envía sus propios datos. El servidor valida forma, tamaño y rangos, y controla Rombos, cosméticos y racha frente a lo guardado (ver arriba); las estadísticas de juego no se pueden verificar.
-- **Rate limit**: el Worker limita intentos de registro/login por IP en memoria (por instancia, mejorable). Añade una *Rate limiting rule* de Cloudflare sobre `/api/login` y `/api/register` para protegerte de verdad.
+- **Rate limit**: el Edge y el Core limitan peticiones por IP y por sesión en memoria (por instancia). Turnstile protege registro, inicio de sesión y recuperación; para más, una *Rate limiting rule* de Cloudflare sobre `/app/login` y `/app/register`.
 - **API de GitHub**: ~5.000 peticiones/hora por token y escrituras serializadas por repo; cada guardado es UN commit (≈ 5–7 peticiones). El cliente debe agrupar guardados (p. ej. al terminar partida). Si hay escrituras simultáneas el Worker rehace el commit encima o repite la operación (hasta 5 veces).
 - Las carpetas se listan con `/contents` (máximo 1.000 entradas por carpeta): `users/` admite hasta 1.000 cuentas para el resumen del panel.
 - Las contraseñas se guardan con PBKDF2-SHA256 (100.000 iteraciones, sal aleatoria). La recuperación es con el código de recuperación de la cuenta o un código temporal del panel.
 - Cuenta máxima de datos: 256 KB por usuario. Coste: el plan gratuito de Workers (100.000 peticiones/día) sobra; GitHub gratis.
 - El historial de commits del repo privado conserva versiones antiguas de los datos.
 
-## API (JSON, prefijo `/api`)
+## API interna del Core (JSON, prefijo `/api`; desde fuera: `/app/…` a través del Edge)
 `POST register` · `POST login` · `GET session` · `PUT data` · `PATCH profile` · `POST password` · `DELETE account` · `GET leaderboard` · `GET health`
 · `GET status` (mantenimiento, público) · `GET notices` y `POST notices/ack` (pop-ups y suspensión del jugador).
 
@@ -163,8 +188,9 @@ Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como peti
 y sólo las llama el panel de escritorio con `localAdmin(env, by, ruta, método, cuerpo)` sobre su copia local del repo de datos.
 Respuestas de error con código: `403 {code:'suspended', reason, until}` (cuenta suspendida), `503 {code:'maintenance'}` (login/registro en mantenimiento).
 Los avisos se leen de `admin.json` con una caché de 15 s por instancia, así que no gastan peticiones a GitHub por jugador.
-Autenticación: `Authorization: Bearer <token>` (30 días). Errores: `{ "error": "mensaje" }`.
+Autenticación (entre el Edge y el Core): `Authorization: Bearer <token>` (30 días). Errores: `{ "error": "mensaje", "code" }`.
 
 ## Pruebas
 `node tests/worker_test.mjs` (Node 18+, usa un GitHub falso en memoria que emula la Git Data API: `tools/dev/memory-github.mjs`).
 `node tests/storage_test.mjs`: suite de contrato del puerto DocumentStore con el almacén en memoria y con el de GitHub.
+`node tests/edge_test.mjs`: el Edge con el Core de verdad detrás (origen, CSRF, cookies, esquemas, Turnstile, errores opacos, límites).

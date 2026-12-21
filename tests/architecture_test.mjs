@@ -16,6 +16,8 @@
 //   R6  packages/<x> no importa nada de src/, backend/ ni tools/
 //   R7  packages/domain es puro: sólo importa de packages/domain (ni node:, ni contratos, ni nada de fuera)
 //   R8  packages/storage (puerto DocumentStore) sólo importa de packages/storage y nada de node: (corre en el Worker)
+//   R9  packages/edge (la puerta pública) sólo importa de packages/edge y packages/contracts: ni dominio, ni almacén,
+//       ni node: — no contiene reglas de negocio ni sabe dónde están los datos
 // Las violaciones que ya existían al empezar la migración están en tests/architecture-baseline.json:
 // la prueba falla si aparece una NUEVA y avisa cuando una antigua desaparece (entonces: --update).
 import fs from 'node:fs';
@@ -61,12 +63,13 @@ for (const abs of walk(path.join(ROOT, 'packages')).filter((f) => /\.(m?js)$/.te
     const f = rel(abs), pkg = f.split('/')[1];
     for (const m of fs.readFileSync(abs, 'utf8').matchAll(/(?:import|export)[^'"]*from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
         const spec = m[1] || m[2];
-        if (!spec.startsWith('.')) { if (pkg === 'domain') add('R7', f, spec); else if (pkg === 'storage') add('R8', f, spec); else if (!spec.startsWith('node:')) add('R6', f, spec); continue; }
+        if (!spec.startsWith('.')) { if (pkg === 'domain') add('R7', f, spec); else if (pkg === 'storage') add('R8', f, spec); else if (pkg === 'edge') add('R9', f, spec); else if (!spec.startsWith('node:')) add('R6', f, spec); continue; }
         const to = rel(path.resolve(path.dirname(abs), spec));
         if (!to.startsWith('packages/')) add('R6', f, to);
         else if (pkg === 'contracts' && !to.startsWith('packages/contracts/')) add('R5', f, to);
         else if (pkg === 'domain' && !to.startsWith('packages/domain/')) add('R7', f, to);
         else if (pkg === 'storage' && !to.startsWith('packages/storage/')) add('R8', f, to);
+        else if (pkg === 'edge' && !to.startsWith('packages/edge/') && !to.startsWith('packages/contracts/')) add('R9', f, to);
     }
 }
 

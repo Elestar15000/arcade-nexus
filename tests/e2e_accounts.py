@@ -137,7 +137,7 @@ with sync_playwright() as p:
     check('No existe ninguna cuenta' in page.locator('#au-error').inner_text(), 'login con usuario inexistente: «No existe ninguna cuenta»')
     check(dev_admin(page, '/api/admin/user?name=nadie_existe', method='GET').get('error') is not None, 'el login fallido no crea la cuenta (el servidor no la tiene)')
 
-    # Sitio publicado sin servidor configurado (p. ej. GitHub Pages sin API_URL): no se puede entrar
+    # Sitio publicado sin servidor configurado (APP_URL vacío): no se puede entrar
     import mimetypes
     pub = b.new_context(); pg = pub.new_page(); without_server(pg)
     def serve(route):
@@ -147,8 +147,8 @@ with sync_playwright() as p:
         else: route.fulfill(status=404, body='')
     pub.route('https://demo.github.io/**', serve)
     pg.goto('https://demo.github.io/index.html'); pg.wait_for_selector('#auth-screen:not([hidden])')
-    check(pg.evaluate("Nexus.backend.unavailable") is True, 'sitio publicado sin API_URL: backend no disponible')
-    check(pg.locator('#au-submit').is_disabled() and 'no configurado' in pg.inner_text('#au-status'), 'el formulario de acceso queda bloqueado con aviso')
+    check(pg.evaluate("Nexus.backend.unavailable") is True, 'sitio publicado sin servidor (APP_URL vacío): backend no disponible')
+    check(pg.locator('#au-submit').is_disabled() and 'no tiene servidor' in pg.inner_text('#au-status'), 'el formulario de acceso queda bloqueado con aviso')
     pub.close()
 
     check(not errs, 'sin errores de JS: ' + '; '.join(errs))

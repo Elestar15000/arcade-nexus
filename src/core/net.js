@@ -3,7 +3,7 @@
    Multijugador sin servidor propio (apto para GitHub Pages).
 
    · Señalización y listado de salas: el retransmisor propio del
-     Worker (wss://…/rt, puerto 443: pasa por los cortafuegos de
+     sitio (wss://…/app/rt, puerto 443: pasa por los cortafuegos de
      universidades y empresas) y brokers MQTT públicos por WebSocket
      seguro (puertos 8084/8884). Se usan todos a la vez y se ignoran
      los mensajes duplicados, así basta con que funcione uno.
@@ -25,7 +25,7 @@
 
    Configuración opcional en config.js:
      window.NEXUS_CONFIG.P2P = { BROKERS: ['wss://…'], RELAY_URL: 'wss://…/rt', ICE_SERVERS: [{ urls: 'stun:…' }], FORCE_RELAY: false }
-     RELAY_URL por defecto: el de API_URL (el Worker) + /rt. RELAY_URL: '' lo desactiva.
+     RELAY_URL por defecto: el del propio sitio (/app/rt). RELAY_URL: '' lo desactiva.
    ============================================================ */
 (function () {
     'use strict';
@@ -41,7 +41,7 @@
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun.cloudflare.com:3478' }
         ],
-        RELAY_URL: null,          // null = derivado de NEXUS_CONFIG.API_URL (wss://<worker>/rt); '' = sin retransmisor propio
+        RELAY_URL: null,          // null = el del propio sitio (wss://<sitio>/app/rt); '' = sin retransmisor propio
         FORCE_RELAY: false,       // true = no intenta P2P (pruebas)
         P2P_TIMEOUT: 9000,        // ms antes de pasar a retransmisión
         ROOM_TTL: 90000           // una sala sin refrescar en este tiempo se da por muerta
@@ -51,7 +51,8 @@
         const site = (window.NEXUS_CONFIG && window.NEXUS_CONFIG.P2P) || {};
         const c = Object.assign({}, DEFAULTS, site, window.NEXUS_P2P_OVERRIDE || {});
         if (c.RELAY_URL === null || c.RELAY_URL === undefined) {
-            const api = String((window.NEXUS_CONFIG && window.NEXUS_CONFIG.API_URL) || '').trim().replace(/\/+$/, '');
+            // El retransmisor está en el propio sitio: /app/rt (el Edge lo pasa al backend)
+            const api = (window.Nexus && Nexus.backend && Nexus.backend.base) || '';
             c.RELAY_URL = /^https?:\/\//.test(api) ? api.replace(/^http/, 'ws') + '/rt' : '';
         }
         return c;

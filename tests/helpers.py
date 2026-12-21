@@ -60,7 +60,9 @@ def dev_server():
     """URL del servidor de desarrollo (lo arranca la primera vez; se cierra al acabar la prueba)."""
     if _DEV['url']: return _DEV['url']
     root = _pl.Path(__file__).resolve().parent.parent
-    proc = _sp.Popen(['node', str(root / 'tools/dev/server.mjs'), '--port', '0', '--quiet'], stdout=_sp.PIPE, stderr=_sp.STDOUT, text=True)
+    # NEXUS_SITE=_site: las pruebas usan el sitio de producción ya construido (node tools/build/site.mjs)
+    extra = ['--site', _os.environ['NEXUS_SITE']] if _os.environ.get('NEXUS_SITE') else []
+    proc = _sp.Popen(['node', str(root / 'tools/dev/server.mjs'), '--port', '0', '--quiet', '--tests', *extra], stdout=_sp.PIPE, stderr=_sp.STDOUT, text=True)
     line = proc.stdout.readline().strip()
     if not line.startswith('READY '):
         proc.kill(); raise RuntimeError('No arranca el servidor de desarrollo: ' + line + (proc.stdout.read() or ''))
@@ -101,32 +103,38 @@ def dev_admin(page, path, body=None, method='POST'):
     return _dev_post(page, 'admin', {'path': path, 'method': method, 'body': body or {}})
 
 def local_mode(page, brokers=None, force_relay=False):
-    """Apunta la web al servidor de desarrollo (sesión aislada de su contexto) aunque config.js tenga otra API_URL,
-    sin retransmisor propio, y opcionalmente a brokers MQTT de prueba (tests/mqtt_test_broker.mjs)."""
-    url = api_url(page)
-    js = """(() => { let v; Object.defineProperty(window, 'NEXUS_CONFIG', { configurable: true,
-        get() { return v; }, set(x) { v = Object.assign({}, x, { API_URL: %s }); } }); })();""" % _json.dumps(url)
+    """La web de las pruebas se sirve desde el servidor de desarrollo (sesión aislada del contexto, ver site_url):
+    sus comandos van a /sb/<id>/app/* como en producción van a /app/*. Sin retransmisor propio y, opcionalmente,
+    con brokers MQTT de prueba (tests/mqtt_test_broker.mjs)."""
     over = {'RELAY_URL': ''}
     if brokers: over.update({'BROKERS': brokers, 'FORCE_RELAY': force_relay})
-    js += "window.NEXUS_P2P_OVERRIDE = Object.assign({}, window.NEXUS_P2P_OVERRIDE || {}, %s);" % _json.dumps(over)
-    page.add_init_script(js)
+    page.add_init_script("window.NEXUS_P2P_OVERRIDE = Object.assign({}, window.NEXUS_P2P_OVERRIDE || {}, %s);" % _json.dumps(over))
 
 
 def without_server(page):
-    """La página se comporta como un sitio publicado sin API_URL (anula el servidor de desarrollo)."""
+    """La página se comporta como un sitio publicado sin servidor de cuentas (APP_URL: '')."""
     page.add_init_script("""(() => { let v; Object.defineProperty(window, 'NEXUS_CONFIG', { configurable: true,
-        get() { return v; }, set(x) { v = Object.assign({}, x, { API_URL: '' }); } }); })();""")
+        get() { return v; }, set(x) { v = Object.assign({}, x, { APP_URL: '' }); } }); })();""")
 
 
-# Todas las páginas que creen las pruebas usan el servidor de desarrollo (nunca el real aunque config.js tenga
-# API_URL). Las pruebas multijugador añaden sus brokers con local_mode(page, brokers).
+_ROOT_URL = 'file://' + str(_pl.Path(__file__).resolve().parent.parent)
+
+def site_url(page, url):
+    """file://<repo>/index.html… → la misma página servida por el servidor de desarrollo en la sesión del contexto.
+    La sesión va en una cookie del propio sitio (fase 3), así que la web y sus comandos tienen que compartir origen."""
+    return api_url(page) + url[len(_ROOT_URL):] if url.startswith(_ROOT_URL) else url
+
+
+# Todas las páginas que creen las pruebas usan el servidor de desarrollo (nunca el real): las direcciones file:// de la
+# web se sirven desde él. Las pruebas multijugador añaden sus brokers con local_mode(page, brokers).
 def _auto_local():
-    from playwright.sync_api._generated import Browser, BrowserContext
+    from playwright.sync_api._generated import Browser, BrowserContext, Page
     if getattr(Browser, '_nexus_local', False): return
-    ob, oc = Browser.new_page, BrowserContext.new_page
+    ob, oc, og = Browser.new_page, BrowserContext.new_page, Page.goto
     def bp(self, *a, **k): pg = ob(self, *a, **k); local_mode(pg); return pg
     def cp(self, *a, **k): pg = oc(self, *a, **k); local_mode(pg); return pg
-    Browser.new_page = bp; BrowserContext.new_page = cp; Browser._nexus_local = True
+    def go(self, url, *a, **k): return og(self, site_url(self, url), *a, **k)
+    Browser.new_page = bp; BrowserContext.new_page = cp; Page.goto = go; Browser._nexus_local = True
 _auto_local()
 
 def fixed_clock(page, at='2026-03-02T10:00:00', seed=7):

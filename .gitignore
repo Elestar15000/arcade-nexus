@@ -1,0 +1,5 @@
+# Generado por tools/build/site.mjs (no se versiona)
+_site/
+node_modules/
+# Caché local de Wrangler (lleva datos de tu cuenta de Cloudflare)
+.wrangler/

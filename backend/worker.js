@@ -37,6 +37,7 @@ import { GitHubDocumentStore, UnitOfWork, ConflictError, isStale, viewAt, toText
 
 const PBKDF2_ITER = 100000;          // máximo permitido en Workers
 const TOKEN_TTL = 30 * 24 * 3600 * 1000;
+const TOKEN_ROTATE = 24 * 3600 * 1000;     // GET /api/session renueva el token si tiene más de un día
 const MAX_DATA_BYTES = 256 * 1024;
 const LB_TTL = 20000;
 const ADMIN_FILE = 'admin.json';
@@ -1812,7 +1813,9 @@ async function route(request, env, url, body) {
         if (!u) throw new HttpError(401, 'Sesión no válida o caducada.');
         await loadData(env, u);
         checkSession(u, tok);
-        return [200, { user: publicUser(u.account, env), data: u.data, updatedAt: u.updatedAt }];
+        // Rotación: una sesión de más de un día recibe un token nuevo (el Edge lo guarda en su cookie)
+        const fresh = tok.exp - TOKEN_TTL < clockNow() - TOKEN_ROTATE ? { token: await signToken(env, u.account) } : {};
+        return [200, { user: publicUser(u.account, env), data: u.data, updatedAt: u.updatedAt, ...fresh }];
     }
 
     if (pathname === '/api/roulette/spin' && method === 'POST') {
