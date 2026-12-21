@@ -52,7 +52,8 @@ La primera vez el workflow crea el proyecto de Pages. El Core se despliega con `
 3. **Web + Edge**: en la raíz del repo, `node tools/build/site.mjs` (necesita esbuild: `npm install --no-save esbuild`) y
    `npx wrangler pages deploy _site --project-name arcade-nexus` (usa `wrangler.toml` de la raíz: `functions/` y el
    Service Binding `CORE`).
-4. Comprueba: `https://<proyecto>.pages.dev/app/health` → `{"ok":true}`.
+4. Comprueba: abre `https://<proyecto>.pages.dev`, inicia sesión y juega una partida. Abrir a mano `/app/health` da
+   403 `origin`, y es lo correcto: `/app/*` sólo responde a la propia web en un navegador, no a direcciones tecleadas ni a curl.
 
 ## Estructura del repositorio de datos
 Cada cuenta tiene su propia carpeta y cada tipo de dato su archivo JSON legible:

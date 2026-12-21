@@ -157,6 +157,9 @@
         restoreSession() {
             const s = store.get('session');
             if (!s || !s.id) return false;
+            // Sesión de antes de la fase 3 (token en localStorage, sin cookie): el servidor ya no la acepta. Se olvida sin
+            // llamarle (así no hay errores 401) y se pide entrar otra vez; lo no enviado sigue en la caché y se conserva.
+            if (s.token) { store.remove('session'); return false; }
             const cache = store.get('cache:' + s.id);
             if (!cache || !cache.user || !cache.data) { store.remove('session'); return false; }
             this._user = normUser(cache.user); this._token = newSession(); this._serverAt = cache.serverAt || 0;

@@ -151,6 +151,20 @@ with sync_playwright() as p:
     check(pg.locator('#au-submit').is_disabled() and 'no tiene servidor' in pg.inner_text('#au-status'), 'el formulario de acceso queda bloqueado con aviso')
     pub.close()
 
+    # Sesión de antes de la fase 3 (token en localStorage, sin cookie): se pide entrar otra vez sin errores 401
+    old = b.new_context(); og = old.new_page(); fails = []
+    og.on('response', lambda r: r.status == 401 and fails.append(r.url))
+    og.goto(URL); register(og, 'Viejo_01')
+    uid = og.evaluate("Nexus.services.users.current().id")
+    old.clear_cookies()
+    og.evaluate("(id) => localStorage.setItem('nexus:v2:session', JSON.stringify({ token: 'token-antiguo', id, name: 'Viejo_01' }))", uid)
+    og.reload(); og.wait_for_selector('#auth-screen:not([hidden])'); og.wait_for_timeout(1500)
+    check(not fails, 'sesión antigua (token en localStorage): pantalla de acceso sin peticiones 401 ' + ' '.join(fails))
+    login(og, 'Viejo_01', 'secreta1')
+    og.reload(); og.wait_for_selector('#shell:not([hidden])'); og.wait_for_timeout(1500)
+    check(og.inner_text('#user-name') == 'Viejo_01' and not fails, 'tras entrar de nuevo, la sesión (cookie) sobrevive a la recarga sin 401')
+    old.close()
+
     check(not errs, 'sin errores de JS: ' + '; '.join(errs))
     b.close()
 print('\nRESULT:', 'OK' if not bad else 'FALLOS: ' + ', '.join(bad))

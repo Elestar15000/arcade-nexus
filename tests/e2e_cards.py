@@ -237,6 +237,8 @@ try:
         # Logros registrados
         ids = A.evaluate("Nexus.services.achievements.all ? Nexus.services.achievements.all().map(a => a.id) : []")
         if ids: check(all(x in ids for x in ('br_first', 'gu_40', 'ch_chinchon')), 'logros de cartas registrados')
+        dup = A.evaluate("Nexus.services.achievements.get('cn_first') && Nexus.services.achievements.get('cn_first').game === 'chinchon' && Nexus.services.achievements.get('ch_first').game === 'chess'")
+        check(dup, 'Chinchón y Ajedrez no comparten ids de logros (cn_* / ch_*)')
         check(not errs, 'sin errores de JavaScript' + (': ' + ' | '.join(errs[:5]) if errs else ''))
         b.close()
 finally:

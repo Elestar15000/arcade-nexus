@@ -268,13 +268,13 @@
         { id: 'gu_cantes', game: 'guinote', name: 'Tenor de casino', desc: 'Haz 15 cantes en total.', icon: '🎤', rarity: 'epic', ...A.counter((c) => c.stats('guinote').extra.cantes || 0, 15) },
         { id: 'gu_online', game: 'guinote', name: 'Mesa completa', desc: 'Gana un Guiñote online.', icon: '🌐', rarity: 'rare', test: (c) => { const e = ev(c, 'guinote'); return !!e && e.won && e.extra.online; } },
         { id: 'gu_online10', game: 'guinote', name: 'Pareja de oro', desc: 'Gana 10 Guiñotes online.', icon: '🥇', rarity: 'epic', ...A.counter(onlineWins('guinote'), 10) },
-        { id: 'ch_first', game: 'chinchon', name: 'Último en pie', desc: 'Gana una partida de Chinchón.', icon: '🎴', rarity: 'common', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.won; } },
+        { id: 'cn_first', game: 'chinchon', name: 'Último en pie', desc: 'Gana una partida de Chinchón.', icon: '🎴', rarity: 'common', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.won; } },
         { id: 'ch_4', game: 'chinchon', name: 'Mesa llena', desc: 'Gana un Chinchón de 4 jugadores.', icon: '👑', rarity: 'rare', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.won && e.extra.players === 4; } },
         { id: 'ch_minus10', game: 'chinchon', name: 'Menos diez', desc: 'Cierra con todas las cartas combinadas.', icon: '➖', rarity: 'rare', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.extra.minus10 > 0; } },
         { id: 'ch_minus25', game: 'chinchon', name: 'Menos veinticinco', desc: 'Cierra con un chinchón con comodines.', icon: '⏬', rarity: 'epic', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.extra.minus25 > 0; } },
         { id: 'ch_chinchon', game: 'chinchon', name: '¡Chinchón!', desc: 'Consigue siete cartas seguidas del mismo palo.', icon: '🌈', rarity: 'legendary', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.extra.chinchon; } },
-        { id: 'ch_online', game: 'chinchon', name: 'Chinchón conectado', desc: 'Gana un Chinchón online.', icon: '🌐', rarity: 'rare', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.won && e.extra.online; } },
-        { id: 'ch_online10', game: 'chinchon', name: 'Leyenda del bar', desc: 'Gana 10 Chinchones online.', icon: '🥇', rarity: 'epic', ...A.counter(onlineWins('chinchon'), 10) }
+        { id: 'cn_online', game: 'chinchon', name: 'Chinchón conectado', desc: 'Gana un Chinchón online.', icon: '🌐', rarity: 'rare', test: (c) => { const e = ev(c, 'chinchon'); return !!e && e.won && e.extra.online; } },
+        { id: 'cn_online10', game: 'chinchon', name: 'Leyenda del bar', desc: 'Gana 10 Chinchones online.', icon: '🥇', rarity: 'epic', ...A.counter(onlineWins('chinchon'), 10) }
     ]);
 
     const META = {
