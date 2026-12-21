@@ -1,0 +1,57 @@
+/* ============================================================
+   NEXUS ARCADE · notices.css
+   Avisos para el jugador: pantalla de mantenimiento, franja para
+   las cuentas administradoras y pop-ups del administrador (se
+   envían desde el panel de escritorio, nexus-admin).
+   ============================================================ */
+/* ── Pantalla de mantenimiento (bloquea toda la página) ───── */
+body.maint-on { overflow: hidden; }
+.maint-screen {
+    position: fixed; inset: 0; z-index: 1800; display: grid; place-items: center; padding: 20px; overflow-y: auto;
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(var(--primary-rgb), .16), transparent 60%),
+                repeating-linear-gradient(-45deg, rgba(255, 255, 255, .018) 0 22px, transparent 22px 44px),
+                rgba(7, 9, 22, .96);
+    backdrop-filter: blur(8px); animation: maintIn .35s ease-out;
+}
+@keyframes maintIn { from { opacity: 0; } }
+.maint-card {
+    width: min(520px, 100%); text-align: center; padding: 38px 30px 30px; border-radius: var(--radius-xl);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)); border: 1px solid var(--panel-border);
+    box-shadow: var(--shadow-pop); position: relative; overflow: hidden;
+}
+.maint-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px;
+    background: repeating-linear-gradient(-45deg, var(--primary) 0 14px, #1b1b1b 14px 28px); }
+.maint-gear { font-size: 3.4em; line-height: 1; display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin-bottom: 14px; }
+.maint-gear span:first-child { display: inline-block; animation: spin 6s linear infinite; }
+.maint-gear span:last-child { font-size: .62em; transform: translate(-10px, 4px) rotate(-12deg); }
+.maint-card h2 { font-family: var(--font-title); font-size: clamp(1.5em, 4vw, 2em); margin: 0 0 8px; }
+.maint-lead { color: var(--text-dim); margin: 0 0 14px; }
+.maint-msg { margin: 0 auto 16px; padding: 12px 16px; border-radius: 14px; background: rgba(var(--primary-rgb), .1);
+    border: 1px solid rgba(var(--primary-rgb), .35); color: var(--text); font-weight: 700; white-space: pre-line; }
+.maint-meta { font-size: .84em; color: var(--text-muted); margin: 0 0 20px; }
+.maint-pulse { display: inline-block; vertical-align: 1px; margin-right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 0 rgba(var(--warning-rgb), .6); animation: maintPulse 1.6s infinite; flex-shrink: 0; }
+@keyframes maintPulse { 70% { box-shadow: 0 0 0 10px rgba(var(--warning-rgb), 0); } 100% { box-shadow: 0 0 0 0 rgba(var(--warning-rgb), 0); } }
+.maint-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+/* Franja para administradores con el mantenimiento activo */
+.maint-band {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 1700; display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px 9px 16px; border-radius: 999px; font-size: .86em; max-width: calc(100vw - 24px);
+    background: repeating-linear-gradient(-45deg, rgba(var(--warning-rgb), .22) 0 12px, rgba(var(--warning-rgb), .12) 12px 24px), var(--bg-dark);
+    border: 1px solid rgba(var(--warning-rgb), .6); box-shadow: var(--shadow-pop);
+}
+.maint-band span { color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.maint-band button { border: none; border-radius: 999px; padding: 6px 12px; background: var(--warning); color: #241500; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+@media (max-width: 640px) { .maint-band span { display: none; } }
+
+/* ── Pop-ups del administrador ────────────────────────────── */
+.notice-modal { border-top: 4px solid var(--secondary); }
+.notice-modal.notice-warn { border-top-color: var(--warning); }
+.notice-modal.notice-alert { border-top-color: var(--danger); }
+.notice-tag { display: inline-block; font-size: .74em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary); margin-bottom: 10px; }
+.notice-warn .notice-tag { color: var(--warning); }
+.notice-alert .notice-tag { color: var(--danger); }
+.notice-text { font-size: 1.02em; line-height: 1.55; margin: 0 0 12px; overflow-wrap: anywhere; }
+.notice-when { color: var(--text-muted); font-size: .8em; }
+.notice-quote { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--danger); background: rgba(var(--danger-rgb), .08); border-radius: 0 10px 10px 0; text-align: left; }
+.notice-modal .modal-body { text-align: center; }
