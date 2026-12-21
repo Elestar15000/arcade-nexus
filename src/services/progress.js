@@ -5,6 +5,10 @@
 
    Los juegos sólo llaman a `recordGame(payload)`; este servicio
    se encarga de todo lo demás (stats, XP, logros, guardado).
+   Fase 4: quien decide es el SERVIDOR (comando game.finish). Aquí se
+   calcula lo mismo con las mismas reglas (packages/domain) sólo para
+   enseñarlo al momento; al responder el servidor, la web adopta su
+   resultado (users.finishGame).
    ============================================================ */
 (function () {
     'use strict';
@@ -99,21 +103,14 @@
             const gs = this.stats(p.game);
             const ms = this.modeStats(p.game, p.mode);
 
-            // Estadísticas del juego y del modo, y récords (regla del dominio)
-            result.records = D.applyGame(gs, ms, { won: !!p.won, endless: !!p.endless, score, time });
-            if (typeof p.updateExtra === 'function') p.updateExtra(gs.extra);
-
-            // Historial
-            const xpBase = D.baseXp({ xp: p.xp, score });
-            D.pushHistory(data.history, { game: p.game, mode: p.mode, won: !!p.won, score, time, at: Nexus.clock.now(), xp: xpBase });
-
-            // Tiempo jugado y racha de días
-            D.applyDay(data.meta, dayKey(), time);
-
-            // XP
+            // Estadísticas, récords, historial, tiempo jugado, racha de días y XP: la misma regla que aplica el servidor
+            // (packages/domain/progress.mjs → finishGame), para enseñarlo ya; el servidor manda al responder
+            const xpBase = Math.max(0, Math.round(D.baseXp({ xp: p.xp, score })));
             const levelBefore = data.xp.level;
-            result.xp = Math.max(0, Math.round(xpBase));
-            this.addXP(result.xp);
+            const fin = D.finishGame(data, { game: p.game, mode: p.mode, won: !!p.won, endless: !!p.endless, score, time, xp: xpBase, at: Nexus.clock.now(), today: dayKey() });
+            result.records = fin.records;
+            if (typeof p.updateExtra === 'function') p.updateExtra(gs.extra);
+            result.xp = xpBase;
 
             // Misiones, temporada y contadores de los logros secretos (antes de evaluar los logros)
             const event = { game: p.game, mode: p.mode, won: !!p.won, endless: !!p.endless, score, time, extra: p.extra || {}, at: Nexus.clock.now(),
@@ -129,8 +126,11 @@
             result.newLevel = data.xp.level;
             result.levelUp = result.newLevel > levelBefore;
 
+            // Misiones, Nexito y Rombos (lo que sigue siendo del jugador) viajan con la partida; el servidor la calcula de
+            // verdad (y los logros declarados, contra su catálogo)
             users.saveData();
-            users.flush();      // el ranking global se actualiza al terminar cada partida
+            users.finishGame({ game: p.game, mode: p.mode, result: { won: !!p.won, endless: !!p.endless, score, time, xp: xpBase },
+                achievements: unlocked.map((a) => a.id), extra: gs.extra && Object.keys(gs.extra).length ? gs.extra : undefined });
             Nexus.bus.emit('progress:update', { game: p.game, result });
             return result;
         }

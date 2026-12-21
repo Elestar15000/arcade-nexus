@@ -5,7 +5,8 @@
    cumplirlo (tests/contract_test.mjs). Las fases siguientes añaden aquí los
    comandos nuevos (game.finish, shop.buy…) y retiran los antiguos.
 
-   Cada entrada:  'MÉTODO /ruta': { auth, request?, response, errors? }
+   Cada entrada:  'MÉTODO /ruta': { auth, request?, response, gone? }
+     gone      ruta retirada: responde siempre 410 { code: 'outdated' }
      auth      true si exige sesión
      request   esquema del cuerpo (sólo POST/PUT/PATCH/DELETE)
      response  esquema de la respuesta correcta (2xx)
@@ -29,6 +30,11 @@ export const PUBLIC_USER = obj({
 
 /** Error: mensaje para el jugador y, a veces, un código estable. */
 export const ERROR = obj({ error: str({ minLength: 1 }), code: str() }, ['error']);
+
+export const KEY = str({ pattern: '^[a-z0-9_-]{1,24}$' });
+/** Progreso calculado por el servidor (lo adopta la web tras cada partida). */
+const PROGRESS = obj({ xp: obj({ level: int({ minimum: 1 }), xp: int({ minimum: 0 }), total: int({ minimum: 0 }) }, ['level', 'xp', 'total']),
+    meta: { type: 'object' }, stats: { type: 'object' }, history: { type: 'array' }, achievements: { type: 'object' }, points: int({ minimum: 0 }) }, ['xp', 'stats', 'history', 'achievements']);
 
 const SESSION = obj({ token: str({ minLength: 20 }), user: PUBLIC_USER, data: { type: 'object' }, updatedAt: TIMESTAMP }, ['token', 'user', 'data']);
 const MAINT = { type: ['object', 'null'] };
@@ -69,10 +75,31 @@ export const API = {
         auth: true, request: obj({ id: str({ minLength: 1, maxLength: 64 }) }, ['id']),
         response: obj({ ok: { const: true }, roulette: str(), prize: str(), rewards: { type: 'object' } }, ['ok', 'roulette', 'prize', 'rewards'])
     },
-    'PUT /api/data': {
-        auth: true, request: obj({ data: { type: 'object' } }, ['data']),
+    // Fase 4: el servidor calcula el progreso. La web abre la partida (billete firmado) y la cierra con su resultado.
+    'POST /api/game/start': { auth: true, request: obj({ game: KEY }, ['game']), response: obj({ ticket: str({ minLength: 20 }), at: TIMESTAMP }, ['ticket', 'at']) },
+    'POST /api/game/finish': {
+        auth: true,
+        request: obj({
+            ticket: str({ minLength: 20, maxLength: 1024 }), mode: KEY, tz: int({ minimum: -840, maximum: 840 }),
+            result: obj({ won: { type: 'boolean' }, endless: { type: 'boolean' }, score: { type: 'number' }, time: { type: 'number' }, xp: { type: 'number' } }, ['score', 'time']),
+            achievements: { type: 'array', items: str({ maxLength: 32 }), maxItems: 40 }, extra: { type: 'object' },
+            state: obj({ settings: { type: 'object' }, saves: { type: 'object' }, rewards: { type: 'object' } })    // como PUT /api/state, en el mismo commit
+        }, ['ticket', 'mode', 'result']),
+        response: obj({ updatedAt: TIMESTAMP, xp: int({ minimum: 0 }), records: { type: 'object' }, unlocked: { type: 'array', items: str() }, levelUp: { type: 'boolean' },
+            newLevel: int({ minimum: 1 }), duplicate: { type: 'boolean' }, progress: PROGRESS, rewards: { type: 'object' }, control: { type: 'array' } }, ['updatedAt', 'xp', 'records', 'unlocked', 'progress'])
+    },
+    'POST /api/achievements': {
+        auth: true, request: obj({ ids: { type: 'array', items: str({ maxLength: 32 }), maxItems: 40 } }, ['ids']),
+        response: obj({ updatedAt: TIMESTAMP, unlocked: { type: 'array', items: str() }, xp: int({ minimum: 0 }), progress: PROGRESS }, ['updatedAt', 'unlocked', 'progress'])
+    },
+    // Lo que sigue siendo del jugador: ajustes, partidas a medias y recompensas (controladas por el servidor)
+    'PUT /api/state': {
+        auth: true, request: obj({ settings: { type: 'object' }, saves: { type: 'object' }, rewards: { type: 'object' } }),
         response: obj({ updatedAt: TIMESTAMP, rewards: { type: 'object' }, control: { type: 'array' } }, ['updatedAt'])
     },
+    'POST /api/progress/reset': { auth: true, request: obj({}), response: obj({ updatedAt: TIMESTAMP, progress: PROGRESS }, ['updatedAt', 'progress']) },
+    // Versión anterior de la web: siempre 410 { code: 'outdated' }
+    'PUT /api/data': { auth: true, gone: true, request: obj({ data: { type: 'object' } }, ['data']), response: ERROR },
     'PATCH /api/profile': { auth: true, request: obj({ avatar: str(), color: str() }), response: obj({ user: PUBLIC_USER }, ['user']) },
     'POST /api/password': { auth: true, request: obj({ current: str(), next: PASSWORD }, ['current', 'next']), response: obj({ token: str({ minLength: 20 }) }, ['token']) },
     'POST /api/recovery': { auth: true, request: obj({ password: str() }, ['password']), response: obj({ recoveryCode: RECOVERY_CODE, user: PUBLIC_USER }, ['recoveryCode', 'user']) },

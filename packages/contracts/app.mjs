@@ -54,12 +54,14 @@ export const PUBLIC_CODES = {
     conflict: 'Otro cambio llegó a la vez. Inténtalo de nuevo.',
     unavailable: 'El servidor no responde ahora mismo. Inténtalo de nuevo en un momento.',
     // Del Core (su mensaje ya es para el jugador)
+    outdated: 'La web se ha actualizado: recarga la página.',
+    bad_ticket: '', ticket_expired: '', bad_result: '',
     bad_request: '', maintenance: '', suspended: '', bad_recovery: '', bad_name: '', bad_password: '',
     not_enough_rombos: '', roulette_complete: '', roulette_ended: '', roulette_not_started: '', roulette_used: ''
 };
 /** Campos extra que puede llevar un error público además de { error, code }. */
 export const ERROR_EXTRAS = { suspended: ['reason', 'until'] };
 /** Código por defecto según el estado HTTP. */
-export const codeForStatus = (s) => ({ 400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 413: 'too_large', 429: 'rate_limited', 503: 'unavailable' }[s] || (s >= 500 ? 'unavailable' : 'bad_request'));
+export const codeForStatus = (s) => ({ 400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 410: 'outdated', 413: 'too_large', 429: 'rate_limited', 503: 'unavailable' }[s] || (s >= 500 ? 'unavailable' : 'bad_request'));
 
 export const appContractOf = (method, path) => APP[`${method.toUpperCase()} ${path}`] || null;

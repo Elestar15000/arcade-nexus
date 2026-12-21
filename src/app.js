@@ -47,7 +47,11 @@
         Nexus.bus.on('user:update', () => Nexus.ui.sidebar.renderUser());
         Nexus.bus.on('sync:state', () => Nexus.ui.sidebar.renderSync());
         // Datos traídos del servidor (otro dispositivo): refresca la página abierta
-        Nexus.bus.on('progress:update', (e) => { if (e && e.synced) { Nexus.ui.sidebar.renderUser(); Nexus.ui.router.render(); } });
+        Nexus.bus.on('progress:update', (e) => {
+            const inGame = Nexus.ui.router.current && Nexus.ui.router.current.name === 'game';
+            // Datos nuevos del servidor: se repinta la página (salvo dentro de un juego, que ya enseña su resultado)
+            if (e && (e.synced || (e.adopted && !inGame))) { Nexus.ui.sidebar.renderUser(); Nexus.ui.router.render(); }
+        });
 
         // Sesión persistente: si la hay, se entra directamente sin pasar por el login
         if (!users.restoreSession()) showAuth();

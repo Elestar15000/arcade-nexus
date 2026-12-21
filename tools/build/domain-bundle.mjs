@@ -14,7 +14,9 @@ const DIR = path.join(ROOT, 'packages/domain');
 const OUT = path.join(ROOT, 'src/core/domain.js');
 
 const index = fs.readFileSync(path.join(DIR, 'index.mjs'), 'utf8');
-const spaces = [...index.matchAll(/^export \* as (\w+) from '\.\/(\w+)\.mjs';$/gm)].map((m) => ({ name: m[1], file: m[2] }));
+// catalog.mjs (juegos y logros, generado DESDE la web para el servidor) no va a la web: allí ya está el registro
+const SERVER_ONLY = new Set(['catalog']);
+const spaces = [...index.matchAll(/^export \* as (\w+) from '\.\/(\w+)\.mjs';$/gm)].map((m) => ({ name: m[1], file: m[2] })).filter((s) => !SERVER_ONLY.has(s.file));
 const reexports = [...index.matchAll(/^export \{ (\w+) \} from '\.\/(\w+)\.mjs';$/gm)].map((m) => ({ name: m[1], file: m[2] }));
 const leftover = index.split('\n').filter((l) => /^(import|export)/.test(l) && !/^export \* as \w+ from|^export \{ \w+ \} from/.test(l));
 if (leftover.length) throw new Error('index.mjs: forma no admitida: ' + leftover.join(' | '));

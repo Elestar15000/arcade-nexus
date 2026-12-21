@@ -64,3 +64,32 @@ export function evaluate(defs, { event = null, at, has, ctxFor, unlock, onError 
     }
     return unlocked;
 }
+
+/** ¿Cae el instante en la ventana del logro con cualquier huso horario razonable (±14 h)? (el servidor no sabe la hora local) */
+export function inWindowAnyZone(w, at) {
+    if (!w) return true;
+    return [0, -14, 14, -7, 7].some((h) => inWindow(w, at + h * 3600e3));
+}
+/**
+ * Logros que declara el cliente: sólo valen los del catálogo, no repetidos y (los de evento) dentro de su ventana.
+ * → { accepted: [{ id, xp, rombos, points }], rejected: [{ id, why }] }
+ */
+export function claimAchievements(have, ids, { catalog, at, max = 40 }) {
+    const accepted = [], rejected = [], seen = new Set();
+    for (const id of (Array.isArray(ids) ? ids : []).slice(0, max)) {
+        if (typeof id !== 'string' || seen.has(id)) continue;
+        seen.add(id);
+        const def = catalog[id];
+        if (!def) { rejected.push({ id, why: 'no existe' }); continue; }
+        if (have[id]) continue;                                    // ya lo tenía: nada que dar
+        if (def.window && !inWindowAnyZone(def.window, at)) { rejected.push({ id, why: 'fuera de su ventana' }); continue; }
+        accepted.push({ id, ...rewardOf(def.rarity) });
+    }
+    return { accepted, rejected };
+}
+/** Puntos de logro de un mapa { id: fecha } según el catálogo. */
+export function pointsOf(have, catalog) {
+    let p = 0;
+    for (const id of Object.keys(have || {})) if (catalog[id]) p += rewardOf(catalog[id].rarity).points;
+    return p;
+}

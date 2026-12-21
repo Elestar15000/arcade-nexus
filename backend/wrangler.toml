@@ -10,6 +10,7 @@ GITHUB_REPO = "Elestar15000/arcade-nexus-data"   # repo PRIVADO con los datos
 GITHUB_BRANCH = "main"
 ALLOWED_ORIGIN = ""          # sin uso en producción: el Edge comprueba el origen y no le pasa la cabecera Origin
 ADMIN_USERS = ""            # cuentas administradoras, p. ej. "TuCuenta,OtraCuenta" (vacío = panel desactivado)
+RESULTS = "log"              # validación de partidas: "log" (sólo anota lo poco creíble) o "enforce" (además lo recorta)
 
 # Secrets (NO van aquí; se crean con `wrangler secret put`):
 #   GITHUB_TOKEN   token fine-grained con Contents: Read and write sólo sobre el repo de datos

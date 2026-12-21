@@ -1,7 +1,7 @@
 /* ============================================================
    NEXUS ARCADE · core/domain.js
    GENERADO con  node tools/build/domain-bundle.mjs  a partir de packages/domain/ — no se edita a mano.
-   Reglas de negocio compartidas con el Worker: Nexus.domain.{errors, util, player, progress, missions, economy, achievements, leaderboard}
+   Reglas de negocio compartidas con el Worker: Nexus.domain.{errors, util, player, progress, missions, economy, achievements, leaderboard, results}
    ============================================================ */
 (function () {
     'use strict';
@@ -240,7 +240,32 @@ function totals(stats) {
     for (const gs of Object.values(stats || {})) { t.played += gs.played; t.wins += gs.wins; t.losses += gs.losses; t.score += gs.totalScore; t.time += gs.totalTime; }
     return t;
 }
-return { XP_BASE, XP_SCALING, XP_CAP, HISTORY_MAX, RANKS, xpForLevel, levelFromTotal, rankFor, addXp, baseXp, newGameStats, newModeStats, applyGame, pushHistory, applyDay, totals };
+
+const fillDefaults = (o, base) => { for (const [k, v] of Object.entries(base)) if (o[k] === undefined || o[k] === null && v !== null) o[k] = typeof v === 'object' && v !== null ? JSON.parse(JSON.stringify(v)) : v; return o; };
+
+/**
+ * Caso «terminar partida» sobre los datos del jugador (los modifica): estadísticas del juego y del modo, historial,
+ * tiempo jugado y racha de días, y XP. Lo usan el servidor (la verdad) y la web (respuesta inmediata en pantalla).
+ * r = { game, mode, won, endless, score, time, xp, at, today, extra? }   (ya validado: ver results.mjs)
+ * → { records: { score, time }, xp, levelBefore, newLevel }
+ */
+function finishGame(data, r) {
+    const stats = data.stats = data.stats && typeof data.stats === 'object' ? data.stats : {};
+    const gs = stats[r.game] = fillDefaults(stats[r.game] && typeof stats[r.game] === 'object' ? stats[r.game] : {}, newGameStats());
+    if (!gs.byMode || typeof gs.byMode !== 'object') gs.byMode = {};
+    const ms = gs.byMode[r.mode] = fillDefaults(gs.byMode[r.mode] && typeof gs.byMode[r.mode] === 'object' ? gs.byMode[r.mode] : {}, newModeStats());
+    const records = applyGame(gs, ms, { won: !!r.won, endless: !!r.endless, score: r.score, time: r.time });
+    if (r.extra && typeof r.extra === 'object') gs.extra = r.extra;
+    if (!Array.isArray(data.history)) data.history = [];
+    pushHistory(data.history, { game: r.game, mode: r.mode, won: !!r.won, score: r.score, time: r.time, at: r.at, xp: r.xp });
+    data.meta = fillDefaults(data.meta && typeof data.meta === 'object' ? data.meta : {}, { playTime: 0, daysPlayed: 0, dayStreak: 0, bestDayStreak: 0, lastDay: null });
+    applyDay(data.meta, r.today, r.time);
+    data.xp = fillDefaults(data.xp && typeof data.xp === 'object' ? data.xp : {}, { level: 1, xp: 0, total: 0 });
+    const levelBefore = data.xp.level;
+    addXp(data.xp, r.xp);
+    return { records, xp: r.xp, levelBefore, newLevel: data.xp.level };
+}
+return { XP_BASE, XP_SCALING, XP_CAP, HISTORY_MAX, RANKS, xpForLevel, levelFromTotal, rankFor, addXp, baseXp, newGameStats, newModeStats, applyGame, pushHistory, applyDay, totals, finishGame };
     })();
 
     // ── packages/domain/missions.mjs ──
@@ -619,7 +644,36 @@ function evaluate(defs, { event = null, at, has, ctxFor, unlock, onError = null 
     }
     return unlocked;
 }
-return { RARITY, GRADES, MIN_PLAYERS_FOR_REAL, MASTERY_ROMBOS, rewardOf, tierFromPct, inWindow, isNight, counter, evaluate };
+
+/** ¿Cae el instante en la ventana del logro con cualquier huso horario razonable (±14 h)? (el servidor no sabe la hora local) */
+function inWindowAnyZone(w, at) {
+    if (!w) return true;
+    return [0, -14, 14, -7, 7].some((h) => inWindow(w, at + h * 3600e3));
+}
+/**
+ * Logros que declara el cliente: sólo valen los del catálogo, no repetidos y (los de evento) dentro de su ventana.
+ * → { accepted: [{ id, xp, rombos, points }], rejected: [{ id, why }] }
+ */
+function claimAchievements(have, ids, { catalog, at, max = 40 }) {
+    const accepted = [], rejected = [], seen = new Set();
+    for (const id of (Array.isArray(ids) ? ids : []).slice(0, max)) {
+        if (typeof id !== 'string' || seen.has(id)) continue;
+        seen.add(id);
+        const def = catalog[id];
+        if (!def) { rejected.push({ id, why: 'no existe' }); continue; }
+        if (have[id]) continue;                                    // ya lo tenía: nada que dar
+        if (def.window && !inWindowAnyZone(def.window, at)) { rejected.push({ id, why: 'fuera de su ventana' }); continue; }
+        accepted.push({ id, ...rewardOf(def.rarity) });
+    }
+    return { accepted, rejected };
+}
+/** Puntos de logro de un mapa { id: fecha } según el catálogo. */
+function pointsOf(have, catalog) {
+    let p = 0;
+    for (const id of Object.keys(have || {})) if (catalog[id]) p += rewardOf(catalog[id].rarity).points;
+    return p;
+}
+return { RARITY, GRADES, MIN_PLAYERS_FOR_REAL, MASTERY_ROMBOS, rewardOf, tierFromPct, inWindow, isNight, counter, evaluate, inWindowAnyZone, claimAchievements, pointsOf };
     })();
 
     // ── packages/domain/leaderboard.mjs ──
@@ -727,5 +781,77 @@ function joinBoard(docs) {
 return { PET_STAGES, petStage, summarize, BOARD_DIR, PROFILES_DIR, GAMES_DIR, LEGACY_BOARD, profileShard, splitSummary, applyBoardUpdates, boardFromLegacy, joinBoard };
     })();
 
-    Nexus.domain = Object.freeze({ errors: __m.errors, util: __m.util, player: __m.player, progress: __m.progress, missions: __m.missions, economy: __m.economy, achievements: __m.achievements, leaderboard: __m.leaderboard, DomainError: __m.errors.DomainError });
+    // ── packages/domain/results.mjs ──
+    __m.results = (function () {
+/* NEXUS ARCADE · packages/domain/results.mjs
+   Validación del resultado de una partida (patrón Estrategia: una política por juego, con una general por defecto) y
+   política de XP. La usa el caso de uso FinishGame del servidor (fase 4) antes de dar nada por la partida.
+
+   Dos niveles:
+     · reglas DURAS (siempre): forma y rangos del resultado, tope de XP por partida, juego existente → se corrige o se rechaza;
+     · PLAUSIBILIDAD (modo «sólo registrar» al principio, como propone la auditoría): duración frente al tiempo real que
+       pasó desde game.start, puntos por segundo, modos desconocidos… → se anota un aviso (flag) y la partida cuenta.
+       Con mode = 'enforce' los avisos de plausibilidad también recortan (tiempo y puntuación). */
+const { isObj, clampInt, KEY_RE } = __m.util;
+
+/** Tope duro de XP por partida (la base es la que da el juego o puntuación / 10). */
+const XP_MAX_PER_GAME = 5000;
+/** A partir de aquí, la XP de una partida se anota como sospechosa. */
+const XP_SUSPICIOUS = 1500;
+const SCORE_MAX = 1e8;
+const TIME_MAX = 24 * 3600;           // s
+const TIME_SLACK = 30;                // s de margen sobre el tiempo real (relojes, latencia)
+
+/** Políticas por juego (Estrategia). maxScorePerSec: tope razonable de puntos por segundo jugado. */
+const POLICIES = {
+    default: { maxScorePerSec: null },
+    snake: { maxScorePerSec: 250 },
+    tetris: { maxScorePerSec: 2500 },
+    pacman: { maxScorePerSec: 1200 },
+    minesweeper: { maxScorePerSec: 600 },
+    g2048: { maxScorePerSec: 3000 },
+    pong: { maxScorePerSec: 200 }
+};
+const policyFor = (game) => ({ ...POLICIES.default, ...(POLICIES[game] || {}) });
+
+/**
+ * Valida y normaliza un resultado.
+ * input: { game, mode, result: { won, endless, score, time, xp? }, elapsedMs, games (catálogo), mode: 'log'|'enforce' }
+ * → { ok, error?, result: { won, endless, score, time }, xp, flags: [texto] }
+ */
+function validateResult({ game, mode, result, elapsedMs, games, enforce = false }) {
+    const flags = [];
+    if (!games || !games[game]) return { ok: false, error: 'unknown_game', flags };
+    if (typeof mode !== 'string' || !KEY_RE.test(mode)) return { ok: false, error: 'bad_mode', flags };
+    if (!isObj(result)) return { ok: false, error: 'bad_result', flags };
+    const known = games[game].modes;
+    if (known && !known.includes(mode)) flags.push(`modo desconocido «${mode}»`);
+
+    const r = {
+        won: result.won === true, endless: result.endless === true,
+        score: clampInt(Number(result.score) || 0, SCORE_MAX),
+        time: clampInt(Number(result.time) || 0, TIME_MAX)
+    };
+    if ((Number(result.score) || 0) > SCORE_MAX) flags.push('puntuación fuera de rango');
+    const realSec = Math.max(0, Math.floor((Number(elapsedMs) || 0) / 1000));
+    if (r.time > realSec + TIME_SLACK) {
+        flags.push(`duración ${r.time} s y sólo pasaron ${realSec} s desde el inicio`);
+        if (enforce) r.time = realSec;
+    }
+    const pol = policyFor(game);
+    if (pol.maxScorePerSec && r.score > pol.maxScorePerSec * Math.max(1, r.time) + pol.maxScorePerSec * 5) {
+        flags.push(`${r.score} puntos en ${r.time} s`);
+        if (enforce) r.score = Math.floor(pol.maxScorePerSec * Math.max(1, r.time));
+    }
+    // XP: la que da el juego (si la manda) o la puntuación / 10, con tope duro
+    const base = result.xp !== undefined && result.xp !== null ? Number(result.xp) : r.score / 10;
+    let xp = Number.isFinite(base) ? Math.max(0, Math.round(base)) : 0;
+    if (xp > XP_SUSPICIOUS) flags.push(`${xp} XP en una partida`);
+    xp = Math.min(xp, XP_MAX_PER_GAME);
+    return { ok: true, result: r, xp, flags };
+}
+return { XP_MAX_PER_GAME, XP_SUSPICIOUS, SCORE_MAX, TIME_MAX, TIME_SLACK, POLICIES, policyFor, validateResult };
+    })();
+
+    Nexus.domain = Object.freeze({ errors: __m.errors, util: __m.util, player: __m.player, progress: __m.progress, missions: __m.missions, economy: __m.economy, achievements: __m.achievements, leaderboard: __m.leaderboard, results: __m.results, DomainError: __m.errors.DomainError });
 })();

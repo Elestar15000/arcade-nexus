@@ -170,7 +170,7 @@ WebSocket por el puerto 443 del Worker para jugar online en redes que bloquean l
 Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como petición del Durable Object (100.000/día), con la API de hibernación no consume mientras no hay mensajes y las salas sólo se escriben en disco como mucho una vez por minuto. Una partida de futbolín por el retransmisor son ~60 mensajes/s (~11.000 peticiones por hora); las de turnos, casi nada.
 
 ## Límites y avisos reales
-- **Los rankings no son a prueba de trampas**: el navegador envía sus propios datos. El servidor valida forma, tamaño y rangos, y controla Rombos, cosméticos y racha frente a lo guardado (ver arriba); las estadísticas de juego no se pueden verificar.
+- **Progreso calculado por el servidor** (fase 4): XP, estadísticas, récords, historial y logros sólo cambian con `game.finish` (y `achievements` para los logros fuera de partida), nunca con lo que mande el navegador. Lo que el servidor no puede comprobar es la partida en sí (un cliente modificado puede declarar un resultado inventado): los validadores acotan la XP y anotan lo poco creíble (`progress.json → guard.flags`, en la ficha del panel). Con `RESULTS = "enforce"` en `wrangler.toml` también recortan duración y puntuación. Los logros se comprueban contra el catálogo (existen, una vez, en su ventana); su evaluación completa en el servidor llegará con los juegos como módulos (fase 5).
 - **Rate limit**: el Edge y el Core limitan peticiones por IP y por sesión en memoria (por instancia). Turnstile protege registro, inicio de sesión y recuperación; para más, una *Rate limiting rule* de Cloudflare sobre `/app/login` y `/app/register`.
 - **API de GitHub**: ~5.000 peticiones/hora por token y escrituras serializadas por repo; cada guardado es UN commit (≈ 5–7 peticiones). El cliente debe agrupar guardados (p. ej. al terminar partida). Si hay escrituras simultáneas el Worker rehace el commit encima o repite la operación (hasta 5 veces).
 - Las carpetas se listan con `/contents` (máximo 1.000 entradas por carpeta): `users/` admite hasta 1.000 cuentas para el resumen del panel.
@@ -179,7 +179,9 @@ Coste en el plan gratuito: los mensajes entrantes cuentan 1 de cada 20 como peti
 - El historial de commits del repo privado conserva versiones antiguas de los datos.
 
 ## API interna del Core (JSON, prefijo `/api`; desde fuera: `/app/…` a través del Edge)
-`POST register` · `POST login` · `GET session` · `PUT data` · `PATCH profile` · `POST password` · `DELETE account` · `GET leaderboard` · `GET health`
+`POST register` · `POST login` · `GET session` · `POST game/start` · `POST game/finish` · `POST achievements` · `PUT state` (ajustes,
+partidas a medias y recompensas) · `POST progress/reset` · `PATCH profile` · `POST password` · `DELETE account` · `GET leaderboard` · `GET health`
+· `PUT data` ya no existe (410 `outdated`: «recarga la página»)
 · `GET status` (mantenimiento, público) · `GET notices` y `POST notices/ack` (pop-ups y suspensión del jugador).
 
 `GET cosmetics?v=` (catálogo de cosméticos e iconos, ver arriba) · `GET avatars/<id>.png?v=<sha>` (PNG de un icono subido desde el panel).

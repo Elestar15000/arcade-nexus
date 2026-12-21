@@ -11,4 +11,6 @@ export * as missions from './missions.mjs';
 export * as economy from './economy.mjs';
 export * as achievements from './achievements.mjs';
 export * as leaderboard from './leaderboard.mjs';
+export * as results from './results.mjs';
+export * as catalog from './catalog.mjs';
 export { DomainError } from './errors.mjs';

@@ -54,11 +54,13 @@
                 if (!game) return this.notFound();
                 title = game.name;
                 page = { render: (root) => {
+                    // Abre la partida en el servidor (billete con la hora de inicio) antes de jugar
+                    if (Nexus.services.users) Nexus.services.users.prepareGame(game.id);
                     const inst = game.mount(root);
                     // Todos los juegos llevan la piel de la identidad (fondo, tarjetas, menús y botones)
                     const g = root.querySelector('.game'); if (g) g.classList.add('nx-skin');
                     Nexus.ui.gameSettings.attach(root, game.id);
-                    return () => inst && inst.destroy && inst.destroy(); } };
+                    return () => { if (Nexus.services.users) Nexus.services.users.prepareGame(null); if (inst && inst.destroy) inst.destroy(); }; } };
                 Nexus.ui.sidebar.enterGame();
             } else if (route.name === 'info') {
                 const game = Nexus.games.registry.get(route.params.id);

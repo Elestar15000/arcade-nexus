@@ -1,6 +1,6 @@
 // Pruebas unitarias del dominio (packages/domain): reglas puras, sin servidor ni navegador.
 //   node tests/domain_test.mjs
-import { player, progress, missions, economy, achievements, leaderboard, util, DomainError } from '../packages/domain/index.mjs';
+import { player, progress, missions, economy, achievements, leaderboard, util, results, catalog, DomainError } from '../packages/domain/index.mjs';
 
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
@@ -153,5 +153,32 @@ ok(achievements.tierFromPct(60) === 'common' && achievements.tierFromPct(3) === 
 
 ok(util.daysBetween('2026-12-30', '2027-01-02') === 3 && util.weekKey(T0) === '2026-11-30' && util.addDays('2026-12-31', 1) === '2027-01-01', 'fechas: días entre claves, lunes de la semana y sumar días');
 ok(util.seededRng('x')() === util.seededRng('x')() && util.seededRng('x')() !== util.seededRng('y')(), 'azar con semilla: determinista');
+
+// ── Fase 4: terminar partida, validación del resultado y logros declarados ──
+{
+    const d = { xp: { level: 1, xp: 0, total: 0 }, stats: {}, history: [], meta: { playTime: 0, daysPlayed: 0, dayStreak: 0, bestDayStreak: 0, lastDay: null } };
+    let f = progress.finishGame(d, { game: 'snake', mode: 'classic', won: false, endless: true, score: 500, time: 40, xp: 50, at: T0, today: '2026-12-02' });
+    ok(d.stats.snake.played === 1 && d.stats.snake.bestScore === 500 && d.history[0].xp === 50 && d.meta.daysPlayed === 1 && d.xp.total === 50 && f.newLevel === 1, 'finishGame: estadísticas, historial, días y XP');
+    f = progress.finishGame(d, { game: 'snake', mode: 'classic', won: false, endless: true, score: 900, time: 40, xp: 90, at: T0, today: '2026-12-03' });
+    ok(f.records.score && d.meta.dayStreak === 2 && f.newLevel === 2, 'finishGame: récord, racha de días y subida de nivel');
+    const old = { xp: { level: 3, xp: 1, total: 300 }, stats: { tetris: { played: 4, wins: 1 } }, history: [] };
+    progress.finishGame(old, { game: 'tetris', mode: 'normal', won: true, score: 10, time: 5, xp: 1, at: T0, today: '2026-12-02' });
+    ok(old.stats.tetris.played === 5 && old.stats.tetris.losses === 0 && old.stats.tetris.byMode.normal.wins === 1 && old.meta.daysPlayed === 1, 'finishGame: completa estadísticas y meta antiguas sin NaN');
+    const G = catalog.GAMES;
+    let v = results.validateResult({ game: 'snake', mode: 'classic', result: { score: 1000, time: 60 }, elapsedMs: 61000, games: G });
+    ok(v.ok && v.xp === 100 && !v.flags.length, 'resultado normal: XP = puntos / 10 y sin avisos');
+    v = results.validateResult({ game: 'snake', mode: 'classic', result: { score: 1e7, time: 3600, xp: 99999 }, elapsedMs: 2000, games: G });
+    ok(v.ok && v.xp === results.XP_MAX_PER_GAME && v.flags.length === 3 && v.result.time === 3600, 'modo «sólo registrar»: tope duro de XP y tres avisos, sin recortar');
+    v = results.validateResult({ game: 'snake', mode: 'classic', result: { score: 1e7, time: 3600 }, elapsedMs: 2000, games: G, enforce: true });
+    ok(v.result.time === 2 && v.result.score === 250 * 2, 'modo «aplicar»: tiempo real y puntos por segundo recortados');
+    ok(!results.validateResult({ game: 'nada', mode: 'x', result: {}, elapsedMs: 0, games: G }).ok && !results.validateResult({ game: 'snake', mode: 'X Y', result: {}, elapsedMs: 0, games: G }).ok, 'juego o modo no válidos → rechazado');
+    ok(results.validateResult({ game: 'snake', mode: 'inventado', result: { score: 1, time: 1 }, elapsedMs: 5000, games: G }).flags.some((x) => /modo desconocido/.test(x)), 'modo que no está en el catálogo → aviso');
+    const C = catalog.ACHIEVEMENTS;
+    const cl = achievements.claimAchievements({ games_10: 1 }, ['first_game', 'games_10', 'nada', 'first_game', 'ev_xmas_10'], { catalog: C, at: Date.parse('2026-07-01T12:00:00Z') });
+    ok(cl.accepted.map((a) => a.id).join() === 'first_game' && cl.accepted[0].xp === 25 && cl.rejected.map((r) => r.id).join() === 'nada,ev_xmas_10', 'logros declarados: del catálogo, sin repetir y los de evento sólo en su ventana');
+    ok(achievements.claimAchievements({}, ['ev_xmas_10'], { catalog: C, at: Date.parse('2026-12-24T12:00:00Z') }).accepted.length === 1, 'logro de evento dentro de su ventana');
+    ok(achievements.pointsOf({ first_game: 1, wins_100: 1, nada: 1 }, C) === 110, 'puntos de logro según el catálogo');
+    ok(Object.keys(G).length >= 20 && Object.keys(C).length >= 200 && C.cn_first.game === 'chinchon', 'catálogo generado desde la web: juegos y logros');
+}
 
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

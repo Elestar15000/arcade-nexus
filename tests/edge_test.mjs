@@ -101,11 +101,14 @@ for (const [m, p] of [['GET', '/app/admin/overview'], ['POST', '/app/admin/rewar
 ok(coreCalls.length === 0, 'las rutas que no están en el contrato no llegan al Core (tampoco las de administración)');
 r = await A.call('POST', '/app/register', { name: 'a b', password: 'x' });
 ok(r.status === 400 && r.json.code === 'bad_command' && coreCalls.length === 0, 'un comando que no cumple su esquema → 400 bad_command sin llamar al Core');
-r = await A.call('PUT', '/app/data', { data: { v: 2, xp: { level: 2, xp: 1, total: 100 }, stats: {}, history: [], achievements: {}, settings: {}, meta: {}, saves: {} }, user: { admin: true } });
-ok(r.status === 200 && valid('PUT /app/data', r.json), 'guardar datos con la cookie (los campos extra se descartan)');
-r = await A.call('PUT', '/app/data', 'x'.repeat(10));
+r = await A.call('PUT', '/app/state', { settings: { tema: 'neon' }, xp: { level: 99, xp: 1, total: 1e6 }, stats: { snake: { bestScore: 1e9 } }, user: { admin: true } });
+ok(r.status === 200 && valid('PUT /app/state', r.json) && gh.readJson('users/ana_01/settings.json').tema === 'neon' && gh.readJson('users/ana_01/progress.json').xp.total === 0,
+    'guardar el estado con la cookie: XP y estadísticas que no declara el comando se descartan (sólo los calcula el servidor)');
+r = await A.call('PUT', '/app/data', { data: { xp: { level: 99 } } });
+ok(r.status === 410 && r.json.code === 'outdated', 'PUT /app/data (web antigua) → 410 outdated: «recarga la página»');
+r = await A.call('PUT', '/app/state', 'x'.repeat(10));
 ok(r.status === 400 && r.json.code === 'bad_command', 'cuerpo que no es un objeto → 400');
-r = await A.call('PUT', '/app/data', { data: { big: 'x'.repeat(320 * 1024) } });
+r = await A.call('PUT', '/app/state', { saves: { big: 'x'.repeat(320 * 1024) } });
 ok(r.status === 413 && r.json.code === 'too_large', 'cuerpo demasiado grande → 413 too_large');
 
 // ── Sin sesión ──

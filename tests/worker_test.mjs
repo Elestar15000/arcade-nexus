@@ -31,6 +31,13 @@ const call = async (method, path, body, token, origin = O) => {
 };
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
+/** Una partida: game.start + game.finish (fase 4: el servidor calcula el progreso). */
+const play = async (token, game, mode, result, extra = {}) => {
+    const st = await call('POST', '/api/game/start', { game }, token);
+    if (st.status !== 200) return st;
+    return call('POST', '/api/game/finish', { ticket: st.json.ticket, mode, tz: 60, result, ...extra }, token);
+};
+const snake = (token, score) => play(token, 'snake', 'evolve', { endless: true, score, time: 30 });
 const data = (score, level = 3) => ({ v: 2, xp: { level, xp: 5, total: 900 }, history: [], achievements: { a: 1, b: 2 }, settings: {}, meta: { playTime: 10 }, saves: {},
     stats: { snake: { played: 2, wins: 0, bestScore: score, bestTime: null, bestStreak: 0, byMode: { evolve: { played: 2, wins: 0, bestScore: score, bestTime: null } } } } });
 
@@ -62,22 +69,28 @@ r = await call('GET', '/api/session', null, forged + '.' + ana.split('.')[1]); o
 const exp = Buffer.from(JSON.stringify({ u: 'x', n: 'ana_01', v: 1, exp: Date.now() - 1 })).toString('base64url');
 r = await call('GET', '/api/session', null, exp + '.zzz'); ok(r.status === 401, 'token caducado → 401');
 
-r = await call('PUT', '/api/data', { data: data(1234) }, ana); ok(r.status === 200 && r.json.updatedAt > 0, 'PUT data');
+r = await play(ana, 'snake', 'evolve', { endless: true, score: 1234, time: 30 }, { achievements: ['first_game', 'no_existe'], extra: { maxLen: 12 } });
+ok(r.status === 200 && r.json.updatedAt > 0 && r.json.xp === 123 + 25 && r.json.unlocked.join() === 'first_game' && r.json.progress.stats.snake.bestScore === 1234,
+    'partida (game.start + game.finish): el servidor calcula la XP (123 de la partida + 25 del logro del catálogo; el que no existe no cuenta)');
 { // estructura de carpetas
     const names = [...files.keys()].filter(k => k.startsWith('users/ana_01/')).map(k => k.split('/')[2]).sort();
     ok(JSON.stringify(names) === JSON.stringify(['account.json', 'achievements.json', 'cosmetics.json', 'history.json', 'progress.json', 'rewards.json', 'saves.json', 'settings.json', 'stats.json', 'streak.json', 'wallet.json']), 'carpeta de usuario con account/progress/stats/achievements/history/settings/saves/wallet/cosmetics/streak/rewards: ' + names.join(','));
     ok(readJson('users/ana_01/stats.json').snake.bestScore === 1234, 'stats.json contiene las estadísticas');
-    ok(JSON.stringify(readJson('users/ana_01/achievements.json')) === JSON.stringify({ a: 1, b: 2 }), 'achievements.json contiene los logros');
-    ok(readJson('users/ana_01/progress.json').xp.level === 3 && readJson('users/ana_01/progress.json').updatedAt > 0, 'progress.json contiene XP/nivel y updatedAt');
+    ok(Object.keys(readJson('users/ana_01/achievements.json')).join() === 'first_game', 'achievements.json contiene los logros');
+    ok(readJson('users/ana_01/progress.json').xp.level === 2 && readJson('users/ana_01/progress.json').xp.total === 148 && readJson('users/ana_01/progress.json').updatedAt > 0, 'progress.json contiene XP/nivel y updatedAt');
+    ok(readJson('users/ana_01/stats.json').snake.extra.maxLen === 12 && readJson('users/ana_01/history.json')[0].score === 1234 && readJson('users/ana_01/progress.json').guard.recent.length === 1,
+        'stats.json (con los datos propios del juego), history.json y el billete usado (progress.json → guard)');
+    ok(readJson('users/ana_01/progress.json').guard.flags.some((f) => f.flags.some((x) => x.includes('no_existe'))), 'el logro que no existe queda anotado como aviso');
     const acc = readJson('users/ana_01/account.json');
     ok(acc.name === 'Ana_01' && acc.hash && acc.salt && !acc.xp && !acc.stats && !acc.data, 'account.json sólo tiene perfil y credenciales');
-    gh.state.puts = []; const c0 = gh.state.commits; await call('PUT', '/api/data', { data: { ...data(1234), history: [{ game: 'snake', at: 1 }] } }, ana);
+    gh.state.puts = []; const c0 = gh.state.commits; await call('PUT', '/api/state', { settings: { 'audio.volume': 0.3 }, xp: { level: 50, total: 1e6 }, stats: { snake: { bestScore: 1e9 } } }, ana);
     ok(gh.state.commits === c0 + 1, 'un guardado es UN commit (todos sus archivos y su ficha del ranking)');
-    ok(gh.state.puts.filter(p => p.startsWith('users/')).sort().join() === 'users/ana_01/history.json,users/ana_01/progress.json', 'un guardado sólo reescribe los archivos que cambian: ' + gh.state.puts.join(','));
-    r = await call('GET', '/api/session', null, ana); ok(r.json.data.history.length === 1 && r.json.data.stats.snake.bestScore === 1234 && r.json.data.achievements.b === 2, 'session reconstruye los datos desde los archivos');
-    r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.json.data.xp.level === 3 && r.json.data.history.length === 1, 'login devuelve los datos reconstruidos');
+    ok(gh.state.puts.filter(p => p.startsWith('users/')).sort().join() === 'users/ana_01/progress.json,users/ana_01/settings.json', 'un guardado sólo reescribe los archivos que cambian: ' + gh.state.puts.join(','));
+    ok(readJson('users/ana_01/progress.json').xp.total === 148 && readJson('users/ana_01/stats.json').snake.bestScore === 1234, 'PUT /api/state no acepta XP ni estadísticas (sólo las calcula game.finish)');
+    r = await call('GET', '/api/session', null, ana); ok(r.json.data.history.length === 1 && r.json.data.stats.snake.bestScore === 1234 && r.json.data.achievements.first_game && !('guard' in r.json.data), 'session reconstruye los datos desde los archivos (sin los datos de control)');
+    r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.json.data.xp.level === 2 && r.json.data.history.length === 1, 'login devuelve los datos reconstruidos');
 }
-r = await call('GET', '/api/leaderboard'); ok(r.status === 200 && r.json.players.length === 1 && r.json.players[0].stats.snake.bestScore === 1234 && r.json.players[0].level === 3, 'leaderboard refleja los datos');
+r = await call('GET', '/api/leaderboard'); ok(r.status === 200 && r.json.players.length === 1 && r.json.players[0].stats.snake.bestScore === 1234 && r.json.players[0].level === 2 && r.json.players[0].points === 10, 'leaderboard refleja los datos (y los puntos de logro los calcula el servidor)');
 ok(r.headers.get('Cache-Control').includes('max-age'), 'leaderboard con Cache-Control');
 ok(!JSON.stringify(r.json).includes('hash') && !JSON.stringify(r.json).includes('history'), 'leaderboard sin datos privados');
 // Nexito: topes del servidor (días cuidados ≤ días de vida, sin fechas futuras, escudos ≤ 3) y resumen público
@@ -85,7 +98,7 @@ ok(!JSON.stringify(r.json).includes('hash') && !JSON.stringify(r.json).includes(
     const today = new Date().toISOString().slice(0, 10);
     const pet = { name: 'Rombito', born: today, caredDays: 9999, tick: Date.now() + 864e7, needs: { food: 500, fun: -3, rest: 50 },
         streak: { count: 9999, best: 9999, shields: 50, last: today, milestones: [3, 7] }, food: { tarta: 1e6 }, hidden: false };
-    await call('PUT', '/api/data', { data: { ...data(1234), rewards: { rombos: 10, pet, cosmetics: { owned: ['nx-gorra'], equipped: { 'pet-hat': 'nx-gorra' } } } } }, ana);
+    await call('PUT', '/api/state', { rewards: { rombos: 10, points: 99999, pet, cosmetics: { owned: ['nx-gorra'], equipped: { 'pet-hat': 'nx-gorra' } } } }, ana);
     r = await call('GET', '/api/session', null, ana);
     const sp = r.json.data.rewards.pet;
     ok(sp.caredDays <= 2 && sp.streak.count <= sp.caredDays && sp.streak.shields <= 3, 'Nexito: días y racha acotados por la edad, escudos ≤ 3');
@@ -95,28 +108,55 @@ ok(!JSON.stringify(r.json).includes('hash') && !JSON.stringify(r.json).includes(
     ok(pp && pp.name === 'Rombito' && pp.hat === 'nx-gorra' && pp.stage === 'egg', 'Nexito en el resumen público (nombre, fase, sombrero)');
     ok(r.headers.get('Access-Control-Expose-Headers') === 'Date', 'cabecera Date expuesta para la hora del servidor');
 }
-r = await call('PUT', '/api/data', { data: { nada: 1 } }, ana); ok(r.status === 400, 'data inválido → 400');
-r = await call('PUT', '/api/data', { data: { ...data(1), settings: { big: 'x'.repeat(300000) } } }, ana); ok(r.status === 413, 'data demasiado grande → 413');
-r = await call('PUT', '/api/data', { data: data(999999999999) }, ana); r = await call('GET', '/api/leaderboard');
+r = await call('POST', '/api/game/finish', { ticket: 'x.y', mode: 'classic', result: { score: 1, time: 1 } }, ana); ok(r.status === 400 && r.json.code === 'bad_ticket', 'billete de partida inventado → 400');
+r = await play(ana, 'snake', 'Mal Modo', { score: 1, time: 1 }); ok(r.status === 400 && r.json.code === 'bad_result', 'modo con formato inválido → 400');
+r = await call('POST', '/api/game/start', { game: 'no-existe' }, ana); ok(r.status === 400, 'juego que no existe → 400');
+r = await call('PUT', '/api/state', { settings: { big: 'x'.repeat(300000) } }, ana); ok(r.status === 413, 'estado demasiado grande → 413');
+r = await call('PUT', '/api/data', { data: data(1) }, ana); ok(r.status === 410 && r.json.code === 'outdated', 'PUT /api/data (web antigua) → 410: recarga la página');
+r = await snake(ana, 999999999999); r = await call('GET', '/api/leaderboard');
 // la caché pública de 20 s se invalida al escribir
-ok(r.json.players[0].stats.snake.bestScore === 1e9, 'bestScore saneado al tope 1e9');
+ok(r.json.players[0].stats.snake.bestScore === 1e8, 'bestScore saneado al tope (1e8)');
+{
+    const pr = readJson('users/ana_01/progress.json');
+    ok(pr.guard.flags.some((f) => f.flags.some((x) => /fuera de rango/.test(x))) && pr.guard.flags.some((f) => f.flags.some((x) => /puntos en 30 s/.test(x))), 'validador: la puntuación imposible queda anotada (modo «sólo registrar»)');
+    const st = await call('POST', '/api/game/start', { game: 'tetris' }, ana);
+    r = await call('POST', '/api/game/finish', { ticket: st.json.ticket, mode: 'normal', tz: 60, result: { won: true, score: 500, time: 3600 } }, ana);
+    ok(r.status === 200 && readJson('users/ana_01/progress.json').guard.flags[0].flags.some((x) => /sólo pasaron/.test(x)), 'validador: una partida de 1 h abierta hace un segundo queda anotada');
+    const again = await call('POST', '/api/game/finish', { ticket: st.json.ticket, mode: 'normal', tz: 60, result: { won: true, score: 500, time: 3600 } }, ana);
+    ok(again.status === 200 && again.json.duplicate && again.json.xp === 0 && readJson('users/ana_01/stats.json').tetris.played === 1, 'el mismo billete no cuenta dos veces (reintento: responde lo que hay)');
+    const c1 = gh.state.commits;
+    const st2 = await call('POST', '/api/game/start', { game: 'wordle' }, ana);
+    r = await call('POST', '/api/game/finish', { ticket: st2.json.ticket, mode: 'daily', tz: 60, result: { won: true, score: 600, time: 40 }, state: { settings: { tema: 'retro' } } }, ana);
+    ok(r.status === 200 && gh.state.commits === c1 + 1 && readJson('users/ana_01/settings.json').tema === 'retro' && readJson('users/ana_01/stats.json').wordle.wins === 1,
+        'la partida y el estado del jugador (ajustes, misiones, Rombos…) van en UN commit');
+    const otro = (await call('POST', '/api/register', { name: 'Ajeno', password: 'secreta9' })).json.token;
+    r = await call('POST', '/api/game/finish', { ticket: st.json.ticket, mode: 'normal', result: { score: 1, time: 1 } }, otro);
+    ok(r.status === 403 && r.json.code === 'bad_ticket', 'el billete de otra cuenta no vale');
+    r = await call('POST', '/api/achievements', { ids: ['games_10', 'level_5', 'first_game'] }, otro);
+    ok(r.status === 200 && r.json.unlocked.join() === 'games_10,level_5,first_game' && r.json.xp === 75, 'logros fuera de partida: los del catálogo, con la XP de su rareza');
+    r = await call('POST', '/api/achievements', { ids: ['games_10'] }, otro);
+    ok(r.json.unlocked.length === 0 && r.json.xp === 0, 'un logro ya conseguido no da XP otra vez');
+    r = await call('POST', '/api/progress/reset', {}, otro);
+    ok(r.status === 200 && r.json.progress.xp.total === 0 && !Object.keys(r.json.progress.achievements).length, 'reiniciar el progreso lo hace el servidor');
+    await acall('POST', '/api/admin/delete', { name: 'ajeno', confirm: 'Ajeno' });
+}
 
 const b = (await call('POST', '/api/register', { name: 'Beto', password: 'secreta2' })).json.token;
-await call('PUT', '/api/data', { data: data(50, 9) }, b);
+await snake(b, 50);
 r = await call('GET', '/api/leaderboard'); ok(r.json.players.length === 2 && r.json.players[0].name === 'Beto' || r.json.players[0].name === 'Ana_01', 'dos jugadores en el ranking');
 { // Pasapalabra: las marcas por dificultad de cada jugador llegan al ranking global
-    const d = data(50, 9); d.stats.pasapalabra = { played: 3, wins: 2, bestScore: 4100, bestTime: 90, bestStreak: 2, extra: { perfects: 1 },
-        byMode: { daily: { played: 1, wins: 1, bestScore: 2500, bestTime: 120 }, pro: { played: 2, wins: 1, bestScore: 4100, bestTime: 90 } } };
-    await call('PUT', '/api/data', { data: d }, b);
+    await play(b, 'pasapalabra', 'daily', { won: true, score: 2500, time: 120 });
+    await play(b, 'pasapalabra', 'pro', { won: true, score: 4100, time: 90 }, { extra: { perfects: 1 } });
+    await play(b, 'pasapalabra', 'pro', { won: false, score: 100, time: 60 });
     r = await call('GET', '/api/leaderboard');
     const bp = r.json.players.find(p => p.name === 'Beto');
     ok(bp.stats.pasapalabra && bp.stats.pasapalabra.byMode.pro.bestScore === 4100 && bp.stats.pasapalabra.byMode.daily.wins === 1, 'ranking global incluye Pasapalabra por modo');
     ok(!r.json.players.find(p => p.name === 'Ana_01').stats.pasapalabra, 'quien no ha jugado no aparece en el ranking de ese juego');
 }
 
-gh.state.forceConflicts = 2; r = await call('PUT', '/api/data', { data: data(77, 4) }, b);
+gh.state.forceConflicts = 2; r = await play(b, 'snake', 'evolve', { endless: true, score: 2000, time: 30 });
 ok(r.status === 200, 'conflicto de escritura en ranking reintentado');
-r = await call('GET', '/api/leaderboard'); ok(r.json.players.find(p => p.name === 'Beto').level === 4, 'tras el reintento el ranking está actualizado');
+r = await call('GET', '/api/leaderboard'); ok(r.json.players.find(p => p.name === 'Beto').stats.snake.bestScore === 2000, 'tras el reintento el ranking está actualizado');
 
 r = await call('PATCH', '/api/profile', { avatar: 'es-knight', color: '#4b8dff' }, b); ok(r.status === 200 && r.json.user.avatar === 'es-knight', 'PATCH profile con id de avatar');
 r = await call('PATCH', '/api/profile', { avatar: '🐼' }, b); ok(r.status === 200 && r.json.user.avatar === 'fa-panda', 'avatar emoji antiguo → id equivalente');
@@ -144,21 +184,21 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     gh.state.staleMs = 1500;
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' });
     const t = r.json.token;
-    r = await call('PUT', '/api/data', { data: data(4321) }, t);
+    r = await snake(t, 4321);
     ok(r.status === 200, `con lecturas desfasadas, guardar justo tras el login no da 409 (${r.status})`);
-    r = await call('PUT', '/api/data', { data: data(5555) }, t);
+    r = await snake(t, 5555);
     ok(r.status === 200, `dos guardados seguidos con lecturas desfasadas no dan 409 (${r.status})`);
-    r = await call('PUT', '/api/data', { data: data(6666) }, t);
-    ok(r.status === 200 && readJson('users/ana_01/stats.json').snake.bestScore === 6666, 'el último guardado es el que queda');
+    r = await snake(t, 6666);
+    ok(r.status === 200 && readJson('users/ana_01/history.json')[0].score === 6666, 'el último guardado es el que queda');
     r = await call('GET', '/api/session', null, t);
-    ok(r.status === 200 && r.json.data.stats.snake.bestScore === 6666, 'la sesión devuelve los datos recién guardados aunque GitHub lea desfasado');
+    ok(r.status === 200 && r.json.data.history[0].score === 6666, 'la sesión devuelve los datos recién guardados aunque GitHub lea desfasado');
     // Otra instancia del Worker escribió stats.json hace un momento (esta no conoce el sha nuevo y GitHub aún lee el viejo)
     // (un cambio a mano en `files` es un commit de otra instancia; con staleMs, leer la rama devuelve la anterior un rato)
     const pth = 'users/ana_01/stats.json';
     const other = Buffer.from(JSON.stringify({ snake: { played: 9, wins: 9, bestScore: 1, bestTime: null, bestStreak: 0, byMode: {} } }, null, 2) + '\n').toString('base64');
     const osha = gitSha(other); files.set(pth, { content: other, sha: osha }); blobs.set(osha, other);
     const t0 = Date.now();
-    r = await call('PUT', '/api/data', { data: data(7777) }, t);
+    r = await snake(t, 7777);
     ok(r.status === 200 && readJson(pth).snake.bestScore === 7777, `un cambio hecho por otra instancia tampoco da 409: la rama no avanza hasta ver la cabeza real y se repite (${r.status}, ${Date.now() - t0} ms)`);
     await new Promise(res => setTimeout(res, 1600));
     gh.state.staleMs = 0;
@@ -179,7 +219,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     const lbOld = await (await import('../backend/worker.js')).default.fetch(new Request('https://api.test/api/leaderboard?x=1'), env);
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' });
     const c0 = gh.state.commits;
-    r = await call('PUT', '/api/data', { data: data(8888) }, r.json.token);
+    r = await snake(r.json.token, 8888);
     ok(r.status === 200 && gh.state.commits === c0 + 1 && !files.has('leaderboard.json') && shards().length > 1, 'el primer guardado migra leaderboard.json a documentos (en el mismo commit)');
     const migrated = Object.values(JSON.parse(JSON.stringify(Object.fromEntries(shards().filter((k) => k.includes('/profiles/')).flatMap((k) => Object.entries(readJson(k).players))))));
     ok(migrated.some((p) => p.name === 'Viejo') && migrated.length === before.length + 1, 'la migración conserva a todos los jugadores');
@@ -205,7 +245,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await call('GET', '/api/admin/overview', null, jefe.token); ok(r.status === 404, 'sin panel web: ni con la sesión de un administrador');
     const adm = 'local';
     r = await acall('GET', '/api/admin/overview');
-    ok(r.status === 200 && r.json.users.length === 2 && r.json.users.find(u => u.lname === 'ana_01').level === 3 && r.json.users.find(u => u.lname === 'jefe').admin, 'admin: lista de cuentas con estadísticas');
+    ok(r.status === 200 && r.json.users.length === 2 && r.json.users.find(u => u.lname === 'ana_01').level >= 2 && r.json.users.find(u => u.lname === 'jefe').admin, 'admin: lista de cuentas con estadísticas');
     ok(!JSON.stringify(r.json).includes('"hash"') && !JSON.stringify(r.json).includes('salt'), 'admin: la lista no expone credenciales');
     r = await acall('GET', '/api/admin/user?name=ana_01');
     ok(r.status === 200 && r.json.account.lastLoginAt > 0 && r.json.data.stats.snake && !JSON.stringify(r.json).includes('salt'), 'admin: ficha de una cuenta con sus estadísticas');
@@ -229,7 +269,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
         const s = (await call('GET', '/api/session', null, anaTok)).json.data.rewards;
         const old = { ...s, rombos: s.earned, earned: s.earned, spent: 0, cosmetics: { owned: s.cosmetics.owned.concat('nx-gorra'), equipped: { 'pet-hat': 'nx-gorra' }, via: { 'nx-gorra': 'shop' } },
             pet: { ...s.pet, streak: { ...s.pet.streak, count: 40 } } };
-        r = await call('PUT', '/api/data', { data: { ...data(1234), rewards: old } }, anaTok);
+        r = await call('PUT', '/api/state', { rewards: old }, anaTok);
         const back = r.json.rewards;
         ok(r.status === 200 && back && back.rombos === 0 && !back.cosmetics.owned.includes('nx-gorra') && back.cosmetics.owned.includes('nx-corona') && back.pet.streak.count === 1 && r.json.control.length >= 2,
             'control: los datos viejos del cliente no deshacen el ajuste (saldo, cosmético retirado y racha) ' + JSON.stringify([r.status, back && back.rombos, back && back.cosmetics.owned, back && back.pet.streak, r.json.control]));
@@ -257,7 +297,8 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await acall('POST', '/api/admin/suspend', { name: 'jefe', reason: 'x' }); ok(r.status === 403, 'admin: no se puede suspender a un administrador');
     r = await acall('POST', '/api/admin/suspend', { name: 'ana_01', reason: 'Trampas', days: 7 }); ok(r.status === 200 && r.json.suspended.until > Date.now(), 'admin: suspende 7 días');
     r = await call('GET', '/api/session', null, anaTok); ok(r.status === 403 && r.json.code === 'suspended' && r.json.reason === 'Trampas', 'la sesión abierta de una cuenta suspendida se corta (403 suspended)');
-    r = await call('PUT', '/api/data', { data: data(1) }, anaTok); ok(r.status === 403, 'una cuenta suspendida no puede guardar');
+    r = await call('PUT', '/api/state', { settings: {} }, anaTok); ok(r.status === 403, 'una cuenta suspendida no puede guardar');
+    r = await play(anaTok, 'snake', 'evolve', { score: 1, time: 1 }); ok(r.status === 403, 'ni terminar partidas');
     r = await call('GET', '/api/notices', null, anaTok); ok(r.json.suspended && r.json.suspended.reason === 'Trampas', 'los avisos informan de la suspensión');
     r = await call('POST', '/api/login', { name: 'ana_01', password: 'secreta1' }); ok(r.status === 403 && /suspendida/.test(r.json.error) && /Trampas/.test(r.json.error), 'una cuenta suspendida no puede iniciar sesión');
     r = await acall('GET', '/api/admin/overview'); ok(r.json.users.find(u => u.lname === 'ana_01').suspended.reason === 'Trampas', 'admin: la lista marca la cuenta suspendida');
@@ -281,7 +322,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     const cami = (await call('POST', '/api/register', { name: 'Cami', password: 'secreta3' })).json.token;
     const today = new Date().toISOString().slice(0, 10), yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
     const pet = (count, last, caredDays) => ({ name: 'Nexito', born: '2026-01-01', caredDays, streak: { count, best: count, last, shields: 1 } });
-    const save = (rw) => call('PUT', '/api/data', { data: { ...data(10), rewards: rw } }, cami);
+    const save = (rw) => call('PUT', '/api/state', { rewards: rw }, cami);
     // Primera vez: se acepta lo que trae (migración de cuentas existentes)
     r = await save({ rombos: 100, earned: 300, cosmetics: { owned: ['nx-gorra', 'th-oro'], equipped: { 'pet-hat': 'nx-gorra' } }, pet: pet(3, yest, 10) });
     let w = readJson('users/cami/wallet.json'), c = readJson('users/cami/cosmetics.json'), s = readJson('users/cami/streak.json'), rest = readJson('users/cami/rewards.json');

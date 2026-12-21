@@ -180,6 +180,8 @@
 
             if (unlocked.length) {
                 if (Nexus.services.rewards) Nexus.services.rewards.checkMastery(unlocked);
+                // Fuera de una partida se declaran al servidor (los de una partida van con game.finish): él da la XP
+                if (!event) users.claimAchievements(unlocked.map((d) => d.id));
                 users.saveData();
                 // Tras una partida los logros se celebran en el modal de resultados; fuera de una
                 // partida, cada uno con su celebración según la rareza.

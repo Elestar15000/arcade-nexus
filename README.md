@@ -153,7 +153,11 @@ Sigue [`backend/README.md`](backend/README.md): repo privado de datos + token + 
 y su puerta de comandos (`/app/*`) en Cloudflare Pages y el backend como Worker sin dirección pública. No hay ninguna URL que
 poner en `config.js`: la web habla siempre con su propio sitio.
 
-Aviso: hasta la fase 4 de la migración el cliente es de confianza para el progreso (los rankings no son a prueba de trampas).
+**El servidor calcula el progreso** (fase 4): cada partida se abre con un billete firmado (`game.start`, al entrar en el
+juego) y se cierra con su resultado (`game.finish`). El servidor lo valida, calcula estadísticas, récords, historial, XP y
+logros y actualiza el ranking; cambiar los datos desde la consola del navegador no altera nada de lo guardado. La web
+enseña el resultado al momento con las mismas reglas y después adopta lo que responde el servidor; sin conexión, las
+partidas esperan en una cola y se envían al volver.
 
 ## Buscaminas Quantum
 
@@ -306,7 +310,7 @@ para estadísticas ni logros.
 - **Plan B**: si en 9 s no hay conexión directa (NAT estricta, redes corporativas…), los mensajes se **retransmiten** (por el Worker o el broker)
   (15 Hz, algo más de latencia). Para mejorar la conexión directa se puede añadir un servidor TURN en `config.js` (`P2P.ICE_SERVERS`).
 - Privacidad: los brokers públicos son abiertos; por ellos sólo pasan el código de sala, nombre, avatar y nivel del anfitrión y
-  los datos de la partida. Ni contraseñas ni progreso. Las partidas online, como el resto, se registran en el cliente (no son a prueba de trampas).
+  los datos de la partida. Ni contraseñas ni progreso. Las partidas online, como el resto, las cuenta el servidor con `game.finish`.
 - **2 jugadores** en el mismo dispositivo: W/S contra ↑/↓ o una mitad de la pantalla cada uno (el Turbo se arma solo; no cuenta
   para estadísticas). En móvil vertical la pista se gira (tu pala abajo) y la pala se arrastra con el dedo. La exhibición del menú
   queda quieta con «reducir movimiento» y en pantallas táctiles.
@@ -499,7 +503,7 @@ puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada
 | 1 · Dominio compartido | Hecha | Reglas en `packages/domain` (Worker y web), servidor de desarrollo; sin backend «Local» en el navegador |
 | 2 · Repositorios | Hecha | `DocumentStore` + unidad de trabajo (un commit por operación), ranking por juego, iconos sólo en la base de datos |
 | 3 · Edge | Hecha | Web y `/app` en Cloudflare Pages (mismo origen), Core sin ruta pública, cookie `HttpOnly`, anti-CSRF, Turnstile, errores opacos, CSP, sitio minificado |
-| 4 · Servidor autoritativo | Pendiente | `game.finish` validado; se retira `PUT /api/data` |
+| 4 · Servidor autoritativo | Hecha | `game.start` / `game.finish` validados (modo «sólo registrar»), logros contra el catálogo, se retira `PUT /api/data` |
 | 5 · MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
 
 **Reloj y azar.** La lógica de negocio pide la hora y los números aleatorios a `Nexus.clock` (web, `src/core/clock.js`)
@@ -528,6 +532,13 @@ versión, acumula lo que escribe y lo guarda en **un commit**; si alguien se ade
 operación. El ranking está repartido en `leaderboard/profiles/<trozo>.json` y `leaderboard/games/<juego>.json`. La suite de
 contrato (`packages/storage/contract.mjs`) la pasan los tres almacenes: `node tests/storage_test.mjs` (memoria y GitHub
 emulado) y las pruebas del panel (archivos). La lista de iconos de perfil sólo está en la base de datos (`avatars/catalog.json`).
+
+**Servidor autoritativo.** `packages/domain/progress.mjs` (`finishGame`) es la regla de «terminar partida» que aplican el
+servidor (la verdad) y la web (respuesta inmediata). `packages/domain/results.mjs` valida cada resultado (una política por
+juego): reglas duras siempre (forma, rangos, tope de XP, billete de su cuenta y de un solo uso) y avisos de plausibilidad
+(duración frente al tiempo real, puntos por segundo) que de momento sólo se anotan y se ven en la ficha del panel; con la
+variable `RESULTS = "enforce"` del Core también recortan. `packages/domain/catalog.mjs` (juegos y logros, con su rareza) lo
+genera `node tools/build/web-catalog.mjs` desde la web: el servidor sólo acepta logros que existen.
 
 **Puerta pública (Edge).** La web y sus comandos comparten origen en Cloudflare Pages: `/app/*` lo atiende
 `packages/edge` (Pages Functions), que comprueba origen, token anti-CSRF, sesión (cookie `HttpOnly`), límites, Turnstile y el
@@ -756,6 +767,8 @@ node tests/cardgames_rules_test.mjs # reglas de Brisca, Guiñote y Chinchón con
 node tests/cards_more_test.mjs     # Póker (manos, botes secundarios, partidas de bots), Mentiroso y lógica del Solitario
 node tests/worker_test.mjs        # API del Worker contra un GitHub falso en memoria (incluye el control de Rombos, cosméticos y racha)
 node tests/edge_test.mjs          # el Edge (/app/*) con el Core detrás: origen, anti-CSRF, cookies, esquemas, Turnstile, errores opacos
+python3 tests/e2e_authority.py    # el servidor manda: trampas desde la consola sin efecto, partidas sin conexión, reinicio
+node tools/build/web-catalog.mjs  # tras añadir juegos o logros: catálogo para el servidor (CI lo comprueba con --check)
 node tools/cosmetics/db.mjs pull ../arcade-nexus-data   # copia de respaldo de los cosméticos desde la base de datos (+ bloque del Worker)
 node tools/cosmetics/sync.mjs     # bloque de respaldo del Worker desde assets/cosmetics/catalog.js (--check sólo comprueba)
 node tests/avatars_test.mjs       # catálogo de avatares, equivalencias, lista del Worker e imágenes (--strict: exige todas)

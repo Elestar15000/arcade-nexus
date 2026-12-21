@@ -31,7 +31,7 @@
    ============================================================ */
 
 // Reglas de negocio: paquete de dominio compartido con la web y el panel (sin dependencias; ver packages/domain)
-import { player as Player, economy as Economy, leaderboard as Board, util as DU, DomainError } from '../packages/domain/index.mjs';
+import { player as Player, economy as Economy, leaderboard as Board, util as DU, progress as Progress, achievements as Ach, results as Results, catalog as Catalog, DomainError } from '../packages/domain/index.mjs';
 // Persistencia: puerto DocumentStore + unidad de trabajo (packages/storage)
 import { GitHubDocumentStore, UnitOfWork, ConflictError, isStale, viewAt, toText, b64decode, blobSha as storeBlobSha } from '../packages/storage/index.mjs';
 
@@ -260,21 +260,6 @@ function plain(v, depth = 0) {
         return out;
     }
     return null;
-}
-
-function sanitizeData(d) {
-    if (!isObj(d) || !isObj(d.xp) || !isObj(d.stats)) throw new HttpError(400, 'Datos de juego no válidos.');
-    return {
-        v: clampInt(d.v, 99) || 2,
-        xp: { level: clampInt(d.xp.level, 999) || 1, xp: clampInt(d.xp.xp, 1e12), total: clampInt(d.xp.total, 1e12) },
-        stats: plain(d.stats),
-        history: Array.isArray(d.history) ? plain(d.history.slice(0, 100)) : [],
-        achievements: isObj(d.achievements) ? plain(d.achievements) : {},
-        settings: isObj(d.settings) ? plain(d.settings) : {},
-        meta: isObj(d.meta) ? plain(d.meta) : {},
-        saves: isObj(d.saves) ? plain(d.saves) : {},
-        rewards: isObj(d.rewards) ? sanitizeRewards(d.rewards) : {}
-    };
 }
 
 // ── Recompensas (Rombos, misiones, temporada, cosméticos) ─
@@ -1088,6 +1073,7 @@ async function loadData(env, u) {
     u.account = f.account.json;
     u.data = joinData(f);
     u.updatedAt = (f.progress && f.progress.json.updatedAt) || u.account.createdAt || 0;
+    u.guard = f.progress && isObj(f.progress.json.guard) ? f.progress.json.guard : null;      // control de partidas (fase 4)
     return u;
 }
 /** Escribe un archivo sólo si su contenido cambió. Lanza Conflict si alguien lo modificó antes. */
@@ -1103,6 +1089,7 @@ async function writeFile(env, u, name, obj, label) {
 /** Guarda la carpeta del usuario (sólo lo que cambió) en UN commit. */
 async function saveUser(env, u, label) {
     const parts = { account: u.account, ...splitData(u.data, u.updatedAt) };
+    if (u.guard) parts.progress = { ...parts.progress, guard: u.guard };
     await transaction(env, `${label}: ${u.account.name}`, async (tx) => {
         for (const name of ['account', ...DATA_FILES]) await writeFile(tx, u, name, parts[name], label);
     });
@@ -1318,6 +1305,7 @@ async function adminOps(env, by, pathname, method, body, url) {
             updatedAt: u.updatedAt,
             data: { xp: d.xp, meta: d.meta, stats: d.stats, achievements: d.achievements, history: d.history.slice(0, 40) },
             rewards: rewardsView(d.rewards),
+            flags: u.guard && Array.isArray(u.guard.flags) ? u.guard.flags.slice(0, 50) : [],        // avisos de los validadores de partidas
             summary: summaryOf(u),
             messages: Array.isArray(st.json.messages[u.lname]) ? st.json.messages[u.lname] : []
         }];
@@ -1690,6 +1678,63 @@ function rateLimit(key, max, windowMs = 60000) {
 }
 
 // ── Rutas ───────────────────────────────────────────────────
+// ── Partidas: billetes, logros declarados y vista del progreso (fase 4) ──
+const TICKET_TTL = 7 * 24 * 3600 * 1000;     // una partida jugada sin conexión cuenta si se envía en una semana
+const nonce = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); return hex(a); };
+/** Billete de partida firmado (como el token de sesión, con otro prefijo para que no se puedan confundir). */
+async function signTicket(env, t) {
+    const payload = b64url(enc.encode(JSON.stringify(t)));
+    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('game:' + payload)));
+    return payload + '.' + b64url(sig);
+}
+async function readTicket(env, ticket) {
+    const bad = new HttpError(400, 'Partida no válida.', { code: 'bad_ticket' });
+    const [payload, sig] = String(ticket || '').split('.');
+    if (!payload || !sig) throw bad;
+    try {
+        const expect = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode('game:' + payload)));
+        if (!timingSafeEqual(expect, unb64url(sig))) throw bad;
+        const t = JSON.parse(dec.decode(unb64url(payload)));
+        if (!t || typeof t.u !== 'string' || typeof t.g !== 'string' || typeof t.n !== 'string' || !(t.t > 0)) throw bad;
+        return t;
+    } catch (e) { throw bad; }
+}
+/** Día local del jugador (AAAA-MM-DD) a partir de su desfase horario en minutos. */
+const localDay = (at, tz) => new Date(at + tz * 60000).toISOString().slice(0, 10);
+/** Datos de control de la cuenta (no se envían al navegador): billetes ya usados y avisos de los validadores. */
+const cleanGuard = (g) => ({ recent: isObj(g) && Array.isArray(g.recent) ? g.recent.filter((x) => typeof x === 'string').slice(0, 64) : [],
+    flags: isObj(g) && Array.isArray(g.flags) ? g.flags.slice(0, 50) : [] });
+/** Aplica los logros que declara el cliente (catálogo, sin repetir, ventana de evento): XP y puntos. → { accepted, rejected, xp } */
+function applyClaims(u, ids, at) {
+    const d = u.data;
+    if (!isObj(d.achievements)) d.achievements = {};
+    const { accepted, rejected } = Ach.claimAchievements(d.achievements, ids, { catalog: Catalog.ACHIEVEMENTS, at });
+    let xp = 0;
+    for (const a of accepted) { d.achievements[a.id] = at; Progress.addXp(d.xp, a.xp); xp += a.xp; }
+    if (isObj(d.rewards)) d.rewards.points = Ach.pointsOf(d.achievements, Catalog.ACHIEVEMENTS);
+    return { accepted: accepted.map((a) => a.id), rejected, xp };
+}
+/** Aplica el estado que sigue siendo del jugador: ajustes, partidas a medias y recompensas (controladas). → control */
+function applyState(u, st) {
+    let ctl = { rewards: null, notes: [] };
+    if (isObj(st.settings)) u.data.settings = plain(st.settings);
+    if (isObj(st.saves)) u.data.saves = plain(st.saves);
+    if (isObj(st.rewards)) { ctl = controlRewards(u.data.rewards, sanitizeRewards(st.rewards)); u.data.rewards = ctl.rewards; }
+    if (isObj(u.data.rewards)) u.data.rewards.points = Ach.pointsOf(u.data.achievements, Catalog.ACHIEVEMENTS);
+    u.updatedAt = clockNow();
+    return ctl;
+}
+/** Si el servidor corrigió algo o tiene cosas que el cliente no (p. ej. un ajuste del administrador), le devuelve sus recompensas. */
+function stateReply(ctl, st, u) {
+    if (!ctl || !isObj(st)) return {};
+    const key = (r) => { r = isObj(r) ? r : {}; const c = isObj(r.cosmetics) ? r.cosmetics : {}, s = isObj(r.pet) && isObj(r.pet.streak) ? r.pet.streak : {};
+        return JSON.stringify([r.rombos | 0, r.earned | 0, (c.owned || []).length, c.equipped || {}, s.count | 0, s.best | 0, s.shields | 0, isObj(r.pet) ? r.pet.caredDays | 0 : 0]); };
+    const differs = isObj(st.rewards) && key(u.data.rewards) !== key(st.rewards);
+    return ctl.notes.length || differs ? { rewards: u.data.rewards, control: ctl.notes } : {};
+}
+/** Lo que el servidor calculó y la web adopta tras una partida. */
+const progressView = (d) => ({ xp: d.xp, meta: d.meta, stats: d.stats, history: d.history, achievements: d.achievements, points: isObj(d.rewards) ? d.rewards.points | 0 : 0 });
+
 async function route(request, env, url, body) {
     const { pathname } = url, method = request.method;
     const ip = request.headers.get('CF-Connecting-IP') || 'local';
@@ -1830,23 +1875,81 @@ async function route(request, env, url, body) {
         return [200, { ok: true, roulette: ro.id, prize: prize.id, rewards: u.data.rewards }];
     }
 
-    if (pathname === '/api/data' && method === 'PUT') {
-        if (JSON.stringify(body.data === undefined ? null : body.data).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).');
-        await loadRoulettes(env);
-        const data = sanitizeData(body.data);
-        let ctl = null;
-        const { u } = await mutateUser(env, tok, (x) => {
-            const d = { ...data };
-            ctl = controlRewards(x.data.rewards, d.rewards);
-            d.rewards = ctl.rewards;
-            x.data = d; x.updatedAt = clockNow();
-        }, 'datos', { board: true });
-        // Si el servidor corrigió algo o tiene cosas que el cliente no (p. ej. un ajuste del administrador), le devuelve sus recompensas
-        const key = (r) => { const c = isObj(r.cosmetics) ? r.cosmetics : {}, s = isObj(r.pet) && isObj(r.pet.streak) ? r.pet.streak : {};
-            return JSON.stringify([r.rombos | 0, r.earned | 0, (c.owned || []).length, c.equipped || {}, s.count | 0, s.best | 0, s.shields | 0, isObj(r.pet) ? r.pet.caredDays | 0 : 0]); };
-        const differs = key(ctl.rewards) !== key(isObj(body.data.rewards) ? body.data.rewards : {});
-        return [200, { updatedAt: u.updatedAt, ...(ctl.notes.length || differs ? { rewards: u.data.rewards, control: ctl.notes } : {}) }];
+    // ── Partidas (fase 4): el servidor es quien calcula el progreso ──
+    // game.start: billete firmado con el juego y la hora de inicio; game.finish: valida el resultado (results.mjs),
+    // calcula estadísticas, récords, historial, racha de días, XP y logros declarados, y actualiza el ranking (un commit).
+    if (pathname === '/api/game/start' && method === 'POST') {
+        rateLimit(`start:${ip}:${tok.n}`, 240);
+        const game = String(body.game || '');
+        if (!Catalog.GAMES[game]) throw new HttpError(400, 'Ese juego no existe.');
+        return [200, { ticket: await signTicket(env, { u: tok.u, g: game, t: clockNow(), n: nonce() }), at: clockNow() }];
     }
+
+    if (pathname === '/api/game/finish' && method === 'POST') {
+        rateLimit(`finish:${ip}:${tok.n}`, 120);
+        const tk = await readTicket(env, body.ticket);
+        if (tk.u !== tok.u) throw new HttpError(403, 'Esa partida no es de esta cuenta.', { code: 'bad_ticket' });
+        if (clockNow() - tk.t > TICKET_TTL) throw new HttpError(400, 'La partida es demasiado antigua para contar.', { code: 'ticket_expired' });
+        const mode = String(body.mode || '');
+        const v = Results.validateResult({ game: tk.g, mode, result: body.result, elapsedMs: clockNow() - tk.t, games: Catalog.GAMES, enforce: env.RESULTS === 'enforce' });
+        if (!v.ok) throw new HttpError(400, 'Resultado de partida no válido.', { code: 'bad_result' });
+        const tz = Math.max(-840, Math.min(840, Math.round(Number(body.tz) || 0)));
+        if (isObj(body.state)) { if (JSON.stringify(body.state).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).'); await loadRoulettes(env); }
+        let out = null, ctl = null;
+        const { u } = await mutateUser(env, tok, (x) => {
+            // El estado del jugador (misiones, Nexito, Rombos…) viaja con la partida: un solo commit
+            ctl = isObj(body.state) ? applyState(x, body.state) : null;
+            const g = x.guard = cleanGuard(x.guard);
+            if (g.recent.includes(tk.n)) { out = { duplicate: true, xp: 0, records: { score: false, time: false }, unlocked: [] }; return; }   // reintento: ya contó
+            const at = clockNow();
+            const levelBefore = x.data.xp.level;
+            const fin = Progress.finishGame(x.data, { game: tk.g, mode, ...v.result, xp: v.xp, at, today: localDay(at, tz), extra: isObj(body.extra) ? plain(body.extra) : undefined });
+            const ach = applyClaims(x, body.achievements, at);
+            g.recent = [tk.n, ...g.recent].slice(0, 64);
+            if (v.flags.length || ach.rejected.length) g.flags = [{ at, game: tk.g, mode, flags: [...v.flags, ...ach.rejected.map((r) => `logro ${r.id}: ${r.why}`)] }, ...g.flags].slice(0, 50);
+            x.updatedAt = at;
+            out = { xp: fin.xp + ach.xp, records: fin.records, unlocked: ach.accepted, levelUp: x.data.xp.level > levelBefore, newLevel: x.data.xp.level };
+        }, `partida ${tk.g}`, { board: true });
+        return [200, { updatedAt: u.updatedAt, ...out, progress: progressView(u.data), ...stateReply(ctl, body.state, u) }];
+    }
+
+    // Logros conseguidos fuera de una partida (al entrar, al cuidar a Nexito…): sólo los del catálogo, una vez cada uno
+    if (pathname === '/api/achievements' && method === 'POST') {
+        rateLimit(`ach:${ip}:${tok.n}`, 60);
+        let out = null;
+        const { u } = await mutateUser(env, tok, (x) => {
+            x.guard = cleanGuard(x.guard);
+            const at = clockNow(), ach = applyClaims(x, body.ids, at);
+            if (ach.rejected.length) x.guard.flags = [{ at, game: '', mode: '', flags: ach.rejected.map((r) => `logro ${r.id}: ${r.why}`) }, ...x.guard.flags].slice(0, 50);
+            if (ach.accepted.length) x.updatedAt = at;
+            out = { unlocked: ach.accepted, xp: ach.xp };
+        }, 'logros', { board: true });
+        return [200, { updatedAt: u.updatedAt, ...out, progress: progressView(u.data) }];
+    }
+
+    // Lo que sigue siendo del jugador: ajustes, partidas a medias y recompensas (Rombos, cosméticos y racha los controla
+    // controlRewards). XP, estadísticas, historial y logros NO se aceptan aquí: sólo los cambia game.finish.
+    if (pathname === '/api/state' && method === 'PUT') {
+        if (JSON.stringify(body).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).');
+        await loadRoulettes(env);
+        let ctl = null;
+        const { u } = await mutateUser(env, tok, (x) => { ctl = applyState(x, body); }, 'estado', { board: true });
+        return [200, { updatedAt: u.updatedAt, ...stateReply(ctl, body, u) }];
+    }
+
+    // Reiniciar el progreso (estadísticas, historial, XP y logros); Rombos, cosméticos, Nexito y ajustes se conservan
+    if (pathname === '/api/progress/reset' && method === 'POST') {
+        const { u } = await mutateUser(env, tok, (x) => {
+            Object.assign(x.data, { xp: { level: 1, xp: 0, total: 0 }, stats: {}, history: [], achievements: {} });
+            x.data.meta = { ...(isObj(x.data.meta) ? x.data.meta : {}), playTime: 0, daysPlayed: 0, dayStreak: 0, bestDayStreak: 0, lastDay: null };
+            if (isObj(x.data.rewards)) x.data.rewards.points = 0;
+            x.updatedAt = clockNow();
+        }, 'reinicia el progreso', { board: true });
+        return [200, { updatedAt: u.updatedAt, progress: progressView(u.data) }];
+    }
+
+    // Versión anterior de la web (mandaba todos sus datos): ya no se acepta
+    if (pathname === '/api/data' && method === 'PUT') throw new HttpError(410, 'La web se ha actualizado: recarga la página.', { code: 'outdated' });
 
     if (pathname === '/api/profile' && method === 'PATCH') {
         const { u } = await mutateUser(env, tok, (x) => Object.assign(x.account, cleanProfile(body.avatar === undefined ? x.account.avatar : body.avatar, body.color === undefined ? x.account.color : body.color)), 'perfil', { board: true });

@@ -87,7 +87,12 @@
         login: async (p) => http('POST', '/login', { body: await verified(p) }),
         logout: () => http('POST', '/logout', { body: {} }),
         session: () => http('GET', '/session'),
-        saveData: (token, data, keepalive) => http('PUT', '/data', { body: { data }, keepalive }),
+        // Lo que sigue siendo del jugador (ajustes, partidas a medias, recompensas). XP y estadísticas: sólo con game.finish
+        saveState: (token, state, keepalive) => http('PUT', '/state', { body: state, keepalive }),
+        gameStart: (game) => http('POST', '/game/start', { body: { game } }),
+        gameFinish: (cmd, keepalive) => http('POST', '/game/finish', { body: cmd, keepalive }),
+        claimAchievements: (ids) => http('POST', '/achievements', { body: { ids } }),
+        resetProgress: () => http('POST', '/progress/reset', { body: {} }),
         profile: (token, patch) => http('PATCH', '/profile', { body: patch }),
         password: (token, p) => http('POST', '/password', { body: p }),
         recover: async (p) => http('POST', '/recover', { body: await verified(p) }),

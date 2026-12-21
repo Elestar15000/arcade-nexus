@@ -98,3 +98,28 @@ export function totals(stats) {
     for (const gs of Object.values(stats || {})) { t.played += gs.played; t.wins += gs.wins; t.losses += gs.losses; t.score += gs.totalScore; t.time += gs.totalTime; }
     return t;
 }
+
+const fillDefaults = (o, base) => { for (const [k, v] of Object.entries(base)) if (o[k] === undefined || o[k] === null && v !== null) o[k] = typeof v === 'object' && v !== null ? JSON.parse(JSON.stringify(v)) : v; return o; };
+
+/**
+ * Caso «terminar partida» sobre los datos del jugador (los modifica): estadísticas del juego y del modo, historial,
+ * tiempo jugado y racha de días, y XP. Lo usan el servidor (la verdad) y la web (respuesta inmediata en pantalla).
+ * r = { game, mode, won, endless, score, time, xp, at, today, extra? }   (ya validado: ver results.mjs)
+ * → { records: { score, time }, xp, levelBefore, newLevel }
+ */
+export function finishGame(data, r) {
+    const stats = data.stats = data.stats && typeof data.stats === 'object' ? data.stats : {};
+    const gs = stats[r.game] = fillDefaults(stats[r.game] && typeof stats[r.game] === 'object' ? stats[r.game] : {}, newGameStats());
+    if (!gs.byMode || typeof gs.byMode !== 'object') gs.byMode = {};
+    const ms = gs.byMode[r.mode] = fillDefaults(gs.byMode[r.mode] && typeof gs.byMode[r.mode] === 'object' ? gs.byMode[r.mode] : {}, newModeStats());
+    const records = applyGame(gs, ms, { won: !!r.won, endless: !!r.endless, score: r.score, time: r.time });
+    if (r.extra && typeof r.extra === 'object') gs.extra = r.extra;
+    if (!Array.isArray(data.history)) data.history = [];
+    pushHistory(data.history, { game: r.game, mode: r.mode, won: !!r.won, score: r.score, time: r.time, at: r.at, xp: r.xp });
+    data.meta = fillDefaults(data.meta && typeof data.meta === 'object' ? data.meta : {}, { playTime: 0, daysPlayed: 0, dayStreak: 0, bestDayStreak: 0, lastDay: null });
+    applyDay(data.meta, r.today, r.time);
+    data.xp = fillDefaults(data.xp && typeof data.xp === 'object' ? data.xp : {}, { level: 1, xp: 0, total: 0 });
+    const levelBefore = data.xp.level;
+    addXp(data.xp, r.xp);
+    return { records, xp: r.xp, levelBefore, newLevel: data.xp.level };
+}
