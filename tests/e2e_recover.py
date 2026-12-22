@@ -40,8 +40,12 @@ with sync_playwright() as p:
     ok(pg.input_value('#au-code') == code, 'el código se formatea solo (mayúsculas y guiones)')
     pg.screenshot(path='/tmp/rc_form.png')
     pg.click('#au-submit'); pg.wait_for_selector('#shell:not([hidden])')
-    accept_legal(pg, 800)
-    code2 = dismiss_recovery_code(pg)
+    # El aviso legal y el del código nuevo pueden salir en cualquier orden (en CI, más lento, el legal puede tapar al otro)
+    code2 = None
+    for _ in range(4):
+        accept_legal(pg, 1500)
+        code2 = code2 or dismiss_recovery_code(pg, 4000)
+        if code2 and not pg.query_selector('.legal-accept'): break
     ok(code2 and code2 != code, 'tras recuperar se entra y se da un código nuevo')
     pg.evaluate("Nexus.app.logout()"); pg.wait_for_selector('#auth-screen:not([hidden])')
     pg.fill('#au-name', 'Olvidona'); pg.fill('#au-pass', 'nueva123'); pg.click('#au-submit'); pg.wait_for_selector('#shell:not([hidden])')

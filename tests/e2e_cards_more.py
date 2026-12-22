@@ -84,9 +84,11 @@ try:
         A.wait_for_function('__g.v && __g.v.board.length >= 3 || __g.state === "over"', timeout=60000)
         check(A.locator('.pk-board .pc.fr').count() >= 3 or A.evaluate('__g.state') == 'over', 'póker: sale el flop')
         A.wait_for_function('__g.v && (__g.v.showdown && !__g.v.showdown.uncontested) || __g.state === "over"', timeout=90000)
-        if A.evaluate('__g.v.showdown && !__g.v.showdown.uncontested'):
+        # (la mano siguiente puede empezar entre dos lecturas: el showdown se lee de una sola vez)
+        sd = A.evaluate('(() => { const s = __g.v && __g.v.showdown; return s && !s.uncontested ? s.results.every(r => r.cards.length === 2 && r.name) : null; })()')
+        if sd is not None:
             A.screenshot(path=str(SHOTS / 'poker_showdown.png'))
-            check(A.evaluate('__g.v.showdown.results.every(r => r.cards.length === 2 && r.name)'), 'póker: showdown con las cartas y la jugada de cada uno')
+            check(sd, 'póker: showdown con las cartas y la jugada de cada uno')
         wait_over(A, 300000); A.evaluate('__autoOn(false)')
         A.wait_for_selector('.modal-overlay.active', timeout=8000)
         mt = A.inner_text('.modal-overlay.active')

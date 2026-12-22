@@ -22,6 +22,11 @@ def win_modal(page, m):
     check(True, m)
     page.evaluate("Nexus.ui.modal.closeAll && Nexus.ui.modal.closeAll()"); page.wait_for_timeout(150)
 
+def press_letter(page, ch):
+    """Una letra del teclado. Playwright no tiene la tecla «ñ» (teclado de EE. UU.): se manda el evento keydown tal cual."""
+    if ch in ('Ñ', 'ñ'): page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ñ', bubbles: true, cancelable: true }))")
+    else: page.keyboard.press(ch)
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     errs = []
@@ -121,7 +126,7 @@ with sync_playwright() as p:
     check(page.locator('#cw-across li').count() + page.locator('#cw-down li').count() == words, 'crucigrama: una definición por palabra')
     page.click('#cw-across li >> nth=0'); page.wait_for_timeout(60)
     w = page.evaluate('__g.curWord()')
-    for ch in w['w']: page.keyboard.press(ch if ch != 'Ñ' else 'ñ'); page.wait_for_timeout(15)
+    for ch in w['w']: press_letter(page, ch); page.wait_for_timeout(15)
     page.wait_for_timeout(80)
     check(page.locator('#cw-across li.done').count() >= 1, 'crucigrama: escribir una palabra la completa')
     page.screenshot(path=str(SHOTS / 'crossword.png'))
@@ -138,7 +143,7 @@ with sync_playwright() as p:
     page.evaluate("(() => { const g = __g; let last = null; for (const [k, ch] of g.sol) { if (g.fill[k] !== ch) { if (!last) { last = k; continue; } g.fill[k] = ch; } } if (last) { delete g.fill[last]; g.cur = last.split(',').map(Number); g.fixDir(); } g.render(); window.__lastk = last; })()")
     lk = page.evaluate('__lastk')
     if lk:
-        page.keyboard.press(page.evaluate(f"__g.sol.get('{lk}')").replace('Ñ', 'ñ'))
+        press_letter(page, page.evaluate(f"__g.sol.get('{lk}')"))
     win_modal(page, 'crucigrama: completar todas las casillas da la victoria')
 
     # ═════ CONEXIONES ═════
