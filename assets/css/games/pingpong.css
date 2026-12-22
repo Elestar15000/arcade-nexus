@@ -1,0 +1,39 @@
+/* ============================================================
+   Ping Pong (tenis de mesa en 3D)
+   ============================================================ */
+.pingpong .tm-stage { border-radius: 26px; background: #0b0a24; border-color: rgba(255, 90, 79, .55); box-shadow: 0 18px 50px rgba(0, 0, 0, .5), 0 0 60px rgba(255, 90, 79, .25); }
+.pingpong .tm-stage canvas { touch-action: none; cursor: none; outline: none; -webkit-user-select: none; user-select: none; }
+.tm-side { flex-basis: 290px; }
+
+/* Marcador */
+.tm-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.tm-team { --c: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.tm-team.nxp-host { padding: 8px 4px; border-radius: 12px; }
+.tm-team b { font-size: .84em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-team b small { color: var(--text-muted); font-weight: 600; }
+.tm-av { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--av-radius, 28%); box-shadow: 0 0 0 3px var(--c), 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
+.tm-av .avatar, .tm-av img { width: 44px; height: 44px; }
+.tm-pts { display: flex; align-items: center; gap: 6px; font: 800 2rem/1 var(--font-title); font-variant-numeric: tabular-nums; }
+.tm-pts i { font-style: normal; color: var(--text-muted); font-size: .6em; }
+.tm-games { text-align: center; font-size: .78em; color: var(--text-muted); margin-top: 6px; }
+.tm-help { font-size: .84em; color: var(--text-dim); line-height: 1.5; }
+.tm-help p { margin: 0; }
+.tm-help b { color: var(--text); }
+.tm-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+.tm-actions .btn { justify-content: center; padding: 8px 6px; font-size: .84em; }
+.tm-actions .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Menú */
+.tm-overlay { z-index: 18; }
+.tm-logo { font-family: var(--font-title); font-weight: 800; font-size: clamp(2em, 6vw, 3.2em); letter-spacing: .06em; gap: 14px;
+    background: linear-gradient(90deg, #ff5a4f, #ffffff 50%, #60a5fa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tm-logo-pad { width: .9em; height: .95em; flex: none; position: relative; border-radius: 50% 50% 46% 46%;
+    background: radial-gradient(circle at 35% 30%, #ff9a8f, #e11d48 55%, #9f1239); box-shadow: 0 0 0 .06em #d6a65a, 0 6px 20px rgba(0, 0, 0, .5); }
+.tm-logo-pad::after { content: ''; position: absolute; left: 50%; top: 88%; width: .2em; height: .42em; margin-left: -.1em; border-radius: 99px; background: #a16207; }
+.tm-rules { font-size: .86em; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; margin-top: 12px; }
+.tm-rules summary { cursor: pointer; font-weight: 700; color: var(--text); }
+.tm-rules ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 5px; }
+
+@media (max-width: 900px) {
+    .pingpong .ax-stage-wrap { height: min(76vh, 720px); }
+}

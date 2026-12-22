@@ -32,7 +32,7 @@ los módulos ES necesitan un servidor.
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -379,7 +379,7 @@ va. Lo usan Ajedrez y Hundir la flota sobre la misma red de `src/core/net.js` qu
 
 ## Billar
 
-Billar americano a la **bola 8** (`src/games/billiards/logic.js` + `game.js`), en la colección «Tablero y estrategia».
+Billar americano a la **bola 8** (`src/games/billiards/logic.js` + `game.js`), en la colección «Deportes».
 
 - **Modos**: contra la máquina (4 niveles), **online 1 contra 1** (vestíbulo compartido, 60 s por tiro) y **práctica** (mete las 15
   bolas en el menor número de tiros). Las partidas contra la CPU y de práctica se guardan y se recuperan al volver.
@@ -415,7 +415,7 @@ Billar americano a la **bola 8** (`src/games/billiards/logic.js` + `game.js`), e
 
 ## Futbolín
 
-Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`), en la colección «Clásicos».
+Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`), en la colección «Deportes».
 
 - **Alineación** por equipo, como en la Tsunami: **portero, 2 defensas, 5 medios y 3 delanteros** en 8 barras
   (portero · defensa · delantera rival · medios · medios rivales · delantera · defensa rival · portero rival). Campo de 1000 × 560,
@@ -454,6 +454,26 @@ Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`
 - **Puntuación**: ganar = (600 + 150 × goles a favor + 100 × goles que le faltaron al rival) × nivel (online ×2); perder = 60 × goles.
 - **Logros** (13): ganar en cada nivel, **portería a cero**, **goleada** (4 de diferencia), **remontada** (tras ir 2 abajo),
   **golazo** (chut fortísimo), **portero goleador**, partido a dos y los de online (jugar, ganar y 10 victorias).
+
+## Ping Pong
+
+Tenis de mesa en **3D contra la máquina** (`src/games/pingpong/logic.js` + `game.js`), en la colección **«Deportes»** (🏅, junto
+al futbolín y el billar).
+
+- **Física** en metros con mesa reglamentaria (2,74 × 1,525 m, red de 15,25 cm): gravedad, efecto (liftado y cortado) que curva
+  la bola y cambia el bote, red, toque de red en el saque (se repite) y doble bote. Paso fijo de 1/240 s.
+- **Control**: la pala sigue al **ratón o al dedo** (en táctil, un poco por encima para verla) a la profundidad a la que llegará
+  la bola; la dirección sale de dónde la toca la pala y la **fuerza y el efecto, del barrido** al golpear (arriba = liftado,
+  abajo = cortado; bola alta + barrido fuerte = **remate**). Teclado: flechas/WASD, espacio o clic para sacar, P/Esc pausa.
+- **Reglas**: juegos a 11 (o 21) con 2 de diferencia, **dos saques cada uno** y uno cada uno desde 10 iguales; al mejor de 1, 3 o 5
+  juegos (en el engranaje del juego). El saque debe botar en tu campo y luego en el del rival.
+- **CPU** en 4 niveles (Fácil, Normal, Difícil, Maestro): reacción, velocidad, precisión, potencia, ángulo y fallos no forzados.
+  Medido con CPU contra CPU (`node tests/pingpong_test.mjs`): Maestro gana a Fácil siempre y Difícil a Normal.
+- **Cámara** detrás del jugador, mesa en vertical en el móvil; grada, marcador LED, red, sombras, estela y chispas. Guía de
+  destino sólo en Fácil y Normal. El marcador se guarda al salir y se recupera al volver.
+- **Puntuación**: ganar = (400 + 25 × puntos + 150 × juegos) × nivel (×1 / ×1,6 / ×2,5 / ×4); perder = 15 × puntos × nivel.
+- **Logros** (10): primera victoria, ganar en Normal, Difícil y Maestro, **ace**, **peloteo de 15**, **5 remates**, juego
+  **en blanco**, **remontada** (desde 5 abajo) y 10 victorias.
 
 ## Parchís
 
@@ -818,6 +838,8 @@ node tests/billiards_test.mjs     # billar: rack, física determinista, faltas, 
 python3 tests/e2e_billiards.py    # billar: CPU, bola en mano, ratón, guardado, victoria, práctica, online y móvil
 node tests/foosball_test.mjs      # futbolín: alineación Tsunami, barras, chut, goles, saques, bandas y CPU contra CPU
 python3 tests/e2e_foosball.py     # futbolín: CPU, ratón, pausa y guardado, victoria, 2 jugadores, online en tiempo real y móvil
+node tests/pingpong_test.mjs      # ping pong: saque, red, fuera, turnos de saque, juegos y CPU contra CPU por niveles
+python3 tests/e2e_pingpong.py     # ping pong: colección Deportes, menú, peloteo con el ratón, pausa y guardado, victoria, rendirse y móvil
 node tests/parchis_test.mjs       # parchís: casillas, salida con 5, comer, seguros, barreras, 6 que vale 7, tres 6, meta y bots
 python3 tests/e2e_parchis.py      # parchís: CPU en tablero de 6, guardado, victoria, sala online con colores y bots (3 navegadores) y móvil
 python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil

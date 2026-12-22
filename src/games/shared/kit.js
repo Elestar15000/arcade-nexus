@@ -61,7 +61,7 @@ import { arcade } from '../sdk.js';
         /** Nombre corto de la colección del juego para la etiqueta amarilla. */
         collectionOf(g) {
             const C = Nexus.games.collections, c = C && C.of ? C.of(g.id) : null;
-            const SHORT = { clasicos: 'Clásico', cartas: 'Cartas', mentales: 'Reto mental', estrategia: 'Estrategia' };
+            const SHORT = { clasicos: 'Clásico', cartas: 'Cartas', mentales: 'Reto mental', estrategia: 'Estrategia', deportes: 'Deporte' };
             return c ? (SHORT[c.id] || c.name) : '';
         },
 

@@ -21,7 +21,7 @@ import { Nexus } from '../../core/namespace.js';
     /** Juegos destacados (el color de cada ficha sale de games/collections.js: tileColors). */
     const FEATURED = ['chess', 'solitaire', 'snake', 'minesweeper', 'g2048', 'tetris', 'poker', 'wordle', 'pacman', 'battleship', 'sudoku', 'pong'];
     /** Color de cada categoría (secundarios de la marca). */
-    const CAT = { clasicos: ['#FF914D', '🕹️'], cartas: ['#FF6584', '🃏'], mentales: ['#A879FF', '🧩'], estrategia: ['#4B8DFF', '♟️'] };
+    const CAT = { clasicos: ['#FF914D', '🕹️'], cartas: ['#FF6584', '🃏'], mentales: ['#A879FF', '🧩'], estrategia: ['#4B8DFF', '♟️'], deportes: ['#22c55e', '🏅'] };
 
     function greeting() {
         const h = new Date().getHours();
@@ -31,10 +31,10 @@ import { Nexus } from '../../core/namespace.js';
     /** Ficha de juego de colores (como en el diseño): icono grande sobre degradado y nombre. */
     function tile(g, i, sub) {
         const [a, b] = CO().tileColors(g);
-        return `<a class="nh-tile" href="#/game/${esc(g.id)}" style="--ta:${a};--tb:${b}" title="${esc(g.name)} · ${esc(g.tagline || '')}">
-            <span class="nh-tile-spot" aria-hidden="true"></span>
-            <span class="nh-tile-ic" aria-hidden="true">${esc(g.emoji)}</span>
-            <span class="nh-tile-name">${esc(g.name)}</span>
+        return `<a class="nh-tile position-relative overflow-hidden text-decoration-none d-flex flex-column align-items-center justify-content-end gap-1" href="#/game/${esc(g.id)}" style="--ta:${a};--tb:${b}" title="${esc(g.name)} · ${esc(g.tagline || '')}">
+            <span class="nh-tile-spot position-absolute" aria-hidden="true"></span>
+            <span class="nh-tile-ic position-absolute" aria-hidden="true">${esc(g.emoji)}</span>
+            <span class="nh-tile-name fw-bold text-center">${esc(g.name)}</span>
             ${sub ? `<span class="nh-tile-sub">${sub}</span>` : ''}
         </a>`;
     }
@@ -76,7 +76,7 @@ import { Nexus } from '../../core/namespace.js';
                 'ruleta.texto': ro.done ? (ro.last ? `Ya tienes «${ro.last.name}». Equípalo y presume en el perfil y las clasificaciones.` : 'Ya tienes todos sus premios.')
                     : `Gira ${free ? 'gratis' : `por ${fmt(ro.cost)} Rombos`} en la Tienda y llévate uno de estos premios${ro.left > 1 ? ` (te quedan ${ro.left} giros)` : ''}.`
             });
-            html['ruleta.premios'] = ro.prizes.map(it => it.kind === 'title' ? Nexus.ui.titleChip(it, 'sm') : `<span class="nh-prize">${esc(it.name)}</span>`).join('');
+            html['ruleta.premios'] = ro.prizes.map(it => it.kind === 'title' ? Nexus.ui.titleChip(it, 'sm') : `<span class="nh-prize d-inline-flex align-items-center rounded-pill fw-bold">${esc(it.name)}</span>`).join('');
             Object.assign(flags, { 'ruleta.girada': !!(ro.st && ro.st.n), 'ruleta.completada': ro.done, 'ruleta.gratis': free });
         }
         return { text, html, flags, groups, color, icon: (n) => B().icon(n, 20) };
@@ -103,8 +103,8 @@ import { Nexus } from '../../core/namespace.js';
 
     /** Cabecera de sección: icono amarillo, título y botón «Ver todos». */
     const head = (icon, title, link, linkText, extra = '') => `
-        <header class="nh-head"><h2><span class="nh-head-ic" aria-hidden="true">${icon}</span>${esc(title)}</h2>
-            <span class="nh-head-tools">${extra}${link ? `<a class="nh-more" href="${esc(link)}">${esc(linkText || 'Ver todos')} ${B().icon('arrow', 16)}</a>` : ''}</span></header>`;
+        <header class="nh-head d-flex align-items-center justify-content-between"><h2><span class="nh-head-ic d-grid" aria-hidden="true">${icon}</span>${esc(title)}</h2>
+            <span class="d-flex align-items-center gap-2">${extra}${link ? `<a class="nh-more" href="${esc(link)}">${esc(linkText || 'Ver todos')} ${B().icon('arrow', 16)}</a>` : ''}</span></header>`;
 
     /** «Casi lo tienes» + misiones de hoy + Ruleta de títulos (sistema de logros y recompensas). */
     function goals() {
@@ -113,21 +113,21 @@ import { Nexus } from '../../core/namespace.js';
         const near = A.near(3), M = RW.missions(), dia = Nexus.ui.celebrate.diamond;
         const rl = RW.roulettes(), ro = rl.find(r => !r.done), won = rl.find(r => r.last);
         const bar = (p) => `<span class="nh-gbar"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`;
-        return `<div class="nh-goals">
-            <section class="nh-panel nh-goal">
+        return `<div class="nh-goals d-grid">
+            <section class="nh-panel d-flex flex-column nh-goal">
                 ${head('🎯', 'Casi lo tienes', '#/achievements', 'Logros')}
                 ${near.length ? `<ul class="nh-near">${near.map(x => {
                     const p = x.prog, tracked = RW.tracked() === x.def.id;
-                    return `<li${tracked ? ' class="tracked"' : ''}><span class="nh-near-ic">${esc(x.def.icon)}</span>
-                        <span class="nh-near-txt"><b>${tracked ? '📌 ' : ''}${esc(x.def.name)}</b><small>${esc(x.def.desc)}</small>${bar(x.ratio * 100)}</span>
-                        <span class="nh-near-n">${p ? `${formatNumber(p.value)}/${formatNumber(p.target)}` : ''}</span></li>`; }).join('')}</ul>`
+                    return `<li${tracked ? ' class="tracked"' : ''}><span class="nh-near-ic d-grid">${esc(x.def.icon)}</span>
+                        <span class="nh-near-txt d-flex flex-column"><b>${tracked ? '📌 ' : ''}${esc(x.def.name)}</b><small>${esc(x.def.desc)}</small>${bar(x.ratio * 100)}</span>
+                        <span class="nh-near-n text-nowrap d-inline-flex align-items-center gap-1">${p ? `${formatNumber(p.value)}/${formatNumber(p.target)}` : ''}</span></li>`; }).join('')}</ul>`
                     : C.empty('🏅', '¡Juega para empezar!', 'Aquí verás los logros que tienes más cerca.')}
             </section>
-            <section class="nh-panel nh-goal">
+            <section class="nh-panel d-flex flex-column nh-goal">
                 ${head('📅', 'Misiones de hoy', '#/achievements/misiones', 'Ver todas')}
-                <ul class="nh-missions">${M.daily.map(m => `<li class="${m.done ? 'done' : ''}"><span class="nh-m-tier t-${esc(m.tier)}">${esc(RW.TIER_LABEL[m.tier])}</span>
-                    <span class="nh-near-txt"><b>${esc(m.text)}</b>${bar(m.prog / m.n * 100)}</span><span class="nh-near-n">${m.done ? '✓' : `${dia(13)} ${RW.MISSION_ROMBOS[m.tier]}`}</span></li>`).join('')}</ul>
-                <a class="nh-season" href="#/cosmetics" data-roulette${ro ? ` data-ro="${esc(ro.id)}"` : ''}>
+                <ul class="nh-missions">${M.daily.map(m => `<li class="${m.done ? 'done' : ''}"><span class="nh-m-tier text-uppercase t-${esc(m.tier)}">${esc(RW.TIER_LABEL[m.tier])}</span>
+                    <span class="nh-near-txt d-flex flex-column"><b>${esc(m.text)}</b>${bar(m.prog / m.n * 100)}</span><span class="nh-near-n text-nowrap d-inline-flex align-items-center gap-1">${m.done ? '✓' : `${dia(13)} ${RW.MISSION_ROMBOS[m.tier]}`}</span></li>`).join('')}</ul>
+                <a class="nh-season d-flex flex-column mt-1 text-decoration-none" href="#/cosmetics" data-roulette${ro ? ` data-ro="${esc(ro.id)}"` : ''}>
                     <span>${ro ? `<b>🎡 ${esc(ro.name)}</b> · ${ro.cost ? `gira por ${formatNumber(ro.cost)} Rombos` : '¡tienes un giro gratis!'}` : won && won.last ? `<b>Tu premio</b> · ${won.last.kind === 'title' ? Nexus.ui.titleChip(won.last, 'sm') : esc(won.last.name)}` : '<b>🛍 Tienda</b> · cosméticos para ti y para Nexito'}</span>
                     <small>🔥 Racha de ${esc(Nexus.services.pet.name())}: ${Nexus.services.pet.streak().count} · ${dia(13)} ${formatNumber(RW.balance())} Rombos</small></a>
             </section>
@@ -156,28 +156,28 @@ import { Nexus } from '../../core/namespace.js';
 
             root.innerHTML = `
                 <div class="page-body nh">
-                    <h1 class="sr-only">Inicio · ${esc(greeting())}, ${esc(user.name)}</h1>
-                    <div class="nh-top">
-                        <section class="nh-hero" id="hcar" aria-roledescription="carrusel" aria-label="Destacados" tabindex="0">
+                    <h1 class="visually-hidden">Inicio · ${esc(greeting())}, ${esc(user.name)}</h1>
+                    <div class="nh-top d-grid align-items-stretch">
+                        <section class="nh-hero position-relative overflow-hidden" id="hcar" aria-roledescription="carrusel" aria-label="Destacados" tabindex="0">
                             ${sl.some(s => s.css) ? `<style>${sl.map(s => s.css).join('\n')}</style>` : ''}
                             ${sl.map(slideHtml).join('')}
-                            ${sl.length > 1 ? `<div class="nh-dots" role="tablist" aria-label="Diapositivas">${sl.map((s, i) => `<button type="button" role="tab" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}" data-dot="${i}" aria-label="${esc(s.label)}"></button>`).join('')}</div>` : ''}
+                            ${sl.length > 1 ? `<div class="nh-dots position-absolute d-flex gap-2 z-2" role="tablist" aria-label="Diapositivas">${sl.map((s, i) => `<button type="button" role="tab" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}" data-dot="${i}" aria-label="${esc(s.label)}"></button>`).join('')}</div>` : ''}
                         </section>
 
-                        <a class="nh-prog" href="#/profile" aria-label="Tu progreso: nivel ${lv.level}">
-                            <h2 class="nh-prog-title">${B().icon('bars', 22)} Tu progreso</h2>
-                            <div class="nh-prog-lv">
+                        <a class="nh-prog d-flex flex-column gap-3 text-decoration-none" href="#/profile" aria-label="Tu progreso: nivel ${lv.level}">
+                            <h2 class="nh-prog-title d-flex align-items-center fw-bold">${B().icon('bars', 22)} Tu progreso</h2>
+                            <div class="nh-prog-lv d-grid align-items-center">
                                 <span class="nh-star" aria-hidden="true">⭐</span>
-                                <span class="nh-prog-lvtxt"><b>Nivel ${lv.level}</b><span class="nh-bar"><i style="width:${lv.pct}%"></i></span></span>
+                                <span class="nh-prog-lvtxt d-flex align-items-center"><b>Nivel ${lv.level}</b><span class="nh-bar overflow-hidden"><i style="width:${lv.pct}%"></i></span></span>
                                 <small>${formatNumber(lv.xp)} / ${formatNumber(lv.next)} XP</small>
                             </div>
-                            <div class="nh-stats">
-                                <span class="nh-stat"><i aria-hidden="true">🎮</i><b>${formatNumber(totals.played)}</b><small>Partidas</small></span>
-                                <span class="nh-stat"><i aria-hidden="true">🏆</i><b>${formatNumber(totals.wins)}</b><small>Victorias</small></span>
-                                <span class="nh-stat"><i aria-hidden="true">🏅</i><b>${A.countUnlocked()}</b><small>Logros</small></span>
-                                <span class="nh-stat"><i aria-hidden="true">🔥</i><b>${formatNumber(Nexus.services.pet.streak() ? Nexus.services.pet.streak().count : 0)}</b><small>Días de racha</small></span>
+                            <div class="nh-stats d-grid">
+                                <span class="nh-stat d-grid align-items-center"><i aria-hidden="true">🎮</i><b>${formatNumber(totals.played)}</b><small>Partidas</small></span>
+                                <span class="nh-stat d-grid align-items-center"><i aria-hidden="true">🏆</i><b>${formatNumber(totals.wins)}</b><small>Victorias</small></span>
+                                <span class="nh-stat d-grid align-items-center"><i aria-hidden="true">🏅</i><b>${A.countUnlocked()}</b><small>Logros</small></span>
+                                <span class="nh-stat d-grid align-items-center"><i aria-hidden="true">🔥</i><b>${formatNumber(Nexus.services.pet.streak() ? Nexus.services.pet.streak().count : 0)}</b><small>Días de racha</small></span>
                             </div>
-                            <span class="nh-prog-rank">${esc(lv.rank.icon)} ${esc(lv.rank.name)} · ${esc(greeting())}, <b>${esc(user.name)}</b></span>
+                            <span class="nh-prog-rank text-body-tertiary mt-auto">${esc(lv.rank.icon)} ${esc(lv.rank.name)} · ${esc(greeting())}, <b>${esc(user.name)}</b></span>
                         </a>
                     </div>
 
@@ -186,17 +186,17 @@ import { Nexus } from '../../core/namespace.js';
 
                     <section class="nh-sec">
                         ${head(B().icon('grid', 24), 'Juegos destacados', '#/library', 'Ver todos')}
-                        <div class="nh-tiles">${featured.map((g, i) => tile(g, i)).join('')}</div>
+                        <div class="nh-tiles d-grid">${featured.map((g, i) => tile(g, i)).join('')}</div>
                     </section>
 
                     <section class="nh-sec lrow" id="home-dailies">
-                        ${head('📅', 'Retos de hoy', null, null, `<span class="nh-count">${dailyDone}/${dailies.length} completados</span>
+                        ${head('📅', 'Retos de hoy', null, null, `<span class="nh-count text-body-secondary fw-medium me-1">${dailyDone}/${dailies.length} completados</span>
                             <button type="button" class="lrow-btn nh-arrow" data-scroll="-1" aria-label="Anterior">‹</button><button type="button" class="lrow-btn nh-arrow" data-scroll="1" aria-label="Siguiente">›</button>`)}
                         <div class="lrow-track nh-track">${dailies.map(d => `
                             <a class="quick-card daily-card nh-daily ${d.done ? 'done' : ''}" href="${esc(d.href)}">
-                                <span class="nh-daily-ic" style="--c:${esc(d.accent || '#7b4dff')}">${esc(d.emoji)}</span>
-                                <span class="nh-daily-txt"><b>${esc(d.label)}</b><small>${esc(d.name)}</small></span>
-                                <span class="nh-daily-st">${d.done ? '✓' : 'Jugar'}</span>
+                                <span class="nh-daily-ic d-grid" style="--c:${esc(d.accent || '#7b4dff')}">${esc(d.emoji)}</span>
+                                <span class="nh-daily-txt d-flex flex-column"><b>${esc(d.label)}</b><small>${esc(d.name)}</small></span>
+                                <span class="nh-daily-st rounded-pill fw-bold">${d.done ? '✓' : 'Jugar'}</span>
                             </a>`).join('')}</div>
                     </section>
 
@@ -207,26 +207,26 @@ import { Nexus } from '../../core/namespace.js';
 
                     <section class="nh-sec">
                         ${head('🗂️', 'Categorías', '#/library', 'Biblioteca')}
-                        <div class="nh-cats">${CO().withGames().map(c => { const [col, emo] = CAT[c.id] || [c.color, c.emoji]; return `
+                        <div class="nh-cats d-grid">${CO().withGames().map(c => { const [col, emo] = CAT[c.id] || [c.color, c.emoji]; return `
                             <a class="nh-cat" href="#/library" data-col="${esc(c.id)}" style="--c:${esc(col)}">
-                                <span class="nh-cat-ic" aria-hidden="true">${esc(emo)}</span>
-                                <span class="nh-cat-txt"><b>${esc(c.name)}</b><small>${c.list.length} juego${c.list.length === 1 ? '' : 's'}</small></span>
-                                <span class="nh-cat-peek" aria-hidden="true">${c.list.slice(0, 3).map(g => `<i>${esc(g.emoji)}</i>`).join('')}</span>
+                                <span class="nh-cat-ic d-grid" aria-hidden="true">${esc(emo)}</span>
+                                <span class="nh-cat-txt d-flex flex-column"><b>${esc(c.name)}</b><small>${c.list.length} juego${c.list.length === 1 ? '' : 's'}</small></span>
+                                <span class="nh-cat-peek d-flex" aria-hidden="true">${c.list.slice(0, 3).map(g => `<i>${esc(g.emoji)}</i>`).join('')}</span>
                                 ${B().icon('chevronRight', 20, 'nh-cat-go')}
                             </a>`; }).join('')}</div>
                     </section>
 
-                    <div class="nh-bottom">
-                        <section class="nh-panel">
+                    <div class="nh-bottom d-grid">
+                        <section class="nh-panel d-flex flex-column">
                             ${head('🏅', 'Logros recientes', '#/achievements', 'Ver todos')}
                             ${unlockedIds.length
-                                ? `<div class="ach-list">${unlockedIds.map(([id, at]) => A.get(id) ? C.achievementCard(A.get(id), at, true) : '').join('')}</div>`
+                                ? `<div class="ach-list flex-column">${unlockedIds.map(([id, at]) => A.get(id) ? C.achievementCard(A.get(id), at, true) : '').join('')}</div>`
                                 : C.empty('🏅', 'Aún sin logros', 'Juega una partida para desbloquear el primero.')}
                         </section>
-                        <section class="nh-panel">
+                        <section class="nh-panel d-flex flex-column">
                             ${head('🕑', 'Actividad reciente', '#/stats', 'Estadísticas')}
                             ${recent.length
-                                ? `<ul class="history-list">${recent.map(C.historyRow).join('')}</ul>`
+                                ? `<ul class="history-list d-flex flex-column">${recent.map(C.historyRow).join('')}</ul>`
                                 : C.empty('🕑', 'Sin partidas todavía', 'Tus últimas partidas aparecerán aquí.')}
                         </section>
                     </div>
