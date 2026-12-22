@@ -131,7 +131,10 @@ with sync_playwright() as p:
     check(page.locator('#cw-across li.done').count() >= 1, 'crucigrama: escribir una palabra la completa')
     page.screenshot(path=str(SHOTS / 'crossword.png'))
     page.click('#cw-down li >> nth=0'); page.wait_for_timeout(60)
-    check(not page.locator('#cw-kbd').is_visible(), 'crucigrama: sin teclado en pantalla en escritorio')
+    # El teclado en pantalla se esconde con ratón y pantalla ancha (puzzles.css: pointer: fine y > 900 px). Algunos
+    # Chromium sin pantalla (el de CI) no dicen que haya ratón: se comprueba lo que toca según lo que diga el navegador.
+    fine = page.evaluate("matchMedia('(pointer: fine) and (min-width: 901px)').matches")
+    check(page.locator('#cw-kbd').is_visible() != fine, f'crucigrama: teclado en pantalla sólo sin ratón o en pantalla estrecha (ratón: {fine})')
     page.keyboard.press('q'); page.keyboard.press('q')
     t0 = page.inner_text('#cw-clue'); page.click('.cw-nav[data-nav="1"]'); page.wait_for_timeout(60)
     check(page.inner_text('#cw-clue') != t0, 'crucigrama: la flecha pasa a la definición siguiente')
