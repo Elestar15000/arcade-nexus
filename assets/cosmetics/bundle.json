@@ -1,12 +1,12 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:4549fdf75b75eca2cc94b045d747cf7651ce809b",
+    "cat": "v3:5847dbed12e1c5347154e5e44c70c7b0a37d4f57",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "fe56b3b57346bd1517006936acf0eb7ce4772307",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221"
   },
-  "updatedAt": 1797972363733,
+  "updatedAt": 1797972434593,
   "items": [
     {
       "id": "fr-silver",
@@ -67,15 +67,6 @@
       "price": 0,
       "earn": true,
       "css": ".avatar.frame-fr-legend::after { inset: -6px; background: conic-gradient(#FFD43B, #A879FF, #4B8DFF, #00C9A7, #FF6584, #FFD43B); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 6s linear infinite; }"
-    },
-    {
-      "id": "fr-nexito",
-      "kind": "frame",
-      "name": "Nexito",
-      "desc": "Nexito asomado a tu avatar: 100 días de racha.",
-      "price": 0,
-      "earn": true,
-      "css": ".avatar.frame-fr-nexito::after { border: 3px solid #FFD43B; box-shadow: 0 0 12px rgba(255, 212, 59, .5); }\n.avatar.frame-fr-nexito::before { content: ''; position: absolute; z-index: 3; right: -6%; bottom: -6%; width: 38%; height: 38%; border-radius: 26%; transform: rotate(45deg); background: radial-gradient(circle at 50% 50%, #1d2072 0 28%, transparent 29%), linear-gradient(135deg, #FFE680, #FFD43B 55%, #F2A900); border: 2px solid #C98300; }"
     },
     {
       "id": "fr-gamer",
@@ -946,7 +937,8 @@
     "av:rw-crown-neon": 0,
     "av:rw-nexo-gold": 0,
     "av:rw-legend": 0,
-    "av:rw-nexito": 0
+    "av:rw-nexito": 0,
+    "fr-nexito": 0
   },
   "svg": {
     "t-estratega": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\r\n  <path d=\"M7 21h11l-.8-5.5c-.4-3 .3-6.4-1.2-9.2C14.4 3.5 11.5 2.5 9 3l1 2-4.5 4.5L6 12l3-.5 2-1.5c-.3 2.5-2.5 4-3.5 6.5z\"/>\r\n  <path d=\"M5.5 21.5h13\"/>\r\n</svg>\r\n",
