@@ -11,6 +11,7 @@
    alto/bajo (sigue o retrocede tras el primer choque) y lateral
    (cambia el ángulo de salida en las bandas).
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 
@@ -544,3 +545,5 @@
         newGame, remaining, legalTargets, mustCall, BREAK_BOOST, BREAK_RAILS, spotFoot, judge, timeoutFoul, respotCue, traceAim, candidates, aiShot, tryShot, powerFor, speedOf
     };
 })();
+
+export const billiardsLogic = Nexus.games.billiardsLogic;

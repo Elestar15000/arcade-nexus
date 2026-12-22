@@ -1,3 +1,5 @@
+import { Nexus } from '../../core/namespace.js';
+import '../../../assets/data/words-es.js';
 /* ============================================================
    NEXUS ARCADE · games/wordle/dictionary.js
    Acceso al diccionario español del Wordle.
@@ -117,3 +119,5 @@
         dailyCycle() { load(); return getDailyOrder().length; }
     };
 })();
+
+export const wordleDict = Nexus.games.wordleDict;

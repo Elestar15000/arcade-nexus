@@ -1,9 +1,8 @@
 // Futbolín (Tsunami): barras, física, goles, saques y CPU.  node tests/foosball_test.mjs
-import fs from 'node:fs'; import vm from 'node:vm';
+import fs from 'node:fs'; import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const ctx = { Nexus: { games: {} }, Math, JSON, console };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(root + 'src/games/foosball/logic.js', 'utf8'), ctx);
+runScript(root + 'src/games/foosball/logic.js', ctx);
 const L = ctx.Nexus.games.foosballLogic;
 let bad = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const idle = { y: L.H / 2, kick: false, raise: false };

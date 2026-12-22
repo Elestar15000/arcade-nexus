@@ -19,6 +19,7 @@
      trofeo con grados (Bronce → Nexus). Los ids no cambian.
    - Maestría: completar todos los logros de un juego.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

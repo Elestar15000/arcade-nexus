@@ -1,8 +1,8 @@
-// Genera src/core/domain.js (script clásico para la web) a partir de packages/domain/*.mjs.
+// Genera src/core/domain.js (un módulo de la web) a partir de packages/domain/*.mjs.
 //   node tools/build/domain-bundle.mjs           escribe el archivo
 //   node tools/build/domain-bundle.mjs --check   falla si el archivo no está al día (lo usa CI)
-// La web aún carga scripts clásicos (también desde file://, donde no hay módulos ES): este paso convierte los
-// módulos del dominio en un único script que deja Nexus.domain = { player, progress, missions, … }.
+// Convierte los módulos del dominio en un único archivo que deja Nexus.domain = { player, progress, missions, … } (sin
+// lo que sólo usa el servidor: SERVER_ONLY). También lo lee el panel de escritorio en una caja de arena (node:vm).
 // Formas admitidas en los módulos (para que la conversión sea trivial y segura):
 //   import { a, b } from './x.mjs';   export function f() {}   export class C {}   export const A = …;
 // index.mjs sólo puede tener  export * as nombre from './x.mjs';  y  export { X } from './x.mjs';
@@ -54,6 +54,7 @@ const text = `/* ============================================================
    GENERADO con  node tools/build/domain-bundle.mjs  a partir de packages/domain/ — no se edita a mano.
    Reglas de negocio compartidas con el Worker: Nexus.domain.{${spaces.map((s) => s.name).join(', ')}}
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
     const __m = {};

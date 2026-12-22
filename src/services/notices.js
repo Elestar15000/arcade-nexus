@@ -8,6 +8,7 @@
      · suspensión → cierra la sesión y explica el motivo
    Se consulta al arrancar, al volver a la pestaña y cada minuto
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

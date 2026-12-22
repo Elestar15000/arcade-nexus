@@ -12,11 +12,16 @@
    - Modo difícil, alto contraste, teclado en pantalla y físico.
    - La partida en curso se guarda en el perfil del usuario.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { wordleDict } from './dictionary.js';
+import { wordlePhrases } from './phrases.js';
+export default (function () {
     'use strict';
 
     const { esc, $, $$, formatTime, dayKey, daysBetween } = Nexus.util;
-    const D = () => Nexus.games.wordleDict;
+    const D = () => wordleDict;
     const MAX_TRIES = 6, LEN = 5, RECENT_MAX = 40;
     const KB_ROWS = ['qwertyuiop', 'asdfghjklñ', '⏎zxcvbnm⌫'];
     const RANK = { absent: 1, present: 2, correct: 3 };
@@ -39,7 +44,7 @@
     let phraseOrder = null;
     /** Índice de la frase de un día: orden barajado con semilla fija, igual para todos. */
     function phraseIndexFor(date) {
-        const list = Nexus.games.wordlePhrases || [];
+        const list = wordlePhrases || [];
         if (!phraseOrder || phraseOrder.length !== list.length) {
             let a = 90210;
             const rnd = () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -88,12 +93,12 @@
     }
 
     const saves = () => {
-        const d = Nexus.services.users.data();
+        const d = arcade.data();
         if (!d.saves.wordle) d.saves.wordle = { current: null, daily: null, recent: [] };
         return d.saves.wordle;
     };
-    const persist = () => Nexus.services.users.saveData();
-    const setting = (k) => Nexus.services.settings.get(k);
+    const persist = () => arcade.save();
+    const setting = (k) => arcade.settings.get(k);
 
     // ── Juego ───────────────────────────────────────────────
     class Wordle {
@@ -120,7 +125,7 @@
         build() {
             this.root.innerHTML = `
                 <div class="game wordle">
-                    ${Nexus.games.kit.heroHeader({ emoji: Nexus.ui.icons.logo('wordle'), title: 'Wordle ES', badge: 'Reto mental', sub: 'Adivina la palabra de cinco letras en seis intentos',
+                    ${kit.heroHeader({ emoji: Nexus.ui.icons.logo('wordle'), title: 'Wordle ES', badge: 'Reto mental', sub: 'Adivina la palabra de cinco letras en seis intentos',
                         stats: `<div class="pill"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" data-el="timer">00:00</span></span></div>
                             <div class="pill"><span class="pill-ico" aria-hidden="true">🎯</span><span class="pill-text"><small class="pill-label">Intento</small><span class="pill-value" data-el="attempt">1/${MAX_TRIES}</span></span></div>` })}
 
@@ -208,7 +213,7 @@
             this.el('new').addEventListener('click', (e) => { e.currentTarget.blur(); this.newWord(); });
             this.el('help').addEventListener('click', (e) => { e.currentTarget.blur(); this.showHelp(); });
 
-            this.unsubSettings = Nexus.bus.on('settings:change', () => this.drawToolbar());
+            this.unsubSettings = arcade.on('settings:change', () => this.drawToolbar());
         }
 
         later(fn, ms) {
@@ -233,7 +238,7 @@
                     st = { v: 2, mode: 'phrase', date: today, idx, guesses: [], status: 'playing', elapsed: 0, hard: false };
                     sv.phrase = st;
                 }
-                this.ph = parsePhrase(Nexus.games.wordlePhrases[idx]);
+                this.ph = parsePhrase(wordlePhrases[idx]);
                 this.st = st;
             } else if (mode === 'daily') {
                 let st = sv.daily && sv.daily.date === today ? sv.daily : null;
@@ -275,7 +280,7 @@
                 return;
             }
             st.hard = !st.hard;
-            Nexus.services.settings.set('wordle.hardMode', st.hard);
+            arcade.settings.set('wordle.hardMode', st.hard);
             persist(); this.drawToolbar();
         }
 
@@ -316,7 +321,7 @@
             const t = this.curTile(c);
             t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
             this.later(() => t.classList.remove('pop'), 120);
-            Nexus.audio.play('key');
+            arcade.audio.play('key');
         }
 
         /** Borra la letra seleccionada; si la casilla está vacía, borra la de su izquierda. */
@@ -362,7 +367,7 @@
             row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
             this.later(() => row.classList.remove('shake'), 500);
             this.message(text);
-            Nexus.audio.play('error');
+            arcade.audio.play('error');
         }
 
         submit() {
@@ -444,7 +449,7 @@
                 this.paintCur();
                 const fresh = [...known].filter(l => !before.has(l));
                 this.drawPhrase(fresh); this.drawKeyboard();
-                if (fresh.length && !won) { Nexus.audio.play('correct'); this.message(fresh.length === 1 ? `¡La ${fresh[0].toUpperCase()} está en la frase!` : `¡${fresh.length} letras nuevas en la frase!`); }
+                if (fresh.length && !won) { arcade.audio.play('correct'); this.message(fresh.length === 1 ? `¡La ${fresh[0].toUpperCase()} está en la frase!` : `¡${fresh.length} letras nuevas en la frase!`); }
                 else if (!won && !lost) this.message('Ninguna letra nueva');
                 if (won || lost) this.later(() => this.finish(won, result, -1), fresh.length ? 450 : 0);
             });
@@ -457,7 +462,7 @@
             const score = won ? (MAX_TRIES + 1 - used) * 120 + total * 15 + Math.max(0, 240 - time) : found * 20;
             const xp = won ? 30 + (MAX_TRIES + 1 - used) * 10 : 5 + found;
             st.score = score;
-            return Nexus.services.progress.recordGame({
+            return arcade.finish({
                 game: 'wordle', mode: 'phrase', won, score, time, xp,
                 extra: { phrase: true, used, letters: total, found, hard: false, daily: false, target: '' },
                 updateExtra: (extra) => {
@@ -497,7 +502,7 @@
             const step = fast ? 0 : 280;
             for (let c = 0; c < LEN; c++) {
                 const t = this.tile(r, c);
-                this.later(() => { t.classList.add('flip'); Nexus.audio.play('flip'); }, c * step);
+                this.later(() => { t.classList.add('flip'); arcade.audio.play('flip'); }, c * step);
                 this.later(() => { t.dataset.state = res[c]; t.classList.remove('filled'); t.setAttribute('aria-label', `${t.textContent}, ${({ correct: 'correcta', present: 'en otra posición', absent: 'no está', known: 'ya descubierta' })[res[c]]}`); }, c * step + (fast ? 0 : 230));
             }
             this.later(done, (LEN - 1) * step + (fast ? 0 : 520));
@@ -510,7 +515,7 @@
             const score = won ? (MAX_TRIES + 1 - attempts) * 100 + Math.max(0, 180 - time) + (st.hard ? 150 : 0) + (daily ? 100 : 0) : 0;
             const xp = won ? Math.round((20 + (MAX_TRIES + 1 - attempts) * 10) * (st.hard ? 1.5 : 1)) + (daily ? 25 : 0) : 5;
             st.score = score;
-            return Nexus.services.progress.recordGame({
+            return arcade.finish({
                 game: 'wordle', mode: st.mode, won, score, time, xp,
                 extra: { attempts, hard: !!st.hard, daily, target: st.target },
                 updateExtra: (extra) => {
@@ -538,9 +543,9 @@
                 }
             }
             if (won) {
-                Nexus.audio.play('win');
+                arcade.audio.play('win');
                 Nexus.ui.fx.confetti({ count: 120 });
-            } else Nexus.audio.play('lose');
+            } else arcade.audio.play('lose');
             this.drawEnd();
             this.later(() => this.showResult(won, result), won ? 1100 : 500);
         }
@@ -796,55 +801,9 @@
             <p class="muted small">Racha diaria: <b>${ex.dailyStreak || 0}</b> · Mejor racha diaria: <b>${ex.dailyBest || 0}</b></p>`;
     }
 
-    // ── Logros de Wordle ────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const wd = (c) => c.stats('wordle');
-    const won = (c, fn) => !!c.event && c.event.game === 'wordle' && c.event.won && (!fn || fn(c.event));
-    A.register([
-        { id: 'wd_win_1', game: 'wordle', name: 'Primera palabra', desc: 'Acierta tu primera palabra.', icon: '🔤', rarity: 'common',
-            ...A.counter((c) => wd(c).wins, 1) },
-        { id: 'wd_win_10', game: 'wordle', name: 'Lingüista', desc: 'Acierta 10 palabras.', icon: '📖', rarity: 'rare',
-            ...A.counter((c) => wd(c).wins, 10) },
-        { id: 'wd_win_50', game: 'wordle', name: 'Académico de la lengua', desc: 'Acierta 50 palabras.', icon: '🎓', rarity: 'epic',
-            ...A.counter((c) => wd(c).wins, 50) },
-        { id: 'wd_last', game: 'wordle', name: 'Por los pelos', desc: 'Acierta en el último intento.', icon: '😅', rarity: 'common',
-            test: (c) => won(c, e => e.extra.attempts === MAX_TRIES) },
-        { id: 'wd_fast3', game: 'wordle', name: 'Intuición', desc: 'Acierta en 3 intentos o menos.', icon: '🧠', rarity: 'rare',
-            test: (c) => won(c, e => e.extra.attempts <= 3) },
-        { id: 'wd_first_try', game: 'wordle', name: 'Vidente', desc: 'Acierta a la primera.', icon: '🔮', rarity: 'legendary',
-            test: (c) => won(c, e => e.extra.attempts === 1) },
-        { id: 'wd_speed', game: 'wordle', name: 'Relámpago', desc: 'Acierta en menos de 60 segundos.', icon: '⚡', rarity: 'rare',
-            test: (c) => won(c, e => e.time < 60) },
-        { id: 'wd_hard', game: 'wordle', name: 'Sin red', desc: 'Gana una partida en modo difícil.', icon: '🔥', rarity: 'rare',
-            test: (c) => won(c, e => e.extra.hard) },
-        { id: 'wd_enye', game: 'wordle', name: '¡Viva la Ñ!', desc: 'Acierta una palabra que contenga Ñ.', icon: '🇪🇸', rarity: 'rare',
-            test: (c) => won(c, e => e.extra.target.includes('ñ')) },
-        { id: 'wd_streak5', game: 'wordle', name: 'En racha', desc: 'Encadena 5 victorias seguidas.', icon: '🔥', rarity: 'epic',
-            ...A.counter((c) => wd(c).bestStreak, 5) },
-        { id: 'wd_daily', game: 'wordle', name: 'Al día', desc: 'Gana el reto diario.', icon: '📅', rarity: 'common',
-            test: (c) => won(c, e => e.extra.daily) },
-        { id: 'wd_daily7', game: 'wordle', name: 'Hábito diario', desc: 'Gana 7 retos diarios seguidos.', icon: '🗓️', rarity: 'legendary',
-            ...A.counter((c) => (wd(c).extra.dailyBest || 0), 7) },
-        { id: 'wd_phrase', game: 'wordle', name: 'Refranero', desc: 'Descubre una Frase del día.', icon: '🧩', rarity: 'common',
-            test: (c) => won(c, e => e.extra.phrase) },
-        { id: 'wd_phrase_sharp', game: 'wordle', name: 'Sabiduría popular', desc: 'Descubre la Frase del día en 3 intentos o menos.', icon: '🦉', rarity: 'epic',
-            test: (c) => won(c, e => e.extra.phrase && e.extra.used <= 3) },
-        { id: 'wd_phrase7', game: 'wordle', name: 'Libro de refranes', desc: 'Descubre 7 Frases del día.', icon: '📜', rarity: 'rare',
-            ...A.counter((c) => (wd(c).extra.phraseWins || 0), 7) }
-    ]);
-
-    // ── Registro ────────────────────────────────────────────
-    Nexus.games.registry.register({
-        id: 'wordle', name: 'Wordle ES', emoji: '🔤', accent: '#00b894',
-        tagline: 'Palabra de 5 letras · Diaria · Frase del día',
-        description: 'El clásico juego de palabras en español: 6 intentos para descubrir la palabra oculta. Palabras aleatorias, reto diario y la Frase del día: descubre una frase oculta letra a letra con tus intentos.',
-        tags: ['Palabras', 'Puzzle'],
-        modes: [{ id: 'random', label: 'Aleatoria' }, { id: 'daily', label: 'Diaria' }, { id: 'phrase', label: 'Frase del día' }],
-        metrics: [{ id: 'score', label: 'Puntuación' }, { id: 'time', label: 'Tiempo' }, { id: 'wins', label: 'Victorias' }],
-        statsExtra,
-        mount: (root) => new Wordle(root)
-    });
+    const plugin = definePlugin({ wordle: (root) => new Wordle(root) });
 
     // Expuesto para pruebas
     Nexus.games.wordleLogic = { evaluate, hardViolation, parsePhrase, evaluatePhrase, phraseIndexFor };
+    return plugin;
 })();

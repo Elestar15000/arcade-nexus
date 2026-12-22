@@ -1,5 +1,6 @@
 // Construye el sitio de producción en _site/ (lo que se publica en Cloudflare Pages):
-//   · los ~95 <script> de index.html → UN archivo minificado (app.<hash>.js), sin comentarios ni source maps;
+//   · src/main.js (módulos ES) → js/app.<hash>.js minificado, y cada juego en su trozo (js/c/…) que se descarga al abrirlo;
+//     sin comentarios ni source maps;
 //   · las hojas de estilo propias → UNA minificada (assets/css/app.<hash>.css: las rutas relativas siguen valiendo);
 //   · copia config.js, las imágenes y los datos de assets/ y la política de cabeceras (_headers);
 //   · NO copia src/, packages/, backend/, tools/ ni tests/: en el sitio sólo está lo que el navegador necesita.
@@ -33,13 +34,15 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
-// ── Scripts: en el orden de index.html (comparten el ámbito global como antes) ──
-const scripts = [...html.matchAll(/<script src="((?:src|assets)\/[^"?]+\.js)"><\/script>\s*/g)];
-if (scripts.length < 10) throw new Error('No encuentro los <script> de index.html');
-const js = minify(scripts.map((m) => fs.readFileSync(path.join(ROOT, m[1]), 'utf8') + '\n;').join('\n'), 'js');
-const jsName = `app.${hash(js)}.js`;
-fs.writeFileSync(path.join(OUT, jsName), js);
-scripts.forEach((m, i) => { html = html.replace(m[0], i === scripts.length - 1 ? `<script src="${jsName}"></script>\n` : ''); });
+// ── Código: src/main.js y todo lo que importa → módulos ES empaquetados (esbuild). Los juegos se cargan bajo demanda
+//    (import()), así que cada uno sale en su propio trozo (js/c/…) y la portada no los descarga ──
+if (!/<script type="module" src="src\/main\.js"><\/script>/.test(html)) throw new Error('No encuentro <script type="module" src="src/main.js"> en index.html');
+const JS = path.join(OUT, 'js');
+execFileSync(esbuildBin(), [path.join(ROOT, 'src/main.js'), '--bundle', '--splitting', '--format=esm', '--minify', '--legal-comments=none', '--charset=utf8',
+    '--target=es2020', `--outdir=${JS}`, '--entry-names=app.[hash]', '--chunk-names=c/[hash]', '--log-level=warning'], { stdio: 'inherit' });
+const jsName = 'js/' + fs.readdirSync(JS).find((f) => /^app\.[A-Z0-9]+\.js$/i.test(f));
+const chunks = fs.existsSync(path.join(JS, 'c')) ? fs.readdirSync(path.join(JS, 'c')).length : 0;
+html = html.replace('<script type="module" src="src/main.js"></script>', `<script type="module" src="${jsName}"></script>`);
 
 // ── Estilos propios: una hoja (en assets/css/, así sus url(../…) relativas siguen valiendo) ──
 const links = [...html.matchAll(/<link rel="stylesheet" href="(assets\/css\/[^"?]+\.css)">\s*/g)];
@@ -55,10 +58,11 @@ fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 // ── Resto de archivos que pide el navegador ──
 fs.copyFileSync(path.join(ROOT, 'config.js'), path.join(OUT, 'config.js'));
-const bundled = new Set([...scripts.map((m) => m[1]), ...links.map((m) => m[1])].map((f) => path.join(ROOT, f)));
-copy(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), (f) => !bundled.has(f) && !/\.(md|mjs)$/i.test(f) && !path.basename(f).startsWith('.'));
+// (los .js de assets/ van dentro del código empaquetado: no se copian)
+const bundled = new Set(links.map((m) => path.join(ROOT, m[1])));
+copy(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), (f) => !bundled.has(f) && !/\.(md|mjs|js)$/i.test(f) && !path.basename(f).startsWith('.'));
 fs.copyFileSync(path.join(ROOT, '_headers'), path.join(OUT, '_headers'));
 for (const f of ['favicon.ico', 'favicon.svg', 'robots.txt']) if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 
 const kb = (f) => (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0);
-console.log(`_site: ${scripts.length} scripts → ${jsName} (${kb(jsName)} KB) · ${links.length} hojas → ${cssName} (${kb(cssName)} KB)`);
+console.log(`_site: src/main.js → ${jsName} (${kb(jsName)} KB) + ${chunks} trozos bajo demanda · ${links.length} hojas → ${cssName} (${kb(cssName)} KB)`);

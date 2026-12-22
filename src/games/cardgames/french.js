@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · games/cardgames/french.js
    Baraja francesa de 52 cartas (Póker y Solitario). Cartas como
@@ -37,3 +38,5 @@
 
     Nexus.games.frenchCards = { SUITS, SUIT_NAME, SYM, RANK_NAME, RANK_PLURAL, suitOf, rankOf, isRed, isCard, label, cardName, deck52, html };
 })();
+
+export const frenchCards = Nexus.games.frenchCards;

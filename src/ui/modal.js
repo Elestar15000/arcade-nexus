@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/modal.js
    Sistema de modales accesible (foco atrapado, Esc, restaura el

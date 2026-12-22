@@ -10,11 +10,15 @@
    - La partida se guarda en la cuenta (por modo) con la hora de
      inicio absoluta: salir de la página no congela la marca.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { pasapalabraBank } from './bank.js';
+export default (function () {
     'use strict';
 
     const { esc, $$, formatTime, formatNumber, dayKey, daysBetween } = Nexus.util;
-    const B = () => Nexus.games.pasapalabraBank;
+    const B = () => pasapalabraBank;
     /** Aciertos para superar el rosco, por dificultad (antes 18 en todas: fácil en Básico, muy difícil en Profesional). */
     const WIN_BY = { daily: 18, basic: 20, medium: 18, hard: 16, pro: 14 };
     const winOk = (mode) => WIN_BY[mode] || 18;
@@ -128,13 +132,13 @@
 
     // ── Persistencia ────────────────────────────────────────
     const saves = () => {
-        const d = Nexus.services.users.data();
+        const d = arcade.data();
         if (!d.saves.pasapalabra) d.saves.pasapalabra = { runs: {}, recent: {} };
         const s = d.saves.pasapalabra;
         if (!s.runs) s.runs = {}; if (!s.recent) s.recent = {};
         return s;
     };
-    const persist = () => Nexus.services.users.saveData();
+    const persist = () => arcade.save();
 
     // ── Juego ───────────────────────────────────────────────
     class Pasapalabra {
@@ -156,7 +160,7 @@
         build() {
             this.root.innerHTML = `
                 <div class="game pasapalabra">
-                    ${Nexus.games.kit.heroHeader({ emoji: Nexus.ui.icons.logo('pasapalabra'), title: 'Pasapalabra', badge: 'Reto mental', sub: 'Completa el rosco de la A a la Z antes de que se acabe el tiempo',
+                    ${kit.heroHeader({ emoji: Nexus.ui.icons.logo('pasapalabra'), title: 'Pasapalabra', badge: 'Reto mental', sub: 'Completa el rosco de la A a la Z antes de que se acabe el tiempo',
                         stats: `<div class="pill" title="Aciertos"><span class="pill-ico" aria-hidden="true">✅</span><span class="pill-text"><small class="pill-label">Aciertos</small><span class="pill-value" data-el="hOk">0</span></span></div>
                             <div class="pill" title="Fallos"><span class="pill-ico" aria-hidden="true">❌</span><span class="pill-text"><small class="pill-label">Fallos</small><span class="pill-value" data-el="hBad">0</span></span></div>` })}
                     <div class="pp-body">
@@ -285,7 +289,7 @@
             st.startAt = Date.now();
             st.penaltyS = 0;
             st.idx = 0;
-            st.contest = !!Nexus.services.settings.get('pasapalabra.contest');
+            st.contest = !!arcade.settings.get('pasapalabra.contest');
             if (st.contest) { st.clockUsed = 0; st.readUntil = Date.now() + READ_S * 1000; }
             persist();
             this.render();
@@ -326,7 +330,7 @@
             const q = st.qs[st.idx];
             const good = isCorrect(q, raw, DIFF[st.mode].tol);
             st.res[st.idx] = good ? RESULT.OK : RESULT.FAIL;
-            Nexus.audio.play(good ? 'win' : 'lose');
+            arcade.audio.play(good ? 'win' : 'lose');
             if (!good) {
                 const pen = DIFF[st.mode].penalty;
                 if (pen) { st.penaltyS = (st.penaltyS || 0) + pen; this.flash(`❌ Era «${q.a}» · +${pen} s a tu marca`, true); }
@@ -396,7 +400,7 @@
             const perfect = st.ok === total;
             const used = Math.max(1, Math.round(st.time));
             const xp = Math.round((10 + st.ok * 3 + (perfect ? 60 : 0)) * (DIFF[st.mode].mult)) + (daily && won ? 25 : 0);
-            return Nexus.services.progress.recordGame({
+            return arcade.finish({
                 game: 'pasapalabra', mode: st.mode, won, score: st.score, time: used, xp,
                 extra: { ok: st.ok, fails: st.fails, hints: st.hintsUsed, time: used, penalty: st.penaltyS || 0, perfect, daily, difficulty: st.mode, reason: st.reason, contest: !!st.contest },
                 updateExtra: (extra) => {
@@ -452,7 +456,7 @@
         /** Marca de tiempo grande + mejor marca del modo (sólo cuentan los roscos superados). */
         markHtml() {
             const st = this.st;
-            const ms = Nexus.services.progress.stats('pasapalabra').byMode[st.mode];
+            const ms = arcade.stats('pasapalabra').byMode[st.mode];
             const best = ms && ms.bestTime != null ? ms.bestTime : null;
             const isBest = st.ok >= winOk(st.mode) && best != null && Math.round(st.time) <= best;
             return `<div class="pp-mark"><span>⏱️ Tu marca</span><b>${formatTime(st.time)}</b>
@@ -640,46 +644,8 @@
             <p class="muted small">Racha diaria: <b>${ex.dailyStreak || 0}</b> · Mejor racha diaria: <b>${ex.dailyBest || 0}</b></p>`;
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const pp = (c) => c.stats('pasapalabra');
-    const ev = (c, fn) => !!c.event && c.event.game === 'pasapalabra' && (!fn || fn(c.event));
-    A.register([
-        { id: 'pp_win_1', game: 'pasapalabra', name: 'Primer rosco', desc: 'Supera tu primer rosco.', icon: '🎡', rarity: 'common',
-            ...A.counter((c) => pp(c).wins, 1) },
-        { id: 'pp_win_10', game: 'pasapalabra', name: 'Concursante', desc: 'Supera 10 roscos.', icon: '🎤', rarity: 'rare',
-            ...A.counter((c) => pp(c).wins, 10) },
-        { id: 'pp_win_40', game: 'pasapalabra', name: 'Veterano del plató', desc: 'Supera 40 roscos.', icon: '📺', rarity: 'epic',
-            ...A.counter((c) => pp(c).wins, 40) },
-        { id: 'pp_perfect', game: 'pasapalabra', name: 'Rosco perfecto', desc: 'Acierta las 25 letras.', icon: '🏆', rarity: 'legendary',
-            test: (c) => ev(c, e => e.extra.perfect) },
-        { id: 'pp_nofail', game: 'pasapalabra', name: 'Pulso firme', desc: 'Supera un rosco sin ningún fallo.', icon: '🎯', rarity: 'epic',
-            test: (c) => ev(c, e => e.won && e.extra.fails === 0) },
-        { id: 'pp_fast', game: 'pasapalabra', name: 'Contrarreloj', desc: 'Supera un rosco con una marca de menos de 3 minutos.', icon: '⚡', rarity: 'rare',
-            test: (c) => ev(c, e => e.won && e.time < 180) },
-        { id: 'pp_pro', game: 'pasapalabra', name: 'Profesional', desc: 'Supera un rosco en dificultad Profesional.', icon: '💀', rarity: 'epic',
-            test: (c) => ev(c, e => e.won && e.extra.difficulty === 'pro') },
-        { id: 'pp_nohint', game: 'pasapalabra', name: 'Sin pistas', desc: 'Supera un rosco Básico sin usar pistas.', icon: '🧠', rarity: 'common',
-            test: (c) => ev(c, e => e.won && e.extra.difficulty === 'basic' && e.extra.hints === 0) },
-        { id: 'pp_daily', game: 'pasapalabra', name: 'Rosco del día', desc: 'Supera el rosco diario.', icon: '📅', rarity: 'common',
-            test: (c) => ev(c, e => e.won && e.extra.daily) },
-        { id: 'pp_daily7', game: 'pasapalabra', name: 'Fiel a la cita', desc: 'Supera 7 roscos diarios seguidos.', icon: '🗓️', rarity: 'legendary',
-            ...A.counter((c) => (pp(c).extra.dailyBest || 0), 7) },
-        { id: 'pp_letters', game: 'pasapalabra', name: 'Letraherido', desc: 'Acierta 250 letras en total.', icon: '🔤', rarity: 'rare',
-            ...A.counter((c) => (pp(c).extra.totalOk || 0), 250) }
-    ]);
-
-    // ── Registro ────────────────────────────────────────────
-    Nexus.games.registry.register({
-        id: 'pasapalabra', name: 'Pasapalabra', emoji: '🎡', accent: '#f59e0b',
-        tagline: 'Rosco diario · 4 dificultades · tu marca',
-        description: 'El rosco de 25 letras a tu ritmo: acierta, falla o pasa palabra y, al terminar, mira tu marca de tiempo. Un rosco diario igual para todos y roscos aleatorios en dificultad básica, media, difícil y profesional.',
-        tags: ['Palabras', 'Puzzle'],
-        modes: MODE_ORDER.map(m => ({ id: m, label: DIFF[m].label })),
-        metrics: [{ id: 'score', label: 'Puntuación' }, { id: 'time', label: 'Mejor marca' }, { id: 'wins', label: 'Victorias' }],
-        statsExtra,
-        mount: (root) => new Pasapalabra(root)
-    });
+    const plugin = definePlugin({ pasapalabra: (root) => new Pasapalabra(root) });
 
     Nexus.games.pasapalabraLogic = { isCorrect, buildDaily, buildRandom, nextIndex, computeScore, DIFF };
+    return plugin;
 })();

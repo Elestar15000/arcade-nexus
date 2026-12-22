@@ -11,11 +11,14 @@
      · Modo Caos: eventos aleatorios (marea, espejo, prisa, lluvia…).
      · Modo Sprint: 40 líneas contra el reloj.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+export default (function () {
     'use strict';
 
     const { esc, clamp, formatNumber } = Nexus.util;
-    const Kit = Nexus.games.kit;
+    const Kit = kit;
 
     // ── Datos ───────────────────────────────────────────────
     const COLS = 10, ROWS = 22, HIDDEN = 2, VIS = ROWS - HIDDEN, CELL = 32;
@@ -109,7 +112,7 @@
             this.loop = Kit.loop((dt) => this.update(dt), () => this.draw(), () => { if (this.state === 'playing') this.pause(); });
             this.loop.start();
             this.showMenu();
-            this.unsubProgress = Nexus.bus.on('progress:update', () => this.updateRecords());
+            this.unsubProgress = arcade.on('progress:update', () => this.updateRecords());
             this.updateRecords();
             this.run = Kit.autosave(this, { id: 'tetris', exclude: ['mode'] });
             this.resumeSaved();
@@ -290,7 +293,7 @@
         move(dx, dy) {
             if (!this.piece || this.collides(this.piece, dx, dy)) return false;
             this.piece.x += dx; this.piece.y += dy;
-            if (dx) { this.lastRot = false; Nexus.audio.play('axMove'); }
+            if (dx) { this.lastRot = false; arcade.audio.play('axMove'); }
             if (dy) this.lastRot = false;
             this.afterMove();
             return true;
@@ -315,7 +318,7 @@
                     p.x += kx; p.y -= ky; p.rot = to;
                     this.lastRot = true;
                     this.lastKick = ki;          // el 5.º kick (desplazamiento 1×2) convierte un Mini en T-Spin completo
-                    Nexus.audio.play('axRot');
+                    arcade.audio.play('axRot');
                     this.afterMove();
                     return;
                 }
@@ -329,7 +332,7 @@
             if (d) this.lastRot = false;
             this.score += d * 2;
             this.shake = Math.min(1, 0.25 + d * 0.03);
-            Nexus.audio.play('axDrop');
+            arcade.audio.play('axDrop');
             this.lock();
         }
 
@@ -341,7 +344,7 @@
             if (incoming) this.spawn(incoming); else this.spawn();
             if (this.state === 'playing') this.canHold = false;
             this.drawHold();
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
         }
 
         ghostY() {
@@ -373,7 +376,7 @@
             }
             this.piece = null;
             this.piecesLocked++;
-            Nexus.audio.play('axLock');
+            arcade.audio.play('axLock');
             if (allHidden) { this.gameOver(false, 'Bloqueo por encima del tablero'); return; }
             this.resolve(0, tspin);
         }
@@ -438,8 +441,8 @@
             this.state = 'clearing';
             this.clearT = trig.length ? 0.42 : 0.26;
             this.pending = () => this.finishClear(full, destroy, freeze, star, chain, tspin, rowSet);
-            if (trig.length) Nexus.audio.play('axPower');
-            Nexus.audio.play('axClear', full.length);
+            if (trig.length) arcade.audio.play('axPower');
+            arcade.audio.play('axClear', full.length);
             for (const [r, c, k] of trig) this.burst(c, r - HIDDEN, k === 'ice' ? '#7dd3fc' : k === 'star' ? '#fde047' : k === 'bolt' ? '#facc15' : '#fb923c', k === 'bomb' ? 36 : 22);
             for (const r of full) for (let c = 0; c < COLS; c++) this.burst(c, r - HIDDEN, COLORS[this.board[r][c].t] || '#fff', 1);
         }
@@ -542,7 +545,7 @@
             this.snap = null;
             this.spawn(clonePiece(s.item));
             this.floatText('⏪ REBOBINADO', '#7dd3fc');
-            Nexus.audio.play('axRewind');
+            arcade.audio.play('axRewind');
             this.updatePills(); this.updateSide();
         }
 
@@ -558,7 +561,7 @@
             this.board = Array.from({ length: 3 }, () => new Array(COLS).fill(null)).concat(kept);
             this.addScore(150 * this.level);
             this.floatText('🧹 PURGA', '#34d399');
-            Nexus.audio.play('axPower');
+            arcade.audio.play('axPower');
             this.updatePills(); this.updateSide();
         }
 
@@ -566,7 +569,7 @@
             const ev = Nexus.util.pick(EVENTS);
             this.stats.events++;
             this.pop(`${ev.icon} ${ev.name}: ${ev.text}`, '#f472b6');
-            Nexus.audio.play('axWarn');
+            arcade.audio.play('axWarn');
             if (ev.id === 'tide') this.addGarbage();
             else if (ev.id === 'rain') {
                 let n = 0;
@@ -677,7 +680,7 @@
             this.$('#tt-btn-purge').addEventListener('click', () => this.purge());
             this.overlay.addEventListener('click', (e) => {
                 const m = e.target.closest('[data-mode]');
-                if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); Nexus.audio.play('click'); return; }
+                if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); arcade.audio.play('click'); return; }
                 const b = e.target.closest('[data-do]');
                 if (!b) return;
                 const d = b.dataset.do;
@@ -804,7 +807,7 @@
 
         showMenu() {
             this.overlay.hidden = false;
-            const gs = Nexus.services.progress.stats('tetris');
+            const gs = arcade.stats('tetris');
             const ms = gs.byMode[this.mode.id];
             const best = ms ? (this.mode.sprint && ms.bestTime !== null ? `Mejor: <b>${Nexus.util.formatTime(ms.bestTime)}</b>` : `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts`) : 'Aún sin récord';
             this.overlay.innerHTML = `<div class="ax-panel">
@@ -831,10 +834,10 @@
             if (this.run) this.run.clear();
             this.dir = 0; this.softDrop = false; this.pending = null; this.flash = null;
             this.piece = this.piece && won ? null : this.piece;
-            Nexus.audio.play(won ? 'win' : 'lose');
+            arcade.audio.play(won ? 'win' : 'lose');
             const endless = !this.mode.sprint;
             const xp = Math.min(500, Math.round(this.score / 25) + this.lines * 2 + (won ? 100 : 0));
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: 'tetris', mode: this.mode.id, won, endless, score: this.score, time: Math.round(this.time), xp,
                 extra: { ...this.stats, lines: this.lines, level: this.level, mode: this.mode.id },
                 updateExtra: (x) => { x.totalLines = (x.totalLines || 0) + this.lines; }
@@ -925,7 +928,7 @@
 
             if (this.state !== 'menu') {
                 // Fantasma
-                if (this.piece && Nexus.services.settings.get('tetris.ghost')) {
+                if (this.piece && arcade.settings.get('tetris.ghost')) {
                     const gy = this.ghostY();
                     for (const [, x, r, c] of this.cellsOf(this.piece)) {
                         const y = gy + r;
@@ -1048,7 +1051,7 @@
             if (el.innerHTML !== html) el.innerHTML = html;
         }
         updateRecords() {
-            const gs = Nexus.services.progress.stats('tetris');
+            const gs = arcade.stats('tetris');
             const ms = gs.byMode[this.mode.id];
             const el = this.$('#tt-best');
             if (el) el.textContent = ms ? (this.mode.sprint && ms.bestTime !== null ? Nexus.util.formatTime(ms.bestTime) : formatNumber(ms.bestScore)) : '0';
@@ -1073,46 +1076,6 @@
         }
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'tetris') ? c.event : null;
-    const tt = (c) => c.stats('tetris');
-    A.register([
-        { id: 'tt_sprint', game: 'tetris', name: 'Línea de meta', desc: 'Completa un Sprint de 40 líneas.', icon: '🏁', rarity: 'common',
-            test: (c) => ((tt(c).byMode.sprint || {}).wins || 0) + ((tt(c).byMode.sprint40 || {}).wins || 0) > 0 },
-        { id: 'tt_sprint_fast', game: 'tetris', name: 'Velocista', desc: 'Completa un Sprint en menos de 2 min 30 s.', icon: '⚡', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && (e.mode === 'sprint' || e.mode === 'sprint40') && e.won && e.time < 150; } },
-        { id: 'tt_tetris', game: 'tetris', name: '¡Tetris!', desc: 'Limpia 4 líneas a la vez.', icon: '🧱', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxLines >= 4; } },
-        { id: 'tt_tspin', game: 'tetris', name: 'Giro maestro', desc: 'Haz un T-Spin con limpieza de líneas.', icon: '🌀', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.tspins >= 1; } },
-        { id: 'tt_bombs', game: 'tetris', name: 'Demolición', desc: 'Detona 3 bombas 💥 en una partida.', icon: '💥', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.bombs >= 3; } },
-        { id: 'tt_rewind', game: 'tetris', name: 'Viajero del tiempo', desc: 'Usa Rebobinar ⏪ para deshacer una pieza.', icon: '⏪', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.rewinds >= 1; } },
-        { id: 'tt_purge', game: 'tetris', name: 'Limpieza a fondo', desc: 'Usa la Purga 🧹 en una partida.', icon: '🧹', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.purges >= 1; } },
-        { id: 'tt_chain', game: 'tetris', name: 'Reacción en cadena', desc: 'Encadena 4 limpiezas seguidas en Cascada.', icon: '🌊', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.mode === 'cascade' && e.extra.maxChain >= 4; } },
-        { id: 'tt_perfect', game: 'tetris', name: 'Tablero impecable', desc: 'Deja el tablero completamente vacío.', icon: '✨', rarity: 'legendary',
-            test: (c) => { const e = ev(c); return !!e && e.extra.perfect >= 1; } },
-        { id: 'tt_chaos', game: 'tetris', name: 'Domador del caos', desc: 'Supera 5 eventos en el modo Caos.', icon: '🌪️', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.mode === 'chaos' && e.extra.events >= 5; } },
-        { id: 'tt_score20k', game: 'tetris', name: 'Fusión total', desc: 'Consigue 20.000 puntos en una partida.', icon: '💎', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.score >= 20000; } },
-        { id: 'tt_level10', game: 'tetris', name: 'Velocidad de vértigo', desc: 'Alcanza el nivel 10.', icon: '🚀', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.extra.level >= 10; } },
-        { id: 'tt_lines500', game: 'tetris', name: 'Constructor', desc: 'Limpia 500 líneas en total.', icon: '🏗️', rarity: 'rare',
-            ...A.counter((c) => (tt(c).extra.totalLines || 0), 500) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'tetris', name: 'Tetris Fusion', emoji: '🧩', accent: '#a855f7',
-        tagline: 'Poderes · Rebobinar · Cascadas',
-        description: 'Tetris moderno con bloques de poder que explotan, congelan o fulminan columnas, energía para rebobinar el tiempo, reacciones en cadena y un modo Caos.',
-        tags: ['Puzzle', 'Arcade'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'score', label: 'Puntuación' }, { id: 'time', label: 'Tiempo (Sprint)' }, { id: 'wins', label: 'Victorias' }],
-        mount: (root) => new TetrisGame(root)
-    });
+    const plugin = definePlugin({ tetris: (root) => new TetrisGame(root) });
+    return plugin;
 })();

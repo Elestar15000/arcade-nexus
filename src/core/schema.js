@@ -9,6 +9,7 @@
      run:<userId>:<g> → partida en curso de un juego (se restaura al recargar)
      ui               → preferencias de interfaz globales (sidebar…)
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
 

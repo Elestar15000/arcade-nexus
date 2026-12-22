@@ -9,6 +9,7 @@
    Todas las llamadas devuelven promesas y rechazan con Error que lleva `status` (HTTP), `code`
    (código público estable) y `offline: true` si no hubo conexión.
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
 

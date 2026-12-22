@@ -12,6 +12,7 @@
    La Ruleta de títulos, la tienda y la colección están en
    ui/pages/cosmetics.js (página «Cosméticos»).
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

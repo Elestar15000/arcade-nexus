@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/avatar-picker.js — Selector de avatares
    Pantalla completa al estilo Netflix / Prime Video:

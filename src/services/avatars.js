@@ -14,6 +14,7 @@
    · add({ id, name, src })               → avatar de recompensa nuevo del catálogo editable
                                             (panel de administración; imagen en `src`)
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

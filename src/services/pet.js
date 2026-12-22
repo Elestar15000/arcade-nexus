@@ -11,6 +11,7 @@
    Nunca muere, enferma ni se va; lo peor es «un poco triste».
    Estado en data.rewards.pet (ver core/schema.js · petData).
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

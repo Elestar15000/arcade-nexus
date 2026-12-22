@@ -3,6 +3,7 @@
    Ajustes por usuario (sonido, modos BETA y opciones de cada
    juego; se guardan en sus datos) y el estado de la barra lateral.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

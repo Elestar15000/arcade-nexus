@@ -15,10 +15,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import vm from 'node:vm';
 import { installMemoryGitHub } from './memory-github.mjs';
 import { handleApp } from '../../packages/edge/index.mjs';
 import { readBackup } from '../cosmetics/db.mjs';
+import { runScript } from '../lib/script.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const WORKER = pathToFileURL(path.join(ROOT, 'backend/worker.js')).href;
@@ -49,9 +49,9 @@ installMemoryGitHub();
 const backup = readBackup();
 // Iconos de serie: la base de datos es su única fuente (como en producción tras volcarlos desde el panel)
 const avatarsSeed = (() => {
-    const ctx = { window: { Nexus: { data: {} } } }; ctx.Nexus = ctx.window.Nexus;
-    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets/avatars/manifest.js'), 'utf8'), ctx);
-    const M = ctx.window.Nexus.data.avatars;
+    const ctx = { window: {}, Nexus: { data: {} } };
+    runScript(path.join(ROOT, 'assets/avatars/manifest.js'), ctx);
+    const M = ctx.Nexus.data.avatars;
     return { default: M.default, collections: M.collections.filter((c) => c.id !== 'recompensas'),
         avatars: M.avatars.filter((a) => a.collection !== 'recompensas').map((a) => ({ id: a.id, collection: a.collection, name: a.name, tags: a.tags || [] })), retired: {} };
 })();

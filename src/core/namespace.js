@@ -1,17 +1,19 @@
 /* ============================================================
    NEXUS ARCADE · namespace.js
-   Espacio de nombres global. Los scripts se cargan como scripts
-   clásicos (sin módulos ES) para que la app funcione abriendo
-   index.html directamente desde el disco (file://).
+   Registro de la aplicación (fase 5b): un módulo ES, NO un global.
+   Cada módulo lo importa (import { Nexus } from '…/core/namespace.js')
+   y publica en él lo suyo; src/main.js es la raíz de composición que
+   los carga en orden. Los juegos no lo usan para llegar a los
+   servicios: reciben su contexto (games/sdk.js).
    ============================================================ */
-(function (global) {
-    'use strict';
-
-    const Nexus = global.Nexus = global.Nexus || {};
-
-    Nexus.VERSION = '2.0.0';
-    Nexus.core = {};      // utilidades de bajo nivel (storage, eventos, hash…)
-    Nexus.services = {};  // lógica de negocio (usuarios, progreso, logros…)
-    Nexus.ui = { pages: {} }; // componentes de interfaz y páginas
-    Nexus.games = {};     // registro y módulos de juegos
-})(window);
+export const Nexus = {
+    VERSION: '2.0.0',
+    core: {},             // utilidades de bajo nivel (storage, eventos, hash…)
+    services: {},         // lógica de negocio (usuarios, progreso, logros…)
+    ui: { pages: {} },    // componentes de interfaz y páginas
+    model: {},            // almacenes observables (src/model)
+    controllers: {},      // casos de uso de la interfaz (src/controllers)
+    games: {},            // registro y módulos de juegos
+    data: {}              // datos de serie (iconos de perfil)
+};
+export default Nexus;

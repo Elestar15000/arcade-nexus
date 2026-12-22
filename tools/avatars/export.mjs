@@ -13,9 +13,9 @@
 // ============================================================
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { runScript } from '../lib/script.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MASTERS = path.join(ROOT, 'tools/avatars/masters');
@@ -24,10 +24,9 @@ const SIZES = [512, 256];
 const MAX_KB = { 512: 120, 256: 40 };
 
 export function loadManifest() {
-    const ctx = { window: {} };
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(OUT, 'manifest.js'), 'utf8'), ctx);
-    return ctx.window.Nexus.data.avatars;
+    const ctx = { window: {}, Nexus: { data: {} } };
+    runScript(path.join(OUT, 'manifest.js'), ctx);
+    return ctx.Nexus.data.avatars;
 }
 
 const M = loadManifest();

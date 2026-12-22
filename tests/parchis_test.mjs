@@ -1,10 +1,9 @@
 // Parchís: casillas, salida con 5, comer y contar 20, seguros, barreras, 6 que vale 7, tres 6, meta exacta, victoria y bots.
 // node tests/parchis_test.mjs
-import fs from 'node:fs'; import vm from 'node:vm';
+import fs from 'node:fs'; import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const ctx = { Nexus: { games: {} }, Math, JSON, console };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(root + 'src/games/parchis/logic.js', 'utf8'), ctx);
+runScript(root + 'src/games/parchis/logic.js', ctx);
 const L = ctx.Nexus.games.parchisLogic;
 let bad = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 

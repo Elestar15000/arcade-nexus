@@ -17,11 +17,16 @@
        se envía un compromiso SHA-256 (flota + sal) y al acabar se
        revela, así cada uno comprueba que el otro no hizo trampas.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { OnlineLobby } from '../shared/online.js';
+import { players } from '../shared/players.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber } = Nexus.util;
-    const Kit = Nexus.games.kit;
+    const Kit = kit;
     const S = 10, CELLS = S * S;
     const FLEET = [
         { id: 'carrier', name: 'Portaaviones', len: 5 },
@@ -281,10 +286,10 @@
             this.sel = FLEET[0].id;
             this.selLen = 3;
             this.hover = -1;
-            this.variant = Nexus.services.settings.getUI('bsVariant', 'clasica') === 'libre' ? 'libre' : 'clasica';
+            this.variant = arcade.settings.getUI('bsVariant', 'clasica') === 'libre' ? 'libre' : 'clasica';
             this.build();
             this.bind();
-            this.lobby = new Nexus.games.OnlineLobby({
+            this.lobby = new OnlineLobby({
                 game: 'battleship', el: this.$('#bs-online'), title: 'HUNDIR LA FLOTA ONLINE',
                 roomNote: 'Se juega la variante que eligió el anfitrión (clásica o libre). Primero colocáis la flota los dos; empieza quien diga el sorteo y se alterna en cada revancha.',
                 startOptions: (round) => {
@@ -297,7 +302,7 @@
                 onExit: () => this.showHome(),
                 onStatus: () => this.updateHud()
             });
-            const code = Nexus.games.OnlineLobby.inviteCode('battleship');
+            const code = OnlineLobby.inviteCode('battleship');
             if (code) { this.lobby.show(); this.lobby.join(code); }
             else this.showHome();
             this.render();
@@ -368,7 +373,7 @@
                     this.placing = this.placing.filter(s => s !== own);
                     if (this.variant === 'libre') { this.sel = 'new'; this.selLen = own.cells.length; } else this.sel = own.id;
                     this.vertical = own.vertical; this.hover = i;
-                    Nexus.audio.play('click'); this.render(); return;
+                    arcade.audio.play('click'); this.render(); return;
                 }
                 this.hover = i;
                 this.placeSelected();
@@ -385,7 +390,7 @@
             });
             this.$('#bs-dock').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-ship],[data-dock],[data-len]'); if (!b) return;
-                Nexus.audio.play('click');
+                arcade.audio.play('click');
                 if (b.dataset.len) { this.sel = 'new'; this.selLen = Number(b.dataset.len); this.render(); return; }
                 if (b.dataset.ship) { this.sel = b.dataset.ship; const placed = this.placing.find(s => s.id === b.dataset.ship); if (placed) { this.placing = this.placing.filter(s => s !== placed); this.vertical = placed.vertical; } this.render(); return; }
                 const a = b.dataset.dock;
@@ -408,7 +413,7 @@
         rotate() {
             if (this.phase !== 'place' || this.ready) return;
             this.vertical = !this.vertical;
-            Nexus.audio.play('flip');
+            arcade.audio.play('flip');
             this.renderPreview(); this.renderDock();
         }
 
@@ -433,22 +438,22 @@
         placeSelected() {
             const cells = this.previewCells(); if (!cells) return;
             if (!canPlace(this.placing, cells, this.sel)) {
-                Nexus.audio.play('error');
+                arcade.audio.play('error');
                 const pv = this.mineEl.querySelector('.bs-preview'); if (pv) { pv.classList.remove('shake'); void pv.offsetWidth; pv.classList.add('shake'); }
                 return;
             }
             if (this.variant === 'libre') {
-                if (cells.length > this.freeLeft()) { Nexus.audio.play('error'); Nexus.ui.toast(`Solo te quedan ${this.freeLeft()} casillas por repartir`, { icon: '⚓' }); return; }
+                if (cells.length > this.freeLeft()) { arcade.audio.play('error'); Nexus.ui.toast(`Solo te quedan ${this.freeLeft()} casillas por repartir`, { icon: '⚓' }); return; }
                 let n = 1; while (this.placing.some(s => s.id === 's' + n)) n++;
                 this.placing = this.placing.concat({ id: 's' + n, len: cells.length, cells, vertical: this.vertical });
-                Nexus.audio.play('tdPlace');
+                arcade.audio.play('tdPlace');
                 const left = this.freeLeft();
                 if (!left) this.sel = null; else { this.sel = 'new'; this.selLen = Math.min(this.selLen, left); }
                 this.render();
                 return;
             }
             this.placing = this.placing.filter(s => s.id !== this.sel).concat({ id: this.sel, len: cells.length, cells, vertical: this.vertical });
-            Nexus.audio.play('tdPlace');
+            arcade.audio.play('tdPlace');
             const next = FLEET.find(f => !this.placing.some(s => s.id === f.id));
             this.sel = next ? next.id : null;
             this.render();
@@ -476,7 +481,7 @@
             if (!this.fleetComplete() || this.ready) return;
             this.ready = true;
             this.mine = new Board(this.placing);
-            Nexus.audio.play('tdRound');
+            arcade.audio.play('tdRound');
             if (this.kind === 'cpu') {
                 this.foe = new Board(randomFleet(this.variant));
                 this.foeView = new View(this.variant);   // lo que la CPU sabe de mi tablero
@@ -504,7 +509,7 @@
         playerFire(i) {
             if (this.phase !== 'battle' || !this.myTurn || this.awaiting || this.view.k[i] !== U) return;
             this.stats.shots++;
-            Nexus.audio.play('bsFire');
+            arcade.audio.play('bsFire');
             if (this.kind === 'cpu') {
                 const res = this.foe.receive(i);
                 this.afterMyShot(i, res);
@@ -574,7 +579,7 @@
             this.setPill(this.myTurn ? `${s} s` : `${this.peerName()} · ${s} s`);
             const pill = this.root.querySelector('[data-pill="clock"]');
             if (pill && pill.parentElement) pill.parentElement.classList.toggle('bs-clock-low', this.myTurn && s <= 5);
-            if (this.myTurn && !this.awaiting && s <= 5 && s > 0 && s !== this.lastBeep) { this.lastBeep = s; Nexus.audio.play('click'); }
+            if (this.myTurn && !this.awaiting && s <= 5 && s > 0 && s !== this.lastBeep) { this.lastBeep = s; arcade.audio.play('click'); }
             if (this.myTurn && !this.awaiting && left <= 0) {
                 const free = []; for (let i = 0; i < S * S; i++) if (this.view.k[i] === U) free.push(i);
                 if (!free.length) return;
@@ -656,14 +661,14 @@
             const lost = this.mine ? nShips - this.mine.afloat : 0;
             const score = Math.round((won ? 1000 + Math.max(0, 100 - st.shots) * 12 + Math.round(acc * 400) + Math.round((nShips - lost) / nShips * 300) : st.hits * 15) * mult);
             const xp = Math.round((won ? 55 : 12) * mult);
-            const result = (wasPlacing && reason !== 'forfeit') ? null : Nexus.services.progress.recordGame({
+            const result = (wasPlacing && reason !== 'forfeit') ? null : arcade.finish({
                 game: 'battleship', mode, won, score, time: 0, xp,
                 extra: { online, shots: st.shots, hits: st.hits, acc, maxStreak: st.maxStreak, lost, forfeit: reason || null, level: mode, variant: this.variant },
                 updateExtra: (x) => { x.sunk = (x.sunk || 0) + this.view.sunk.length; x.shots = (x.shots || 0) + st.shots; }
             });
             this.render();
             this.banner(won ? '🏆 ¡Has hundido toda la flota enemiga!' : '💀 Han hundido toda tu flota.');
-            Nexus.audio.play(won ? 'win' : 'lose');
+            arcade.audio.play(won ? 'win' : 'lose');
             if (!won && this.kind === 'cpu') this.revealFoe();
             const open = () => {
                 if (this.destroyed) return;
@@ -722,7 +727,7 @@
                     <div class="bsf-grid">${cells}</div>${note ? `<p class="bsf-note">${esc(note)}</p>` : ''}</div>`;
             };
             const fromShots = (arr) => (i) => (arr[i] === MISS ? 'miss' : arr[i] === HIT ? 'hit' : arr[i] === SUNK ? 'sunk' : '');
-            const me = Nexus.services.users.current();
+            const me = arcade.player();
             const mine = this.mine ? board(`⚓ ${me ? me.name : 'Tú'}`, `${this.mine.ships.length} barcos · ${this.foeStats.shots} disparos recibidos`, this.mine.ships, fromShots(this.mine.shots)) : '';
             let foeShips = [], note = '';
             if (this.kind === 'cpu' && this.foe) foeShips = this.foe.ships;
@@ -764,7 +769,7 @@
 
         showCpu() {
             if (this.phase === 'over') this.phase = 'menu';
-            const ms = Nexus.services.progress.stats('battleship').byMode[this.level.id];
+            const ms = arcade.stats('battleship').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel">
@@ -795,17 +800,17 @@
             if (this.phase !== 'battle' && this.phase !== 'place') return;
             const wasBattle = this.phase === 'battle';
             this.phase = 'over';
-            if (wasBattle) Nexus.services.progress.recordGame({ game: 'battleship', mode: this.kind === 'online' ? 'online' : this.level.id, won: false, score: 0, time: 0, xp: 5,
+            if (wasBattle) arcade.finish({ game: 'battleship', mode: this.kind === 'online' ? 'online' : this.level.id, won: false, score: 0, time: 0, xp: 5,
                 extra: { online: this.kind === 'online', shots: this.stats.shots, hits: this.stats.hits, acc: 0, maxStreak: this.stats.maxStreak, lost: 0, forfeit: 'self' } });
         }
 
         onOverlay(e) {
             const va = e.target.closest('[data-variant]');
-            if (va) { this.variant = va.dataset.variant === 'libre' ? 'libre' : 'clasica'; Nexus.services.settings.setUI('bsVariant', this.variant); Nexus.audio.play('click'); this.showHome(); return; }
+            if (va) { this.variant = va.dataset.variant === 'libre' ? 'libre' : 'clasica'; arcade.settings.setUI('bsVariant', this.variant); arcade.audio.play('click'); this.showHome(); return; }
             const lv = e.target.closest('[data-mode]');
-            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; Nexus.audio.play('click'); this.showCpu(); return; }
+            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; arcade.audio.play('click'); this.showCpu(); return; }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
             else if (d === 'go-online') { if (this.kind === 'cpu') { this.phase = 'menu'; } this.overlay.hidden = true; this.lobby.show(); }
@@ -900,7 +905,7 @@
         effect(boardEl, i, res) {
             this.fresh = { i, k: res.r === 'miss' ? 'miss' : res.r === 'sunk' ? 'sunk' : 'hit' };
             this.later(() => { this.fresh = null; }, 50);
-            Nexus.audio.play(res.r === 'miss' ? 'bsSplash' : res.r === 'sunk' ? 'bsSunk' : 'bsHit');
+            arcade.audio.play(res.r === 'miss' ? 'bsSplash' : res.r === 'sunk' ? 'bsSunk' : 'bsHit');
             if (res.r !== 'miss' && !Nexus.ui.fx.reduced()) {
                 boardEl.classList.remove('boom'); void boardEl.offsetWidth; boardEl.classList.add('boom');
                 this.later(() => boardEl.classList.remove('boom'), 450);
@@ -975,7 +980,7 @@
 
         /** Cabeceras de los tableros con la ficha de cada jugador (fondo de perfil, icono, título y puesto). */
         renderWho() {
-            const P = Nexus.games.players, me = Nexus.games.OnlineLobby.myInfo(), online = this.kind === 'online';
+            const P = players, me = OnlineLobby.myInfo(), online = this.kind === 'online';
             const foe = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: 'CPU', avatar: '🤖', bot: true };
             const who = (info, label) => `${P.av(info, 'sm')}<span class="bs-who-txt"><small>${label}</small><b>${esc(info.name)}</b></span>${online ? P.tags(info, 'battleship', { level: false, of: false, hideUnranked: true }) : ''}`;
             for (const [t, w, info, label] of [['#bs-enemy-title', '#bs-enemy-who', foe, '🎯 Aguas enemigas'], ['#bs-mine-title', '#bs-mine-who', me, '⚓ Tu flota']]) {
@@ -1001,44 +1006,8 @@
         }
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'battleship') ? c.event : null;
-    const cpuWin = (c, modes) => { const e = ev(c); return !!e && e.won && !e.extra.online && modes.includes(e.mode); };
-    A.register([
-        { id: 'bs_first', game: 'battleship', name: 'Bautismo de fuego', desc: 'Gana una batalla a la máquina.', icon: '🚢', rarity: 'common',
-            test: (c) => cpuWin(c, ['easy', 'normal', 'hard', 'master']) },
-        { id: 'bs_normal', game: 'battleship', name: 'Capitán de fragata', desc: 'Gana a la máquina en Normal o superior.', icon: '⚔️', rarity: 'common',
-            test: (c) => cpuWin(c, ['normal', 'hard', 'master']) },
-        { id: 'bs_hard', game: 'battleship', name: 'Capitán de navío', desc: 'Gana a la máquina en Difícil o superior.', icon: '🔥', rarity: 'rare',
-            test: (c) => cpuWin(c, ['hard', 'master']) },
-        { id: 'bs_master', game: 'battleship', name: 'Almirante', desc: 'Gana a la máquina en Maestro.', icon: '🎖️', rarity: 'legendary',
-            test: (c) => cpuWin(c, ['master']) },
-        { id: 'bs_flawless', game: 'battleship', name: 'Intocable', desc: 'Gana sin perder ningún barco.', icon: '🛡️', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.won && !e.extra.forfeit && e.extra.lost === 0; } },
-        { id: 'bs_eagle', game: 'battleship', name: 'Ojo de halcón', desc: 'Gana con una precisión del 55 % o más.', icon: '🦅', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.won && !e.extra.forfeit && e.extra.acc >= 0.55; } },
-        { id: 'bs_streak', game: 'battleship', name: 'Fuego graneado', desc: 'Acierta 6 disparos seguidos.', icon: '💥', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxStreak >= 6; } },
-        { id: 'bs_sunk50', game: 'battleship', name: 'Cementerio marino', desc: 'Hunde 50 barcos en total.', icon: '⚓', rarity: 'epic',
-            ...A.counter((c) => (c.stats('battleship').extra.sunk || 0), 50) },
-        { id: 'bs_online', game: 'battleship', name: 'Flota conectada', desc: 'Juega una batalla online.', icon: '🌐', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online; } },
-        { id: 'bs_online_win', game: 'battleship', name: 'Dueño de los mares', desc: 'Gana una batalla online hasta el final.', icon: '🏆', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online && e.won && !e.extra.forfeit; } },
-        { id: 'bs_online10', game: 'battleship', name: 'Gran Armada', desc: 'Gana 10 batallas online.', icon: '🥇', rarity: 'epic',
-            ...A.counter((c) => ((c.stats('battleship').byMode || {}).online || {}).wins || 0, 10) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'battleship', name: 'Hundir la flota', emoji: '🚢', accent: '#38bdf8',
-        tagline: 'Contra la máquina · Online 1 contra 1',
-        description: 'La batalla naval de siempre en dos variantes: la flota clásica de 5 barcos o «Libre», repartiendo 18 casillas en los barcos que quieras. Los barcos pueden ir pegados y al final ves los dos tableros. Si aciertas, repites. Contra la IA en 4 niveles o contra otra persona online, con verificación anti-trampas del tablero.',
-        tags: ['Estrategia', 'Multijugador'],
-        modes: LEVELS.map(l => ({ id: l.id, label: l.label })).concat([{ id: 'online', label: 'Online' }]),
-        metrics: [{ id: 'wins', label: 'Victorias' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new BattleshipGame(root)
-    });
+    const plugin = definePlugin({ battleship: (root) => new BattleshipGame(root) });
 
     Nexus.games.battleshipLogic = { randomFleet, randomFreeLengths, canPlace, validFleet, fleetString, aiPick, Board, View, FLEET, FREE_CELLS, shipCells };
+    return plugin;
 })();

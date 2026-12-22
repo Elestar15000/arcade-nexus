@@ -2,27 +2,17 @@
   "note": "Violaciones de capas que existían antes de la migración. Sólo puede disminuir: node tests/architecture_test.mjs --update",
   "violations": [
     "R1 src/core/audio.js → Nexus.services.settings",
-    "R1 src/core/namespace.js → Nexus.games",
-    "R1 src/core/namespace.js → Nexus.services",
-    "R1 src/core/namespace.js → Nexus.ui",
     "R1 src/core/schema.js → Nexus.services",
     "R1 src/core/schema.js → Nexus.services.progress",
     "R2 src/services/achievements.js → Nexus.games.registry",
     "R2 src/services/notices.js → Nexus.ui.modal",
     "R2 src/services/notices.js → Nexus.ui.toast",
     "R2 src/services/rewards.js → Nexus.games.collections",
-    "R2 src/services/users.js → Nexus.app",
-    "R2 src/services/users.js → Nexus.app.logout",
     "R2 src/services/users.js → Nexus.ui",
     "R2 src/services/users.js → Nexus.ui.modal",
     "R2 src/services/users.js → Nexus.ui.toast",
-    "R3 src/ui/launcher.js → Nexus.app.logout",
-    "R3 src/ui/legal.js → Nexus.app.logout",
-    "R3 src/ui/pages/library.js → Nexus.games.seed",
-    "R3 src/ui/pages/profile.js → Nexus.app.logout",
-    "R3 src/ui/sidebar.js → Nexus.app.logout",
-    "R4 src/games/crossword/game.js → Nexus.games.pasapalabraBank",
-    "R4 src/games/parchis/game.js → Nexus.games.cards",
-    "R4 src/games/solitaire/game.js → Nexus.games.frenchCards"
+    "R4 src/games/crossword/game.js → src/games/pasapalabra/bank.js",
+    "R4 src/games/parchis/game.js → src/games/cardgames/table.js",
+    "R4 src/games/solitaire/game.js → src/games/cardgames/french.js"
   ]
 }

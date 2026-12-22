@@ -8,6 +8,7 @@
    Los Rombos se ganan en Logros (logros, misiones y rachas).
    También el pop-up de novedades (una vez por cuenta) al entrar.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

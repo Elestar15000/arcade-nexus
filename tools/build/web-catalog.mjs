@@ -3,11 +3,11 @@
 // la XP que dan) para validar los comandos game.finish y achievements (fase 4).
 //   node tools/build/web-catalog.mjs           escribe el archivo
 //   node tools/build/web-catalog.mjs --check   falla si no está al día (CI)
-// Carga los <script> de index.html en una caja de arena de Node con un navegador «de mentira» (no se pinta nada:
-// sólo se registran juegos y logros).
+// Importa los módulos de la web (src/main.js, hasta games/catalog.js) en Node con un navegador «de mentira» (no se pinta
+// nada: sólo se registran las fichas de los juegos y los logros; el código de los juegos no se carga).
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const OUT = path.join(ROOT, 'packages/domain/catalog.mjs');
@@ -18,34 +18,47 @@ const ANY = new Proxy(function () {}, {
     apply() { return ANY; }, construct() { return ANY; }
 });
 
+/** Módulos que importa src/main.js, en orden (hasta el catálogo de juegos: el arranque de la interfaz no hace falta). */
+export function webModules() {
+    const main = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
+    const list = [...main.matchAll(/^import '([^']+)';$/gm)].map((m) => path.join(ROOT, 'src', m[1]));
+    const end = list.findIndex((f) => f.endsWith(path.join('games', 'catalog.js')));
+    if (end < 0) throw new Error('src/main.js no importa games/catalog.js');
+    return list.slice(0, end + 1);
+}
+
+let loaded = null;
+/** Carga la web (módulos ES) en Node con un navegador «de mentira» y devuelve su registro Nexus. */
 export function loadWeb() {
-    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    const files = [...html.matchAll(/<script src="((?:src|assets)\/[^"?]+\.js)"><\/script>/g)].map((m) => m[1])
-        .filter((f) => f !== 'src/app.js');                     // el arranque de la interfaz no hace falta
+    if (loaded) return loaded;
     const mem = {};
     const storage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
     const win = {
         document: new Proxy({}, { get: () => ANY }), navigator: { userAgent: 'node', language: 'es' },
         location: { href: 'http://local/', origin: 'http://local', hash: '', search: '', pathname: '/' },
         NEXUS_CONFIG: { APP_URL: '' },
-        addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+        addEventListener() {}, removeEventListener() {}, setInterval: () => 0, clearInterval() {},
         requestAnimationFrame: () => 0, cancelAnimationFrame() {}, getComputedStyle: () => ANY,
         matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
-        localStorage: storage, sessionStorage: storage, Image: function () { return ANY; }, Event: function () {}, CustomEvent: function () {},
-        HTMLElement: function () {}, fetch: async () => { throw new Error('sin red'); }, crypto: globalThis.crypto, performance: globalThis.performance,
-        console: { log() {}, info() {}, warn() {}, error() {} }
+        localStorage: storage, sessionStorage: storage, Image: function () { return ANY; }, HTMLElement: function () {},
+        fetch: async () => { throw new Error('sin red'); }
     };
-    for (const k of ['Math', 'Date', 'JSON', 'Promise', 'Map', 'Set', 'WeakMap', 'URL', 'TextEncoder', 'TextDecoder', 'Intl', 'Array', 'Object', 'Number', 'String',
-        'RegExp', 'Error', 'Symbol', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'Uint8Array', 'Uint16Array', 'Uint32Array', 'Int8Array', 'Int16Array', 'Int32Array',
-        'Float32Array', 'Float64Array', 'ArrayBuffer', 'DataView', 'Proxy', 'Reflect', 'encodeURIComponent', 'decodeURIComponent', 'btoa', 'atob', 'structuredClone']) win[k] = globalThis[k];
-    win.window = win; win.self = win; win.globalThis = win;
-    const ctx = vm.createContext(win);
-    for (const f of files) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
-    return ctx.Nexus;
+    win.window = globalThis; win.self = globalThis;
+    for (const [k, v] of Object.entries(win)) Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+    const quiet = console.log, warn = console.warn;
+    console.log = () => {}; console.warn = () => {};
+    loaded = (async () => {
+        try {
+            let N = null;
+            for (const f of webModules()) { const m = await import(pathToFileURL(f).href); if (m.Nexus) N = m.Nexus; }
+            return N || (await import(pathToFileURL(path.join(ROOT, 'src/core/namespace.js')).href)).Nexus;
+        } finally { console.log = quiet; console.warn = warn; }
+    })();
+    return loaded;
 }
 
-export function build() {
-    const N = loadWeb();
+export async function build() {
+    const N = await loadWeb();
     const games = {};
     for (const g of N.games.registry.available().slice().sort((a, b) => (a.id < b.id ? -1 : 1))) {
         games[g.id] = { name: String(g.name || g.id), ...(Array.isArray(g.modes) && g.modes.length ? { modes: g.modes.map((m) => String(m.id || m)).filter(Boolean) } : {}) };
@@ -72,7 +85,7 @@ ${Object.entries(achievements).map(([id, a]) => `    ${line(id)}: ${line(a)}`).j
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-    const text = build();
+    const text = await build();
     if (process.argv.includes('--check')) {
         const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
         if (cur !== text) { console.error('FAIL packages/domain/catalog.mjs no está al día: ejecuta  node tools/build/web-catalog.mjs'); process.exit(1); }

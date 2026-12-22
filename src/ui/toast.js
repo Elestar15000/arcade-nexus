@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/toast.js
    Notificaciones emergentes y aviso de logro desbloqueado.

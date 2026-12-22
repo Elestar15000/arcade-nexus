@@ -1,3 +1,6 @@
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
+import { cardCore } from './core.js';
 /* ============================================================
    NEXUS ARCADE · games/cardgames/rules-tricks.js
    Reglas (puras, sin DOM) de los juegos de bazas con baraja
@@ -31,7 +34,7 @@
 (function () {
     'use strict';
 
-    const K = Nexus.games.cardCore;
+    const K = cardCore;
     const { suitOf, rankOf } = K;
 
     const CFG = {
@@ -46,7 +49,7 @@
     };
     const SUITW = { o: 'oros', c: 'copas', e: 'espadas', b: 'bastos' };
 
-    const setting = (k) => { try { return Nexus.services.settings.get(k); } catch (_) { return undefined; } };
+    const setting = (k) => { try { return arcade.settings.get(k); } catch (_) { return undefined; } };
 
     function make(cfg) {
         const strength = (c) => 10 - cfg.order.indexOf(rankOf(c));

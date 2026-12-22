@@ -15,6 +15,7 @@
    (<nx-src>) para que textContent siga devolviendo lo mismo.
    Añadir un icono: dibújalo en GLYPHS y apúntalo en EMOJI.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -143,7 +144,6 @@
         newspaper: '<path d="M4 4h13v15a2 2 0 0 0 2 2H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z"/><path d="M17 8h3v11a2 2 0 0 1-4 0M7 8h6v4H7zM7 15.5h6"/>',
         cookie: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="9" r="1" ' + F + '/><circle cx="14.5" cy="10" r="1" ' + F + '/><circle cx="10" cy="14.5" r="1" ' + F + '/><circle cx="15" cy="15" r="1" ' + F + '/>',
         sandwich: '<path d="M3 11 12 5l9 6z"/><path d="M3 11h18v2H3zM4 13l1.5 3h13L20 13"/><path d="M4 17h16v2H4z"/>',
-        cake: '<path d="M4 21h16v-8H4z"/><path d="M4 16c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 0"/><path d="M8 13V9M12 13V9M16 13V9"/><path d="M8 6.5a1 1 0 0 0 0-2M12 6.5a1 1 0 0 0 0-2M16 6.5a1 1 0 0 0 0-2"/>',
         iceCream: '<path d="M8 11h8l-4 10z"/><path d="M7 11a5 5 0 0 1 10 0"/>',
         pizza: '<path d="M12 21 3.5 6a14 14 0 0 1 17 0z"/><path d="M5.5 9.5a11 11 0 0 1 13 0"/><circle cx="12" cy="13" r="1.3" ' + F + '/><circle cx="9.5" cy="10.5" r="1" ' + F + '/><circle cx="14.5" cy="10.5" r="1" ' + F + '/>',
         shopBag: '<path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',

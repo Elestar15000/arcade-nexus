@@ -7,6 +7,7 @@
    También avisa de misiones completadas,
    cosméticos ganados y Maestrías.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

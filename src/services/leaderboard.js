@@ -5,6 +5,7 @@
    fila se sustituye por tus datos locales para que tu última
    partida aparezca al instante, aunque el servidor tarde.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

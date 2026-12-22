@@ -12,6 +12,7 @@
    Pruebas:  window.NEXUS_TEST_CLOCK = { at: '2026-03-02T10:00:00', seed: 42 }
              (antes de cargar la página; el tiempo avanza desde esa fecha)
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
 

@@ -6,6 +6,7 @@ srv = subprocess.Popen(['python3','-m','http.server','8765','--bind','127.0.0.1'
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(); errs=[]
+    pg.add_init_script('window.NEXUS_DEBUG = true;')   # las pruebas inspeccionan el registro (window.Nexus)
     pg.on('pageerror', lambda e: errs.append(str(e)))
     cfg = "window.NEXUS_CONFIG = Object.assign(window.NEXUS_CONFIG || {}, { APP_URL: 'http://127.0.0.1:9/app' });"
     # Catálogo de la base de datos simulado: el de la web + un banner y un título nuevos

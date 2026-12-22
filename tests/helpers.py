@@ -108,7 +108,7 @@ def local_mode(page, brokers=None, force_relay=False):
     con brokers MQTT de prueba (tests/mqtt_test_broker.mjs)."""
     over = {'RELAY_URL': ''}
     if brokers: over.update({'BROKERS': brokers, 'FORCE_RELAY': force_relay})
-    page.add_init_script("window.NEXUS_P2P_OVERRIDE = Object.assign({}, window.NEXUS_P2P_OVERRIDE || {}, %s);" % _json.dumps(over))
+    page.add_init_script("window.NEXUS_DEBUG = true; window.NEXUS_P2P_OVERRIDE = Object.assign({}, window.NEXUS_P2P_OVERRIDE || {}, %s);" % _json.dumps(over))
 
 
 def without_server(page):

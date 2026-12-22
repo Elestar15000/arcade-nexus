@@ -8,9 +8,9 @@
    · La tabla `legacy` tiene que coincidir con packages/domain/player.mjs (lo comprueba la prueba).
    Es un script clásico (no JSON) para que la web funcione abriendo index.html desde el disco.
    ============================================================ */
+import { Nexus } from '../../src/core/namespace.js';
 (function (global) {
     'use strict';
-    const Nexus = global.Nexus = global.Nexus || {};
     Nexus.data = Nexus.data || {};
 
     Nexus.data.avatars = {

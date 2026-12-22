@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · games/wordle/phrases.js
    Banco de la «Frase del día» de Wordle: lugares, obras, comidas,
@@ -117,3 +118,5 @@
         'Zapatero a tus zapatos'
     ];
 })();
+
+export const wordlePhrases = Nexus.games.wordlePhrases;

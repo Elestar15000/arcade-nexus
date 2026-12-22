@@ -12,15 +12,22 @@
      · CardTableGame: interfaz (asientos alrededor de la mesa, tu
        mano, centro propio de cada juego, marcador y registro).
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
+import { players as playersMod } from '../shared/players.js';
+import { kit } from '../shared/kit.js';
+import { cardCore } from './core.js';
+import { frenchCards } from './french.js';
+import { OnlineLobby } from '../shared/online.js';
 (function () {
     'use strict';
 
     const { esc, formatNumber } = Nexus.util;
-    const P = () => Nexus.games.players;
-    const Kit = Nexus.games.kit;
+    const P = () => playersMod;
+    const Kit = kit;
     // Mesas con la cabecera y la piel de la identidad Nexus (assets/css/games/brand.css)
     const SKIN = { chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie' } };
-    const K = Nexus.games.cardCore;
+    const K = cardCore;
     const { suitOf, rankOf } = K;
 
     // ── Cartas ──────────────────────────────────────────────
@@ -34,7 +41,7 @@
     const FIG = { 10: 'S', 11: 'C', 12: 'R' };
 
     function cardHtml(c, o = {}) {
-        if (c && !o.back && /^[SHDC]/.test(c) && Nexus.games.frenchCards) return Nexus.games.frenchCards.html(c, o);   // baraja francesa (Póker)
+        if (c && !o.back && /^[SHDC]/.test(c) && frenchCards) return frenchCards.html(c, o);   // baraja francesa (Póker)
         if (!c || o.back) return `<span class="pc back ${o.cls || ''}" ${o.attrs || ''}><i></i></span>`;
         if (K.isJoker(c)) return `<span class="pc joker ${o.cls || ''}" data-card="${esc(c)}" title="Comodín (25 si queda suelto)" ${o.attrs || ''}><b class="pc-n tl">★</b><span class="pc-joker">🃏</span><b class="pc-n br">★</b></span>`;
         const s = suitOf(c), r = rankOf(c), fig = r >= 10;
@@ -128,11 +135,11 @@
             this.pick = null;         // asiento elegido para cambiarlo de pareja
             this.onClick = (e) => this.click(e);
             this.onSubmit = (e) => { if (e.target.closest('.ol-join-form')) { e.preventDefault(); const i = this.el.querySelector('.ol-code-input'); this.join(i ? i.value : ''); } };
-            this.onInput = (e) => { if (e.target.classList.contains('ol-code-input')) { const v = Nexus.net.normalizeCode(e.target.value); if (v !== e.target.value) e.target.value = v; } };
+            this.onInput = (e) => { if (e.target.classList.contains('ol-code-input')) { const v = arcade.net.normalizeCode(e.target.value); if (v !== e.target.value) e.target.value = v; } };
             this.el.addEventListener('click', this.onClick);
             this.el.addEventListener('submit', this.onSubmit);
             this.el.addEventListener('input', this.onInput);
-            this.offRanks = Nexus.bus.on('players:ranks', () => {
+            this.offRanks = arcade.on('players:ranks', () => {
                 if (this.playing) return;
                 if (this.view === 'room') this.showRoom(); else if (this.view === 'home') this.renderRooms();
             });
@@ -145,8 +152,8 @@
 
         ensureLobby() {
             if (this.lobby) return this.lobby;
-            const hub = new Nexus.net.Hub();
-            const browser = new Nexus.net.RoomBrowser({ game: this.game, hub });
+            const hub = new arcade.net.Hub();
+            const browser = new arcade.net.RoomBrowser({ game: this.game, hub });
             const lb = this.lobby = { hub, browser, rooms: [], status: 'connecting' };
             browser.on('rooms', (l) => { lb.rooms = l; if (this.view === 'home') this.renderRooms(); });
             browser.on('status', (n) => { lb.status = n > 0 ? 'online' : 'offline'; if (this.view === 'home') this.renderStatus(); });
@@ -158,7 +165,7 @@
 
         show(errorMsg) {
             this.view = 'home'; this.ensureLobby(); P().prefetch();
-            const pub = Nexus.services.settings.get('online.publicRooms') !== false;
+            const pub = arcade.settings.get('online.publicRooms') !== false;
             this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel">
                 <h2 class="ol-title">${esc(this.o.title)}</h2>
@@ -181,7 +188,7 @@
                 <div class="ol-box"><h3>🔎 Mesas abiertas</h3><div class="ol-rooms" data-ol="rooms"></div></div>
                 <div class="ol-row"><button class="btn btn-ghost" data-ol-do="exit" type="button">← Volver</button></div>
             </div>`;
-            this.el.querySelector('[data-ol="public"]').addEventListener('change', (e) => Nexus.services.settings.set('online.publicRooms', e.target.checked));
+            this.el.querySelector('[data-ol="public"]').addEventListener('change', (e) => arcade.settings.set('online.publicRooms', e.target.checked));
             this.renderStatus(); this.renderRooms();
         }
         renderStatus() {
@@ -195,12 +202,12 @@
         renderRooms() {
             const el = this.el.querySelector('[data-ol="rooms"]'); if (!el || !this.lobby) return;
             const rooms = this.lobby.rooms;
-            el.innerHTML = rooms.length ? rooms.map(r => Nexus.games.OnlineLobby.roomRow(r, this.game, `${r.n}/${r.max} jugadores · sala ${esc(r.code)}`)).join('') : `<p class="ol-empty">${this.lobby.status === 'online' ? 'No hay mesas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando mesas…'}</p>`;
+            el.innerHTML = rooms.length ? rooms.map(r => OnlineLobby.roomRow(r, this.game, `${r.n}/${r.max} jugadores · sala ${esc(r.code)}`)).join('') : `<p class="ol-empty">${this.lobby.status === 'online' ? 'No hay mesas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando mesas…'}</p>`;
         }
 
         click(e) {
             const b = e.target.closest('[data-ol-do]'); if (!b || !this.el.contains(b)) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.olDo;
             if (d === 'create') this.create();
             else if (d === 'join') this.join(b.dataset.code);
@@ -235,12 +242,12 @@
             const cb = this.el.querySelector('[data-ol="public"]');
             this.n = this.o.seats.default;
             this.order = []; this.pick = null;
-            const host = new Nexus.net.RoomHost({ game: this.game, info: Nexus.games.OnlineLobby.myInfo(this.game), isPublic: cb ? cb.checked : true, maxPlayers: this.n });
+            const host = new arcade.net.RoomHost({ game: this.game, info: OnlineLobby.myInfo(this.game), isPublic: cb ? cb.checked : true, maxPlayers: this.n });
             this.net = { role: 'host', conn: host, code: host.code };
             this.view = 'opening';
             this.el.innerHTML = '<div class="ol-panel"><div class="ol-spinner"></div><p class="ol-hint">Abriendo mesa…</p></div>';
             host.on('guest', (g, mode) => {
-                Nexus.audio.play('orbCollect');
+                arcade.audio.play('orbCollect');
                 Nexus.ui.toast(`${g.info.name} se sienta a la mesa (${mode === 'p2p' ? 'directa' : 'retransmitida'})`, { icon: '🤝' });
                 if (this.playing) { host.kick(g.id); return; }
                 this.sendRoom(); this.showRoom();
@@ -264,7 +271,7 @@
         seatList() {
             const n = this.net;
             if (n.role === 'guest') return n.seats || [];
-            const me = Nexus.games.OnlineLobby.myInfo(this.game);
+            const me = OnlineLobby.myInfo(this.game);
             const people = new Map([['host', { kind: 'host', name: me.name, avatar: me.avatar, p: P().pub(me) }]]);
             for (const g of n.conn.guestList()) if (people.size < this.n) people.set('g:' + g.id, { kind: g.ready ? 'guest' : 'joining', name: g.info.name, avatar: g.info.avatar, id: g.id, p: P().pub(g.info) });
             let ord = this.order.slice(0, this.n);
@@ -366,17 +373,17 @@
 
         // Invitado
         join(raw) {
-            const code = Nexus.net.normalizeCode(raw);
+            const code = arcade.net.normalizeCode(raw);
             if (code.length !== 5) { this.show('El código debe tener 5 caracteres.'); return; }
             if (this.net) return;
             const lb = this.ensureLobby();
-            const guest = new Nexus.net.RoomGuest({ game: this.game, code, info: Nexus.games.OnlineLobby.myInfo(this.game), hub: lb.hub });
+            const guest = new arcade.net.RoomGuest({ game: this.game, code, info: OnlineLobby.myInfo(this.game), hub: lb.hub });
             this.net = { role: 'guest', conn: guest, code, seats: [] };
             this.view = 'joining'; this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel"><h2 class="ol-title">MESA ${esc(code)}</h2>
                 <div class="ol-waiting"><div class="ol-spinner"></div><span>Buscando la mesa…</span></div>
                 <div class="ol-row"><button class="btn btn-ghost" data-ol-do="cancel" type="button">✕ Cancelar</button></div></div>`;
-            guest.on('ready', () => { if (this.net && this.net.conn === guest) { Nexus.audio.play('orbCollect'); this.showRoom(); } });
+            guest.on('ready', () => { if (this.net && this.net.conn === guest) { arcade.audio.play('orbCollect'); this.showRoom(); } });
             guest.on('error', (e) => { if (!this.net || this.net.conn !== guest) return; this.net = null; this.show(ERRORS[e] || 'No se pudo entrar en la mesa.'); });
             guest.on('lost', (reason) => this.hostLost(reason));
             guest.on('message', (m) => this.message(m));
@@ -466,7 +473,7 @@
                 onStart: (ctx) => this.startOnline(ctx), onView: (v) => this.onView(v), onRemoteAction: (gid, a) => this.remoteAction(gid, a),
                 onGuestLeft: (gid) => this.guestLeft(gid), onHostLost: (was) => this.hostLost(was), onExit: () => this.showHome(), onStatus: () => this.updateHud()
             });
-            const code = Nexus.games.OnlineLobby.inviteCode(spec.id);
+            const code = OnlineLobby.inviteCode(spec.id);
             if (code) { this.overlay.hidden = true; this.lobby.show(); this.lobby.join(code); } else this.showHome();
         }
 
@@ -520,7 +527,7 @@
             this.bindDrag();
             this.$('#cg-handtools').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-sort]'); if (!b || !this.v) return;
-                Nexus.audio.play('click');
+                arcade.audio.play('click');
                 // En los juegos de orden libre (Chinchón) ordenar es una acción puntual: luego sigues moviendo a tu gusto
                 if (this.spec.freeOrder) { this.sortMode = null; this.order = this.sortCards(this.v.hand, b.dataset.sort); this.render(); return; }
                 this.sortMode = b.dataset.sort; this.order = this.sortCards(this.v.hand, this.sortMode); this.render();
@@ -619,7 +626,7 @@
                 this.dragEndAt = Date.now();
                 this.order = cardsEls().map(x => x.dataset.card);
                 this.sortMode = null;
-                Nexus.audio.play('click');
+                arcade.audio.play('click');
                 this.render();
             };
             hand.addEventListener('pointermove', move);
@@ -631,13 +638,13 @@
             const v = this.v;
             const a = this.spec.onCard ? this.spec.onCard(v, card, this) : (v.legal.includes(card) ? { type: 'play', card } : null);
             if (a) this.act(a);
-            else if (v.turn === v.me && v.phase === 'play') { Nexus.audio.play('error'); this.bubble('Esa carta no se puede jugar ahora'); }
+            else if (v.turn === v.me && v.phase === 'play') { arcade.audio.play('error'); this.bubble('Esa carta no se puede jugar ahora'); }
         }
 
         act(a) {
             if (!this.v || this.state !== 'playing') return;
             if (this.session) {
-                if (!this.session.act(this.mySeat, a)) Nexus.audio.play('error');
+                if (!this.session.act(this.mySeat, a)) arcade.audio.play('error');
             } else this.lobby.send(a);
             this.ui = {};
         }
@@ -645,7 +652,7 @@
         // ── Partidas ────────────────────────────────────────
         startCpu() {
             if (this.resultModal) { this.resultModal.close(); this.resultModal = null; }
-            const me = Nexus.games.OnlineLobby.myInfo();
+            const me = OnlineLobby.myInfo();
             const names = Nexus.util.shuffle(BOT_NAMES.slice());
             const n = this.spec.seats.min === this.spec.seats.max ? this.spec.seats.min : this.nPlayers;
             const seats = [{ kind: 'me', name: me.name, avatar: me.avatar, p: P().pub(me) }];
@@ -671,7 +678,7 @@
             this.order = null; this.sortMode = this.spec.freeOrder ? null : 'suit'; this.drag = null;
             this.overlay.hidden = true;
             this.t0 = Date.now();
-            Nexus.audio.play('tdRound');
+            arcade.audio.play('tdRound');
         }
 
         startOnline(ctx) {
@@ -714,11 +721,11 @@
 
         sounds(p, v) {
             if (!p) return;
-            if ((v.trick || []).length > (p.trick || []).length) Nexus.audio.play('chessMove');
-            if (v.trickWinner !== null && v.trickWinner !== undefined && p.trickWinner !== v.trickWinner) Nexus.audio.play(v.players[v.trickWinner] && (v.teams ? v.trickWinner % 2 === v.me % 2 : v.trickWinner === v.me) ? 'orbCollect' : 'flip');
-            if (v.lastCante && (!p.lastCante || p.lastCante.at !== v.lastCante.at)) { Nexus.audio.play('achievement'); this.bubble(`🎵 ${this.pub[v.lastCante.seat].name}: ¡las ${v.lastCante.v}!`, v.lastCante.seat); }
-            if (v.turn === v.me && p.turn !== v.me) Nexus.audio.play('click');
-            if (v.roundResult && !p.roundResult) Nexus.audio.play('achievement');
+            if ((v.trick || []).length > (p.trick || []).length) arcade.audio.play('chessMove');
+            if (v.trickWinner !== null && v.trickWinner !== undefined && p.trickWinner !== v.trickWinner) arcade.audio.play(v.players[v.trickWinner] && (v.teams ? v.trickWinner % 2 === v.me % 2 : v.trickWinner === v.me) ? 'orbCollect' : 'flip');
+            if (v.lastCante && (!p.lastCante || p.lastCante.at !== v.lastCante.at)) { arcade.audio.play('achievement'); this.bubble(`🎵 ${this.pub[v.lastCante.seat].name}: ¡las ${v.lastCante.v}!`, v.lastCante.seat); }
+            if (v.turn === v.me && p.turn !== v.me) arcade.audio.play('click');
+            if (v.roundResult && !p.roundResult) arcade.audio.play('achievement');
             if (this.spec.sounds) this.spec.sounds(p, v, this);
         }
 
@@ -801,7 +808,7 @@
                 const left = Math.max(0, this.turnEnd - Date.now()), s = Math.ceil(left / 1000);
                 this.root.querySelectorAll('[data-timer]').forEach(e => { e.textContent = `⏱ ${s}`; e.style.setProperty('--p', (left / total * 100).toFixed(1) + '%'); e.classList.toggle('low', s <= 5); });
                 const mine = this.v && this.v.turn === this.v.me;
-                if (mine && s <= 5 && s > 0 && s !== this.lastBeep) { this.lastBeep = s; Nexus.audio.play('click'); }
+                if (mine && s <= 5 && s > 0 && s !== this.lastBeep) { this.lastBeep = s; arcade.audio.play('click'); }
                 if (!left) clearInterval(this.timerIv);
             };
             tick(); this.timerIv = setInterval(tick, 250);
@@ -822,12 +829,12 @@
             this.state = 'over';
             const v = this.v, r = this.spec.result(v);
             const online = this.kind === 'online';
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: this.spec.id, mode: online ? 'online' : 'cpu', won: r.won, score: Math.max(0, Math.round(r.score)), time: Math.round((Date.now() - this.t0) / 1000),
                 xp: r.won ? (online ? 60 : 40) : 12, extra: Object.assign({ online, draw: !!r.draw, players: v.n }, v.stats || {}, r.extra || {}),
                 updateExtra: r.updateExtra
             });
-            Nexus.audio.play(r.won ? 'win' : r.draw ? 'achievement' : 'lose');
+            arcade.audio.play(r.won ? 'win' : r.draw ? 'achievement' : 'lose');
             const actions = online ? [
                 { label: '↩ Volver a la mesa', kind: 'primary', onClick: () => this.later(() => this.lobby.afterGame(), 50) },
                 { label: '🚪 Salir', kind: 'ghost', onClick: () => this.later(() => { this.lobby.leave(); this.lobby.show(); }, 50) }
@@ -853,7 +860,7 @@
         }
         quit() {
             if (this.state === 'playing') {
-                Nexus.services.progress.recordGame({ game: this.spec.id, mode: this.kind === 'online' ? 'online' : 'cpu', won: false, score: 0, time: 0, xp: 3, extra: { online: this.kind === 'online', abandoned: true } });
+                arcade.finish({ game: this.spec.id, mode: this.kind === 'online' ? 'online' : 'cpu', won: false, score: 0, time: 0, xp: 3, extra: { online: this.kind === 'online', abandoned: true } });
             }
             this.state = 'menu';
             if (this.session) { this.session.destroy(); this.session = null; }
@@ -901,15 +908,15 @@
         }
         onOverlay(e) {
             const p = e.target.closest('[data-players]');
-            if (p) { this.nPlayers = Number(p.dataset.players); Nexus.audio.play('click'); this.showCpu(); return; }
+            if (p) { this.nPlayers = Number(p.dataset.players); arcade.audio.play('click'); this.showCpu(); return; }
             const op = e.target.closest('[data-opt]');
             if (op) {
                 this.cpuOpts()[op.dataset.opt] = op.dataset.v;
                 try { localStorage.setItem(`nexus.tableopt.${this.spec.id}.${op.dataset.opt}`, op.dataset.v); } catch (_) { /* sin almacenamiento */ }
-                Nexus.audio.play('click'); this.showCpu(); return;
+                arcade.audio.play('click'); this.showCpu(); return;
             }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
             else if (d === 'go-online') {
@@ -936,3 +943,5 @@
 
     Nexus.games.cards = { cardHtml, suitSvg, TableSession, TableLobby, CardTableGame, seatPlate };
 })();
+
+export const cards = Nexus.games.cards;

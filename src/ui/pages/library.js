@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/pages/library.js — Biblioteca de juegos
    Misma identidad que el acceso y el Inicio (índigo + Arcade
@@ -177,7 +178,7 @@
                 if (filter === 'new' && Nexus.services.progress.stats(g.id).played) return false;
                 if (filter === 'fav' && !prefs().favs.includes(g.id)) return false;
                 if (!query) return true;
-                const up = (s) => Nexus.games.seed ? Nexus.games.seed.up(s) : String(s).toUpperCase();
+                const up = Nexus.util.fold;
                 return up([g.name, g.tagline, g.description, g.tags.join(' '), col.name].join(' ')).includes(up(query));
             };
 

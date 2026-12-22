@@ -1,3 +1,4 @@
+import { Nexus } from './namespace.js';
 /* ============================================================
    NEXUS ARCADE · core/hash.js
    SHA-256 en JavaScript puro + derivación de clave con sal.

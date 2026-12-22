@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · games/connections/bank.js
    Categorías de Conexiones. Cada línea: nivel|familia|nombre|palabras
@@ -98,3 +99,5 @@
     }
     Nexus.games.connectionsBank = { CATS, up };
 })();
+
+export const connectionsBank = Nexus.games.connectionsBank;

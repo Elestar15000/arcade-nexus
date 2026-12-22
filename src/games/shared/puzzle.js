@@ -1,3 +1,6 @@
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
+import { kit } from './kit.js';
 /* ============================================================
    NEXUS ARCADE · games/shared/puzzle.js
    Base común de los juegos de puzle (Sudoku, Crucigrama, Sopa de
@@ -16,7 +19,7 @@
     'use strict';
 
     const { esc, formatTime, formatNumber, dayKey } = Nexus.util;
-    const Kit = Nexus.games.kit;
+    const Kit = kit;
 
     // ── Azar con semilla ────────────────────────────────────
     function hash(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -37,7 +40,7 @@
     const EPOCH = Date.UTC(2026, 0, 1);
     const dayNumber = (key = dayKey()) => Math.round((Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) - EPOCH) / 864e5) + 1;
     /** Mayúsculas sin tildes (la Ñ se conserva). */
-    const up = (s) => String(s).toUpperCase().replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'Ñ');
+    const up = Nexus.util.fold;
     Nexus.games.seed = { rng, hash, dayNumber, up };
 
     // ── Carcasa de juego de puzle ───────────────────────────
@@ -56,12 +59,12 @@
             document.addEventListener('visibilitychange', this.onVis);
         }
         saves() {
-            const d = Nexus.services.users.data();
+            const d = arcade.data();
             const s = d.saves[this.cfg.id] || (d.saves[this.cfg.id] = {});
             if (!s.daily) s.daily = {};
             return s;
         }
-        persist() { Nexus.services.users.saveData(); }
+        persist() { arcade.save(); }
         later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); if (!this.destroyed) fn(); }, ms); this.timers.add(id); return id; }
 
         build() {
@@ -132,9 +135,9 @@
         }
         onOverlay(e) {
             const m = e.target.closest('[data-mode]');
-            if (m) { Nexus.audio.play('click'); this.modeId = m.dataset.mode; this.saves().lastMode = this.modeId; this.showMenu(); return; }
+            if (m) { arcade.audio.play('click'); this.modeId = m.dataset.mode; this.saves().lastMode = this.modeId; this.showMenu(); return; }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'new') this.start(this.modeId);
             else if (d === 'resume') this.resume();
@@ -155,7 +158,7 @@
             this.saveRun();
             this.render();
             this.startTimer();
-            Nexus.audio.play('tdRound');
+            arcade.audio.play('tdRound');
         }
         resume() {
             const run = this.savedRun(); if (!run) { this.showMenu(); return; }
@@ -209,7 +212,7 @@
             const s = this.saves();
             const first = this.daily && !(s.daily[this.daily] && s.daily[this.daily].won);
             if (this.daily && (o.won || o.endless) && first) s.daily[this.daily] = { won: true, time: this.elapsed, score: o.score, label: o.label || formatTime(this.elapsed) };
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: this.cfg.id, mode: this.mode.id, won: !!o.won, endless: !!o.endless, score: Math.max(0, Math.round(o.score || 0)), time: this.elapsed,
                 xp: o.xp !== undefined ? o.xp : (o.won || o.endless ? Math.round(30 + (o.score || 0) / 60) : 8),
                 extra: Object.assign({ daily: !!this.daily, firstDaily: !!first }, o.extra || {}),
@@ -219,7 +222,7 @@
                 }
             });
             this.persist();
-            Nexus.audio.play(o.won || o.endless ? 'win' : 'lose');
+            arcade.audio.play(o.won || o.endless ? 'win' : 'lose');
             this.later(() => {
                 if (this.destroyed) return;
                 Nexus.ui.modal.resultModal({
@@ -248,3 +251,6 @@
 
     Nexus.games.PuzzleGame = PuzzleGame;
 })();
+
+export const PuzzleGame = Nexus.games.PuzzleGame;
+export const seed = Nexus.games.seed;

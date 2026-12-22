@@ -7,6 +7,7 @@
    · avisos (toasts / celebración) de los eventos pet:*
    Respeta «ocultar a Nexito» y «sin avisos de racha».
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

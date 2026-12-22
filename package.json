@@ -1,0 +1,6 @@
+{
+  "name": "arcade-nexus",
+  "private": true,
+  "description": "Nexus Arcade: la web (src/, módulos ES), su puerta pública (packages/edge, functions/) y el backend (backend/). Sin dependencias: ver README.md.",
+  "type": "module"
+}

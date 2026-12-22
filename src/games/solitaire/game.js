@@ -5,11 +5,15 @@
    o tocar para mover solo, deshacer, pista, autocompletar y
    puntuación clásica (con bonus de tiempo al ganar).
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { frenchCards } from '../cardgames/french.js';
+import { seed, PuzzleGame } from '../shared/puzzle.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber, formatTime } = Nexus.util;
-    const F = Nexus.games.frenchCards;
+    const F = frenchCards;
 
     // ── Lógica pura ─────────────────────────────────────────
     const SUITS = F.SUITS;
@@ -205,7 +209,7 @@
     }
     /** Reparto del solitario diario: se prueba la semilla del día y las siguientes hasta dar con uno con solución. */
     function dailyDeal(day) {
-        const S = Nexus.games.seed, seedOf = (k) => `solitaire:${day}${k ? ':' + k : ''}`;
+        const S = seed, seedOf = (k) => `solitaire:${day}${k ? ':' + k : ''}`;
         let cached = null;
         try { cached = JSON.parse(localStorage.getItem('nexus.solitaireDaily') || 'null'); } catch (e) { /* sin almacenamiento */ }
         if (cached && cached.day === day) return deal(S.rng(seedOf(cached.k)));
@@ -229,7 +233,7 @@
         { id: 'vegas3', label: 'Vegas · robar 3', emoji: '🎲', desc: 'Pagas 52, ganas 5 por carta subida. Tres pasadas al mazo y sin deshacer', n: 3, vegas: true }
     ];
 
-    class Solitaire extends Nexus.games.PuzzleGame {
+    class Solitaire extends PuzzleGame {
         constructor(root) {
             super(root, {
                 id: 'solitaire', name: 'Solitario', emoji: '🂡', accent: '#22c55e', modes: MODES,
@@ -326,7 +330,7 @@
         push() { this.hist.push(clone(this.st)); if (this.hist.length > 120) this.hist.shift(); }
         after(sound) {
             this.hintAt = null;
-            if (sound) Nexus.audio.play(sound);
+            if (sound) arcade.audio.play(sound);
             this.render();
             if (won(this.st)) { this.win(); return; }
             this.saveRunSoon();
@@ -357,7 +361,7 @@
         }
         /** Subida automática de cartas seguras a la fundación (ajuste solitaire.autoFound). */
         autoSafe() {
-            if (!Nexus.services.settings.get('solitaire.autoFound')) return;
+            if (!arcade.settings.get('solitaire.autoFound')) return;
             for (let guard = 0; guard < 52; guard++) {
                 let done = false;
                 for (let c = 0; c < 7 && !done; c++) {
@@ -382,7 +386,7 @@
             // Deshacer cuesta 15 puntos (antes era gratis, incluso tras ver la carta robada)
             this.st.score = Math.max(0, Math.min(before, this.st.score) + PTS.undo);
             this.undos = (this.undos || 0) + 1;
-            Nexus.audio.play('click'); this.render(); this.saveRunSoon();
+            arcade.audio.play('click'); this.render(); this.saveRunSoon();
         }
         onTick() {
             // −2 puntos cada 10 s (puntuación estándar; no en Vegas)
@@ -405,7 +409,7 @@
                 if (this.destroyed || this.state !== 'playing') return;
                 // Con todo boca arriba, el descarte y el mazo también se suben (robando lo que haga falta)
                 const w = this.st.waste[this.st.waste.length - 1];
-                if (w && canFound(this.st, w)) { move(this.st, { from: 'waste' }, { to: 'found' }); Nexus.audio.play('orbCollect'); this.render(); if (won(this.st)) { this.win(); return; } this.later(stepF, 90); return; }
+                if (w && canFound(this.st, w)) { move(this.st, { from: 'waste' }, { to: 'found' }); arcade.audio.play('orbCollect'); this.render(); if (won(this.st)) { this.win(); return; } this.later(stepF, 90); return; }
                 for (let c = 0; c < 7; c++) {
                     const col = this.st.tab[c]; if (!col.length) continue;
                     const src = { from: 'tab', col: c, idx: col.length - 1 };
@@ -414,7 +418,7 @@
                         let best = c, low = rank(col[col.length - 1].c);
                         for (let k = 0; k < 7; k++) { const o = this.st.tab[k]; if (o.length && rank(o[o.length - 1].c) < low && canMove(this.st, { from: 'tab', col: k, idx: o.length - 1 }, { to: 'found' })) { best = k; low = rank(o[o.length - 1].c); } }
                         move(this.st, { from: 'tab', col: best, idx: this.st.tab[best].length - 1 }, { to: 'found' });
-                        Nexus.audio.play('orbCollect'); this.render();
+                        arcade.audio.play('orbCollect'); this.render();
                         if (won(this.st)) { this.win(); return; }
                         this.later(stepF, 90); return;
                     }
@@ -495,7 +499,7 @@
                 }
                 const tab = bestTarget(this.st, d.src, true), cs = cardsOf(this.st, d.src);
                 const found = cs.length === 1 && d.src.from !== 'found' && canFound(this.st, cs[0]);
-                const fail = () => { Nexus.audio.play('error'); d.el.classList.remove('shake'); void d.el.offsetWidth; d.el.classList.add('shake'); };
+                const fail = () => { arcade.audio.play('error'); d.el.classList.remove('shake'); void d.el.offsetWidth; d.el.classList.add('shake'); };
                 if (tab && tab.to === 'tab' && found) {
                     // Puede ir a los dos sitios: se espera un instante por si es un doble toque
                     const src = d.src;
@@ -508,7 +512,7 @@
             }
             d.ghost.remove(); this.hideDragged(d.src, false);
             const t = this.dropTarget(e.clientX - d.dx + d.el.offsetWidth / 2, e.clientY - d.dy + 12);
-            if (!t || !this.tryMove(d.src, t.dst)) { if (t) Nexus.audio.play('error'); this.render(); }
+            if (!t || !this.tryMove(d.src, t.dst)) { if (t) arcade.audio.play('error'); this.render(); }
         }
         hideDragged(src, on) {
             const els = src.from === 'tab' ? this.$$(`[data-col="${src.col}"] .sol-card`).filter(x => +x.dataset.idx >= src.idx)
@@ -581,7 +585,7 @@
             this.pill('score', formatNumber(st.score)); this.pill('moves', st.moves);
             const set = (k, v) => { const e = this.root.querySelector(`[data-s="${k}"]`); if (e) e.textContent = v; };
             set('mode', this.mode ? this.mode.label : '–'); set('found', `${nf} / 52`); set('stock', `${st.stock.length} · descarte ${st.waste.length}`); set('rec', st.recycles);
-            const ms = Nexus.services.progress.stats('solitaire').byMode[this.mode && this.mode.id] || {};
+            const ms = arcade.stats('solitaire').byMode[this.mode && this.mode.id] || {};
             set('best', ms.bestTime !== null && ms.bestTime !== undefined ? formatTime(ms.bestTime) : '–');
         }
         onResume() { this.render(); }
@@ -589,24 +593,6 @@
         resume() { this.auto = false; super.resume(); }
     }
 
-    // ── Logros y registro ───────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'solitaire' ? c.event : null);
-    A.register([
-        { id: 'sol_first', game: 'solitaire', name: 'Paciencia', desc: 'Resuelve un solitario.', icon: '🂡', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.won; } },
-        { id: 'sol_draw3', game: 'solitaire', name: 'De tres en tres', desc: 'Resuelve un solitario robando 3.', icon: '🃏', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.extra.draw === 3; } },
-        { id: 'sol_fast', game: 'solitaire', name: 'Manos rápidas', desc: 'Resuelve un solitario en menos de 3 minutos.', icon: '⚡', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.won && e.time < 180; } },
-        { id: 'sol_norecycle', game: 'solitaire', name: 'A la primera', desc: 'Resuelve un solitario sin darle la vuelta al mazo.', icon: '🎯', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.won && e.extra.recycles === 0; } },
-        { id: 'sol_daily', game: 'solitaire', name: 'Solitario del día', desc: 'Resuelve el solitario diario.', icon: '📅', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.won && e.extra.daily; } },
-        { id: 'sol_10', game: 'solitaire', name: 'Maestro de la paciencia', desc: 'Resuelve 10 solitarios.', icon: '🏆', rarity: 'rare', ...A.counter((c) => c.stats('solitaire').extra.solved || 0, 10) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'solitaire', name: 'Solitario', emoji: '🂡', accent: '#22c55e',
-        tagline: 'Klondike · robar 1, robar 3 y reto diario', tags: ['Cartas', 'Un jugador', 'Reto diario'],
-        description: 'El solitario de siempre con baraja francesa: arrastra o toca las cartas, deshaz, pide pistas y termina solo cuando todo está a la vista. Con modo robar 3 y un reparto diario igual para todos.',
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'wins', label: 'Resueltos' }, { id: 'time', label: 'Mejor tiempo' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new Solitaire(root)
-    });
+    const plugin = definePlugin({ solitaire: (root) => new Solitaire(root) });
+    return plugin;
 })();

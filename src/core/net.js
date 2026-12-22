@@ -27,6 +27,7 @@
      window.NEXUS_CONFIG.P2P = { BROKERS: ['wss://…'], RELAY_URL: 'wss://…/rt', ICE_SERVERS: [{ urls: 'stun:…' }], FORCE_RELAY: false }
      RELAY_URL por defecto: el del propio sitio (/app/rt). RELAY_URL: '' lo desactiva.
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
 
@@ -52,7 +53,7 @@
         const c = Object.assign({}, DEFAULTS, site, window.NEXUS_P2P_OVERRIDE || {});
         if (c.RELAY_URL === null || c.RELAY_URL === undefined) {
             // El retransmisor está en el propio sitio: /app/rt (el Edge lo pasa al backend)
-            const api = (window.Nexus && Nexus.backend && Nexus.backend.base) || '';
+            const api = (Nexus.backend && Nexus.backend.base) || '';
             c.RELAY_URL = /^https?:\/\//.test(api) ? api.replace(/^http/, 'ws') + '/rt' : '';
         }
         return c;

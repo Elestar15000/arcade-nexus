@@ -14,11 +14,14 @@
        llena de lava y se encoge).
    Movimiento por casillas con interpolación suave.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+export default (function () {
     'use strict';
 
     const { esc, clamp, formatNumber } = Nexus.util;
-    const Kit = Nexus.games.kit;
+    const Kit = kit;
 
     // ── Datos ───────────────────────────────────────────────
     const GW = 25, GH = 19, CELL = 28;
@@ -79,7 +82,7 @@
             this.loop = Kit.loop((dt) => this.update(dt), () => this.draw(), () => { if (this.state === 'playing') this.pause(); });
             this.loop.start();
             this.showMenu();
-            this.unsubProgress = Nexus.bus.on('progress:update', () => this.updateRecords());
+            this.unsubProgress = arcade.on('progress:update', () => this.updateRecords());
             this.updateRecords();
             this.run = Kit.autosave(this, { id: 'snake', exclude: ['mode', 'prev'] });
             this.resumeSaved();
@@ -394,7 +397,7 @@
                     nx = to.x; ny = to.y;
                     this.stats.portals++;
                     this.burst(nx, ny, '#fb923c', 10);
-                    Nexus.audio.play('flip');
+                    arcade.audio.play('flip');
                 }
             }
 
@@ -416,7 +419,7 @@
             this.snake.unshift({ x: nx, y: ny });
             if (this.grow > 0) this.grow--; else this.snake.pop();
             this.afterMove();
-            if (this.state === 'playing') Nexus.audio.play('key');
+            if (this.state === 'playing') arcade.audio.play('key');
         }
 
         afterMove() {
@@ -475,7 +478,7 @@
             this.grow += def.grow;
             this.floatText('+' + gain, def.color, cx, cy - 8);
             if (this.fx.magnet > 0 && byPlayer) { /* contado en pullFoods */ }
-            Nexus.audio.play(f.type === 'apple' ? 'combo' : 'orbCollect', this.combo + 1);
+            arcade.audio.play(f.type === 'apple' ? 'combo' : 'orbCollect', this.combo + 1);
 
             if (f.type === 'shroom') {
                 this.fx.confuse = 6; this.stats.shrooms++;
@@ -518,7 +521,7 @@
         usePower(kind) {
             const def = FOODS[kind];
             this.kinds.add(kind); this.stats.kinds = this.kinds.size;
-            Nexus.audio.play('powerActivate');
+            arcade.audio.play('powerActivate');
             const h = this.snake[0];
             if (def.dur) this.fx[kind] = def.dur;
             this.pop(`${def.emoji} ${def.name}`, def.color);
@@ -553,7 +556,7 @@
                     this.particles.push({ x: (h.x + 0.5) * CELL, y: (h.y + 0.5) * CELL, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7, max: 0.7, color: '#fb923c', s: 4 });
                 }
                 this.shake = 1;
-                Nexus.audio.play('explosion');
+                arcade.audio.play('explosion');
             }
         }
 
@@ -561,14 +564,14 @@
         hop() {
             if (this.state !== 'playing' || !this.mode.skills) return;
             if (this.waiting) return;
-            if (this.energy < HOP_COST) { this.toast('Sin energía para saltar'); Nexus.audio.play('error'); return; }
+            if (this.energy < HOP_COST) { this.toast('Sin energía para saltar'); arcade.audio.play('error'); return; }
             const d = DIRS[this.dir], h = this.snake[0];
             const cells = [];
             for (let i = 1; i <= HOP_LEN; i++) cells.push({ x: h.x + d.x * i, y: h.y + d.y * i });
-            if (cells.some(c => !this.inBounds(c.x, c.y))) { this.toast('No hay espacio para saltar'); Nexus.audio.play('error'); return; }
+            if (cells.some(c => !this.inBounds(c.x, c.y))) { this.toast('No hay espacio para saltar'); arcade.audio.play('error'); return; }
             const land = cells[cells.length - 1];
             const blockedBy = this.snake.some(s => s.x === land.x && s.y === land.y) || this.rocks.some(r => r.x === land.x && r.y === land.y) || this.rivalAt(land.x, land.y);
-            if (blockedBy && this.fx.ghost <= 0) { this.toast('Aterrizaje bloqueado'); Nexus.audio.play('error'); return; }
+            if (blockedBy && this.fx.ghost <= 0) { this.toast('Aterrizaje bloqueado'); arcade.audio.play('error'); return; }
             const over = cells.slice(0, -1).some(c => this.snake.some(s => s.x === c.x && s.y === c.y));
             if (over) this.stats.hopOver++;
             this.stats.hops++;
@@ -580,7 +583,7 @@
             }
             this.prev = this.snake.map(s => ({ ...s }));
             this.acc = 0;
-            Nexus.audio.play('powerUse');
+            arcade.audio.play('powerUse');
             this.afterMove();
         }
 
@@ -594,7 +597,7 @@
             z.next = (z.l >= ZONE_MAX_X && z.t >= ZONE_MAX_Y) ? Infinity : ZONE_EVERY;
             this.pop('🔥 ¡La zona se encoge!', '#f97316');
             this.shake = 0.8;
-            Nexus.audio.play('explosion');
+            arcade.audio.play('explosion');
             this.foods = this.foods.filter(f => this.inBounds(f.x, f.y));
             this.rocks = this.rocks.filter(r => this.inBounds(r.x, r.y));
             if (!this.inBounds(this.snake[0].x, this.snake[0].y)) return this.die('La lava te alcanzó');
@@ -745,7 +748,7 @@
                 const gain = Math.round(100 * (this.mode.skills ? Math.max(1, this.mult()) : 1));
                 this.score += gain;
                 this.pop(`🐍 ¡Rival eliminado! +${gain}`, '#fb923c');
-                Nexus.audio.play('win');
+                arcade.audio.play('win');
             }
             this.shake = Math.max(this.shake, 0.4);
             this.updatePills();
@@ -776,7 +779,7 @@
             hopBtn.addEventListener('click', () => this.hop());
             this.overlay.addEventListener('click', (e) => {
                 const m = e.target.closest('[data-mode]');
-                if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); this.updateRecords(); Nexus.audio.play('click'); return; }
+                if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); this.updateRecords(); arcade.audio.play('click'); return; }
                 const b = e.target.closest('[data-do]');
                 if (!b) return;
                 const d = b.dataset.do;
@@ -841,7 +844,7 @@
 
         showMenu() {
             this.overlay.hidden = false;
-            const gs = Nexus.services.progress.stats('snake');
+            const gs = arcade.stats('snake');
             const ms = gs.byMode[this.mode.id];
             const best = ms ? `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts` : 'Aún sin récord';
             this.updateModeUI();
@@ -884,11 +887,11 @@
             const h = this.snake[0];
             this.burst(h.x, h.y, '#4ade80', 30);
             this.snake.forEach(s => this.burst(s.x, s.y, '#22c55e', 2));
-            Nexus.audio.play(won ? 'win' : 'lose');
+            arcade.audio.play(won ? 'win' : 'lose');
             const m = this.mode;
             if (won) { this.stats.fullBoard = 1; this.score += 5000; }
             const xp = Math.min(400, Math.round(this.score / 12) + this.apples + this.stats.kills * 15);
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: 'snake', mode: m.id, won: false, endless: true, score: Math.round(this.score), time: Math.round(this.time), xp,
                 extra: { ...this.stats, length: this.snake.length, mode: m.id, time: Math.round(this.time) },
                 updateExtra: (x) => { x.totalApples = (x.totalApples || 0) + this.stats.apples; }
@@ -945,7 +948,7 @@
             bg.addColorStop(0, '#0e1230'); bg.addColorStop(1, '#0b0f26');   // Nexus Night
             ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
 
-            if (Nexus.services.settings.get('snake.grid')) {
+            if (arcade.settings.get('snake.grid')) {
                 ctx.strokeStyle = 'rgba(140,150,255,.075)'; ctx.lineWidth = 1;
                 ctx.beginPath();
                 for (let c = 1; c < GW; c++) { ctx.moveTo(c * CELL, 0); ctx.lineTo(c * CELL, H); }
@@ -1148,7 +1151,7 @@
             if (this._pt > 0.12) { this._pt = 0; this.updatePills(); this.updateSide(); }
         }
         updateRecords() {
-            const gs = Nexus.services.progress.stats('snake');
+            const gs = arcade.stats('snake');
             const ms = gs.byMode[this.mode.id];
             const el = this.$('#sn-best');
             if (el) el.textContent = ms ? formatNumber(ms.bestScore) : '0';
@@ -1174,58 +1177,6 @@
         }
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'snake') ? c.event : null;
-    const sn = (c) => c.stats('snake');
-    A.register([
-        { id: 'sn_len15', game: 'snake', name: 'Culebrón', desc: 'Alcanza una longitud de 15.', icon: '📏', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxLen >= 15; } },
-        { id: 'sn_len40', game: 'snake', name: 'Anaconda', desc: 'Alcanza una longitud de 40.', icon: '🐍', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxLen >= 40; } },
-        { id: 'sn_combo5', game: 'snake', name: 'En racha', desc: 'Encadena 5 frutas seguidas.', icon: '🔥', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxCombo >= 5; } },
-        { id: 'sn_hop', game: 'snake', name: 'Salto del tigre', desc: 'Salta por encima de tu propio cuerpo.', icon: '🦘', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.hopOver >= 1; } },
-        { id: 'sn_ghost', game: 'snake', name: 'Intangible', desc: 'Atraviesa tu propio cuerpo con 👻 Fantasma.', icon: '👻', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.ghostPass >= 1; } },
-        { id: 'sn_full', game: 'snake', name: 'Sin hueco', desc: 'Llena el tablero entero con la serpiente.', icon: '🏆', rarity: 'legendary',
-            test: (c) => { const e = ev(c); return !!e && e.extra.fullBoard >= 1; } },
-        { id: 'sn_portal', game: 'snake', name: 'Viajero dimensional', desc: 'Cruza 8 portales en una partida.', icon: '🌀', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.portals >= 8; } },
-        { id: 'sn_shroom', game: 'snake', name: 'Mal viaje', desc: 'Come 3 setas 🍄 en una partida.', icon: '🍄', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.shrooms >= 3; } },
-        { id: 'sn_magnet', game: 'snake', name: 'Aspiradora', desc: 'Atrae 6 frutas con el Imán 🧲 en una partida.', icon: '🧲', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.magnetEats >= 6; } },
-        { id: 'sn_bomb', game: 'snake', name: 'Voladura', desc: 'Destruye 5 rocas con Bombas 💣 en una partida.', icon: '💣', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.rocksBombed >= 5; } },
-        { id: 'sn_arsenal', game: 'snake', name: 'Arsenal', desc: 'Usa 5 poderes distintos en una partida.', icon: '⚡', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.kinds >= 5; } },
-        { id: 'sn_kill', game: 'snake', name: 'Depredador', desc: 'Elimina a una serpiente rival.', icon: '🦅', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.kills >= 1; } },
-        { id: 'sn_kill5', game: 'snake', name: 'Rey de la jungla', desc: 'Elimina a 5 rivales en una partida.', icon: '👑', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.extra.kills >= 5; } },
-        { id: 'sn_zone', game: 'snake', name: 'Piel de lava', desc: 'Aguanta 90 s en el modo Zona.', icon: '🔥', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.mode === 'zone' && e.extra.time >= 90; } },
-        { id: 'sn_zone_max', game: 'snake', name: 'Último refugio', desc: 'Sobrevive hasta que la arena sea mínima.', icon: '🏝️', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.mode === 'zone' && e.extra.zoneLevel >= 9; } },
-        { id: 'sn_classic', game: 'snake', name: 'Purista', desc: 'Consigue 300 puntos en el modo Clásico.', icon: '🟢', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.mode === 'classic' && e.score >= 300; } },
-        { id: 'sn_score2k', game: 'snake', name: 'Neón brillante', desc: 'Consigue 2.000 puntos en una partida.', icon: '💎', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.score >= 2000; } },
-        { id: 'sn_score6k', game: 'snake', name: 'Leyenda reptante', desc: 'Consigue 6.000 puntos en una partida.', icon: '🏆', rarity: 'legendary',
-            test: (c) => { const e = ev(c); return !!e && e.score >= 6000; } },
-        { id: 'sn_apples500', game: 'snake', name: 'Glotón', desc: 'Come 500 frutas en total.', icon: '🍎', rarity: 'rare',
-            ...A.counter((c) => (sn(c).extra.totalApples || 0), 500) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'snake', name: 'Snake Neón', emoji: '🐍', accent: '#22c55e',
-        tagline: 'Turbo · Salto · Portales · Rivales',
-        description: 'Snake con energía para el Turbo y el Salto, frutas con poderes, portales, rocas, serpientes rivales con IA y un modo de lava que se encoge.',
-        tags: ['Arcade', 'Acción'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'score', label: 'Puntuación' }],
-        mount: (root) => new SnakeGame(root)
-    });
+    const plugin = definePlugin({ snake: (root) => new SnakeGame(root) });
+    return plugin;
 })();

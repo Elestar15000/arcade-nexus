@@ -4,11 +4,14 @@
    medio (12×12, + diagonales), difícil (14×14, en las 8
    direcciones, también al revés) y sopa diaria.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { seed, PuzzleGame } from '../shared/puzzle.js';
+export default (function () {
     'use strict';
 
     const { esc, formatTime, formatNumber } = Nexus.util;
-    const up = (s) => Nexus.games.seed.up(s);
+    const up = (s) => seed.up(s);
 
     const THEMES = [
         ['Animales', '🦁', 'león tigre jirafa elefante cebra canguro koala pingüino delfín ballena lobo zorro ardilla conejo murciélago cocodrilo'],
@@ -90,7 +93,7 @@
     }
     let themeOrder = null;
     function dailyTheme(day) {
-        const S = Nexus.games.seed;
+        const S = seed;
         if (!themeOrder || themeOrder.length !== THEMES.length) themeOrder = S.rng('wordsearch-themes').shuffle(THEMES.map((_, i) => i));
         const k = S.dayNumber(day);
         return THEMES[themeOrder[((k % themeOrder.length) + themeOrder.length) % themeOrder.length]];
@@ -106,7 +109,7 @@
     ];
     const HUES = [4, 28, 48, 90, 150, 175, 200, 220, 255, 280, 310, 335];
 
-    class WordSearch extends Nexus.games.PuzzleGame {
+    class WordSearch extends PuzzleGame {
         constructor(root) {
             super(root, {
                 id: 'wordsearch', name: 'Sopa de letras', emoji: '🔤', accent: '#22c55e', modes: MODES,
@@ -190,9 +193,9 @@
             const w = this.words.find(p => !this.found.includes(p.w) && (
                 (p.w === str && p.r === first[0] && p.c === first[1]) ||
                 (p.w === str.split('').reverse().join('') && p.r === last[0] && p.c === last[1])));
-            if (!w) { if (L.cells.length > 2) { Nexus.audio.play('error'); this.flashBad(L.cells); } return; }
+            if (!w) { if (L.cells.length > 2) { arcade.audio.play('error'); this.flashBad(L.cells); } return; }
             this.found.push(w.w);
-            Nexus.audio.play('correct');
+            arcade.audio.play('correct');
             this.render();
             if (this.found.length === this.words.length) this.win();
             else this.saveRun();
@@ -206,7 +209,7 @@
             if (!left.length) return;
             const w = left[Math.floor(Math.random() * left.length)];
             this.hints++;
-            Nexus.audio.play('powerActivate');
+            arcade.audio.play('powerActivate');
             const el = this.$(`.ws-cell[data-r="${w.r}"][data-c="${w.c}"]`);
             if (el) { el.classList.remove('hinted'); void el.offsetWidth; el.classList.add('hinted'); }
             this.toast(`Busca «${w.label}» empezando por la letra que brilla`);
@@ -276,22 +279,6 @@
         }
     }
 
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'wordsearch' ? c.event : null);
-    A.register([
-        { id: 'ws_first', game: 'wordsearch', name: 'Buen ojo', desc: 'Completa una sopa de letras.', icon: '🔤', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.won; } },
-        { id: 'ws_hard', game: 'wordsearch', name: 'Ojo de halcón', desc: 'Completa una sopa difícil sin pistas.', icon: '🦅', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.mode === 'dificil' && !e.extra.hints; } },
-        { id: 'ws_fast', game: 'wordsearch', name: 'Visto y no visto', desc: 'Completa una sopa media en menos de 2 minutos.', icon: '⚡', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.mode === 'medio' && e.time < 120; } },
-        { id: 'ws_200', game: 'wordsearch', name: 'Cazapalabras', desc: 'Encuentra 200 palabras en total.', icon: '🔎', rarity: 'epic', ...A.counter((c) => c.stats('wordsearch').extra.words || 0, 200) },
-        { id: 'ws_daily7', game: 'wordsearch', name: 'Sopa de cada día', desc: 'Completa 7 sopas diarias.', icon: '📅', rarity: 'rare', ...A.counter((c) => c.stats('wordsearch').extra.dailies || 0, 7) }
-    ]);
-    Nexus.games.registry.register({
-        id: 'wordsearch', name: 'Sopa de letras', emoji: '🔤', accent: '#22c55e',
-        tagline: '24 temas · 3 niveles · sopa diaria',
-        description: 'Encuentra las palabras escondidas de cada tema arrastrando sobre las letras. Tres tamaños, palabras en diagonal y al revés en los niveles altos, y una sopa diaria igual para todos.',
-        tags: ['Puzzle', 'Palabras'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'wins', label: 'Completadas' }, { id: 'time', label: 'Mejor tiempo' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new WordSearch(root)
-    });
+    const plugin = definePlugin({ wordsearch: (root) => new WordSearch(root) });
+    return plugin;
 })();

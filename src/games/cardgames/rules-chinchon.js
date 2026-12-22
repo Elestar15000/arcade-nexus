@@ -29,10 +29,12 @@
        vuelve a poner boca abajo sin barajar: se roba primero la
        primera carta que se tiró.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
+import { cardCore } from './core.js';
 (function () {
     'use strict';
 
-    const K = Nexus.games.cardCore;
+    const K = cardCore;
     const { suitOf, rankOf, RANKS } = K;
     const CLOSE_MAX = 5, NULL_TURNS = 200, JOKER = 25, LIMITS = [50, 100];
     const isJ = K.isJoker;

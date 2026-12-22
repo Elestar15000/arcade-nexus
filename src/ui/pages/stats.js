@@ -1,6 +1,7 @@
 /* ============================================================
    NEXUS ARCADE · ui/pages/stats.js — Estadísticas
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

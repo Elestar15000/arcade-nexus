@@ -1,8 +1,9 @@
 // Valida el banco del Pasapalabra: node tests/pasapalabra_bank_test.mjs
 import { readFileSync } from 'node:fs';
+import { asScript } from '../tools/lib/script.mjs';
 import vm from 'node:vm';
 const ctx = { Nexus: { games: {} } }; ctx.window = ctx;
-vm.runInNewContext(readFileSync(new URL('../src/games/pasapalabra/bank.js', import.meta.url), 'utf8'), ctx);
+vm.runInNewContext(asScript(readFileSync(new URL('../src/games/pasapalabra/bank.js', import.meta.url), 'utf8')), ctx);
 const B = ctx.Nexus.games.pasapalabraBank;
 let bad = 0; const seen = new Set();
 const fail = (m) => { console.log('FAIL ' + m); bad++; };

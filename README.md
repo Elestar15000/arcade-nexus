@@ -1,7 +1,9 @@
 # Nexus Arcade
 
-Colección de minijuegos en JavaScript puro (sin dependencias ni build). Se ejecuta abriendo
-`index.html` directamente en el navegador, o con cualquier servidor estático.
+Colección de minijuegos en JavaScript puro (módulos ES, sin dependencias). En local se abre con el servidor de
+desarrollo (`node tools/dev/server.mjs` → http://127.0.0.1:8787/), que además hace de backend; el sitio publicado se
+empaqueta con `node tools/build/site.mjs` (esbuild). Desde la fase 5b ya no se puede abrir `index.html` con `file://`:
+los módulos ES necesitan un servidor.
 
 ## Qué incluye
 
@@ -505,7 +507,7 @@ puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada
 | 3 · Edge | Hecha | Web y `/app` en Cloudflare Pages (mismo origen), Core sin ruta pública, cookie `HttpOnly`, anti-CSRF, Turnstile, errores opacos, CSP, sitio minificado |
 | 4 · Servidor autoritativo | Hecha | `game.start` / `game.finish` validados (modo «sólo registrar»), logros contra el catálogo, se retira `PUT /api/data` |
 | 5a · Datos | Hecha | `players/<id>/` con documentos versionados (`_v`), índice de nombres y migración (sola o desde el panel) |
-| 5b · Cliente MVC | Pendiente | Módulos ES, almacenes, controladores y juegos como *plugins* |
+| 5b · Cliente MVC | Hecha | Módulos ES con una entrada (`src/main.js`) y sin global, modelo (almacenes) y controladores, juegos como *plugins* con su contexto y su código bajo demanda |
 | 5c · Panel MVC | Pendiente | Interfaz del panel por módulos |
 
 **Reloj y azar.** La lógica de negocio pide la hora y los números aleatorios a `Nexus.clock` (web, `src/core/clock.js`)
@@ -518,14 +520,34 @@ sin dependencias de `packages/contracts/schema.mjs`. `node tests/contract_test.m
 Worker y falla si alguna no cumple o si aparece una ruta nueva sin contrato.
 
 **Capas.** `node tests/architecture_test.mjs` comprueba las reglas de dependencia (core no usa servicios ni interfaz,
-servicios no usan la interfaz, un juego no usa otro…). Las violaciones antiguas están en `tests/architecture-baseline.json`:
+servicios no usan la interfaz, un juego no usa otro ni ve los servicios, las fichas de juego son sólo datos, nadie
+escribe `window.Nexus`…). Las violaciones antiguas están en `tests/architecture-baseline.json`:
 la prueba falla si aparece una nueva; cuando se arregla una, `--update` la quita de la lista.
 
 **Dominio.** `packages/domain/` tiene las reglas de negocio puras (cuentas, XP y niveles, misiones, Rombos, ruletas, control
 de lo que manda el cliente, logros y resumen del ranking), sin dependencias: la hora, el azar y el catálogo llegan por
 parámetro. El Worker las importa; la web las carga desde `src/core/domain.js`, que se genera con
-`node tools/build/domain-bundle.mjs` (la web aún no usa módulos ES; CI comprueba que está al día). Pruebas unitarias:
+`node tools/build/domain-bundle.mjs` (sin lo que sólo usa el servidor; CI comprueba que está al día). Pruebas unitarias:
 `node tests/domain_test.mjs`.
+
+**Cliente MVC (fase 5b).** La web son módulos ES con un único punto de entrada, `src/main.js`, que es la raíz de
+composición: importa las capas en orden y arranca la interfaz (`app.js → boot`). No hay ningún objeto global: el registro
+`Nexus` (`src/core/namespace.js`) se importa donde hace falta (con `window.NEXUS_DEBUG = true`, que ponen las pruebas, se
+expone como `window.Nexus` y se trae el código de todos los juegos antes de arrancar; `window.NEXUS_LAZY = true` deja
+la carga bajo demanda, como en uso normal).
+- **Modelo** (`src/model/`): almacenes observables (`createStore`: `get()`, `subscribe()` y `apply(evento)`, de sólo lectura
+  por fuera). `Nexus.model.session` (cuenta y estado del guardado), `progress` (nivel y XP) y `wallet` (Rombos). Los
+  rellenan los controladores; las vistas los leen y se suscriben (la tarjeta de la cuenta y la barra superior ya lo hacen).
+- **Controladores** (`src/controllers/`): `session` (entrar, registrarse, recuperar, cerrar sesión; pasa al modelo lo que
+  cambia en los servicios) y `game` (abre y cierra una partida: trae el código del juego, abre el billete en el servidor,
+  monta el juego con su contexto y al salir suelta sus suscripciones).
+- **Juegos como *plugins*** (`src/games/sdk.js`): cada juego tiene una **ficha** (`games/<juego>/meta.js`: datos del
+  catálogo y sus logros; siempre cargada) y su **código** (`game.js`, que exporta `definePlugin({ id: (raíz, ctx) => … })`
+  y se descarga al abrirlo con `import()`: cada juego es un trozo aparte del sitio y la portada no descarga ninguno).
+  El juego no ve servicios, almacenes, la red ni la API: sólo su contexto `arcade` (`finish`, `stats`, `settings`,
+  `player`, `audio`, `on`, `local`…). La prueba de capas lo exige (R10–R12).
+- Pendiente para más adelante: que las páginas (`src/ui/pages/`) lean del modelo en vez de los servicios, igual que ya
+  hace la tarjeta de la cuenta.
 
 **Almacén de documentos.** `packages/storage/` es el puerto `DocumentStore` (base de datos NoSQL de documentos JSON
 versionada como Git: `head`, `list`, `read`, `commit`) con sus adaptadores: `GitHubDocumentStore` (Worker, Git Data API) y
@@ -687,22 +709,28 @@ partidas completas entre bots.
 ## Estructura
 
 ```
-index.html
+index.html    carga config.js y src/main.js (un módulo ES)
+package.json  sólo { "type": "module" } (sin dependencias)
 assets/
   css/        base · layout · components · pages · games/{minesweeper,wordle,pasapalabra,arcade,tetris,pacman,snake,pong,
               online,chess,battleship,cards,puzzles,solitaire} · icons · avatars · library · rewards · achievements · pet
   data/       words-es.js (diccionario)
   avatars/    manifest.js (catálogo) · una carpeta de PNG por colección
 src/
-  core/       namespace, utils, events, storage, hash, schema, audio, backend (servidor / local), net (multijugador P2P)
+  main.js     entrada única (raíz de composición) · app.js arranque de la interfaz
+  core/       namespace (registro), utils, events, storage, hash, schema, audio, backend (servidor), net (multijugador P2P)
   services/   settings, users, avatars, progress, achievements, rewards (Rombos, misiones, temporada, tienda), pet (Nexito), leaderboard, notices
+  model/      store.js (almacén observable) · stores.js (session, progress, wallet)
+  controllers/ session.js · game-session.js
   ui/         icons, avatar, avatar-picker, toast, celebrate, art, nexito, modal, fx, particles, components, sidebar, router, auth, pages/*
-  games/      registry.js · minesweeper/ · wordle/{dictionary,phrases,game}.js
+  games/      sdk.js (contrato y contexto) · registry.js · catalog.js (fichas + import() de cada juego) · collections.js
+              <juego>/meta.js (ficha y logros) + <juego>/game.js (código, bajo demanda)
+              minesweeper/ · wordle/{dictionary,phrases,game}.js
               pasapalabra/{bank,game}.js
               shared/kit.js (canvas, bucle, táctil) · shared/online.js (vestíbulo online) · shared/players.js (fichas de jugador)
               tetris/ · pacman/ · snake/ · pong/ · chess/{engine,game}.js · battleship/
               cardgames/{core,rules-tricks,rules-chinchon,table,games}.js
-              shared/puzzle.js · sudoku/ · crossword/ · wordsearch/ · connections/{bank,game}.js · g2048/   app.js  arranque
+              shared/puzzle.js · sudoku/ · crossword/ · wordsearch/ · connections/{bank,game}.js · g2048/
 backend/      el Core: Cloudflare Worker sin ruta pública (API sobre el repo privado de GitHub) + README de despliegue
 functions/    Cloudflare Pages Functions: /app/* → el Edge (packages/edge)
 packages/     domain (reglas) · contracts (API interna y pública) · storage (DocumentStore) · edge (puerta pública)
@@ -714,12 +742,17 @@ tools/        avatars/export.mjs (prepara los PNG de avatar y sincroniza la list
 
 ## Añadir un juego
 
-1. Crea `src/games/<id>/game.js` y llama a `Nexus.games.registry.register({ id, name, emoji, tagline,
-   description, tags, modes, metrics, mount(root) → { destroy() } })`.
-2. Al terminar una partida llama a `Nexus.services.progress.recordGame({ game, mode, won, score, time })`
-   y muestra `Nexus.ui.modal.resultModal(...)`.
-3. Registra sus logros con `Nexus.services.achievements.register([...])`.
-4. Añade el `<script>` en `index.html`. Aparece solo en biblioteca, sidebar, stats, logros y rankings.
+1. Crea la **ficha** `src/games/<id>/meta.js` (sólo datos, sin imports):
+   `export const meta = { id, name, emoji, accent, tagline, description, tags, modes, metrics }` y
+   `export function achievements(A) { return [ … ]; }` con sus logros (`A.counter(…)` para los de contador).
+2. Crea el **código** `src/games/<id>/game.js`: importa `{ arcade, definePlugin }` de `../sdk.js` (y lo que use de
+   `../shared/`) y termina con `export default definePlugin({ <id>: (raíz, ctx) => new MiJuego(raíz) })`. La instancia
+   tiene `destroy()`.
+3. Al terminar una partida llama a `arcade.finish({ game, mode, won, score, time })` y muestra
+   `Nexus.ui.modal.resultModal(...)`. Ajustes, sonidos, eventos y partidas guardadas también van por `arcade`.
+4. Añade la pareja a `src/games/catalog.js` (`[ficha, () => import('./<id>/game.js')]`) y ejecuta
+   `node tools/build/web-catalog.mjs` (el servidor necesita saber que existe y qué logros tiene). Aparece solo en
+   biblioteca, menú lateral, estadísticas, logros y rankings.
 
 ## Datos y privacidad
 
@@ -732,7 +765,9 @@ tools/        avatars/export.mjs (prepara los PNG de avatar y sincroniza la list
 
 ```
 pip install playwright && playwright install chromium
-python3 tests/e2e_smoke.py        # flujo completo + capturas
+python3 tests/e2e_smoke.py        # flujo completo + capturas (y un juego que se descarga al abrirlo)
+python3 tests/e2e_plugins.py      # fase 5b: cada juego se descarga al abrirlo y se monta, sin precarga
+node tests/model_test.mjs         # fase 5b: almacenes del modelo y contrato de los juegos (sdk)
 python3 tests/e2e_accounts.py     # registro/login, sesión, partidas persistentes, ranking, borrar cuenta
 python3 tests/e2e_legal.py        # privacidad y términos (registro, páginas, aviso único), Ajustes y menús
 python3 tests/e2e_rewards.py      # Rombos, misiones, temporada, tienda, cosméticos, escaleras, secretos, rareza real, celebraciones

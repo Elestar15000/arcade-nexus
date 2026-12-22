@@ -3,6 +3,7 @@
    GENERADO con  node tools/build/domain-bundle.mjs  a partir de packages/domain/ — no se edita a mano.
    Reglas de negocio compartidas con el Worker: Nexus.domain.{errors, util, player, progress, missions, economy, achievements, leaderboard, results}
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
     const __m = {};

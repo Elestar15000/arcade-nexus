@@ -17,6 +17,7 @@
      local y se envía agrupado (2,5 s) o de inmediato con flush().
    - Si hay cambios sin enviar (sin conexión), se reintentan solos.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -253,7 +254,7 @@
             const id = this._user.id;
             this._dirty = false;
             store.remove('cache:' + id);
-            if (Nexus.app && Nexus.app.logout) Nexus.app.logout(); else this.logout();
+            this.logout();
             const until = info && info.until ? new Date(info.until).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }) : null;
             const reason = info && info.reason;
             if (Nexus.ui && Nexus.ui.modal) Nexus.ui.modal.open({
@@ -271,6 +272,9 @@
         }
 
         logout() {
+            if (!this._user) return;
+            // Aviso ANTES de cerrar: la interfaz desmonta la página abierta (una partida a medias se guarda con la sesión aún abierta)
+            Nexus.bus.emit('user:leaving');
             if (!this._user) return;
             const flushing = this._dirty ? this.flush({ keepalive: true }) : null;
             const id = this._user.id;

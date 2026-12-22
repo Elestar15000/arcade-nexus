@@ -3,6 +3,7 @@
    Efectos de sonido sintetizados con Web Audio (sin archivos).
    Respeta los ajustes del usuario (sonido on/off y volumen).
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
 

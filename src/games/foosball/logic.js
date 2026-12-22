@@ -19,6 +19,7 @@
    bola, así que chutar, parar, controlar o pasar en diagonal
    (moviendo la barra al golpear) sale de la propia física.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 
@@ -445,3 +446,5 @@
         rng, newMatch, placeServe, step, control, offsetFor, figY, foot, predictY, ai, dirOf, activeBar
     };
 })();
+
+export const foosballLogic = Nexus.games.foosballLogic;

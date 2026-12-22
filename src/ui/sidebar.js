@@ -8,6 +8,7 @@
      más espacio al tablero, y se restaura al salir.
    - Atajo: Ctrl/Cmd + B.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -66,7 +67,7 @@
             $('#sidebar-toggle').addEventListener('click', () => this.toggle());
             $('#sidebar-collapse').addEventListener('click', () => this.toggle());
             $('#sidebar-backdrop').addEventListener('click', () => this.closeMobile());
-            $('#btn-switch-user').addEventListener('click', () => Nexus.app.logout());
+            $('#btn-switch-user').addEventListener('click', () => Nexus.controllers.session.logout());
 
             document.addEventListener('keydown', (e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && this.shell && !this.shell.hidden) {
@@ -82,8 +83,11 @@
                 if (e.propertyName === 'width' || e.propertyName === 'transform') Nexus.bus.emit('layout:change');
             });
 
-            Nexus.bus.on('progress:update', () => this.renderUser());
-            Nexus.bus.on('user:update', () => this.renderUser());
+            // Vista del modelo: la tarjeta de la cuenta se repinta cuando cambian la cuenta, el nivel o los Rombos
+            const repaint = (s, prev) => { if (s !== prev) this.renderUser(); };
+            Nexus.model.session.subscribe((s, prev) => { if (s.user !== prev.user || s.look !== prev.look) repaint(s, prev); });
+            Nexus.model.progress.subscribe(repaint);
+            Nexus.model.wallet.subscribe(repaint);
             Nexus.bus.on('favs:change', () => this.buildNav());
             Nexus.bus.on('user:login', () => this.buildNav());
             Nexus.bus.on('user:update', () => this.buildNav());
@@ -136,18 +140,18 @@
         },
 
         renderUser() {
-            const user = Nexus.services.users.current();
+            const M = Nexus.model, user = M.session.get().user;      // vista del modelo (lo rellena SessionController)
             if (!user) return;
-            const lv = Nexus.services.progress.level();
+            const lv = M.progress.get();
             const card = $('#user-card');
             card.style.setProperty('--user-color', Nexus.ui.avatar.accent(user.avatar));
             Nexus.ui.avatar.set($('#user-avatar'), user.avatar, Nexus.ui.avatar.pick(42));
             Nexus.ui.avatar.applyFrame($('#user-avatar').parentElement);
             $('#user-name').textContent = user.name;
-            const tt = $('#user-title'), tid = Nexus.services.rewards ? Nexus.services.rewards.equipped('title') : '';
+            const tt = $('#user-title'), tid = M.session.get().look ? M.session.get().look.title : '';
             const tchip = tid && Nexus.ui.titleChip ? Nexus.ui.titleChip(tid, 'sm') : '';
             if (tt) { tt.innerHTML = tchip; tt.hidden = !tchip; }
-            $('#user-rank').textContent = `${lv.rank.icon} ${lv.rank.name} · Nivel ${lv.level}`;
+            $('#user-rank').textContent = `${lv.rank ? `${lv.rank.icon} ${lv.rank.name} · ` : ''}Nivel ${lv.level}`;
             $('#user-xp-fill').style.width = lv.pct + '%';
             $('#user-xp-text').textContent = `${Nexus.util.formatNumber(lv.xp)} / ${Nexus.util.formatNumber(lv.next)} XP`;
             const chip = $('#topbar-level');
@@ -160,7 +164,7 @@
         renderSync() {
             const dot = $('#sync-dot');
             if (!dot) return;
-            const st = Nexus.services.users.sync;
+            const st = Nexus.model.session.get().sync;
             const labels = { synced: 'Guardado en el servidor', pending: 'Cambios pendientes de guardar', syncing: 'Guardando…',
                 offline: 'Sin conexión: se guardará al volver', error: 'Error al guardar', idle: '' };
             dot.dataset.state = st;

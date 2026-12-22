@@ -1,3 +1,6 @@
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
+import { frenchCards } from './french.js';
 /* ============================================================
    NEXUS ARCADE · games/cardgames/rules-poker.js
    Reglas (puras, sin DOM) del Póker Texas Hold'em sin límite,
@@ -17,11 +20,11 @@
 (function () {
     'use strict';
 
-    const F = Nexus.games.frenchCards;
+    const F = frenchCards;
     const START = 1000;
     /** Estructura de ciegas: torneo rápido (sube cada 6 manos), lento (cada 12) o ciegas fijas (partida «cash»). */
     const STRUCTURES = { fast: 6, slow: 12, fixed: Infinity };
-    const setting = (k) => { try { return Nexus.services.settings.get(k); } catch (_) { return undefined; } };
+    const setting = (k) => { try { return arcade.settings.get(k); } catch (_) { return undefined; } };
     const BLINDS = [[10, 20], [15, 30], [25, 50], [40, 80], [60, 120], [100, 200], [150, 300], [250, 500], [400, 800], [600, 1200], [1000, 2000]];
 
     // ── Evaluación de manos ─────────────────────────────────

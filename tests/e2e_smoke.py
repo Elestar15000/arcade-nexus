@@ -168,6 +168,25 @@ with sync_playwright() as p:
     m.screenshot(path=str(OUT / '52_mobile_mine.png'), full_page=False)
     check(m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), 'móvil: sin scroll horizontal')
 
+    # Fase 5b: el código de cada juego se descarga al abrirlo (sin NEXUS_LAZY las pruebas lo traen todo al arrancar)
+    lz = b.new_context(viewport={'width': 1366, 'height': 800}).new_page()
+    lz.add_init_script('window.NEXUS_LAZY = true;')
+    lz.on('pageerror', lambda e: logs.append('PAGEERROR lazy ' + str(e)))
+    chunks = []
+    lz.on('request', lambda r: chunks.append(r.url) if '/js/c/' in r.url or '/src/games/sudoku/game.js' in r.url else None)
+    lz.goto('file://' + str(ROOT / 'index.html')); lz.wait_for_selector('#auth-screen:not([hidden])')
+    register(lz, 'Perezoso', 'abcd12'); lz.wait_for_timeout(300)
+    check(lz.evaluate("typeof window.NexusWordData") == 'undefined' and not lz.evaluate("Nexus.games.registry.get('sudoku').loaded")
+          and lz.evaluate("Nexus.games.registry.available().length") >= 20 and lz.evaluate("Nexus.services.achievements.all().length") > 200,
+          'bajo demanda: al entrar están las fichas y los logros de todos los juegos, pero ningún código de juego')
+    n0 = len(chunks)
+    lz.goto('file://' + str(ROOT / 'index.html#/game/sudoku'))
+    lz.wait_for_selector('.page-game .game', timeout=15000)
+    check(lz.evaluate("Nexus.games.registry.get('sudoku').loaded") and len(chunks) > n0, f'bajo demanda: el Sudoku se descarga al abrirlo ({len(chunks) - n0} archivos)')
+    check(lz.evaluate("Nexus.controllers.game.current && Nexus.controllers.game.current.id") == 'sudoku', 'el controlador de la partida sabe qué juego está montado')
+    lz.goto('file://' + str(ROOT / 'index.html#/home')); lz.wait_for_timeout(300)
+    check(lz.evaluate("Nexus.controllers.game.current") is None, 'al salir, la partida se cierra')
+
     real = [l for l in logs if 'fonts.g' not in l and 'ERR_' not in l and 'Failed to load resource' not in l]
     check(not real, 'sin errores JS en consola: ' + '; '.join(real[:5]))
     b.close()

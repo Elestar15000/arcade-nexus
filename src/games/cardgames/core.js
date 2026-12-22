@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · games/cardgames/core.js
    Núcleo puro (sin DOM) de los juegos de baraja española:
@@ -33,3 +34,5 @@
 
     Nexus.games.cardCore = { SUITS, SUIT_NAME, RANKS, RANK_NAME, suitOf, rankOf, cardName, isCard, isJoker, deck40, shuffle, sortHand, removeCard };
 })();
+
+export const cardCore = Nexus.games.cardCore;

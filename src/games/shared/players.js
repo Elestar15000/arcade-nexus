@@ -21,6 +21,8 @@
    (por el id del jugador), así que no se puede falsear; si aún no
    ha llegado se usa el que envió el propio jugador.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
 (function () {
     'use strict';
 
@@ -28,17 +30,11 @@
     const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
     const BANNER_RE = /^bn-[a-z0-9-]{1,40}$/;
     const FRAME_RE = /^fr-[a-z0-9-]{1,40}$/;
-    const L = () => Nexus.services.leaderboard;
+    const L = () => arcade.leaderboard;
 
     /** Mi info pública para un juego (el puesto, si el ranking ya está descargado). */
     function me(game) {
-        const u = Nexus.services.users.current() || {};
-        const RW = Nexus.services.rewards, on = RW && RW.data();
-        const info = {
-            id: u.id || '', name: u.name || 'Jugador', avatar: u.avatar || 'nx-nexo', color: u.color || '#8b5cf6',
-            level: Nexus.services.progress.level().level,
-            title: on ? RW.title() : '', frame: on ? RW.frame() : '', banner: on ? RW.equipped('banner') : ''
-        };
+        const info = Object.assign({}, arcade.identity());
         if (game) { const r = rank(game, info); if (r && r.pos) { info.rank = r.pos; info.of = r.of; } }
         return info;
     }
@@ -64,7 +60,7 @@
         const lb = L();
         if (!lb || !lb.loadedAt || !game) return null;
         // Mi fila sale de mis datos locales: si he jugado desde la descarga, se recalcula
-        const d = Nexus.services.users.data(), gs = d && d.stats && d.stats[game];
+        const d = arcade.data(), gs = d && d.stats && d.stats[game];
         const mine = gs ? `${gs.played}:${gs.wins}:${gs.bestScore}` : '';
         if (cache.at === lb.loadedAt && cache.game === game && cache.mine === mine) return cache.map;
         const g = Nexus.games.registry && Nexus.games.registry.get(game);
@@ -90,7 +86,7 @@
     function prefetch() {
         const lb = L();
         if (!lb || pending || (lb.loadedAt && Date.now() - lb.loadedAt < 60000)) return pending || Promise.resolve();
-        pending = lb.load().then(() => { cache.at = -1; Nexus.bus.emit('players:ranks'); })
+        pending = lb.load().then(() => { cache.at = -1; arcade.emit('players:ranks'); })
             .catch(() => { /* sin conexión: se usa el puesto que envía cada jugador */ })
             .then(() => { pending = null; });
         return pending;
@@ -190,3 +186,5 @@
 
     Nexus.games.players = { me, pub, rank, prefetch, plate, decor, av, tags, rankHtml, paint, paintList, backdrop, BANNER_RE, FRAME_RE };
 })();
+
+export const players = Nexus.games.players;

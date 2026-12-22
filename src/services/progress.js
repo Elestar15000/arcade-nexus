@@ -10,6 +10,7 @@
    enseñarlo al momento; al responder el servidor, la web adopta su
    resultado (users.finishGame).
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

@@ -11,6 +11,7 @@
    · El CSS se limita solo a su banner (.nh-bn-<id> delante).
    Lo usan home.js y el panel de escritorio (vista previa).
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -72,6 +73,6 @@
         }).filter(Boolean).join('\n');
     }
 
-    window.Nexus = window.Nexus || {}; Nexus.ui = Nexus.ui || {};
+    Nexus.ui = Nexus.ui || {};
     Nexus.ui.banners = { KEYS, FLAGS, render, scopeCss, needs, esc };
 })();

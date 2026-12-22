@@ -3,7 +3,7 @@
 //   node tests/avatars_test.mjs --strict   → exige los dos PNG de cada avatar (para publicar)
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
+import { runScript } from '../tools/lib/script.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -11,15 +11,13 @@ const STRICT = process.argv.includes('--strict');
 let bad = 0;
 const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 
-const ctx = { window: {} };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/avatars/manifest.js'), 'utf8'), ctx);
-const M = ctx.window.Nexus.data.avatars;
+const ctx = { window: {}, Nexus: { data: {}, services: {} } };
+runScript(path.join(ROOT, 'assets/avatars/manifest.js'), ctx);
+const M = ctx.Nexus.data.avatars;
 
 // Servicio real, con el manifiesto cargado
-ctx.window.Nexus.services = {};
-vm.runInContext('var Nexus = window.Nexus;' + fs.readFileSync(path.join(ROOT, 'src/services/avatars.js'), 'utf8'), ctx);
-const S = ctx.window.Nexus.services.avatars;
+runScript(path.join(ROOT, 'src/services/avatars.js'), ctx);
+const S = ctx.Nexus.services.avatars;
 
 const ids = M.avatars.map(a => a.id);
 const cols = new Map(M.collections.map(c => [c.id, c]));

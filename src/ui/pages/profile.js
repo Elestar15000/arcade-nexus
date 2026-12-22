@@ -3,6 +3,7 @@
    Avatar y color, contraseña, estado de sincronización,
    reinicio de progreso y borrado de la cuenta.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 
@@ -193,7 +194,7 @@
             $$('[data-cos-tab]', root).forEach(a => a.addEventListener('click', () => { Nexus.ui.cosmeticsTab = a.dataset.cosTab; }));
             on('pf-pass', () => openPassword(rerender));
             on('pf-rc', () => openRecovery(rerender));
-            on('pf-logout', () => Nexus.app.logout());
+            on('pf-logout', () => Nexus.controllers.session.logout());
             on('pf-reset', async () => {
                 const ok = await Nexus.ui.modal.confirm({
                     title: 'Reiniciar progreso', icon: '♻️', danger: true, confirmLabel: 'Reiniciar',

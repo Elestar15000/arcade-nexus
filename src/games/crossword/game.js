@@ -3,11 +3,15 @@
    Crucigramas generados al momento con las 1.200 definiciones del
    banco del Pasapalabra: fácil, medio, difícil y crucigrama diario.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { seed, PuzzleGame } from '../shared/puzzle.js';
+import { pasapalabraBank } from '../pasapalabra/bank.js';
+export default (function () {
     'use strict';
 
     const { esc, formatTime, formatNumber } = Nexus.util;
-    const up = (s) => Nexus.games.seed.up(s);
+    const up = (s) => seed.up(s);
 
     // ── Generador ───────────────────────────────────────────
     const LV = {
@@ -18,7 +22,7 @@
     };
 
     function candidates(level) {
-        const B = Nexus.games.pasapalabraBank.LEVELS;
+        const B = pasapalabraBank.LEVELS;
         const out = [], seen = new Set();
         for (const k of LV[level].banks) for (const q of B[k]) {
             const w = up(q.a);
@@ -124,7 +128,7 @@
     ];
     const KEYS = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
 
-    class Crossword extends Nexus.games.PuzzleGame {
+    class Crossword extends PuzzleGame {
         constructor(root) {
             super(root, {
                 id: 'crossword', name: 'Crucigrama', emoji: '✏️', accent: '#a78bfa', modes: MODES,
@@ -219,7 +223,7 @@
             }
             const here = keyOf(this.cur);
             if (!this.revealed.includes(here)) { this.fill[here] = k; this.bad = this.bad.filter(b => b !== here); }
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             // Avanza a la siguiente casilla vacía de la palabra (o la siguiente)
             let next = null;
             for (let j = idx + 1; j < cells.length; j++) if (!this.fill[keyOf(cells[j])]) { next = cells[j]; break; }
@@ -233,7 +237,7 @@
             if (t === 'check') {
                 this.checks++;
                 this.bad = Object.keys(this.fill).filter(k => this.fill[k] !== this.sol.get(k));
-                Nexus.audio.play(this.bad.length ? 'error' : 'correct');
+                arcade.audio.play(this.bad.length ? 'error' : 'correct');
                 this.toast(this.bad.length ? `${this.bad.length} letra${this.bad.length === 1 ? '' : 's'} mal` : '¡Todo lo escrito es correcto!');
                 this.render(); return;
             }
@@ -248,7 +252,7 @@
             }
             this.reveals += Math.max(1, n);
             this.bad = this.bad.filter(b => this.fill[b] !== this.sol.get(b));
-            Nexus.audio.play('powerActivate');
+            arcade.audio.play('powerActivate');
             this.render(); this.checkDone();
         }
         checkDone() {
@@ -288,22 +292,6 @@
         }
     }
 
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'crossword' ? c.event : null);
-    A.register([
-        { id: 'cw_first', game: 'crossword', name: 'Primer crucigrama', desc: 'Completa un crucigrama.', icon: '✏️', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.won; } },
-        { id: 'cw_clean', game: 'crossword', name: 'Sin chuleta', desc: 'Completa un crucigrama difícil sin revelar ninguna letra.', icon: '🧠', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.won && e.mode === 'dificil' && !e.extra.reveals; } },
-        { id: 'cw_fast', game: 'crossword', name: 'Pluma veloz', desc: 'Completa un crucigrama medio en menos de 5 minutos.', icon: '⚡', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.mode === 'medio' && e.time < 300; } },
-        { id: 'cw_100', game: 'crossword', name: 'Diccionario andante', desc: 'Resuelve 100 palabras de crucigrama.', icon: '📚', rarity: 'epic', ...A.counter((c) => c.stats('crossword').extra.words || 0, 100) },
-        { id: 'cw_daily7', game: 'crossword', name: 'El crucigrama del periódico', desc: 'Completa 7 crucigramas diarios.', icon: '📰', rarity: 'rare', ...A.counter((c) => c.stats('crossword').extra.dailies || 0, 7) }
-    ]);
-    Nexus.games.registry.register({
-        id: 'crossword', name: 'Crucigrama', emoji: '✏️', accent: '#a78bfa',
-        tagline: 'Definiciones del Pasapalabra · 3 niveles · diario',
-        description: 'Crucigramas nuevos en cada partida, creados con las 1.200 definiciones del Pasapalabra. Tres niveles, crucigrama diario, comprobación y ayudas por letra o palabra.',
-        tags: ['Puzzle', 'Palabras'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'wins', label: 'Completados' }, { id: 'time', label: 'Mejor tiempo' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new Crossword(root)
-    });
+    const plugin = definePlugin({ crossword: (root) => new Crossword(root) });
+    return plugin;
 })();

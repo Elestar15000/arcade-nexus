@@ -1,11 +1,10 @@
 // Prueba del motor de ajedrez: perft (conteos de referencia), reglas especiales, SAN, FEN y búsqueda.
 // node tests/chess_engine_test.mjs
 import fs from 'node:fs';
-import vm from 'node:vm';
+import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const ctx = { Nexus: { games: {} } };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(root + 'src/games/chess/engine.js', 'utf8'), ctx);
+runScript(root + 'src/games/chess/engine.js', ctx);
 const C = ctx.Nexus.games.ChessCore();
 let bad = 0;
 const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };

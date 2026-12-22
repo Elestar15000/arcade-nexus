@@ -11,12 +11,18 @@
        ofrecer tablas y revancha alternando colores.
      · La partida contra la máquina se guarda y se recupera.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { ChessCore } from './engine.js';
+import { OnlineLobby } from '../shared/online.js';
+import { players } from '../shared/players.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber } = Nexus.util;
-    const Kit = Nexus.games.kit;
-    const Core = Nexus.games.ChessCore;
+    const Kit = kit;
+    const Core = ChessCore;
     const C = Core();
     const { WHITE, BLACK, P, N, B, R, Q, K } = C;
 
@@ -114,8 +120,8 @@
         { id: '5', label: '5 jugadas futuras', short: '5', depth: 5, time: 4000 },
         { id: '8', label: '8 jugadas futuras', short: '8', depth: 8, time: 9000 }
     ];
-    const trainHint = () => { const v = String(Nexus.services.settings.get('chess.trainHint')); return TRAIN_HINTS.find(h => h.id === v) || TRAIN_HINTS[0]; };
-    const BETA_ON = (id) => { const S = Nexus.services.settings; return !!(S.betaOn && S.betaOn(id)); };
+    const trainHint = () => { const v = String(arcade.settings.get('chess.trainHint')); return TRAIN_HINTS.find(h => h.id === v) || TRAIN_HINTS[0]; };
+    const BETA_ON = (id) => { const S = arcade.settings; return !!(S.betaOn && S.betaOn(id)); };
 
     class ChessGame {
         constructor(root) {
@@ -138,7 +144,7 @@
             this.stats = this.newStats();
             this.build();
             this.bind();
-            this.lobby = new Nexus.games.OnlineLobby({
+            this.lobby = new OnlineLobby({
                 game: 'chess', el: this.$('#ch-online'), title: 'AJEDREZ ONLINE',
                 roomNote: 'Los colores se sortean en la primera partida y se alternan en cada revancha. Quien se queda sin tiempo pierde (tablas si el rival no tiene material para dar mate).',
                 startOptions: (round) => {
@@ -154,10 +160,10 @@
             });
             this.renderBoard();
             this.updateSide();
-            const code = Nexus.games.OnlineLobby.inviteCode('chess');
+            const code = OnlineLobby.inviteCode('chess');
             if (code) { this.kind = 'online'; this.overlay.hidden = true; this.lobby.show(); this.lobby.join(code); }
             else if (!this.resumeSaved()) this.showHome();
-            this.unsubSettings = Nexus.bus.on('settings:change', () => { this.renderBoard(); this.updateSide(); });
+            this.unsubSettings = arcade.on('settings:change', () => { this.renderBoard(); this.updateSide(); });
         }
 
         newStats() { return { castled: false, promoted: false, ep: false, undos: 0, captures: 0 }; }
@@ -233,7 +239,7 @@
 
         // ── Pintado del tablero ─────────────────────────────
         renderBoard() {
-            const showLegal = Nexus.services.settings.get('chess.showLegal') !== false;
+            const showLegal = arcade.settings.get('chess.showLegal') !== false;
             const legalTo = new Map();
             if (this.selected >= 0 && this.canMove()) for (const m of this.legalCache()) if (C.mFrom(m) === this.selected) legalTo.set(C.mTo(m), !!(C.mFlags(m) & C.F_CAP));
             const danger = BETA_ON('chess-danger') && legalTo.size ? this.dangerSquares(this.selected) : null;
@@ -345,7 +351,7 @@
         /** Tarjeta lateral de los modos BETA (solo si hay alguno desbloqueado). */
         renderBeta() {
             const el = this.$('#ch-beta'); if (!el) return;
-            const S = Nexus.services.settings;
+            const S = arcade.settings;
             const list = (S.BETA || []).filter(b => b.game === 'chess' && S.betaUnlocked(b.id));
             if (!list.length) { el.hidden = true; return; }
             el.hidden = false;
@@ -417,12 +423,12 @@
             this.$('#ch-menu').addEventListener('click', () => this.openMenu());
             this.$('#ch-train').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-train]'); if (!b) return;
-                Nexus.audio.play('click'); Nexus.services.settings.set('chess.trainHint', b.dataset.train);
+                arcade.audio.play('click'); arcade.settings.set('chess.trainHint', b.dataset.train);
             });
-            this.$('#ch-reset').addEventListener('click', () => { if (this.kind === 'train') { Nexus.audio.play('click'); this.newGame('train', WHITE); } });
+            this.$('#ch-reset').addEventListener('click', () => { if (this.kind === 'train') { arcade.audio.play('click'); this.newGame('train', WHITE); } });
             this.$('#ch-beta').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-beta]'); if (!b) return;
-                const S = Nexus.services.settings; S.set(b.dataset.beta, !S.get(b.dataset.beta)); Nexus.audio.play('click');
+                const S = arcade.settings; S.set(b.dataset.beta, !S.get(b.dataset.beta)); arcade.audio.play('click');
             });
             this.$('#ch-offer').addEventListener('click', (e) => {
                 if (e.target.closest('[data-claim]')) { this.claimDraw(); return; }
@@ -537,7 +543,7 @@
             }
             this.renderBoardMove({ from, to, castle });
             const check = pos.inCheck();
-            Nexus.audio.play(check ? 'chessCheck' : castle ? 'chessCastle' : (fl & C.F_CAP) ? 'chessCapture' : 'chessMove');
+            arcade.audio.play(check ? 'chessCheck' : castle ? 'chessCastle' : (fl & C.F_CAP) ? 'chessCapture' : 'chessMove');
             if (this.kind === 'online' && by === 'me' && this.lobby) this.lobby.send({ t: 'mv', n: this.moves.length, u: uci, c: this.clock ? this.clock.slice() : undefined });
             if (this.offerShown && by !== 'sync') this.clearOffer();
             this.save();
@@ -596,7 +602,7 @@
             if (this.kind === 'train') {
                 // Entrenamiento: se deshace una sola jugada (de quien sea)
                 if (this.state !== 'playing' || !this.moves.length) return;
-                this.rebuild(this.moves.slice(0, -1)); Nexus.audio.play('flip'); this.save(); return;
+                this.rebuild(this.moves.slice(0, -1)); arcade.audio.play('flip'); this.save(); return;
             }
             if (this.kind !== 'cpu' || this.state !== 'playing' || !this.moves.length) return;
             if (this.thinking) { this.thinkSeq++; Engine.cancel(); this.thinking = false; }
@@ -606,7 +612,7 @@
             if (C.replay(this.startFen, list).turn !== this.myColor) return;
             this.stats.undos++;
             this.rebuild(list);
-            Nexus.audio.play('flip');
+            arcade.audio.play('flip');
             this.save();
         }
 
@@ -638,7 +644,7 @@
             this.overlay.hidden = true;
             this.$('#ch-promo').hidden = true;
             this.renderBoard(); this.updateSide(); this.renderPlayers();
-            Nexus.audio.play('tdRound');
+            arcade.audio.play('tdRound');
             if (kind === 'cpu') { this.save(); if (this.pos.turn !== this.myColor) this.think(); }
             if (kind === 'train') this.save();
         }
@@ -648,15 +654,15 @@
             this.newGame('cpu', c);
         }
 
-        saveKey() { const u = Nexus.services.users.current(); return u ? `run:${u.id}:chess` : null; }
+        saveKey() { const u = arcade.player(); return u ? `run:${u.id}:chess` : null; }
         save() {
             const k = this.saveKey(); if (!k) return;
-            if ((this.kind !== 'cpu' && this.kind !== 'train') || this.state !== 'playing') { Nexus.storage.remove(k); return; }
-            Nexus.storage.set(k, { v: 1, at: Date.now(), kind: this.kind, level: this.level.id, color: this.myColor, fen: this.startFen, moves: this.moves, stats: this.stats });
+            if ((this.kind !== 'cpu' && this.kind !== 'train') || this.state !== 'playing') { arcade.local.remove(k); return; }
+            arcade.local.set(k, { v: 1, at: Date.now(), kind: this.kind, level: this.level.id, color: this.myColor, fen: this.startFen, moves: this.moves, stats: this.stats });
         }
         resumeSaved() {
             const k = this.saveKey(); if (!k) return false;
-            const r = Nexus.storage.get(k);
+            const r = arcade.local.get(k);
             if (!r || r.v !== 1 || !Array.isArray(r.moves)) return false;
             try {
                 this.level = LEVELS.find(l => l.id === r.level) || this.level;
@@ -668,10 +674,10 @@
                 this.rebuild(r.moves);
                 this.renderPlayers();
                 Nexus.ui.toast(this.kind === 'train' ? 'Entrenamiento recuperado' : 'Partida recuperada', { icon: '♟️' });
-                if (this.pos.status().over) { Nexus.storage.remove(k); this.showHome(); return true; }
+                if (this.pos.status().over) { arcade.local.remove(k); this.showHome(); return true; }
                 if (this.kind === 'cpu' && this.pos.turn !== this.myColor) this.think();
                 return true;
-            } catch (_) { Nexus.storage.remove(k); return false; }
+            } catch (_) { arcade.local.remove(k); return false; }
         }
 
         resign() {
@@ -740,7 +746,7 @@
                 if (turn === this.myColor && left <= 0) this.flagFall(turn, true);
                 // Si el rival no avisa (pestaña congelada), se reclama con 2 s de margen por la latencia
                 else if (turn !== this.myColor && left <= -2000) this.flagFall(turn, true);
-                if (turn === this.myColor && left > 0 && left <= 10000 && Math.ceil(left / 1000) !== this.lastTick) { this.lastTick = Math.ceil(left / 1000); Nexus.audio.play('click'); }
+                if (turn === this.myColor && left > 0 && left <= 10000 && Math.ceil(left / 1000) !== this.lastTick) { this.lastTick = Math.ceil(left / 1000); arcade.audio.play('click'); }
             }, 100);
         }
         renderClocks(c = this.clockNow()) {
@@ -819,7 +825,7 @@
                 o.hidden = false;
                 o.innerHTML = `<p>🤝 <b>${esc((this.lobby.peer && this.lobby.peer.name) || 'Tu rival')}</b> ofrece tablas</p>
                     <div class="ch-offer-btns"><button class="btn btn-primary" data-offer="yes" type="button">Aceptar</button><button class="btn btn-ghost" data-offer="no" type="button">Rechazar</button></div>`;
-                Nexus.audio.play('achievement');
+                arcade.audio.play('achievement');
             } else if (m.t === 'draw!') {
                 if (this.state === 'playing') { Nexus.ui.toast('Tablas aceptadas', { icon: '🤝' }); this.finish('1/2-1/2', 'agreement'); }
             } else if (m.t === 'draw-no') {
@@ -852,13 +858,13 @@
             const myMoves = Math.ceil(this.moves.length / 2);
             const score = Math.round((won ? 1000 + Math.max(0, 60 - myMoves) * 12 : draw ? 300 : 40) * mult);
             const xp = Math.round((won ? 60 : draw ? 25 : 10) * mult);
-            const result_ = Nexus.services.progress.recordGame({
+            const result_ = arcade.finish({
                 game: 'chess', mode, won, score, time: 0, xp,
                 extra: { draw, reason, moves: myMoves, online, level: mode, color: this.myColor === WHITE ? 'w' : 'b', ...this.stats },
                 updateExtra: (x) => { if (draw) x.draws = (x.draws || 0) + 1; }
             });
             this.updateSide();
-            Nexus.audio.play(won ? 'win' : draw ? 'achievement' : 'lose');
+            arcade.audio.play(won ? 'win' : draw ? 'achievement' : 'lose');
             const foe = online ? ((this.lobby.peer && this.lobby.peer.name) || 'tu rival') : `la CPU (${this.level.label})`;
             const title = won ? '¡VICTORIA!' : draw ? 'TABLAS' : 'DERROTA';
             const actions = online ? [
@@ -890,7 +896,7 @@
         finishTrain(result, reason) {
             this.hintSeq++; HintEngine.cancel(); this.hint = null;
             this.updateSide();
-            Nexus.audio.play('achievement');
+            arcade.audio.play('achievement');
             const who = result === '1-0' ? 'Ganan las blancas' : result === '0-1' ? 'Ganan las negras' : 'Tablas';
             this.later(() => {
                 if (this.destroyed) return;
@@ -925,7 +931,7 @@
 
         showCpu() {
             if (this.state !== 'playing') this.state = 'menu';
-            const ms = Nexus.services.progress.stats('chess').byMode[this.level.id];
+            const ms = arcade.stats('chess').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             const col = (id, label) => `<button type="button" class="${this.colorPref === id ? 'active' : ''}" data-color="${id}" role="radio" aria-checked="${this.colorPref === id}">${label}</button>`;
             this.overlay.hidden = false;
@@ -949,11 +955,11 @@
 
         onOverlay(e) {
             const lv = e.target.closest('[data-mode]');
-            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; Nexus.audio.play('click'); this.showCpu(); return; }
+            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; arcade.audio.play('click'); this.showCpu(); return; }
             const col = e.target.closest('[data-color]');
-            if (col) { this.colorPref = col.dataset.color; Nexus.audio.play('click'); this.showCpu(); return; }
+            if (col) { this.colorPref = col.dataset.color; arcade.audio.play('click'); this.showCpu(); return; }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
             else if (d === 'go-train') this.newGame('train', WHITE);
@@ -977,11 +983,11 @@
         }
 
         renderPlayers() {
-            const me = Nexus.games.OnlineLobby.myInfo();
+            const me = OnlineLobby.myInfo();
             const online = this.kind === 'online';
             const train = this.kind === 'train';
             const peer = online ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : train ? me : { name: `CPU · ${this.level.label}`, avatar: '🤖', bot: true };
-            const P = Nexus.games.players;
+            const P = players;
             const mat = this.material();
             const card = (info, color, isMe) => {
                 const c = color === WHITE ? 0 : 1;
@@ -1066,7 +1072,7 @@
                 // Salir a mitad de partida online cuenta como derrota
                 this.state = 'over';
                 const myMoves = Math.ceil(this.moves.length / 2);
-                Nexus.services.progress.recordGame({ game: 'chess', mode: 'online', won: false, score: 0, time: 0, xp: 5,
+                arcade.finish({ game: 'chess', mode: 'online', won: false, score: 0, time: 0, xp: 5,
                     extra: { draw: false, reason: 'resign', moves: myMoves, online: true, level: 'online', ...this.stats } });
             }
             this.destroyed = true;
@@ -1084,44 +1090,6 @@
         }
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'chess') ? c.event : null;
-    const cpuWin = (c, modes) => { const e = ev(c); return !!e && e.won && !e.extra.online && modes.includes(e.mode); };
-    A.register([
-        { id: 'ch_first', game: 'chess', name: 'Primer jaque mate', desc: 'Gana una partida a la máquina.', icon: '♟️', rarity: 'common',
-            test: (c) => cpuWin(c, ['easy', 'normal', 'hard', 'master']) },
-        { id: 'ch_normal', game: 'chess', name: 'Aficionado', desc: 'Gana a la máquina en Normal o superior.', icon: '⚔️', rarity: 'rare',
-            test: (c) => cpuWin(c, ['normal', 'hard', 'master']) },
-        { id: 'ch_hard', game: 'chess', name: 'Maestro de club', desc: 'Gana a la máquina en Difícil o superior.', icon: '🔥', rarity: 'epic',
-            test: (c) => cpuWin(c, ['hard', 'master']) },
-        { id: 'ch_master', game: 'chess', name: 'Gran Maestro', desc: 'Gana a la máquina en Maestro.', icon: '👑', rarity: 'legendary',
-            test: (c) => cpuWin(c, ['master']) },
-        { id: 'ch_fast', game: 'chess', name: 'Golpe fulminante', desc: 'Da jaque mate en 25 jugadas o menos.', icon: '⚡', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.won && e.extra.reason === 'mate' && e.extra.moves <= 25; } },
-        { id: 'ch_castle', game: 'chess', name: 'Al refugio', desc: 'Enroca en una partida.', icon: '🏰', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.castled; } },
-        { id: 'ch_promo', game: 'chess', name: 'Ascenso', desc: 'Corona un peón.', icon: '👸', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.promoted; } },
-        { id: 'ch_ep', game: 'chess', name: 'Al paso', desc: 'Captura un peón al paso.', icon: '🥷', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.ep; } },
-        { id: 'ch_draw', game: 'chess', name: 'Resistencia', desc: 'Consigue tablas contra la máquina en Difícil o Maestro.', icon: '🤝', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.draw && ['hard', 'master'].includes(e.mode); } },
-        { id: 'ch_online', game: 'chess', name: 'Ajedrez por correspondencia', desc: 'Juega una partida online.', icon: '🌐', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online; } },
-        { id: 'ch_online_win', game: 'chess', name: 'Jaque en la red', desc: 'Gana una partida online por jaque mate.', icon: '🏆', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online && e.won && e.extra.reason === 'mate'; } },
-        { id: 'ch_online10', game: 'chess', name: 'Campeón online', desc: 'Gana 10 partidas online.', icon: '🥇', rarity: 'epic',
-            ...A.counter((c) => ((c.stats('chess').byMode || {}).online || {}).wins || 0, 10) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'chess', name: 'Ajedrez', emoji: '♟️', accent: '#a78bfa',
-        tagline: 'Contra la máquina · Online 1 contra 1',
-        description: 'Ajedrez completo (enroques, al paso, promoción, tablas) con motor propio. Juega contra la IA en 4 niveles o contra otra persona online creando una sala o entrando con un código.',
-        tags: ['Estrategia', 'Multijugador'],
-        modes: LEVELS.map(l => ({ id: l.id, label: l.label })).concat([{ id: 'online', label: 'Online' }]),
-        metrics: [{ id: 'wins', label: 'Victorias' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new ChessGame(root)
-    });
+    const plugin = definePlugin({ chess: (root) => new ChessGame(root) });
+    return plugin;
 })();

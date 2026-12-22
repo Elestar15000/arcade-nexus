@@ -1,3 +1,4 @@
+import { Nexus } from './namespace.js';
 /* ============================================================
    NEXUS ARCADE · core/events.js
    Bus de eventos mínimo (pub/sub) para desacoplar módulos.

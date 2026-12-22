@@ -1,17 +1,16 @@
 // Póker, Mentiroso y Solitario: reglas puras, botes, partidas completas entre bots e invariantes.
 // node tests/cards_more_test.mjs
 import fs from 'node:fs';
-import vm from 'node:vm';
+import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const reg = [];
 const ctx = {
     Nexus: { util: { esc: String, formatNumber: String, formatTime: String }, games: { registry: { register: (d) => reg.push(d) }, PuzzleGame: class {} },
         services: { achievements: { register() {}, counter: () => ({}) } } },
-    Math, Set, Map, JSON, Array, Object, Number, String, console
+    Math, Set, Map, JSON, Array, Object, Number, String, console, ...gameStubs()
 };
-vm.createContext(ctx);
 for (const f of ['cardgames/core.js', 'cardgames/french.js', 'cardgames/rules-poker.js', 'cardgames/rules-mentiroso.js', 'solitaire/game.js'])
-    vm.runInContext(fs.readFileSync(root + 'src/games/' + f, 'utf8'), ctx, { filename: f });
+    runScript(root + 'src/games/' + f, ctx, { filename: f });
 const { poker: P, mentiroso: M } = ctx.Nexus.games.cardRules;
 const S = ctx.Nexus.games.solitaireLogic;
 let bad = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
@@ -181,6 +180,6 @@ const rng = (seed) => { let a = seed >>> 0; const r = () => { a = (a + 0x6D2B79F
     check(solved > 0, `las pistas resuelven algunos repartos sin ayuda (${solved}/60)`);
 }
 
-check(reg.some(g => g.id === 'solitaire'), 'el solitario se registra');
+check(Array.isArray(ctx.__default && ctx.__default.ids) && ctx.__default.ids.includes('solitaire'), 'el solitario es un plugin (definePlugin)');
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK');
 process.exit(bad ? 1 : 0);

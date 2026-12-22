@@ -11,11 +11,14 @@
    Movimiento por casillas con interpolación suave; la lógica de IA
    usa los objetivos clásicos (Blinky, Pinky, Inky, Clyde).
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+export default (function () {
     'use strict';
 
     const { esc, clamp, formatNumber } = Nexus.util;
-    const Kit = Nexus.games.kit;
+    const Kit = kit;
 
     // ── Laberintos ─────────────────────────────────────────
     // # pared · . pastilla · o píldora de poder · ' ' vacío · P inicio · G casa de fantasmas · - puerta
@@ -189,7 +192,7 @@
             this.loop = Kit.loop((dt) => this.update(dt), () => this.draw(), () => { if (this.state === 'playing') this.pause(); });
             this.loop.start();
             this.showMenu();
-            this.unsubProgress = Nexus.bus.on('progress:update', () => this.updateRecords());
+            this.unsubProgress = arcade.on('progress:update', () => this.updateRecords());
             this.updateRecords();
             this.run = Kit.autosave(this, { id: 'pacman', exclude: ['mode', 'bfs', 'theme', 'wallImg'] });
             this.resumeSaved();
@@ -486,11 +489,11 @@
                 const fr = fruitFor(this.level);
                 this.fruit = { ...fr, x: this.maze.fruit.x, y: this.maze.fruit.y, life: 9 + Math.random() };
             }
-            if (c === '.') { this.addScore(10); this.chompN = (this.chompN || 0) + 1; if (this.chompN % 2) Nexus.audio.play('axChomp', this.chompN); }
+            if (c === '.') { this.addScore(10); this.chompN = (this.chompN || 0) + 1; if (this.chompN % 2) arcade.audio.play('axChomp', this.chompN); }
             else {
                 this.addScore(50);
                 this.chain = 0;
-                Nexus.audio.play('axPower');
+                arcade.audio.play('axPower');
                 const dur = this.classic() ? (FRIGHT[this.level - 1] !== undefined ? FRIGHT[this.level - 1] : 0) : Math.max(2, 7 - 0.6 * (this.level - 1)) * (this.mode.id === 'horde' ? 0.8 : 1);
                 for (const g of this.ghosts) {
                     if (g.id === 'brute' || g.state === 'eyes') continue;
@@ -507,7 +510,7 @@
             if (this.score >= this.nextLife) {
                 this.nextLife += EXTRA_LIFE; this.lives++;
                 this.pop('❤️ ¡Vida extra!', '#fb7185');
-                Nexus.audio.play('achievement');
+                arcade.audio.play('achievement');
             }
         }
 
@@ -538,7 +541,7 @@
             const it = this.items.splice(i, 1)[0];
             this.addScore(100);
             this.stats.items++;
-            Nexus.audio.play('axPickup');
+            arcade.audio.play('axPickup');
             const free = this.slots.indexOf(null);
             if (free >= 0) { this.slots[free] = it.kind; this.pop(`${POWERS[it.kind].icon} ${POWERS[it.kind].name}`, '#fde047'); }
             else { this.pop(`${POWERS[it.kind].icon} ${POWERS[it.kind].name} (al instante)`, '#fde047'); this.applyPower(it.kind); }
@@ -557,7 +560,7 @@
             this.stats.powersUsed++;
             this.stats.kinds[kind] = true;
             const pp = this.pacPos();
-            Nexus.audio.play(kind === 'warp' ? 'axJump' : 'axPower');
+            arcade.audio.play(kind === 'warp' ? 'axJump' : 'axPower');
             if (kind === 'turbo') pac.turbo = P.dur;
             else if (kind === 'magnet') pac.magnet = P.dur;
             else if (kind === 'phase') pac.phase = P.dur;
@@ -733,7 +736,7 @@
                         const d = Math.abs(x - pt.x) + Math.abs(y - pt.y);
                         if (d >= 5 && d <= 10) tiles.push({ x, y });
                     }
-                    if (tiles.length) { g.dest = Nexus.util.pick(tiles); g.tele = 0.95; Nexus.audio.play('axWarn'); }
+                    if (tiles.length) { g.dest = Nexus.util.pick(tiles); g.tele = 0.95; arcade.audio.play('axWarn'); }
                     else g.tp = 2;
                 }
             }
@@ -790,7 +793,7 @@
                     this.addScore(fr.pts); this.fruitsShown++;
                     this.eatenFruits = (this.eatenFruits || []).concat(fr.emoji).slice(-7);
                     this.floaters.push({ text: String(fr.pts), color: '#fde047', x: fr.x * T + T / 2, y: fr.y * T + T / 2, life: 1.2 });
-                    Nexus.audio.play('axPickup'); this.updateSide();
+                    arcade.audio.play('axPickup'); this.updateSide();
                 } else if (this.fruit.life <= 0) this.fruit = null;
             }
             this._ft = (this._ft || 0) + dt;
@@ -846,7 +849,7 @@
                     this.stats.shieldSaves++;
                     this.burst(pp.x, pp.y, '#67e8f9', 18);
                     this.pop('🛡️ ¡Bloqueado!', '#67e8f9');
-                    Nexus.audio.play('axPower');
+                    arcade.audio.play('axPower');
                     continue;
                 }
                 this.die();
@@ -864,7 +867,7 @@
             this.floaters.push({ text: String(pts), color: '#67e8f9', x: gp.x * T + T / 2, y: gp.y * T + T / 2, life: 1 });
             this.burst(gp.x, gp.y, GHOSTS[g.id].color, 14);
             g.state = 'eyes'; g.fright = 0; g.stun = 0;
-            Nexus.audio.play('axEatGhost');
+            arcade.audio.play('axEatGhost');
             this.updateSide();
         }
 
@@ -872,7 +875,7 @@
             this.state = 'dying';
             this.pac.dead = 0;
             this.lostLife = true;
-            Nexus.audio.play('axDie');
+            arcade.audio.play('axDie');
             this.updateAll();
         }
 
@@ -891,7 +894,7 @@
             this.clearT = 1.7;
             if (!this.classic()) this.addScore(500 * this.level);   // el original no da bonus por limpiar el laberinto
             if (!this.lostLife) { this.stats.flawless++; this.pop('✨ Nivel perfecto', '#fde047'); }
-            Nexus.audio.play('win');
+            arcade.audio.play('win');
         }
 
         nextLevel() {
@@ -926,7 +929,7 @@
             });
             this.overlay.addEventListener('click', (e) => {
                 const m = e.target.closest('[data-mode]');
-                if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); Nexus.audio.play('click'); return; }
+                if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); arcade.audio.play('click'); return; }
                 const b = e.target.closest('[data-do]');
                 if (!b) return;
                 const d = b.dataset.do;
@@ -965,7 +968,7 @@
         showMenu() {
             this.syncModeUi();
             this.overlay.hidden = false;
-            const gs = Nexus.services.progress.stats('pacman');
+            const gs = arcade.stats('pacman');
             const ms = gs.byMode[this.mode.id];
             const best = ms ? `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts` : 'Aún sin récord';
             const bestiary = ORDER.map(id => `<li><span class="pm-dot" style="background:${GHOSTS[id].color}"></span><b>${GHOSTS[id].name}</b> — ${GHOSTS[id].desc}</li>`).join('');
@@ -991,10 +994,10 @@
             if (this.state === 'over') return;
             this.state = 'over';
             if (this.run) this.run.clear();
-            Nexus.audio.play('lose');
+            arcade.audio.play('lose');
             const xp = Math.min(600, Math.round(this.score / 20) + this.stats.eaten * 3);
             const kinds = Object.keys(this.stats.kinds).length;
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: 'pacman', mode: this.mode.id, won: false, endless: true, score: this.score, time: Math.round(this.time), xp,
                 extra: { ...this.stats, kinds, mode: this.mode.id, level: this.level },
                 updateExtra: (x) => {
@@ -1245,7 +1248,7 @@
             el.innerHTML = this.roster.map(id => `<div class="pm-enemy" title="${esc(GHOSTS[id].desc)}"><span class="pm-dot" style="background:${GHOSTS[id].color}"></span><b>${GHOSTS[id].name}</b><small>${esc(GHOSTS[id].desc)}</small></div>`).join('');
         }
         updateRecords() {
-            const ms = Nexus.services.progress.stats('pacman').byMode[this.mode.id];
+            const ms = arcade.stats('pacman').byMode[this.mode.id];
             const el = this.$('#pm-best');
             if (el) el.textContent = ms ? formatNumber(ms.bestScore) : '0';
         }
@@ -1269,42 +1272,6 @@
         }
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'pacman') ? c.event : null;
-    const pm = (c) => c.stats('pacman');
-    A.register([
-        { id: 'pm_level3', game: 'pacman', name: 'Laberinto dominado', desc: 'Llega al nivel 3.', icon: '🏁', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.level >= 3; } },
-        { id: 'pm_level6', game: 'pacman', name: 'Superviviente nato', desc: 'Llega al nivel 6.', icon: '🔥', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.extra.level >= 6; } },
-        { id: 'pm_chain4', game: 'pacman', name: 'Festín fantasma', desc: 'Come 4 fantasmas con una sola píldora.', icon: '👻', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxChain >= 4; } },
-        { id: 'pm_shield', game: 'pacman', name: '¡Casi!', desc: 'Bloquea un golpe con el Escudo 🛡️.', icon: '🛡️', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.shieldSaves >= 1; } },
-        { id: 'pm_powers4', game: 'pacman', name: 'Arsenal', desc: 'Usa 4 poderes distintos en una partida.', icon: '⚡', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.kinds >= 4; } },
-        { id: 'pm_flawless', game: 'pacman', name: 'Nivel perfecto', desc: 'Completa un nivel sin perder ninguna vida.', icon: '✨', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.flawless >= 1; } },
-        { id: 'pm_score10k', game: 'pacman', name: 'Vida extra', desc: 'Supera los 10.000 puntos.', icon: '❤️', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.score >= 10000; } },
-        { id: 'pm_score30k', game: 'pacman', name: 'Maestro del laberinto', desc: 'Supera los 30.000 puntos.', icon: '👑', rarity: 'legendary',
-            test: (c) => { const e = ev(c); return !!e && e.score >= 30000; } },
-        { id: 'pm_horde', game: 'pacman', name: 'Sobreviviente de la Horda', desc: 'Consigue 8.000 puntos en el modo Horda.', icon: '👹', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.mode === 'horde' && e.score >= 8000; } },
-        { id: 'pm_pellets', game: 'pacman', name: 'Comilón', desc: 'Come 2.000 pastillas en total.', icon: '🟡', rarity: 'rare',
-            ...A.counter((c) => (pm(c).extra.totalPellets || 0), 2000) },
-        { id: 'pm_ghosts', game: 'pacman', name: 'Cazafantasmas', desc: 'Come 100 fantasmas en total.', icon: '🎯', rarity: 'epic',
-            ...A.counter((c) => (pm(c).extra.totalGhosts || 0), 100) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'pacman', name: 'Pac-Man Nexus', emoji: '🟡', accent: '#facc15',
-        tagline: '8 enemigos · 7 poderes · 3 modos',
-        description: 'El laberinto de siempre con poderes que se guardan para el momento justo y ocho tipos de enemigos: desde el Cazador hasta el Saltarín que se teletransporta o el Espectro invisible.',
-        tags: ['Arcade', 'Acción'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'score', label: 'Puntuación' }],
-        mount: (root) => new PacmanGame(root)
-    });
+    const plugin = definePlugin({ pacman: (root) => new PacmanGame(root) });
+    return plugin;
 })();

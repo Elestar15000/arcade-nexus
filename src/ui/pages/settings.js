@@ -5,6 +5,7 @@
    las opciones de cada juego están en su botón ⚙️.
    Los cambios se aplican y guardan al instante (por usuario).
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

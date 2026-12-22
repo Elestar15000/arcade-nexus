@@ -5,6 +5,8 @@
    HiDPI, bucle de animación, gestos táctiles, botones táctiles y
    pequeños generadores de HTML (cabecera, tarjetas de modo…).
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
 (function () {
     'use strict';
 
@@ -113,7 +115,7 @@
             let ro = null;
             if (window.ResizeObserver) { ro = new ResizeObserver(debounced); ro.observe(wrap); }
             window.addEventListener('resize', debounced);
-            const unsub = Nexus.bus.on('layout:change', debounced);
+            const unsub = arcade.on('layout:change', debounced);
             api.resize();
             return api;
         },
@@ -123,7 +125,7 @@
            objetos planos y Sets) y lo guarda por usuario y juego. Al montar,
            si hay partida guardada se restaura en pausa. */
         autosave(game, { id, exclude = [], restore, every = 3000 }) {
-            const store = Nexus.storage;
+            const store = arcade.local;
             const SKIP = new Set(['root', 'destroyed', 'timers', 'loop', 'fit', 'ctx', 'canvas', 'stage', 'overlay', 'resultModal',
                 'particles', 'floaters', 'shake', 't', 'run', 'keys', 'toastT', ...exclude]);
             const pack = (v, depth = 0) => {
@@ -147,7 +149,7 @@
                 }
                 return v;
             };
-            const key = () => { const u = Nexus.services.users.current(); return u ? `run:${u.id}:${id}` : null; };
+            const key = () => { const u = arcade.player(); return u ? `run:${u.id}:${id}` : null; };
             const api = {
                 /** Guarda si la partida está en juego/pausa; la borra si ha terminado o se está en el menú. */
                 save() {
@@ -239,9 +241,9 @@
             if (!touchEl || !wrapEl) return () => {};
             wrapEl.appendChild(touchEl);            // los eventos ya están enlazados al propio elemento
             touchEl.classList.add('ax-float');
-            const apply = () => gameRoot.classList.toggle('ax-dpad-on', !!Nexus.services.settings.get(settingKey));
+            const apply = () => gameRoot.classList.toggle('ax-dpad-on', !!arcade.settings.get(settingKey));
             apply();
-            return Nexus.bus.on('settings:change', (e) => { if (!e || e.key === settingKey || e.key === '*') apply(); });
+            return arcade.on('settings:change', (e) => { if (!e || e.key === settingKey || e.key === '*') apply(); });
         },
 
         /** Botones táctiles `[data-act]`: onDown(act) al pulsar y onUp(act) al soltar. */
@@ -296,3 +298,5 @@
 
     Nexus.games.kit = Kit;
 })();
+
+export const kit = Nexus.games.kit;

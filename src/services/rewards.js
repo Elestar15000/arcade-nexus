@@ -16,6 +16,7 @@
        (por periodos de 6 semanas). Ya no hay pase de temporada.
    Todo es cosmético: nada da ventaja en las partidas.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

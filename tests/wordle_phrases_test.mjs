@@ -2,12 +2,11 @@
 // descubrir entera con 4 palabras del diccionario (búsqueda voraz), así que 6 intentos siempre dejan margen.
 // node tests/wordle_phrases_test.mjs
 import fs from 'node:fs';
-import vm from 'node:vm';
+import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const ctx = { window: {}, Nexus: { games: {} } };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(root + 'assets/data/words-es.js', 'utf8'), ctx);
-vm.runInContext(fs.readFileSync(root + 'src/games/wordle/phrases.js', 'utf8'), ctx);
+runScript(root + 'assets/data/words-es.js', ctx);
+runScript(root + 'src/games/wordle/phrases.js', ctx);
 const norm = (w) => w.toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'ñ');
 const words = [...new Set(ctx.window.NexusWordData.VALID.split(' '))];
 const list = ctx.Nexus.games.wordlePhrases;

@@ -6,6 +6,7 @@
    Darle comida, Vestir, Cómo funciona y Ajustes (nombre, vacaciones,
    ocultar, avisos). Diseño del mockup corregido en el estudio.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

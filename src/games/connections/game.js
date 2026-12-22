@@ -3,7 +3,11 @@
    Conexiones: 16 palabras, 4 grupos ocultos de 4. Partida libre,
    difícil (2 fallos) y reto diario igual para todos.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { connectionsBank } from './bank.js';
+import { PuzzleGame } from '../shared/puzzle.js';
+export default (function () {
     'use strict';
 
     /** Separación silábica aproximada del español (V-CV, VC-CV salvo grupos inseparables) para cortar palabras largas. */
@@ -49,7 +53,7 @@
         return true;
     }
     function generate(r) {
-        const { CATS } = Nexus.games.connectionsBank;
+        const { CATS } = connectionsBank;
         for (let attempt = 0; attempt < 400; attempt++) {
             const chosen = [];
             for (let lv = 0; lv < 4; lv++) {
@@ -77,7 +81,7 @@
         { id: 'diario', label: 'Conexiones del día', emoji: '📅', desc: 'El mismo tablero para todos · 4 fallos', lives: 4, daily: true }
     ];
 
-    class Connections extends Nexus.games.PuzzleGame {
+    class Connections extends PuzzleGame {
         constructor(root) {
             super(root, {
                 id: 'connections', name: 'Conexiones', emoji: '🧩', accent: '#c084fc', modes: MODES,
@@ -110,7 +114,7 @@
                 const w = t.dataset.w;
                 if (this.sel.includes(w)) this.sel = this.sel.filter(x => x !== w);
                 else if (this.sel.length < 4) this.sel.push(w);
-                Nexus.audio.play('click'); this.render();
+                arcade.audio.play('click'); this.render();
             });
             this.$('.cx-btns').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-c]'); if (!b || this.state !== 'playing') return;
@@ -141,12 +145,12 @@
                 this.solved.push(g);
                 this.order = this.order.filter(w => this.groupOf[w] !== g);
                 this.sel = [];
-                Nexus.audio.play('correct');
+                arcade.audio.play('correct');
                 this.render();
                 if (this.solved.length === 4) { this.win(); return; }
             } else {
                 this.misses++;
-                Nexus.audio.play('error');
+                arcade.audio.play('error');
                 const grid = this.$('#cx-grid'); grid.classList.remove('shake'); void grid.offsetWidth; grid.classList.add('shake');
                 if (best === 3) this.toast('¡A una! Te falta solo una palabra');
                 this.render();
@@ -186,22 +190,6 @@
         }
     }
 
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'connections' ? c.event : null);
-    A.register([
-        { id: 'cx_first', game: 'connections', name: 'Todo conectado', desc: 'Resuelve un tablero de Conexiones.', icon: '🧩', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.won; } },
-        { id: 'cx_perfect', game: 'connections', name: 'Sin un fallo', desc: 'Resuelve un tablero sin fallar.', icon: '💎', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && !e.extra.misses; } },
-        { id: 'cx_purple', game: 'connections', name: 'Morado primero', desc: 'Resuelve el grupo morado antes que ningún otro.', icon: '🟪', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.won && e.extra.purpleFirst; } },
-        { id: 'cx_hard', game: 'connections', name: 'Al límite', desc: 'Resuelve un tablero en modo difícil.', icon: '🔥', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.mode === 'dificil'; } },
-        { id: 'cx_daily7', game: 'connections', name: 'Conectado a diario', desc: 'Resuelve 7 Conexiones del día.', icon: '📅', rarity: 'rare', ...A.counter((c) => c.stats('connections').extra.dailies || 0, 7) }
-    ]);
-    Nexus.games.registry.register({
-        id: 'connections', name: 'Conexiones', emoji: '🧩', accent: '#c084fc',
-        tagline: '16 palabras · 4 grupos · reto diario',
-        description: 'Agrupa 16 palabras en 4 grupos secretos, del más fácil al más retorcido, sin gastar tus vidas. Con trampas, juegos de palabras y un tablero diario igual para todos.',
-        tags: ['Puzzle', 'Palabras'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'wins', label: 'Resueltos' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new Connections(root)
-    });
+    const plugin = definePlugin({ connections: (root) => new Connections(root) });
+    return plugin;
 })();

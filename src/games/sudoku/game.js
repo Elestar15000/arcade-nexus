@@ -3,7 +3,10 @@
    Sudoku 9×9 con solución única: fácil, medio, difícil, experto y
    sudoku diario. Notas, deshacer, pistas, resaltado y 3 errores.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { PuzzleGame } from '../shared/puzzle.js';
+export default (function () {
     'use strict';
 
     const { esc, formatTime, formatNumber } = Nexus.util;
@@ -97,7 +100,7 @@
     const BASE = { facil: 800, medio: 1500, dificil: 2500, experto: 4000, diario: 2500 };
     const MAX_ERR = 3;
 
-    class Sudoku extends Nexus.games.PuzzleGame {
+    class Sudoku extends PuzzleGame {
         constructor(root) {
             super(root, {
                 id: 'sudoku', name: 'Sudoku', emoji: '🔢', accent: '#38bdf8', modes: MODES,
@@ -162,7 +165,7 @@
             this.board = g.puzzle.slice();
             this.notes = new Array(81).fill(0);
             this.errors = 0; this.hints = 0; this.history = []; this.sel = -1; this.notesOn = false; this.wrong = [];
-            this.checkAtEnd = !!Nexus.services.settings.get('sudoku.checkAtEnd');
+            this.checkAtEnd = !!arcade.settings.get('sudoku.checkAtEnd');
         }
         // Con la partida se guardan las últimas 50 acciones de deshacer (antes se perdían al recargar)
         serialize() { return { p: this.puzzle, s: this.solution, b: this.board, n: this.notes, e: this.errors, h: this.hints, w: this.wrong, u: this.history.slice(-50), ce: !!this.checkAtEnd }; }
@@ -174,7 +177,7 @@
             const i = this.sel;
             if (this.notesOn) {
                 if (this.board[i]) return;
-                this.push(); this.notes[i] ^= (1 << n); Nexus.audio.play('click'); this.render(); return;
+                this.push(); this.notes[i] ^= (1 << n); arcade.audio.play('click'); this.render(); return;
             }
             if (this.board[i] === n) return;
             this.push();
@@ -183,20 +186,20 @@
             if (this.checkAtEnd) {
                 this.wrong = [];
                 for (const p of PEERS[i]) this.notes[p] &= ~(1 << n);
-                Nexus.audio.play('click'); this.render();
+                arcade.audio.play('click'); this.render();
                 if (this.board.every(v => v)) this.checkFull();
                 return;
             }
             if (n !== this.solution[i]) {
                 this.errors++; this.wrong = this.wrong.filter(x => x !== i).concat([i]);
-                Nexus.audio.play('error');
+                arcade.audio.play('error');
                 this.render();
                 if (this.errors >= MAX_ERR) this.lose();
                 return;
             }
             this.wrong = this.wrong.filter(x => x !== i);
             for (const p of PEERS[i]) this.notes[p] &= ~(1 << n);
-            Nexus.audio.play('correct');
+            arcade.audio.play('correct');
             this.render();
             this.flashUnits(i);
             this.check();
@@ -207,7 +210,7 @@
         }
         undo() {
             const h = this.history.pop(); if (!h) return;
-            this.board = h.b; this.notes = h.n; this.wrong = h.w; Nexus.audio.play('click'); this.render();
+            this.board = h.b; this.notes = h.n; this.wrong = h.w; arcade.audio.play('click'); this.render();
         }
         hint() {
             let i = this.sel;
@@ -220,7 +223,7 @@
             this.board[i] = this.solution[i]; this.notes[i] = 0; this.wrong = this.wrong.filter(x => x !== i);
             for (const p of PEERS[i]) this.notes[p] &= ~(1 << this.solution[i]);
             this.hints++; this.sel = i;
-            Nexus.audio.play('powerActivate');
+            arcade.audio.play('powerActivate');
             this.toast(`Pista: ${this.solution[i]} en fila ${Math.floor(i / 9) + 1}, columna ${i % 9 + 1}`);
             this.render(); this.check();
         }
@@ -239,7 +242,7 @@
             const bad = []; for (let k = 0; k < 81; k++) if (this.board[k] !== this.solution[k]) bad.push(k);
             if (!bad.length) { this.check(); return; }
             this.errors++; this.wrong = bad;
-            Nexus.audio.play('error'); this.render();
+            arcade.audio.play('error'); this.render();
             this.toast(`Hay ${bad.length} casilla${bad.length === 1 ? '' : 's'} mal: están marcadas`);
         }
         check() {
@@ -282,25 +285,6 @@
         }
     }
 
-    // ── Logros y registro ───────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'sudoku' ? c.event : null);
-    const lvl = (k) => (c) => ((c.stats('sudoku').extra.byLevel || {})[k] || 0);
-    A.register([
-        { id: 'sd_first', game: 'sudoku', name: 'Primer sudoku', desc: 'Resuelve un sudoku.', icon: '🔢', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.won; } },
-        { id: 'sd_clean', game: 'sudoku', name: 'Sin borrones', desc: 'Resuelve un sudoku difícil o experto sin errores ni pistas.', icon: '✨', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.won && ['dificil', 'experto'].includes(e.mode) && !e.extra.errors && !e.extra.hints; } },
-        { id: 'sd_expert', game: 'sudoku', name: 'Experto', desc: 'Resuelve un sudoku experto.', icon: '🧠', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.mode === 'experto'; } },
-        { id: 'sd_fast', game: 'sudoku', name: 'Relámpago', desc: 'Resuelve un sudoku medio o más difícil en menos de 6 minutos.', icon: '⚡', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.mode !== 'facil' && e.time < 360; } },
-        { id: 'sd_10', game: 'sudoku', name: 'Cuadriculado', desc: 'Resuelve 10 sudokus difíciles.', icon: '🟠', rarity: 'epic', ...A.counter(lvl('dificil'), 10) },
-        { id: 'sd_daily7', game: 'sudoku', name: 'Sudoku cada día', desc: 'Resuelve 7 sudokus diarios.', icon: '📅', rarity: 'rare', ...A.counter((c) => c.stats('sudoku').extra.dailies || 0, 7) }
-    ]);
-    Nexus.games.registry.register({
-        id: 'sudoku', name: 'Sudoku', emoji: '🔢', accent: '#38bdf8',
-        tagline: '4 niveles · sudoku diario · notas',
-        description: 'El clásico de lógica japonés, generado al momento y siempre con solución única. Cuatro niveles, sudoku diario, notas, deshacer y pistas.',
-        tags: ['Puzzle', 'Lógica'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'wins', label: 'Resueltos' }, { id: 'time', label: 'Mejor tiempo' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new Sudoku(root)
-    });
+    const plugin = definePlugin({ sudoku: (root) => new Sudoku(root) });
+    return plugin;
 })();

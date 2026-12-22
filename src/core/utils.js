@@ -2,6 +2,7 @@
    NEXUS ARCADE · core/utils.js
    Utilidades puras y pequeñas, compartidas por toda la app.
    ============================================================ */
+import { Nexus } from './namespace.js';
 (function () {
     'use strict';
 
@@ -15,6 +16,9 @@
     U.esc = (value) => String(value == null ? '' : value)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    /** Mayúsculas sin tildes (la Ñ se conserva): para buscar y comparar palabras. */
+    U.fold = (s) => String(s).toUpperCase().replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'Ñ');
 
     /** Crea un elemento a partir de un string HTML. */
     U.html = (markup) => {

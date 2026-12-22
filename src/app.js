@@ -1,19 +1,18 @@
 /* ============================================================
    NEXUS ARCADE · app.js
-   Punto de entrada: conecta servicios y UI, restaura la sesión
-   y decide si mostrar el acceso (login) o la aplicación.
+   Arranque (lo importa main.js el último): conecta las vistas con
+   los controladores, restaura la sesión y decide si mostrar el
+   acceso (login) o la aplicación.
    ============================================================ */
+import { Nexus } from './core/namespace.js';
 (function () {
     'use strict';
 
     const { $ } = Nexus.util;
 
     Nexus.app = {
-        /** Cierra la sesión limpiando antes la página activa (guarda partidas en curso). */
-        logout() {
-            Nexus.ui.router.reset();
-            Nexus.services.users.logout();
-        }
+        /** Cierra la sesión (el controlador desmonta antes la página activa: guarda partidas en curso). */
+        logout() { Nexus.controllers.session.logout(); }
     };
 
     function showApp() {
@@ -33,7 +32,6 @@
     }
 
     function boot() {
-        const users = Nexus.services.users;
         Nexus.services.settings.apply();
 
         new Nexus.ui.BackgroundParticles($('#bg-particles'));
@@ -44,8 +42,8 @@
         Nexus.bus.on('user:logout', showAuth);
         // Aviso de nivel al subir (los logros ya tienen el suyo)
         Nexus.bus.on('settings:change', () => Nexus.ui.sidebar.renderUser());
-        Nexus.bus.on('user:update', () => Nexus.ui.sidebar.renderUser());
-        Nexus.bus.on('sync:state', () => Nexus.ui.sidebar.renderSync());
+        // La tarjeta de la cuenta se repinta con el modelo (cuenta, nivel, Rombos y estado del guardado)
+        Nexus.model.session.subscribe((s, prev) => { if (s.user && s.sync !== prev.sync) Nexus.ui.sidebar.renderSync(); });
         // Datos traídos del servidor (otro dispositivo): refresca la página abierta
         Nexus.bus.on('progress:update', (e) => {
             const inGame = Nexus.ui.router.current && Nexus.ui.router.current.name === 'game';
@@ -54,11 +52,16 @@
         });
 
         // Sesión persistente: si la hay, se entra directamente sin pasar por el login
-        if (!users.restoreSession()) showAuth();
+        if (!Nexus.controllers.session.restore()) showAuth();
         // Mantenimiento, pop-ups del administrador y suspensiones
         Nexus.services.notices.start();
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-    else boot();
+    Nexus.app.boot = boot;
 })();
+
+/** Arranca la interfaz (lo llama main.js, la raíz de composición). */
+export const boot = () => {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Nexus.app.boot(), { once: true });
+    else Nexus.app.boot();
+};

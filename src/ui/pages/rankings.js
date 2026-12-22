@@ -2,6 +2,7 @@
    NEXUS ARCADE · ui/pages/rankings.js — Rankings
    Clasificaciones globales (descargadas del servidor).
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

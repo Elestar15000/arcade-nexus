@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/components.js
    Piezas de interfaz reutilizables (devuelven HTML como string;

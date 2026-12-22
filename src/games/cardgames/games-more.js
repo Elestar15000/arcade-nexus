@@ -4,13 +4,18 @@
    española) sobre la mesa común de table.js: contra bots o
    online de 2 a 4 jugadores.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { cardCore } from './core.js';
+import { cardRules } from './rules.js';
+import { cards as cardsMod } from './table.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber } = Nexus.util;
-    const K = Nexus.games.cardCore;
-    const R = Nexus.games.cardRules;
-    const { cardHtml, CardTableGame } = Nexus.games.cards;
+    const K = cardCore;
+    const R = cardRules;
+    const { cardHtml, CardTableGame } = cardsMod;
     const act = (a) => `data-act='${esc(JSON.stringify(a))}'`;
     const iWon = (v) => !!v.over && v.over.winners.includes(v.me);
     const nm = (g, i) => esc((g.pub[i] || {}).name || `Jugador ${i + 1}`);
@@ -85,15 +90,15 @@
             <small class="cg-note">Ciegas ${v.sb}/${v.bb} · ${v.fixedBlinds ? 'fijas' : `suben en ${v.nextLevelIn} mano${v.nextLevelIn === 1 ? '' : 's'}`}.</small>`,
         pill: (v) => `${formatNumber(v.players[v.me].chips)} 🪙`,
         sounds: (p, v, g) => {
-            if (v.board.length > p.board.length) { g.ui.lastBoard = p.board.length; Nexus.audio.play('flip'); }
+            if (v.board.length > p.board.length) { g.ui.lastBoard = p.board.length; arcade.audio.play('flip'); }
             else if (v.handNo !== p.handNo) g.ui.lastBoard = 0;
             if (v.showdown && !p.showdown) {
                 const won = v.showdown.amounts[v.me] > 0;
-                Nexus.audio.play(won ? 'orbCollect' : 'flip');
+                arcade.audio.play(won ? 'orbCollect' : 'flip');
                 if (v.showdown.uncontested) g.bubble(`${g.pub[v.showdown.winners[0]].name} se lleva el bote`, v.showdown.winners[0]);
             }
             const last = v.log[v.log.length - 1];
-            if (last && last !== p.log[p.log.length - 1] && /sube|all-in/.test(last)) Nexus.audio.play('click');
+            if (last && last !== p.log[p.log.length - 1] && /sube|all-in/.test(last)) arcade.audio.play('click');
         },
         result: (v) => {
             const place = v.over.ranking.indexOf(v.me) + 1, chips = v.over.chips[v.me];
@@ -155,7 +160,7 @@
             if (sel.includes(card)) g.ui.sel = sel.filter(c => c !== card);
             else if (sel.length >= 4) { g.bubble('Como mucho 4 cartas'); return null; }
             else g.ui.sel = sel.concat([card]);
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             g.render();
             return null;
         },
@@ -184,9 +189,9 @@
         pill: (v) => `${v.hand.length} cartas`,
         sounds: (p, v, g) => {
             if (v.reveal && !p.reveal) {
-                Nexus.audio.play(v.reveal.lie ? 'achievement' : 'error');
+                arcade.audio.play(v.reveal.lie ? 'achievement' : 'error');
                 g.bubble(`${g.pub[v.reveal.caller].name}: ¡Mentiroso!`, v.reveal.caller);
-            } else if (v.pileCount > p.pileCount) Nexus.audio.play('chessMove');
+            } else if (v.pileCount > p.pileCount) arcade.audio.play('chessMove');
             if (v.turn !== p.turn || v.hand.length !== p.hand.length) g.ui.sel = selOf(v, g);
         },
         result: (v) => {
@@ -197,39 +202,6 @@
         }
     };
 
-    // ── Registro y logros ───────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c, g) => (c.event && c.event.game === g ? c.event : null);
-    const onlineWins = (g) => (c) => ((c.stats(g).byMode || {}).online || {}).wins || 0;
-    A.register([
-        { id: 'pk_first', game: 'poker', name: 'Primera mesa', desc: 'Gana una partida de Póker.', icon: '♠️', rarity: 'common', test: (c) => { const e = ev(c, 'poker'); return !!e && e.won; } },
-        { id: 'pk_full', game: 'poker', name: 'Mano de lujo', desc: 'Llega al showdown con un full o mejor.', icon: '🏠', rarity: 'rare', test: (c) => { const e = ev(c, 'poker'); return !!e && e.extra.bestCat >= 6; } },
-        { id: 'pk_quads', game: 'poker', name: 'Cuatro iguales', desc: 'Enseña un póker o una escalera de color.', icon: '💎', rarity: 'epic', test: (c) => { const e = ev(c, 'poker'); return !!e && e.extra.bestCat >= 7; } },
-        { id: 'pk_bluff', game: 'poker', name: 'Cara de póker', desc: 'Gana un bote de farol: todos se retiran y tú no tenías nada.', icon: '😐', rarity: 'rare', test: (c) => { const e = ev(c, 'poker'); return !!e && e.extra.bluffWins > 0; } },
-        { id: 'pk_allin', game: 'poker', name: 'Todo o nada', desc: 'Gana un bote yendo all-in.', icon: '💥', rarity: 'common', test: (c) => { const e = ev(c, 'poker'); return !!e && e.extra.allinWins > 0; } },
-        { id: 'pk_online', game: 'poker', name: 'Tahúr en la red', desc: 'Gana una partida de Póker online.', icon: '🌐', rarity: 'rare', test: (c) => { const e = ev(c, 'poker'); return !!e && e.won && e.extra.online; } },
-        { id: 'pk_online10', game: 'poker', name: 'Leyenda del casino', desc: 'Gana 10 partidas de Póker online.', icon: '🥇', rarity: 'epic', ...A.counter(onlineWins('poker'), 10) },
-        { id: 'mt_first', game: 'mentiroso', name: 'Sin cartas', desc: 'Gana una partida de Mentiroso.', icon: '🤥', rarity: 'common', test: (c) => { const e = ev(c, 'mentiroso'); return !!e && e.won; } },
-        { id: 'mt_bluff', game: 'mentiroso', name: 'Farol final', desc: 'Gana con una última jugada que era mentira.', icon: '🎭', rarity: 'rare', test: (c) => { const e = ev(c, 'mentiroso'); return !!e && e.won && e.extra.bluffWin; } },
-        { id: 'mt_catch', game: 'mentiroso', name: 'Detector de mentiras', desc: 'Pilla 25 mentiras en total.', icon: '🕵️', rarity: 'epic', ...A.counter((c) => c.stats('mentiroso').extra.goodCalls || 0, 25) },
-        { id: 'mt_clean', game: 'mentiroso', name: 'Honrado', desc: 'Gana sin que te pillen ni una vez.', icon: '😇', rarity: 'rare', test: (c) => { const e = ev(c, 'mentiroso'); return !!e && e.won && e.extra.caught === 0; } },
-        { id: 'mt_online', game: 'mentiroso', name: 'Mentiroso conectado', desc: 'Gana un Mentiroso online.', icon: '🌐', rarity: 'rare', test: (c) => { const e = ev(c, 'mentiroso'); return !!e && e.won && e.extra.online; } },
-        { id: 'mt_online10', game: 'mentiroso', name: 'Pinocho', desc: 'Gana 10 Mentirosos online.', icon: '🥇', rarity: 'epic', ...A.counter(onlineWins('mentiroso'), 10) }
-    ]);
-
-    const META = {
-        poker: { tagline: 'Contra la máquina · Online de 2 a 4', tags: ['Cartas', 'Multijugador'],
-            description: 'Texas Hold\'em sin límite con baraja francesa: ciegas que suben, all-in con botes secundarios y bots que farolean. Gana quien se queda con todas las fichas.' },
-        mentiroso: { tagline: 'Contra la máquina · Online de 2 a 4', tags: ['Cartas', 'Multijugador'],
-            description: 'Echa cartas boca abajo diciendo un número, aunque no sea verdad, y grita «¡Mentiroso!» cuando no te lo creas. Gana el primero que se queda sin cartas.' }
-    };
-    for (const spec of [poker, mentiroso]) {
-        Nexus.games.registry.register({
-            id: spec.id, name: spec.name, emoji: spec.emoji, accent: spec.accent,
-            tagline: META[spec.id].tagline, description: META[spec.id].description, tags: META[spec.id].tags,
-            modes: [{ id: 'cpu', label: 'Contra la máquina' }, { id: 'online', label: 'Online' }],
-            metrics: [{ id: 'wins', label: 'Victorias' }, { id: 'score', label: 'Puntuación' }],
-            mount: (root) => new CardTableGame(root, spec)
-        });
-    }
+    const plugin = definePlugin(Object.fromEntries([poker, mentiroso].map((spec) => [spec.id, (root) => new CardTableGame(root, spec)])));
+    return plugin;
 })();

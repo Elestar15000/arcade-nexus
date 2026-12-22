@@ -11,13 +11,20 @@
    y manda a todos el estado; los asientos de quien se va los juega
    un bot. El tablero es un SVG generado para 4 o 6 brazos.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { parchisLogic } from './logic.js';
+import { cards } from '../cardgames/table.js';
+import { OnlineLobby } from '../shared/online.js';
+import { players as playersMod } from '../shared/players.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber, formatTime } = Nexus.util;
-    const Kit = Nexus.games.kit;
-    const L = Nexus.games.parchisLogic;
-    const { TableSession, TableLobby } = Nexus.games.cards;
+    const Kit = kit;
+    const L = parchisLogic;
+    const { TableSession, TableLobby } = cards;
     const { COLORS, TOKENS } = L;
     const ACCENT = '#f59e0b';
     const BOT_NAMES = ['Lola', 'Paco', 'Pepa', 'Manolo', 'Carmen', 'Antonio', 'Rosario', 'Julián'];
@@ -131,7 +138,7 @@
             const n = this.net;
             if (!n) return [];
             if (n.role === 'guest') return n.seats || [];
-            const me = Nexus.games.OnlineLobby.myInfo(this.game), P = Nexus.games.players;
+            const me = OnlineLobby.myInfo(this.game), P = playersMod;
             const people = [{ key: 'host', kind: 'host', name: me.name, avatar: me.avatar, p: P.pub(me) }];
             for (const g of n.conn.guestList()) if (people.length < this.n) people.push({ key: 'g:' + g.id, kind: g.ready ? 'guest' : 'joining', name: g.info.name, avatar: g.info.avatar, id: g.id, p: P.pub(g.info) });
             for (const [k, c] of Array.from(this.picks)) if (!people.some(p => p.key === k) || c >= this.n) this.picks.delete(k);
@@ -153,7 +160,7 @@
             if (b && this.el.contains(b) && this.net) {
                 const d = b.dataset.olDo;
                 if (d === 'pcolor') {
-                    Nexus.audio.play('click');
+                    arcade.audio.play('click');
                     const c = Number(b.dataset.c), mine = this.colorOf(this.myKey) === c;
                     if (this.net.role === 'host') {
                         if (!this.choose('host', mine ? null : c)) { Nexus.ui.toast('Ese color ya lo ha elegido otro jugador', { icon: '🎨' }); return; }
@@ -162,21 +169,21 @@
                     return;
                 }
                 if (d === 'pdice' && this.net.role === 'host') {
-                    Nexus.audio.play('click');
+                    arcade.audio.play('click');
                     this.dice = this.dice === 2 ? 1 : 2;
                     try { localStorage.setItem('nexus.parchis.dice', String(this.dice)); } catch (_) { /* sin almacenamiento */ }
                     this.sendRoom(); this.showRoom();
                     return;
                 }
                 if (d === 'pfull' && this.net.role === 'host') {
-                    Nexus.audio.play('click');
+                    arcade.audio.play('click');
                     this.full = !this.full;
                     try { localStorage.setItem('nexus.parchis.full', this.full ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
                     this.sendRoom(); this.showRoom();
                     return;
                 }
                 if (d === 'pbots' && this.net.role === 'host') {
-                    Nexus.audio.play('click');
+                    arcade.audio.play('click');
                     this.bots = !this.bots;
                     try { localStorage.setItem('nexus.parchis.bots', this.bots ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
                     this.sendRoom(); this.showRoom();
@@ -228,7 +235,7 @@
                     return `<button type="button" class="pa-color${me ? ' mine' : ''}${taken ? ' taken' : ''}" style="--c:${col.hex}" data-ol-do="pcolor" data-c="${c}" ${taken ? 'disabled' : ''} aria-pressed="${me}">
                         <span class="pa-color-dot"></span><b>${esc(col.name)}</b><small>${me ? 'Tú · toca para soltarlo' : o ? esc(o.name) : 'Libre'}</small></button>`;
                 }).join('')}</div>
-                <div class="pa-seats">${seats.map((s, i) => Nexus.games.cards.seatPlate(this.game, s, i, this.myKey, {
+                <div class="pa-seats">${seats.map((s, i) => cards.seatPlate(this.game, s, i, this.myKey, {
                     cls: `pa-seat ${s.kind}`, color: s.color !== null && s.color !== undefined && s.kind !== 'bot' ? hex(s.color) : '',
                     lead: `<span class="pa-seat-n">${i + 1}</span>`, botText: 'Color al azar al empezar',
                     tail: `${s.kind === 'bot' ? '<span class="pa-seat-color rnd">🎲</span>' : s.color !== null ? `<span class="pa-seat-color" style="--c:${hex(s.color)}" title="${esc(COLORS[s.color].name)}"></span>` : '<span class="pa-seat-color none" title="Sin elegir">?</span>'}
@@ -254,7 +261,7 @@
             n.conn.lock(true);
             const seatSpec = seats.map(s => ({ kind: s.kind === 'host' ? 'me' : s.kind === 'guest' ? 'remote' : 'bot', name: s.name, avatar: s.avatar, guestId: s.id }));
             const pub = seats.map(s => (s.kind === 'bot' ? { name: s.name, avatar: s.avatar, bot: true, color: s.color }
-                : Object.assign(Nexus.games.players.pub(s.p || s), { name: s.name, avatar: s.avatar, color: s.color })));
+                : Object.assign(playersMod.pub(s.p || s), { name: s.name, avatar: s.avatar, color: s.color })));
             seatSpec.forEach((s, i) => { if (s.kind === 'remote') n.conn.send({ t: 'tb', k: 'start', seats: pub, you: i }, true, s.guestId); });
             this.playing = true; this.hide();
             const you = Math.max(0, seatSpec.findIndex(s => s.kind === 'me'));
@@ -275,8 +282,8 @@
                 onStart: (ctx) => this.startOnline(ctx), onView: (v) => this.onView(v), onRemoteAction: (gid, a) => this.remoteAction(gid, a),
                 onGuestLeft: (gid) => this.guestLeft(gid), onHostLost: (was) => this.hostLost(was), onExit: () => this.showHome(), onStatus: () => this.updateHud()
             });
-            this.unsub = Nexus.bus.on('settings:change', () => this.applySpeed());
-            const code = Nexus.games.OnlineLobby.inviteCode('parchis');
+            this.unsub = arcade.on('settings:change', () => this.applySpeed());
+            const code = OnlineLobby.inviteCode('parchis');
             if (code) { this.overlay.hidden = true; this.showPing(true); this.lobby.show(); this.lobby.join(code); }
             else if (!this.resumeSaved()) this.showHome();
         }
@@ -334,7 +341,7 @@
         bind() {
             this.$('#pa-roll').addEventListener('click', () => this.roll());
             this.$('#pa-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-usedie]'); if (b) this.chooseDie(Number(b.dataset.usedie)); });
-            this.$('#pa-speed').addEventListener('click', () => { Nexus.audio.play('click'); Nexus.services.settings.set('parchis.fast', !Nexus.services.settings.get('parchis.fast')); });
+            this.$('#pa-speed').addEventListener('click', () => { arcade.audio.play('click'); arcade.settings.set('parchis.fast', !arcade.settings.get('parchis.fast')); });
             this.onResize = () => this.fit();
             window.addEventListener('resize', this.onResize);
             window.addEventListener('orientationchange', this.onResize);
@@ -373,14 +380,14 @@
 
         // ── Acciones ────────────────────────────────────────
         canRoll() { const v = this.v; return !!v && this.state === 'playing' && v.myTurn && v.phase === 'roll' && !this.anim; }
-        roll() { if (this.canRoll()) { Nexus.audio.play('paDice'); this.act({ type: 'roll' }); } }
+        roll() { if (this.canRoll()) { arcade.audio.play('paDice'); this.act({ type: 'roll' }); } }
         moveToken(k) {
             const v = this.v;
             if (!v || !v.myTurn || !v.legal.length) return;
             if (!v.legal.some(m => m.k === k)) {
                 // Dos fichas en la misma casilla: vale cualquiera de las dos
                 const p = v.tokens[v.me][k], twin = v.legal.find(m => v.tokens[v.me][m.k] === p);
-                if (twin) k = twin.k; else { Nexus.audio.play('error'); this.bubble(v.two && v.phase === 'move' ? `Esa ficha no puede mover con ${v.left.join(' ni con ')}` : 'Esa ficha no puede mover ' + v.steps); return; }
+                if (twin) k = twin.k; else { arcade.audio.play('error'); this.bubble(v.two && v.phase === 'move' ? `Esa ficha no puede mover con ${v.left.join(' ni con ')}` : 'Esa ficha no puede mover ' + v.steps); return; }
             }
             if (v.two && v.phase === 'move') {
                 // Dos dados: si la ficha puede usar más de un dado, se elige tocando el destino (o el dado de la barra)
@@ -397,13 +404,13 @@
         /** Dos dados: elige el dado con el que mover (si ya hay ficha elegida, mueve; si no, se recuerda para el siguiente toque). */
         chooseDie(d) {
             const v = this.v; if (!v || !v.two || !v.myTurn || v.phase !== 'move' || !v.left.includes(d)) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             if (this.sel !== undefined && this.sel !== null) {
                 const m = v.legal.find(x => x.k === this.sel && x.d === d);
                 if (m) { this.act({ type: 'move', k: m.k, d }); return; }
             }
             const only = v.legal.filter(m => m.d === d), ps = new Set(only.map(m => v.tokens[v.me][m.k]));
-            if (!only.length) { Nexus.audio.play('error'); this.bubble(`Con el ${d} no puedes mover ninguna ficha`); return; }
+            if (!only.length) { arcade.audio.play('error'); this.bubble(`Con el ${d} no puedes mover ninguna ficha`); return; }
             if (ps.size === 1) { this.act({ type: 'move', k: only[0].k, d }); return; }
             this.pref = d; this.renderBar(); this.renderTargets();
         }
@@ -411,12 +418,12 @@
             if (!this.v || this.state !== 'playing') return;
             clearTimeout(this.autoT);
             this.sel = null; this.pref = undefined;
-            if (this.session) { if (!this.session.act(this.mySeat, a)) Nexus.audio.play('error'); }
+            if (this.session) { if (!this.session.act(this.mySeat, a)) arcade.audio.play('error'); }
             else this.lobby.send(a);
         }
 
         // ── Partidas ────────────────────────────────────────
-        fast() { return !!Nexus.services.settings.get('parchis.fast'); }
+        fast() { return !!arcade.settings.get('parchis.fast'); }
         speed() { return this.fast() ? 0.45 : 1; }
         applySpeed() {
             const f = this.speed();
@@ -424,7 +431,7 @@
             const b = this.$ && this.$('#pa-speed'); if (b) { b.classList.toggle('on', this.fast()); b.setAttribute('aria-pressed', String(this.fast())); }
         }
         startCpu() {
-            const me = Nexus.games.OnlineLobby.myInfo(), cfg = this.cfg;
+            const me = OnlineLobby.myInfo(), cfg = this.cfg;
             // Colores repartidos alrededor del tablero (con un rival, enfrentados)
             const cols = L.spreadColors(cfg.size, cfg.rivals + 1, cfg.color);
             const names = Nexus.util.shuffle(BOT_NAMES.slice());
@@ -432,7 +439,7 @@
             for (let i = 0; i < cfg.rivals; i++) seats.push({ kind: 'bot', name: names[i], avatar: '🤖', color: cols[i + 1] });
             seats.sort((a, b) => a.color - b.color);
             this.begin('cpu', seats.map(s => (s.kind === 'bot' ? { name: s.name, avatar: s.avatar, bot: true, color: s.color }
-                : Object.assign(Nexus.games.players.pub(me), { name: s.name, avatar: s.avatar, color: s.color }))), seats.findIndex(s => s.kind === 'me'));
+                : Object.assign(playersMod.pub(me), { name: s.name, avatar: s.avatar, color: s.color }))), seats.findIndex(s => s.kind === 'me'));
             this.level = LEVELS.find(l => l.id === cfg.level) || LEVELS[1];
             this.session = new TableSession(rulesFor(cfg.dice), seats, { onView: (v) => this.onView(v), opts: { size: cfg.size, colors: seats.map(s => s.color), level: cfg.level, full: !!cfg.full, dice: cfg.dice === 2 ? 2 : 1 } });
             this.applySpeed();
@@ -447,7 +454,7 @@
             this.showPing(kind === 'online');
             this.applySpeed();
             this.t0 = Date.now();
-            Nexus.audio.play('tdRound');
+            arcade.audio.play('tdRound');
         }
         startOnline(ctx) {
             this.begin('online', ctx.pub, ctx.you);
@@ -490,7 +497,7 @@
             if (v.over && this.state === 'playing') this.finish();
             // Un solo movimiento posible: se hace solo
             clearTimeout(this.autoT);
-            if (v.myTurn && (v.phase === 'move' || v.phase === 'bonus') && Nexus.services.settings.get('parchis.autoMove') !== false) {
+            if (v.myTurn && (v.phase === 'move' || v.phase === 'bonus') && arcade.settings.get('parchis.autoMove') !== false) {
                 // (con dos dados cuenta también el dado: mismo movimiento con dados distintos no es «uno solo»)
                 const ps = new Set(v.legal.map(m => v.tokens[v.me][m.k] + (v.two ? '|' + m.d : '')));
                 if (ps.size === 1) this.autoT = this.later(() => { if (this.v === v) this.act({ type: 'move', k: v.legal[0].k, d: v.legal[0].d }); }, 450);
@@ -503,26 +510,26 @@
                 const nm = (s) => (this.pub[s] ? this.pub[s].name : '');
                 if (ev.type === 'opening') this.showOpening(v, ev);
                 else if (ev.type === 'roll') {
-                    if (ev.seat !== v.me) Nexus.audio.play('paDice');
+                    if (ev.seat !== v.me) arcade.audio.play('paDice');
                     this.rollAnim(ev.dice || ev.die, v.colors[ev.seat]);
                 } else if (ev.type === 'move') {
                     this.startAnim(v, ev);
                     const arrive = this.stepMs() * (ev.to - Math.max(0, ev.from) + 1);
                     if (ev.cap) { const at = this.posOf(v, ev.cap.s, ev.cap.k, ev.cap.from); this.later(() => { this.floatText(at, '+20', hex(v.colors[ev.seat])); this.floatText(at, '¡Ñam!', '#ef4444', true); }, arrive); }
                     if (ev.home) this.later(() => this.floatText(this.posOf(v, ev.seat, ev.k, v.FIN), v.ranking && v.ranking.includes(ev.seat) ? '🏁' : '+10', hex(v.colors[ev.seat])), arrive);
-                    if (ev.cap) { this.later(() => Nexus.audio.play(ev.cap.s === v.me ? 'paCaptured' : 'paCapture'), 260 + 45 * (ev.to - Math.max(0, ev.from))); this.bubble(ev.cap.s === v.me ? `¡${nm(ev.seat)} se come una de tus fichas!` : ev.seat === v.me ? '¡Te comes una ficha! Cuentas 20' : `${nm(ev.seat)} se come una ficha de ${nm(ev.cap.s)}`); }
+                    if (ev.cap) { this.later(() => arcade.audio.play(ev.cap.s === v.me ? 'paCaptured' : 'paCapture'), 260 + 45 * (ev.to - Math.max(0, ev.from))); this.bubble(ev.cap.s === v.me ? `¡${nm(ev.seat)} se come una de tus fichas!` : ev.seat === v.me ? '¡Te comes una ficha! Cuentas 20' : `${nm(ev.seat)} se come una ficha de ${nm(ev.cap.s)}`); }
                     if (ev.home) {
-                        this.later(() => Nexus.audio.play('paHome'), 300);
+                        this.later(() => arcade.audio.play('paHome'), 300);
                         const done = v.ranking && v.ranking.includes(ev.seat);
                         if (done && !v.over) this.bubble(ev.seat === v.me ? `¡Has terminado ${v.ranking.indexOf(ev.seat) + 1}º!` : `${nm(ev.seat)} termina ${v.ranking.indexOf(ev.seat) + 1}º`);
                         else if (ev.seat === v.me && !v.over) this.bubble('¡Ficha en la meta! Cuentas 10');
                     }
                 } else if (ev.type === 'burn') {
-                    Nexus.audio.play('error');
+                    arcade.audio.play('error');
                     this.bubble(v.two ? (ev.seat === v.me ? '¡Tres dobles seguidos! Tu última ficha vuelve a casa' : `Tres dobles de ${nm(ev.seat)}: su ficha vuelve a casa`) : (ev.seat === v.me ? '¡Tres 6 seguidos! Tu última ficha vuelve a casa' : `Tres 6 de ${nm(ev.seat)}: su ficha vuelve a casa`));
                 }
             }
-            if (p && v.myTurn && !p.myTurn && v.phase === 'roll') Nexus.audio.play('click');
+            if (p && v.myTurn && !p.myTurn && v.phase === 'roll') arcade.audio.play('click');
             if (p && v.myTurn && v.phase === 'roll' && p.phase !== 'roll' && p.turn === v.turn && (v.two ? p.isDouble : p.die === 6)) this.bubble(v.two ? '¡Dobles! Vuelves a tirar' : 'Has sacado un 6: vuelves a tirar');
             if (v.two && v.myTurn && v.phase === 'move' && p && p.phase === 'rolled' && v.isDouble && v.dbl === 2) this.bubble('Segundos dobles: si sacas otros, tu última ficha vuelve a casa');
         }
@@ -563,7 +570,7 @@
             el.innerHTML = `<div class="pa-open-card"><h4>🎲 Tirada inicial</h4>${ev.rounds.map((r, i) => `<div class="pa-open-round">${i ? '<small>Desempate</small>' : ''}<div class="pa-open-dice">${Object.keys(r).map(s => `<span class="pa-open-p${+s === ev.seat && i === ev.rounds.length - 1 ? ' win' : ''}" style="--c:${hex(v.colors[s])}"><span class="pa-open-dd">${(Array.isArray(r[s]) ? r[s] : [r[s]]).map(x => dieHtml(x)).join('')}</span><b>${nm(+s)}</b></span>`).join('')}</div></div>`).join('')}
                 <p>Empieza <b>${nm(ev.seat)}</b></p></div>`;
             el.hidden = false; el.classList.remove('out'); void el.offsetWidth;
-            Nexus.audio.play('paDice');
+            arcade.audio.play('paDice');
             clearTimeout(this.openT);
             this.openT = setTimeout(() => { el.classList.add('out'); this.openT = setTimeout(() => { el.hidden = true; }, 320); }, 1100 + 700 * ev.rounds.length);
         }
@@ -694,7 +701,7 @@
             else for (let p = ev.from; p <= ev.to; p++) path.push(this.posOf(v, ev.seat, ev.k, p));
             const dur = this.stepMs();
             this.anim = { s: ev.seat, k: ev.k, path, t0: performance.now(), dur, cap: ev.cap ? { s: ev.cap.s, k: ev.cap.k, from: this.posOf(v, ev.cap.s, ev.cap.k, ev.cap.from), to: this.posOf(v, ev.cap.s, ev.cap.k, -1) } : null };
-            Nexus.audio.play('paMove');
+            arcade.audio.play('paMove');
             const tick = () => { if (this.destroyed || !this.anim) return; if (this.animFrame()) requestAnimationFrame(tick); };
             requestAnimationFrame(tick);
         }
@@ -708,7 +715,7 @@
             if (el) {
                 let x, y, lift = 0;
                 if (done || segs <= 0) [x, y] = end;
-                else { const i = Math.floor(t), f = t - i, p0 = a.path[i], p1 = a.path[i + 1]; x = p0[0] + (p1[0] - p0[0]) * f; y = p0[1] + (p1[1] - p0[1]) * f; lift = Math.sin(f * Math.PI) * 5; if (f < 0.08 && i > 0 && i !== a.lastStep) { a.lastStep = i; Nexus.audio.play('paStep'); } }
+                else { const i = Math.floor(t), f = t - i, p0 = a.path[i], p1 = a.path[i + 1]; x = p0[0] + (p1[0] - p0[0]) * f; y = p0[1] + (p1[1] - p0[1]) * f; lift = Math.sin(f * Math.PI) * 5; if (f < 0.08 && i > 0 && i !== a.lastStep) { a.lastStep = i; arcade.audio.play('paStep'); } }
                 // La posición final de la vista ya separa dos fichas en la misma casilla
                 if (done) { const fin = this.finalPos(a.s, a.k); if (fin) [x, y] = fin; }
                 el.setAttribute('transform', `translate(${x.toFixed(1)},${(y - lift).toFixed(1)})${lift ? ' scale(1.12)' : ''}`);
@@ -778,7 +785,7 @@
         }
         renderSide() {
             const v = this.v; if (!v) return;
-            const P = Nexus.games.players, online = this.kind === 'online';
+            const P = playersMod, online = this.kind === 'online';
             const items = v.colors.map((c, i) => {
                 const p = this.pub[i] || {}, toks = v.tokens[i], st = v.stats[i];
                 const home = toks.filter(x => x >= v.FIN).length, inBase = toks.filter(x => x < 0).length;
@@ -824,12 +831,12 @@
             const score = Math.round((won ? 1000 + 120 * st.captures + 60 * (v.n - 1) : Math.round(v.progress[me] * 400) + 60 * st.captures) * mult * sizeK);
             const time = Math.round((Date.now() - this.t0) / 1000);
             const rivalsHome = v.tokens.some((t, i) => i !== me && t.some(p => p >= v.FIN));
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: 'parchis', mode: online ? 'online' : (this.level ? this.level.id : 'normal'), won, score, time, xp: won ? (online ? 70 : 45) : 14,
                 extra: { online, level: online ? 'online' : (this.level && this.level.id), size: v.size, players: v.n, place, captures: st.captures, captured: st.captured, homes,
                     tripleSix: st.tripleSix, barriers: st.barriers, perfect: won && !rivalsHome, untouched: won && st.captured === 0 }
             });
-            Nexus.audio.play(won ? 'win' : 'lose');
+            arcade.audio.play(won ? 'win' : 'lose');
             this.save();
             const actions = online ? [
                 { label: '↩ Volver a la mesa', kind: 'primary', onClick: () => this.later(() => this.lobby.afterGame(), 50) },
@@ -857,7 +864,7 @@
                 .then(ok => { if (ok && !this.destroyed) this.quit(); });
         }
         quit() {
-            if (this.state === 'playing') Nexus.services.progress.recordGame({ game: 'parchis', mode: this.kind === 'online' ? 'online' : (this.level ? this.level.id : 'normal'), won: false, score: 0, time: 0, xp: 3, extra: { online: this.kind === 'online', abandoned: true } });
+            if (this.state === 'playing') arcade.finish({ game: 'parchis', mode: this.kind === 'online' ? 'online' : (this.level ? this.level.id : 'normal'), won: false, score: 0, time: 0, xp: 3, extra: { online: this.kind === 'online', abandoned: true } });
             this.state = 'menu';
             if (this.session) { this.session.destroy(); this.session = null; }
             this.clearSave();
@@ -865,16 +872,16 @@
         }
 
         // ── Guardado (contra la máquina) ────────────────────
-        saveKey() { const u = Nexus.services.users.current(); return u ? `run:${u.id}:parchis` : null; }
-        clearSave() { const k = this.saveKey(); if (k) Nexus.storage.remove(k); }
+        saveKey() { const u = arcade.player(); return u ? `run:${u.id}:parchis` : null; }
+        clearSave() { const k = this.saveKey(); if (k) arcade.local.remove(k); }
         save() {
             const k = this.saveKey(); if (!k) return;
-            if (this.kind !== 'cpu' || this.state !== 'playing' || !this.session || this.session.state.over) { Nexus.storage.remove(k); return; }
-            Nexus.storage.set(k, { v: 1, st: this.session.state, seats: this.session.seats, pub: this.pub, me: this.mySeat, level: this.level ? this.level.id : 'normal', t: Date.now() - this.t0 });
+            if (this.kind !== 'cpu' || this.state !== 'playing' || !this.session || this.session.state.over) { arcade.local.remove(k); return; }
+            arcade.local.set(k, { v: 1, st: this.session.state, seats: this.session.seats, pub: this.pub, me: this.mySeat, level: this.level ? this.level.id : 'normal', t: Date.now() - this.t0 });
         }
         resumeSaved() {
             const k = this.saveKey(); if (!k) return false;
-            const r = Nexus.storage.get(k);
+            const r = arcade.local.get(k);
             if (!r || r.v !== 1 || !r.st || r.st.game !== 'parchis' || !Array.isArray(r.seats) || r.seats.length !== r.st.n) return false;
             this.begin('cpu', r.pub, r.me);
             this.level = LEVELS.find(l => l.id === r.level) || LEVELS[1];
@@ -894,7 +901,7 @@
         showHome() {
             if (this.state !== 'playing') this.state = 'menu';
             const resumable = this.state === 'playing' && this.kind === 'cpu';
-            const best = Nexus.services.progress.stats('parchis');
+            const best = arcade.stats('parchis');
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel">
                 <div class="pa-logo">${dieHtml(5, 'logo')} PARCHÍS</div>
@@ -922,7 +929,7 @@
         }
         showCpu() {
             const cfg = this.cfg;
-            const ms = Nexus.services.progress.stats('parchis').byMode[cfg.level];
+            const ms = arcade.stats('parchis').byMode[cfg.level];
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel pa-setup">
                 <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
@@ -957,10 +964,10 @@
                 else if (t.dataset.mode) cfg.level = t.dataset.mode;
                 else if (t.dataset.full !== undefined) cfg.full = t.dataset.full === '1';
                 else if (t.dataset.dice !== undefined) cfg.dice = t.dataset.dice === '2' ? 2 : 1;
-                this.saveCfg(); Nexus.audio.play('click'); this.showCpu(); return;
+                this.saveCfg(); arcade.audio.play('click'); this.showCpu(); return;
             }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
             else if (d === 'go-online') {
@@ -990,34 +997,8 @@
         }
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'parchis' && !c.event.extra.abandoned) ? c.event : null;
-    const cpuWin = (c, lv) => { const e = ev(c); return !!e && e.won && !e.extra.online && lv.includes(e.mode); };
-    A.register([
-        { id: 'pa_first', game: 'parchis', name: '¡Parchís!', desc: 'Gana una partida a la máquina.', icon: '🎲', rarity: 'common', test: (c) => cpuWin(c, ['easy', 'normal', 'hard']) },
-        { id: 'pa_normal', game: 'parchis', name: 'Jugador de casino', desc: 'Gana a la máquina en Normal o Difícil.', icon: '🎯', rarity: 'common', test: (c) => cpuWin(c, ['normal', 'hard']) },
-        { id: 'pa_hard', game: 'parchis', name: 'Maestro del tablero', desc: 'Gana a la máquina en Difícil.', icon: '🔥', rarity: 'epic', test: (c) => cpuWin(c, ['hard']) },
-        { id: 'pa_six', game: 'parchis', name: 'Mesa grande', desc: 'Gana una partida de 6 jugadores.', icon: '⬡', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.won && e.extra.players >= 6; } },
-        { id: 'pa_eat', game: 'parchis', name: '¡Me como una y cuento 20!', desc: 'Cómete una ficha rival.', icon: '🍽️', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.extra.captures >= 1; } },
-        { id: 'pa_shark', game: 'parchis', name: 'Tiburón', desc: 'Cómete 5 fichas en una misma partida.', icon: '🦈', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.extra.captures >= 5; } },
-        { id: 'pa_untouched', game: 'parchis', name: 'Intocable', desc: 'Gana sin que te coman ninguna ficha.', icon: '🛡️', rarity: 'epic', test: (c) => { const e = ev(c); return !!e && e.extra.untouched; } },
-        { id: 'pa_perfect', game: 'parchis', name: 'Paseo triunfal', desc: 'Gana antes de que ningún rival meta una ficha.', icon: '👑', rarity: 'legendary', test: (c) => { const e = ev(c); return !!e && e.extra.perfect; } },
-        { id: 'pa_triple', game: 'parchis', name: 'Gafe', desc: 'Saca tres 6 seguidos (o tres dobles con dos dados).', icon: '😵', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.extra.tripleSix >= 1; } },
-        { id: 'pa_online', game: 'parchis', name: 'Parchís en red', desc: 'Juega una partida online.', icon: '🌐', rarity: 'common', test: (c) => { const e = ev(c); return !!e && e.extra.online; } },
-        { id: 'pa_online_win', game: 'parchis', name: 'Rey de la mesa', desc: 'Gana una partida online.', icon: '🏆', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.extra.online && e.won; } },
-        { id: 'pa_wins10', game: 'parchis', name: 'Veterano del parchís', desc: 'Gana 10 partidas.', icon: '🥇', rarity: 'epic', ...A.counter((c) => c.stats('parchis').wins || 0, 10) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'parchis', name: 'Parchís', emoji: '🎲', accent: ACCENT,
-        tagline: 'Tablero de 4 o 6 · Contra la máquina · Online con bots',
-        description: 'El parchís de toda la vida en tablero de 4 o de 6 colores: saca con un 5, come y cuenta 20, barreras, seguros y pasillo hasta la meta. Contra bots en 3 niveles u online de 2 a 6 jugadores eligiendo color en la sala.',
-        tags: ['Tablero', 'Multijugador'],
-        modes: LEVELS.map(l => ({ id: l.id, label: l.label })).concat([{ id: 'online', label: 'Online' }]),
-        metrics: [{ id: 'wins', label: 'Victorias' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new ParchisGame(root)
-    });
+    const plugin = definePlugin({ parchis: (root) => new ParchisGame(root) });
 
     Nexus.games.parchisBoard = { makeBoard };
+    return plugin;
 })();

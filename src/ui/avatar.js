@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/avatar.js — Pintado de avatares PNG
    · Nexus.ui.avatar.html(valor, { size, cls, alt })  → <nx-av><img></nx-av>

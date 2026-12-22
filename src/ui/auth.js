@@ -4,11 +4,12 @@
    Cuenta con usuario y contraseña obligatorios; los datos viven en
    el servidor (o en este navegador si no hay servidor configurado).
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
     const { esc, $ } = Nexus.util;
-    const users = () => Nexus.services.users;
+    const users = () => Nexus.controllers.session;     // las acciones de la cuenta van por su controlador
 
     const STRENGTH_TEXT = ['', 'Muy débil', 'Podría ser mejor', 'Buena', 'Muy buena'];
 

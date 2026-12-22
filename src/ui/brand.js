@@ -7,6 +7,7 @@
    · decor(): fondo decorativo de barras diagonales y destellos
    Todo es SVG en línea: sin imágenes externas.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -111,6 +112,6 @@
     /** Cifra destacada para el lateral del banner. */
     const kpi = (ic, value, label, color = 'var(--primary)') => `<div class="nx-kpi" style="--k:${color}">${icon(ic, 26)}<b>${value}</b><small>${Nexus.util.esc(label)}</small></div>`;
 
-    window.Nexus = window.Nexus || {}; Nexus.ui = Nexus.ui || {};
+    Nexus.ui = Nexus.ui || {};
     Nexus.ui.brand = { logo, logo3d, sparkle, icon, decor, hero, kpi };
 })();

@@ -3,6 +3,7 @@
    Portada, botón de jugar, modos con tus récords, tus números,
    logros del juego, últimas partidas y juegos parecidos.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 
@@ -17,6 +18,7 @@
         render(root, params) {
             const g = Nexus.games.registry.get(params.id);
             if (!g) { root.innerHTML = C.empty('🛰️', 'Juego no encontrado', ''); return; }
+            Nexus.games.registry.preload(g.id);       // el código del juego se va descargando mientras se lee la ficha
             const P = Nexus.services.progress, A = Nexus.services.achievements;
             const gs = P.stats(g.id), col = CO().of(g.id);
             const data = Nexus.services.users.data();

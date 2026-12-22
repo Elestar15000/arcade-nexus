@@ -21,6 +21,9 @@
      });                                         // (p. ej. control de tiempo); llega en opts.setting
      lobby.show();            lobby.send(obj);   lobby.gameOver();   lobby.afterGame();
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
+import { players } from './players.js';
 (function () {
     'use strict';
 
@@ -31,7 +34,7 @@
         version: 'El anfitrión usa otra versión del juego. Recargad la página los dos.'
     };
 
-    const P = () => Nexus.games.players;
+    const P = () => players;
     /** Mi info pública: nombre, icono, marco, fondo de perfil, título, nivel y puesto en el ranking del juego. */
     function myInfo(game) { return P().me(game); }
 
@@ -72,13 +75,13 @@
             this.onClick = (e) => this.click(e);
             this.onSubmit = (e) => { if (e.target.closest('.ol-join-form')) { e.preventDefault(); const i = this.el.querySelector('.ol-code-input'); this.join(i ? i.value : ''); } };
             this.onInput = (e) => {
-                if (e.target.classList.contains('ol-code-input')) { const v = Nexus.net.normalizeCode(e.target.value); if (v !== e.target.value) e.target.value = v; }
+                if (e.target.classList.contains('ol-code-input')) { const v = arcade.net.normalizeCode(e.target.value); if (v !== e.target.value) e.target.value = v; }
             };
             this.el.addEventListener('click', this.onClick);
             this.el.addEventListener('submit', this.onSubmit);
             this.el.addEventListener('input', this.onInput);
             // Cuando llega el ranking se repintan los puestos
-            this.offRanks = Nexus.bus.on('players:ranks', () => {
+            this.offRanks = arcade.on('players:ranks', () => {
                 if (this.playing) return;
                 if (this.view === 'room') this.showRoom(); else if (this.view === 'home') this.renderRooms(); else if (this.view === 'wait') this.showWait();
             });
@@ -110,8 +113,8 @@
         // ── Vestíbulo ───────────────────────────────────────
         ensureLobby() {
             if (this.lobby) return this.lobby;
-            const hub = new Nexus.net.Hub();
-            const browser = new Nexus.net.RoomBrowser({ game: this.game, hub });
+            const hub = new arcade.net.Hub();
+            const browser = new arcade.net.RoomBrowser({ game: this.game, hub });
             const lb = this.lobby = { hub, browser, rooms: [], status: 'connecting' };
             browser.on('rooms', (list) => { lb.rooms = list; if (this.view === 'home') this.renderRooms(); });
             browser.on('status', (n) => { lb.status = n > 0 ? 'online' : 'offline'; if (this.view === 'home') this.renderStatus(); });
@@ -131,7 +134,7 @@
             this.view = 'home';
             this.ensureLobby();
             P().prefetch();
-            const pub = Nexus.services.settings.get('online.publicRooms') !== false;
+            const pub = arcade.settings.get('online.publicRooms') !== false;
             this.el.hidden = false;
             this.el.innerHTML = `<div class="ol-panel">
                 <h2 class="ol-title">${esc(this.o.title || 'ONLINE 1 CONTRA 1')}</h2>
@@ -157,7 +160,7 @@
                 </div>
                 <div class="ol-row"><button class="btn btn-ghost" data-ol-do="exit" type="button">← Volver</button></div>
             </div>`;
-            this.el.querySelector('[data-ol="public"]').addEventListener('change', (e) => Nexus.services.settings.set('online.publicRooms', e.target.checked));
+            this.el.querySelector('[data-ol="public"]').addEventListener('change', (e) => arcade.settings.set('online.publicRooms', e.target.checked));
             this.renderStatus(); this.renderRooms();
         }
 
@@ -183,7 +186,7 @@
         click(e) {
             const b = e.target.closest('[data-ol-do]');
             if (!b || !this.el.contains(b)) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             switch (b.dataset.olDo) {
                 case 'create': this.create(); break;
                 case 'join': this.join(b.dataset.code); break;
@@ -203,7 +206,7 @@
             if (this.net) return;
             const cb = this.el.querySelector('[data-ol="public"]');
             const isPublic = cb ? cb.checked : true;
-            const host = new Nexus.net.RoomHost({ game: this.game, info: myInfo(this.game), isPublic });
+            const host = new arcade.net.RoomHost({ game: this.game, info: myInfo(this.game), isPublic });
             this.net = { role: 'host', conn: host, peer: null, ready: [false, false], code: host.code, isPublic, linking: false };
             this.view = 'opening';
             this.el.innerHTML = '<div class="ol-panel"><div class="ol-spinner"></div><p class="ol-hint">Abriendo sala…</p></div>';
@@ -211,7 +214,7 @@
             host.on('guest', (g, mode) => {
                 if (!this.net || this.net.conn !== host) return;
                 this.net.peer = g.info; this.net.linking = false; this.net.ready = [false, false];
-                Nexus.audio.play('orbCollect');
+                arcade.audio.play('orbCollect');
                 Nexus.ui.toast(`${g.info.name} se ha unido (${mode === 'p2p' ? 'conexión directa' : 'retransmitida'})`, { icon: '🤝' });
                 this.sendRoom();
                 this.showRoom();
@@ -279,11 +282,11 @@
 
         // ── Invitado ────────────────────────────────────────
         join(raw) {
-            const code = Nexus.net.normalizeCode(raw);
+            const code = arcade.net.normalizeCode(raw);
             if (code.length !== 5) { this.show('El código debe tener 5 caracteres.'); return; }
             if (this.net) return;
             const lb = this.ensureLobby();
-            const guest = new Nexus.net.RoomGuest({ game: this.game, code, info: myInfo(this.game), hub: lb.hub });
+            const guest = new arcade.net.RoomGuest({ game: this.game, code, info: myInfo(this.game), hub: lb.hub });
             this.net = { role: 'guest', conn: guest, peer: null, ready: [false, false], code };
             this.view = 'joining';
             this.el.hidden = false;
@@ -301,7 +304,7 @@
             guest.on('ready', (h, mode) => {
                 if (!this.net || this.net.conn !== guest) return;
                 this.net.peer = h;
-                Nexus.audio.play('orbCollect');
+                arcade.audio.play('orbCollect');
                 Nexus.ui.toast(`Conectado con ${h.name} (${mode === 'p2p' ? 'directa' : 'retransmitida'})`, { icon: '🤝' });
                 this.showRoom();
             });
@@ -442,3 +445,5 @@
 
     Nexus.games.OnlineLobby = OnlineLobby;
 })();
+
+export const OnlineLobby = Nexus.games.OnlineLobby;

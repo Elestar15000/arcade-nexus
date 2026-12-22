@@ -3,6 +3,7 @@ import vm from 'node:vm';
 // Prueba de punta a punta del Worker con un GitHub falso en memoria.  node tests/worker_test.mjs
 import worker, { NexusRelay, topicMatch, RELAY, localAdmin, sanitizeCatalog, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, sanitizeRoulettes, setSystem } from '../backend/worker.js';
 import { readBackup } from '../tools/cosmetics/db.mjs';
+import { asScript } from '../tools/lib/script.mjs';
 /** Acción del panel de escritorio (localAdmin) con la forma de una respuesta HTTP. */
 async function acall(method, path, body = {}) {
     const url = new URL('http://local' + path);
@@ -499,7 +500,7 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     ok(av.status === 200 && av.json.source === 'web', 'iconos: antes del volcado salen de la web');
     ok((await acall('POST', '/api/admin/avatars', { catalog: {} })).status === 409, 'iconos: sin volcar no se pueden editar');
     const mctx = { window: { Nexus: { data: {} } } }; mctx.Nexus = mctx.window.Nexus;
-    vm.runInNewContext(fs.readFileSync(new URL('../assets/avatars/manifest.js', import.meta.url), 'utf8'), mctx);
+    vm.runInNewContext(asScript(fs.readFileSync(new URL('../assets/avatars/manifest.js', import.meta.url), 'utf8')), mctx);
     const MF = mctx.window.Nexus.data.avatars;
     const seedAv = { default: MF.default, collections: MF.collections.filter((c) => c.id !== 'recompensas'), avatars: MF.avatars.filter((a) => a.collection !== 'recompensas').map((a) => ({ id: a.id, collection: a.collection, name: a.name, tags: a.tags || [] })), retired: {} };
     r = await acall('POST', '/api/admin/avatars', { seed: true, catalog: seedAv });

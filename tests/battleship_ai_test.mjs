@@ -1,13 +1,12 @@
 // Hundir la flota: flotas aleatorias válidas y fuerza relativa de los 4 niveles de IA (disparos medios para hundir una flota).
 // node tests/battleship_ai_test.mjs
 import fs from 'node:fs';
-import vm from 'node:vm';
+import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const reg = [];
 const ctx = { Nexus: { util: { esc: String, formatNumber: String }, games: { kit: {}, registry: { register: (d) => reg.push(d) } },
-    services: { achievements: { register() {}, counter: () => ({}) } } }, Math, Set, Int8Array, Float64Array };
-vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(root + 'src/games/battleship/game.js', 'utf8'), ctx);
+    services: { achievements: { register() {}, counter: () => ({}) } } }, Math, Set, Int8Array, Float64Array, ...gameStubs() };
+runScript(root + 'src/games/battleship/game.js', ctx);
 const L = ctx.Nexus.games.battleshipLogic;
 let bad = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 let valid = true;

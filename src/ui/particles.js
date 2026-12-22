@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/particles.js
    Fondo de partículas. Mejoras respecto a la v1:

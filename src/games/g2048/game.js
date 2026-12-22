@@ -3,11 +3,15 @@
    2048: clásico 4×4, grande 5×5, contrarreloj (3 min) y reto
    diario (misma secuencia de fichas para todos, 150 movimientos).
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { PuzzleGame, seed as seedMod } from '../shared/puzzle.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber, formatTime } = Nexus.util;
-    const Kit = Nexus.games.kit;
+    const Kit = kit;
 
     // ── Lógica pura ─────────────────────────────────────────
     /**
@@ -70,7 +74,7 @@
         { id: 'diario', label: '2048 diario', emoji: '📅', desc: 'Mismos valores de ficha para todos · 150 movimientos', n: 4, moves: 150, undo: 0, daily: true }
     ];
 
-    class G2048 extends Nexus.games.PuzzleGame {
+    class G2048 extends PuzzleGame {
         constructor(root) {
             super(root, {
                 id: 'g2048', name: '2048', emoji: '🟧', accent: '#f59e0b', modes: MODES, noGiveUp: false,
@@ -120,7 +124,7 @@
         }
         /** Las fichas nuevas salen de una secuencia con semilla (en el diario, la misma para todos). */
         add() {
-            const r = Nexus.games.seed.rng(`${this.seed}:${this.spawns++}`);
+            const r = seedMod.rng(`${this.seed}:${this.spawns++}`);
             const t = spawn(this.tiles, this.n, r, this.idc++);
             if (t) this.tiles.push(t);
         }
@@ -140,15 +144,15 @@
             this.tiles = res.tiles; this.score += res.gained; this.moves++;
             this.lastMerges = res.merges;
             this.add();
-            Nexus.audio.play(res.gained >= 128 ? 'combo' : res.gained ? 'flip' : 'click');
+            arcade.audio.play(res.gained >= 128 ? 'combo' : res.gained ? 'flip' : 'click');
             this.render();
             const max = Math.max(...this.tiles.map(t => t.v));
             if (this.mode.target && !this.reached && max >= this.mode.target) {
-                this.reached = true; Nexus.audio.play('achievement');
+                this.reached = true; arcade.audio.play('achievement');
                 // La victoria se registra al llegar (antes sólo al terminar: quien cerraba la pestaña no la tenía)
                 if (!this.winRecorded) {
                     this.winRecorded = true;
-                    Nexus.services.progress.recordGame({ game: 'g2048', mode: this.mode.id, won: true, score: this.score, time: this.elapsed,
+                    arcade.finish({ game: 'g2048', mode: this.mode.id, won: true, score: this.score, time: this.elapsed,
                         xp: Math.round(30 + this.score / 60), extra: { maxTile: max, n: this.n, reachedTarget: true },
                         updateExtra: (x) => { x.maxTile = Math.max(x.maxTile || 0, max); } });
                 }
@@ -163,7 +167,7 @@
             const h = this.hist.pop();
             this.tiles = h.t; this.score = h.sc; this.moves = h.m; this.spawns = h.sp; this.idc = h.id; this.undos--;
             this.reached = !!h.re;                      // si se deshace la fusión que llegó al objetivo, se volverá a celebrar
-            this.buildBg(); this.render(); Nexus.audio.play('click');
+            this.buildBg(); this.render(); arcade.audio.play('click');
             this.saveRun();                             // recargar la página ya no devuelve el estado anterior al deshacer
         }
         onTick() {
@@ -217,7 +221,7 @@
                 delete t.fresh; delete t.merged; delete t.from;
             }
             const max = Math.max(0, ...this.tiles.map(t => t.v));
-            const rec = Nexus.services.progress.modeStats ? Nexus.services.progress.modeStats('g2048', this.mode.id).bestScore : 0;
+            const rec = arcade.modeStats ? arcade.modeStats('g2048', this.mode.id).bestScore : 0;
             this.$('#g2-score').textContent = formatNumber(this.score);
             if (!this.mode.limit) { this.$('#g2-sublbl').textContent = this.mode.moves ? 'Movimientos' : 'Récord'; this.$('#g2-rec').textContent = this.mode.moves ? `${this.moves}/${this.mode.moves}` : formatNumber(Math.max(rec, this.score)); }
             else { this.$('#g2-sublbl').textContent = 'Tiempo'; this.$('#g2-rec').textContent = formatTime(Math.max(0, this.mode.limit - this.elapsed)); }
@@ -229,23 +233,6 @@
         }
     }
 
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'g2048' ? c.event : null);
-    const maxT = (c) => c.stats('g2048').extra.maxTile || 0;
-    A.register([
-        { id: 'g2_512', game: 'g2048', name: 'Calentando', desc: 'Consigue una ficha de 512.', icon: '🟨', rarity: 'common', test: (c) => maxT(c) >= 512 },
-        { id: 'g2_2048', game: 'g2048', name: '¡2048!', desc: 'Consigue la ficha de 2048.', icon: '🟧', rarity: 'epic', test: (c) => maxT(c) >= 2048 },
-        { id: 'g2_4096', game: 'g2048', name: 'Más allá', desc: 'Consigue una ficha de 4096.', icon: '🟥', rarity: 'legendary', test: (c) => maxT(c) >= 4096 },
-        { id: 'g2_rush', game: 'g2048', name: 'Contra el reloj', desc: 'Haz 5000 puntos en contrarreloj.', icon: '⏱️', rarity: 'rare', test: (c) => { const e = ev(c); return !!e && e.mode === 'contrarreloj' && e.score >= 5000; } },
-        { id: 'g2_daily', game: 'g2048', name: 'Fichas del día', desc: 'Completa 5 retos diarios de 2048.', icon: '📅', rarity: 'rare', ...A.counter((c) => c.stats('g2048').extra.dailies || 0, 5) }
-    ]);
-    Nexus.games.registry.register({
-        id: 'g2048', name: '2048', emoji: '🟧', accent: '#f59e0b',
-        tagline: '4×4 · 5×5 · contrarreloj · reto diario',
-        description: 'Desliza y fusiona fichas iguales hasta llegar a 2048. Con tablero grande, contrarreloj de 3 minutos y un reto diario con los mismos valores de ficha para todos.',
-        tags: ['Puzzle', 'Números'],
-        modes: MODES.map(m => ({ id: m.id, label: m.label })),
-        metrics: [{ id: 'score', label: 'Puntuación' }, { id: 'wins', label: 'Victorias' }],
-        mount: (root) => new G2048(root)
-    });
+    const plugin = definePlugin({ g2048: (root) => new G2048(root) });
+    return plugin;
 })();

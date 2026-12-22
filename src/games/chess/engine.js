@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · games/chess/engine.js
    Motor de ajedrez propio (sin dependencias):
@@ -466,3 +467,5 @@
 
     Nexus.games.ChessCore = ChessCore;
 })();
+
+export const ChessCore = Nexus.games.ChessCore;

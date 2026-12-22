@@ -5,6 +5,7 @@
    amarillo Nexus, índigo y acentos cian / violeta / coral.
    Cada llamada usa ids de degradado únicos.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

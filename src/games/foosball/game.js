@@ -15,12 +15,18 @@
    foto del estado 30 veces por segundo; el invitado (equipo 1)
    manda su mando y ve el campo al revés (siempre ataca a la derecha).
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit } from '../shared/kit.js';
+import { foosballLogic } from './logic.js';
+import { OnlineLobby } from '../shared/online.js';
+import { players as playersMod } from '../shared/players.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber, formatTime } = Nexus.util;
-    const Kit = Nexus.games.kit;
-    const L = Nexus.games.foosballLogic;
+    const Kit = kit;
+    const L = foosballLogic;
     const { W, H, R, GY0, GY1, LEG, FOOT_HX, FOOT_HY } = L;
     const RL = 46;                                   // marco de madera alrededor del campo
     const LW = W + RL * 2, LH = H + RL * 2;
@@ -37,7 +43,7 @@
         { id: 'master', emoji: '💀', label: 'Maestro', desc: 'Lee cada pase y tira a la escuadra.', mult: 4 }
     ];
     const ROLE_NAME = { keeper: 'el portero', defense: 'la defensa', mid: 'los medios', attack: 'la delantera' };
-    const goalsSetting = () => { const v = +Nexus.services.settings.get('foosball.goals'); return [3, 5, 7].includes(v) ? v : 5; };
+    const goalsSetting = () => { const v = +arcade.settings.get('foosball.goals'); return [3, 5, 7].includes(v) ? v : 5; };
 
     class FoosballGame {
         constructor(root) {
@@ -61,7 +67,7 @@
             this.cv = Kit.canvas(this.$('#fb-canvas'), this.$('#fb-wrap'), this.$('#fb-stage'), LW, LH, (api) => this.onResize(api));
             this.ctx = this.cv.ctx;
             this.bind();
-            this.lobby = new Nexus.games.OnlineLobby({
+            this.lobby = new OnlineLobby({
                 game: 'foosball', el: this.$('#fb-online'), title: 'FUTBOLÍN ONLINE',
                 roomNote: 'Partido en tiempo real. El anfitrión juega con las barras de la izquierda; el invitado también se ve atacando hacia la derecha.',
                 setting: { label: 'Goles para ganar', choices: [3, 5, 7].map(n => ({ id: String(n), label: `A ${n} goles` })), value: String(goalsSetting()), storeKey: 'nexus.foosballGoals' },
@@ -74,10 +80,10 @@
             });
             this.loop = Kit.loop((dt) => this.update(dt), () => this.draw(), () => { if (this.phase === 'play' && this.kind !== 'online') this.pause(); });
             this.loop.start();
-            const code = Nexus.games.OnlineLobby.inviteCode('foosball');
+            const code = OnlineLobby.inviteCode('foosball');
             if (code) { this.kind = 'online'; this.overlay.hidden = true; this.lobby.show(); this.lobby.join(code); }
             else if (!this.resumeSaved()) this.showHome();
-            this.unsubSettings = Nexus.bus.on('settings:change', () => this.updateSide());
+            this.unsubSettings = arcade.on('settings:change', () => this.updateSide());
             this.updateSide();
         }
 
@@ -283,7 +289,7 @@
             this.phase = 'play';
             this.overlay.hidden = true;
             this.lastScore = [0, 0];
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             this.save();
             this.updateSide();
             this.canvas.focus({ preventScroll: true });
@@ -346,7 +352,7 @@
             this.tickSide();
         }
         handleEvents(evs) {
-            const A = Nexus.audio;
+            const A = arcade.audio;
             for (const e of evs) {
                 if (e.k === 'kick') A.play('fbKick', e.v);
                 else if (e.k === 'touch') { if (e.v > 0.08) A.play('fbTouch', e.v); }
@@ -361,7 +367,7 @@
             }
         }
         onGoal(e) {
-            Nexus.audio.play('fbGoal');
+            arcade.audio.play('fbGoal');
             const mine = this.kind === 'local' ? null : e.team === this.me;
             if (mine) {
                 if (!e.own && e.speed >= 1400) this.stats.golazos++;
@@ -481,13 +487,13 @@
             const ms = st.stats[me] || {};
             const score = local ? 0 : Math.round((won ? 600 + 150 * gf + 100 * Math.max(0, st.target - ga) : 60 * gf) * mult);
             const xp = local ? 20 : Math.round((won ? 50 : 10) * mult);
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: 'foosball', mode, won: local ? false : won, score, time, xp,
                 extra: { online, local, level: mode, reason, gf, ga, target: st.target, shots: ms.shots || 0, maxShot: Math.round(ms.maxShot || 0),
                     golazos: this.stats.golazos, keeperGoals: this.stats.keeperGoals, maxDeficit: ms.maxDeficit || 0, ownGoals: ms.ownGoals || 0 }
             });
             this.updateSide();
-            Nexus.audio.play(local || won ? 'win' : 'lose');
+            arcade.audio.play(local || won ? 'win' : 'lose');
             const foe = online ? ((this.lobby.peer && this.lobby.peer.name) || 'tu rival') : `la CPU (${this.level.label})`;
             const actions = online ? [
                 { label: '🔄 Revancha', kind: 'primary', onClick: () => this.later(() => this.lobby.ready(), 50) },
@@ -515,16 +521,16 @@
         }
 
         // ── Guardado (CPU y 2 jugadores) ────────────────────
-        saveKey() { const u = Nexus.services.users.current(); return u ? `run:${u.id}:foosball` : null; }
+        saveKey() { const u = arcade.player(); return u ? `run:${u.id}:foosball` : null; }
         save() {
             const k = this.saveKey(); if (!k) return;
-            if (this.kind === 'online' || !this.playing || this.st.phase === 'over') { Nexus.storage.remove(k); return; }
+            if (this.kind === 'online' || !this.playing || this.st.phase === 'over') { arcade.local.remove(k); return; }
             const { rand, events, ...st } = this.st;
-            Nexus.storage.set(k, { v: 1, kind: this.kind, level: this.level.id, st, stats: this.stats, startedAt: this.startedAt });
+            arcade.local.set(k, { v: 1, kind: this.kind, level: this.level.id, st, stats: this.stats, startedAt: this.startedAt });
         }
         resumeSaved() {
             const k = this.saveKey(); if (!k) return false;
-            const r = Nexus.storage.get(k);
+            const r = arcade.local.get(k);
             if (!r || r.v !== 1 || !r.st || !Array.isArray(r.st.bars) || r.st.bars.length !== L.LAYOUT.length || !r.st.ball) return false;
             this.kind = r.kind === 'local' ? 'local' : 'cpu';
             this.level = LEVELS.find(l => l.id === r.level) || this.level;
@@ -545,7 +551,7 @@
             if (!this.playing) this.phase = 'menu';
             const playing = this.playing;
             this.overlay.hidden = false;
-            const best = Nexus.services.progress.stats('foosball');
+            const best = arcade.stats('foosball');
             this.overlay.innerHTML = `<div class="ax-panel">
                 <div class="fb-logo"><span class="fb-logo-ball" aria-hidden="true"></span> FUTBOLÍN</div>
                 <p class="ax-sub">Modelo Tsunami: portero, dos defensas, cinco medios y tres delanteros. Partido a ${goalsSetting()} goles.</p>
@@ -570,7 +576,7 @@
             this.updateSide();
         }
         showCpu() {
-            const ms = Nexus.services.progress.stats('foosball').byMode[this.level.id];
+            const ms = arcade.stats('foosball').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidos` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel">
@@ -591,9 +597,9 @@
         }
         onOverlay(e) {
             const lv = e.target.closest('[data-mode]');
-            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; Nexus.audio.play('click'); this.showCpu(); return; }
+            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; arcade.audio.play('click'); this.showCpu(); return; }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
             else if (d === 'local') this.startLocal();
@@ -610,7 +616,7 @@
             clearTimeout(this.toastT); this.toastT = this.later(() => t.classList.remove('show'), 2200);
         }
         players() {
-            const me = Nexus.games.OnlineLobby.myInfo();
+            const me = OnlineLobby.myInfo();
             if (this.kind === 'local') return [{ name: 'Amarillo', avatar: '🟡', color: RED, bot: true }, { name: 'Azul', avatar: '🔵', color: BLUE, bot: true }];
             const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖', bot: true };
             const a = Object.assign({}, me, { color: RED, me: true }), b = Object.assign({}, foe, { color: BLUE, me: false });
@@ -623,7 +629,7 @@
             // Marcador: las dos tarjetas (con el fondo de perfil de cada uno) y los goles en medio
             const be = this.$('#fb-board');
             if (!be.querySelector('.fb-score')) be.innerHTML = '<div class="fb-score"><div class="fb-team"></div><span class="fb-goals"></span><div class="fb-team right"></div></div><div class="fb-target"></div>';
-            const P = Nexus.games.players, teams = be.querySelectorAll('.fb-team');
+            const P = playersMod, teams = be.querySelectorAll('.fb-team');
             order.forEach((t, i) => {
                 const p = pl[t], el = teams[i];
                 el.style.setProperty('--c', p.color);
@@ -899,7 +905,7 @@
                 // Salir a mitad de partido online cuenta como derrota
                 this.phase = 'over';
                 const me = this.me, st = this.st;
-                Nexus.services.progress.recordGame({ game: 'foosball', mode: 'online', won: false, score: 0, time: 0, xp: 5,
+                arcade.finish({ game: 'foosball', mode: 'online', won: false, score: 0, time: 0, xp: 5,
                     extra: { online: true, reason: 'resign', level: 'online', gf: st.score[me], ga: st.score[1 - me], target: st.target, golazos: 0, keeperGoals: 0, maxDeficit: 0 } });
             }
             this.destroyed = true;
@@ -928,47 +934,6 @@
         return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
     }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'foosball') ? c.event : null;
-    const cpuWin = (c, modes) => { const e = ev(c); return !!e && e.won && !e.extra.online && !e.extra.local && modes.includes(e.mode); };
-    const realWin = (c) => { const e = ev(c); return !!e && e.won && !e.extra.local && e.extra.reason !== 'forfeit' ? e : null; };
-    A.register([
-        { id: 'fb_first', game: 'foosball', name: 'Primer partido ganado', desc: 'Gana un partido a la máquina.', icon: '⚽', rarity: 'common',
-            test: (c) => cpuWin(c, ['easy', 'normal', 'hard', 'master']) },
-        { id: 'fb_normal', game: 'foosball', name: 'De bar en bar', desc: 'Gana a la máquina en Normal o superior.', icon: '🍺', rarity: 'common',
-            test: (c) => cpuWin(c, ['normal', 'hard', 'master']) },
-        { id: 'fb_hard', game: 'foosball', name: 'Muñecas de acero', desc: 'Gana a la máquina en Difícil o superior.', icon: '🔥', rarity: 'rare',
-            test: (c) => cpuWin(c, ['hard', 'master']) },
-        { id: 'fb_master', game: 'foosball', name: 'Rey del futbolín', desc: 'Gana a la máquina en Maestro.', icon: '👑', rarity: 'legendary',
-            test: (c) => cpuWin(c, ['master']) },
-        { id: 'fb_clean', game: 'foosball', name: 'Portería a cero', desc: 'Gana un partido sin encajar ningún gol.', icon: '🧤', rarity: 'rare',
-            test: (c) => { const e = realWin(c); return !!e && e.extra.ga === 0 && e.extra.reason === 'win'; } },
-        { id: 'fb_rout', game: 'foosball', name: 'Goleada', desc: 'Gana por 4 goles o más de diferencia.', icon: '🥅', rarity: 'rare',
-            test: (c) => { const e = realWin(c); return !!e && e.extra.gf - e.extra.ga >= 4; } },
-        { id: 'fb_comeback', game: 'foosball', name: 'Remontada', desc: 'Gana un partido después de ir perdiendo por 2 goles o más.', icon: '🔄', rarity: 'epic',
-            test: (c) => { const e = realWin(c); return !!e && e.extra.maxDeficit >= 2; } },
-        { id: 'fb_golazo', game: 'foosball', name: 'Golazo', desc: 'Marca un gol con un chut fortísimo.', icon: '🚀', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && !e.extra.local && e.extra.golazos >= 1; } },
-        { id: 'fb_keeper', game: 'foosball', name: 'Portero goleador', desc: 'Marca un gol chutando con el portero.', icon: '🦸', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && !e.extra.local && e.extra.keeperGoals >= 1; } },
-        { id: 'fb_local', game: 'foosball', name: 'Pique en el bar', desc: 'Juega un partido a dos en el mismo dispositivo.', icon: '👥', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.local && e.extra.reason !== 'resign'; } },
-        { id: 'fb_online', game: 'foosball', name: 'Futbolín en red', desc: 'Juega un partido online.', icon: '🌐', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online; } },
-        { id: 'fb_online_win', game: 'foosball', name: 'Campeón del barrio', desc: 'Gana un partido online.', icon: '🏆', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online && e.won && e.extra.reason === 'win'; } },
-        { id: 'fb_online10', game: 'foosball', name: 'Leyenda del futbolín', desc: 'Gana 10 partidos online.', icon: '🥇', rarity: 'epic',
-            ...A.counter((c) => ((c.stats('foosball').byMode || {}).online || {}).wins || 0, 10) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'foosball', name: 'Futbolín', emoji: '⚽', accent: ACCENT,
-        tagline: 'Modelo Tsunami · Contra la máquina · 2 jugadores · Online',
-        description: 'Futbolín español modelo Tsunami (portero, dos defensas, cinco medios y tres delanteros) con física real: carga el chut, golpea, cruza el tiro y levanta las figuras. Contra la IA en 4 niveles, a dos en el mismo dispositivo u online en tiempo real.',
-        tags: ['Deportes', 'Multijugador'],
-        modes: LEVELS.map(l => ({ id: l.id, label: l.label })).concat([{ id: 'local', label: '2 jugadores' }, { id: 'online', label: 'Online' }]),
-        metrics: [{ id: 'wins', label: 'Victorias' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new FoosballGame(root)
-    });
+    const plugin = definePlugin({ foosball: (root) => new FoosballGame(root) });
+    return plugin;
 })();

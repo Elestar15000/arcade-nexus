@@ -8,6 +8,7 @@
      · Juegos destacados (fichas de colores), retos de hoy,
        seguir jugando, categorías, logros y actividad
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 

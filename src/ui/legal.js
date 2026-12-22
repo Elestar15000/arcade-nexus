@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/legal.js — Política de privacidad y
    Términos y condiciones.
@@ -121,7 +122,7 @@
         body.addEventListener('click', (e) => { const a = e.target.closest('[data-legal]'); if (a) { e.preventDefault(); open(a.dataset.legal); } });
         Nexus.ui.modal.open({
             icon: '📜', title: 'Privacidad y condiciones', className: 'modal-sm legal-accept', body, dismissable: false,
-            actions: [{ label: 'Cerrar sesión', kind: 'ghost', onClick: () => { Nexus.app.logout(); } },
+            actions: [{ label: 'Cerrar sesión', kind: 'ghost', onClick: () => { Nexus.controllers.session.logout(); } },
                 { label: 'Acepto', kind: 'primary', onClick: () => { markAccepted(); Nexus.ui.toast('¡Gracias! Ya puedes seguir jugando', { type: 'success', icon: '📜' }); } }]
         });
     }

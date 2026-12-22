@@ -44,6 +44,7 @@
        terminar los dos dados. Empieza quien más suma en la tirada
        inicial.
    ============================================================ */
+import { Nexus } from '../../core/namespace.js';
 (function () {
     'use strict';
 
@@ -555,3 +556,5 @@
         legalMoves, current, occupants, danger, spreadColors, autoAction: bot, turnTime: 25, twoMoves
     };
 })();
+
+export const parchisLogic = Nexus.games.parchisLogic;

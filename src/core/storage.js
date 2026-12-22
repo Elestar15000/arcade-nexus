@@ -1,3 +1,4 @@
+import { Nexus } from './namespace.js';
 /* ============================================================
    NEXUS ARCADE · core/storage.js
    Capa de persistencia sobre localStorage:

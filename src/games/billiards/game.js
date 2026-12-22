@@ -11,12 +11,18 @@
    al terminar quien tiró manda el resultado (posiciones y reglas),
    que el otro adopta.
    ============================================================ */
-(function () {
+import { Nexus } from '../../core/namespace.js';
+import { arcade, definePlugin } from '../sdk.js';
+import { kit as kitMod } from '../shared/kit.js';
+import { billiardsLogic } from './logic.js';
+import { OnlineLobby } from '../shared/online.js';
+import { players as playersMod } from '../shared/players.js';
+export default (function () {
     'use strict';
 
     const { esc, formatNumber, formatTime } = Nexus.util;
-    const Kit = Nexus.games.kit;
-    const L = Nexus.games.billiardsLogic;
+    const Kit = kitMod;
+    const L = billiardsLogic;
     const { W, H, R, POCKETS, COLORS } = L;
     const RL = 46;                                  // ancho de la banda de madera (+ almohadilla)
     const LW = W + RL * 2, LH = H + RL * 2;
@@ -50,7 +56,7 @@
             this.cv = Kit.canvas(this.$('#bi-canvas'), this.$('#bi-wrap'), this.$('#bi-stage'), LW, LH, (api) => this.onResize(api));
             this.ctx = this.cv.ctx;
             this.bind();
-            this.lobby = new Nexus.games.OnlineLobby({
+            this.lobby = new OnlineLobby({
                 game: 'billiards', el: this.$('#bi-online'), title: 'BILLAR ONLINE',
                 roomNote: 'Bola 8. Quien rompe se sortea en la primera partida y se alterna en cada revancha. Tienes 60 s por tiro.',
                 startOptions: (round) => {
@@ -65,10 +71,10 @@
             });
             this.loop = Kit.loop((dt) => this.update(dt), () => this.draw());
             this.loop.start();
-            const code = Nexus.games.OnlineLobby.inviteCode('billiards');
+            const code = OnlineLobby.inviteCode('billiards');
             if (code) { this.kind = 'online'; this.overlay.hidden = true; this.lobby.show(); this.lobby.join(code); }
             else if (!this.resumeSaved()) this.showHome();
-            this.unsubSettings = Nexus.bus.on('settings:change', () => this.updateSide());
+            this.unsubSettings = arcade.on('settings:change', () => this.updateSide());
             this.updateSide();
         }
 
@@ -154,7 +160,7 @@
         get myTurn() { return this.phase === 'aim' && (this.kind === 'practice' || this.st.turn === this.me); }
         get cpuTurn() { return this.kind === 'cpu' && this.phase === 'aim' && this.st.turn !== this.me; }
         players() {
-            const me = Nexus.games.OnlineLobby.myInfo();
+            const me = OnlineLobby.myInfo();
             if (this.kind === 'practice') return [Object.assign({}, me, { me: true })];
             const foe = this.kind === 'online' ? (this.lobby.peer || { name: 'Rival', avatar: '❔' }) : { name: `CPU · ${this.level.label}`, avatar: '🤖', bot: true };
             const a = Object.assign({}, me, { me: true }), b = Object.assign({}, foe, { me: false });
@@ -237,7 +243,7 @@
             // Cantar tronera para la 8: tocar una tronera
             if (this.needCall()) {
                 const pi = POCKETS.findIndex(pk => Math.hypot(p.x - pk.x, p.y - pk.y) < (e.pointerType === 'mouse' ? 34 : 48));
-                if (pi >= 0) { this.call = pi; Nexus.audio.play('click'); this.toast(`Tronera cantada: ${POCKET_NAMES[pi]}`); this.sendAim(); e.preventDefault(); return; }
+                if (pi >= 0) { this.call = pi; arcade.audio.play('click'); this.toast(`Tronera cantada: ${POCKET_NAMES[pi]}`); this.sendAim(); e.preventDefault(); return; }
             }
             if (this.st.ballInHand && Math.hypot(p.x - cue.x, p.y - cue.y) < R * (e.pointerType === 'mouse' ? 3.2 : 5.5)) {
                 this.drag = { kind: 'place', id: e.pointerId, from: { x: cue.x, y: cue.y } };
@@ -322,7 +328,7 @@
             this.startedAt = Date.now();
             this.overlay.hidden = true;
             this.lastMsg = '';
-            Nexus.audio.play('tdRound');
+            arcade.audio.play('tdRound');
             this.beginTurn();
         }
         beginTurn() {
@@ -361,7 +367,7 @@
             this.sim = L.createSim(this.st.balls, shot, this.st.breakShot);
             this.acc = 0; this.evSeen = { hits: 0, rails: 0, sinks: 0 };
             this.phase = 'moving';
-            Nexus.audio.play('biCue', shot.p);
+            arcade.audio.play('biCue', shot.p);
             this.updateSide();
         }
 
@@ -380,11 +386,11 @@
         }
         sounds() {
             const ev = this.sim.ev, s = this.evSeen;
-            if (ev.hits.length > s.hits) { Nexus.audio.play('biClack', Math.max(...ev.hits.slice(s.hits))); s.hits = ev.hits.length; }
-            if (ev.rails.length > s.rails) { if (Math.max(...ev.rails.slice(s.rails)) > 0.08) Nexus.audio.play('biRail'); s.rails = ev.rails.length; }
+            if (ev.hits.length > s.hits) { arcade.audio.play('biClack', Math.max(...ev.hits.slice(s.hits))); s.hits = ev.hits.length; }
+            if (ev.rails.length > s.rails) { if (Math.max(...ev.rails.slice(s.rails)) > 0.08) arcade.audio.play('biRail'); s.rails = ev.rails.length; }
             if (ev.sinks.length > s.sinks) {
                 for (const k of ev.sinks.slice(s.sinks)) this.sinking.push({ n: k.n, x: k.x, y: k.y, px: POCKETS[k.pocket].x, py: POCKETS[k.pocket].y, t: 0 });
-                Nexus.audio.play('biPocket'); s.sinks = ev.sinks.length;
+                arcade.audio.play('biPocket'); s.sinks = ev.sinks.length;
             }
         }
 
@@ -435,7 +441,7 @@
             const msg = this.st.msg;
             if (res.foul) {
                 const extra = res.eightBreak ? ' · la 8 vuelve a su sitio' : res.rerack ? ' · se recoloca el triángulo' : '';
-                this.toast('⚠️ Falta: ' + (L.FOULS[res.foul] || '').toLowerCase() + extra); Nexus.audio.play('error');
+                this.toast('⚠️ Falta: ' + (L.FOULS[res.foul] || '').toLowerCase() + extra); arcade.audio.play('error');
             }
             else if (res.assigned && this.kind !== 'practice') {
                 const meG = this.st.groups[this.me];
@@ -577,13 +583,13 @@
             const score = practice ? Math.max(200, 4000 - Math.max(0, s.shots - 15) * 80 - time * 2)
                 : Math.round((won ? 1000 + s.potted * 40 + oppLeft * 60 + (s.runOut ? 500 : 0) - s.fouls * 30 : s.potted * 40) * mult);
             const xp = practice ? 40 : Math.round((won ? 60 : 12) * mult);
-            const result = Nexus.services.progress.recordGame({
+            const result = arcade.finish({
                 game: 'billiards', mode, won, score: Math.max(0, score), time, xp,
                 extra: { online, practice, level: mode, reason, potted: s.potted, fouls: s.fouls, shots: s.shots, maxRun: s.maxRun, maxShot: s.maxShot,
                     banks: s.banks, breakPot: s.breakPot, runOut: s.runOut, oppLeft }
             });
             this.updateSide();
-            Nexus.audio.play(won ? 'win' : 'lose');
+            arcade.audio.play(won ? 'win' : 'lose');
             const foe = online ? ((this.lobby.peer && this.lobby.peer.name) || 'tu rival') : `la CPU (${this.level.label})`;
             const actions = online ? [
                 { label: '🔄 Revancha', kind: 'primary', onClick: () => this.later(() => this.lobby.ready(), 50) },
@@ -612,15 +618,15 @@
         }
 
         // ── Guardado (CPU y práctica) ───────────────────────
-        saveKey() { const u = Nexus.services.users.current(); return u ? `run:${u.id}:billiards` : null; }
+        saveKey() { const u = arcade.player(); return u ? `run:${u.id}:billiards` : null; }
         save() {
             const k = this.saveKey(); if (!k) return;
-            if (this.kind === 'online' || this.phase !== 'aim' || this.st.over) { Nexus.storage.remove(k); return; }
-            Nexus.storage.set(k, { v: 1, kind: this.kind, level: this.level.id, me: this.me, st: this.st, stats: this.stats, startedAt: this.startedAt });
+            if (this.kind === 'online' || this.phase !== 'aim' || this.st.over) { arcade.local.remove(k); return; }
+            arcade.local.set(k, { v: 1, kind: this.kind, level: this.level.id, me: this.me, st: this.st, stats: this.stats, startedAt: this.startedAt });
         }
         resumeSaved() {
             const k = this.saveKey(); if (!k) return false;
-            const r = Nexus.storage.get(k);
+            const r = arcade.local.get(k);
             if (!r || r.v !== 1 || !r.st || !Array.isArray(r.st.balls) || r.st.balls.length !== 16) return false;
             this.kind = r.kind === 'practice' ? 'practice' : 'cpu';
             this.level = LEVELS.find(l => l.id === r.level) || this.level;
@@ -639,7 +645,7 @@
             if (this.phase !== 'aim' && this.phase !== 'moving') this.phase = 'menu';
             const playing = this.phase === 'aim' || this.phase === 'moving';
             this.overlay.hidden = false;
-            const best = Nexus.services.progress.stats('billiards');
+            const best = arcade.stats('billiards');
             this.overlay.innerHTML = `<div class="ax-panel">
                 <div class="bi-logo"><span class="bi-logo-ball" aria-hidden="true"><b>8</b></span> BILLAR</div>
                 <p class="ax-sub">Bola 8: mete tus siete bolas (lisas o rayadas) y después la negra.</p>
@@ -664,7 +670,7 @@
             </div>`;
         }
         showCpu() {
-            const ms = Nexus.services.progress.stats('billiards').byMode[this.level.id];
+            const ms = arcade.stats('billiards').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel">
@@ -684,9 +690,9 @@
         }
         onOverlay(e) {
             const lv = e.target.closest('[data-mode]');
-            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; Nexus.audio.play('click'); this.showCpu(); return; }
+            if (lv) { this.level = LEVELS.find(l => l.id === lv.dataset.mode) || this.level; arcade.audio.play('click'); this.showCpu(); return; }
             const b = e.target.closest('[data-do]'); if (!b) return;
-            Nexus.audio.play('click');
+            arcade.audio.play('click');
             const d = b.dataset.do;
             if (d === 'go-cpu') this.showCpu();
             else if (d === 'go-online') { this.save(); this.overlay.hidden = true; this.phase = 'menu'; this.lobby.show(); }
@@ -717,13 +723,13 @@
                 const balls = practice ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : g === 'solids' ? [1, 2, 3, 4, 5, 6, 7] : g === 'stripes' ? [9, 10, 11, 12, 13, 14, 15] : [];
                 const left = g ? L.remaining(st, g) : 0;
                 return { info: p, cls: turn ? 'turn' : '', html: `
-                    <span class="bi-pl-av">${Nexus.games.players.av(p, 'sm')}</span>
-                    <span class="bi-pl-info"><b>${esc(p.name)}${p.me && !practice ? ' <small>(tú)</small>' : ''}</b>${practice ? '' : Nexus.games.players.tags(p, 'billiards', { level: false, of: false, hideUnranked: true })}
+                    <span class="bi-pl-av">${playersMod.av(p, 'sm')}</span>
+                    <span class="bi-pl-info"><b>${esc(p.name)}${p.me && !practice ? ' <small>(tú)</small>' : ''}</b>${practice ? '' : playersMod.tags(p, 'billiards', { level: false, of: false, hideUnranked: true })}
                         <small>${practice ? `${st.balls.filter(b => b.n && !b.in).length} bolas en la mesa` : g ? `${L.GROUP_NAME[g]}${left ? ` · faltan ${left}` : ' · ¡a por la 8!'}` : st.breakShot ? 'Saque' : 'Mesa abierta'}</small>
                         <span class="bi-chips">${balls.map(n => this.ballChip(n, st.balls[n].in)).join('')}${g && !left ? this.ballChip(8, st.balls[8].in) : ''}</span></span>
                     ${turn && this.cpuPlan ? '<span class="bi-thinking"><i></i><i></i><i></i></span>' : ''}` };
             };
-            Nexus.games.players.paintList(this.$('#bi-players'), pl.map(card), 'bi-pl');
+            playersMod.paintList(this.$('#bi-players'), pl.map(card), 'bi-pl');
             // Estado
             let s;
             if (this.phase === 'menu') s = 'Elige un modo para empezar';
@@ -876,7 +882,7 @@
             // Guía (sólo en tu turno)
             if (mine) {
                 const tr = L.traceAim(st.balls, cue.x, cue.y, a);
-                const long = Nexus.services.settings.get('billiards.guide') !== false;
+                const long = arcade.settings.get('billiards.guide') !== false;
                 ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 6]);
                 const ex = tr.ball ? tr.gx : tr.px, ey = tr.ball ? tr.gy : tr.py;
                 ctx.beginPath(); ctx.moveTo(cue.x + dx * R, cue.y + dy * R); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
@@ -937,7 +943,7 @@
             if (this.kind === 'online' && this.phase !== 'over' && this.phase !== 'menu') {
                 // Salir a mitad de partida online cuenta como derrota
                 this.phase = 'over';
-                Nexus.services.progress.recordGame({ game: 'billiards', mode: 'online', won: false, score: 0, time: 0, xp: 5,
+                arcade.finish({ game: 'billiards', mode: 'online', won: false, score: 0, time: 0, xp: 5,
                     extra: { online: true, reason: 'resign', level: 'online', ...this.stats } });
             }
             this.destroyed = true;
@@ -959,48 +965,6 @@
     }
     function diamond(ctx, x, y, s) { ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill(); }
 
-    // ── Logros ──────────────────────────────────────────────
-    const A = Nexus.services.achievements;
-    const ev = (c) => (c.event && c.event.game === 'billiards') ? c.event : null;
-    const cpuWin = (c, modes) => { const e = ev(c); return !!e && e.won && !e.extra.online && !e.extra.practice && modes.includes(e.mode); };
-    A.register([
-        { id: 'bi_first', game: 'billiards', name: 'Primera bola 8', desc: 'Gana una partida a la máquina.', icon: '🎱', rarity: 'common',
-            test: (c) => cpuWin(c, ['easy', 'normal', 'hard', 'master']) },
-        { id: 'bi_normal', game: 'billiards', name: 'Buen pulso', desc: 'Gana a la máquina en Normal o superior.', icon: '🎯', rarity: 'common',
-            test: (c) => cpuWin(c, ['normal', 'hard', 'master']) },
-        { id: 'bi_hard', game: 'billiards', name: 'Tiburón', desc: 'Gana a la máquina en Difícil o superior.', icon: '🦈', rarity: 'rare',
-            test: (c) => cpuWin(c, ['hard', 'master']) },
-        { id: 'bi_master', game: 'billiards', name: 'Maestro del paño', desc: 'Gana a la máquina en Maestro.', icon: '👑', rarity: 'legendary',
-            test: (c) => cpuWin(c, ['master']) },
-        { id: 'bi_break', game: 'billiards', name: 'Saque de campeón', desc: 'Mete 2 bolas o más en el saque.', icon: '💥', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.breakPot >= 2; } },
-        { id: 'bi_combo', game: 'billiards', name: 'Tres de golpe', desc: 'Mete 3 bolas o más en un solo tiro.', icon: '🎆', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.extra.maxShot >= 3; } },
-        { id: 'bi_bank', game: 'billiards', name: 'Por banda', desc: 'Mete una bola que antes ha tocado banda.', icon: '↩️', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.banks >= 1; } },
-        { id: 'bi_run5', game: 'billiards', name: 'Racha de cinco', desc: 'Mete 5 bolas seguidas sin ceder el turno.', icon: '🔥', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && !e.extra.practice && e.extra.maxRun >= 5; } },
-        { id: 'bi_runout', game: 'billiards', name: 'Tacada limpia', desc: 'Gana metiendo tus 7 bolas y la 8 en un solo turno.', icon: '🧹', rarity: 'legendary',
-            test: (c) => { const e = ev(c); return !!e && e.won && e.extra.runOut; } },
-        { id: 'bi_clean', game: 'billiards', name: 'Juego limpio', desc: 'Gana sin cometer ninguna falta (Normal o superior, u online).', icon: '🧤', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.won && !e.extra.practice && e.extra.fouls === 0 && e.mode !== 'easy' && e.extra.reason !== 'forfeit'; } },
-        { id: 'bi_practice', game: 'billiards', name: 'Mesa limpia', desc: 'En práctica, mete las 15 bolas en 30 tiros o menos.', icon: '🧽', rarity: 'epic',
-            test: (c) => { const e = ev(c); return !!e && e.extra.practice && e.won && e.extra.shots <= 30; } },
-        { id: 'bi_online', game: 'billiards', name: 'Billar en red', desc: 'Juega una partida online.', icon: '🌐', rarity: 'common',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online; } },
-        { id: 'bi_online_win', game: 'billiards', name: 'Rey de los billares', desc: 'Gana una partida online metiendo la 8.', icon: '🏆', rarity: 'rare',
-            test: (c) => { const e = ev(c); return !!e && e.extra.online && e.won && e.extra.reason === 'eight'; } },
-        { id: 'bi_online10', game: 'billiards', name: 'Leyenda del billar', desc: 'Gana 10 partidas online.', icon: '🥇', rarity: 'epic',
-            ...A.counter((c) => ((c.stats('billiards').byMode || {}).online || {}).wins || 0, 10) }
-    ]);
-
-    Nexus.games.registry.register({
-        id: 'billiards', name: 'Billar', emoji: '🎱', accent: ACCENT,
-        tagline: 'Bola 8 · Contra la máquina · Online 1 contra 1',
-        description: 'Billar americano a la bola 8 con física real: choques, bandas, troneras y efecto en la blanca (alto, bajo y lateral). Juega contra la IA en 4 niveles, contra otra persona online o en modo práctica.',
-        tags: ['Deportes', 'Multijugador'],
-        modes: LEVELS.map(l => ({ id: l.id, label: l.label })).concat([{ id: 'online', label: 'Online' }, { id: 'practice', label: 'Práctica' }]),
-        metrics: [{ id: 'wins', label: 'Victorias' }, { id: 'score', label: 'Puntuación' }],
-        mount: (root) => new BilliardsGame(root)
-    });
+    const plugin = definePlugin({ billiards: (root) => new BilliardsGame(root) });
+    return plugin;
 })();

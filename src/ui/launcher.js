@@ -6,6 +6,7 @@
      · «portadas» de juego (tiles) y filas desplazables que usan
        el inicio, la ficha de juego y la biblioteca
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -108,7 +109,8 @@
                 });
             }
             Nexus.bus.on('progress:update', () => this.renderDaily());
-            Nexus.bus.on('rewards:change', () => this.renderUser());
+            Nexus.model.wallet.subscribe(() => this.renderUser());              // Rombos (modelo)
+            Nexus.bus.on('rewards:change', () => this.renderUser());          // marco equipado
             Nexus.bus.on('user:login', () => this.renderDaily());
             this.renderDaily();
         },
@@ -142,7 +144,7 @@
                     <span><b>${esc(u.name)}</b><small>${esc(lv.rank.icon)} ${esc(lv.rank.name)} · Nivel ${lv.level}</small></span></div>
                 ${item('#/profile', '👤', 'Mi perfil')}<button role="menuitem" type="button" class="tb-mi" data-avatar-pick><span aria-hidden="true">🎨</span>Cambiar avatar</button>${item('#/achievements', '🏅', 'Logros')}${item('#/cosmetics', '💎', 'Cosméticos')}${item('#/stats', '📊', 'Estadísticas')}${item('#/settings', '⚙️', 'Ajustes')}
                 <hr><button role="menuitem" type="button" class="tb-mi tb-mi-out" data-logout>${B.icon('logout', 18)}Cerrar sesión</button>`;
-            $('[data-logout]', this.menu).addEventListener('click', () => { this.closeMenu(); Nexus.app.logout(); });
+            $('[data-logout]', this.menu).addEventListener('click', () => { this.closeMenu(); Nexus.controllers.session.logout(); });
             $('[data-avatar-pick]', this.menu).addEventListener('click', () => { this.closeMenu(); Nexus.ui.avatarPicker.open(); });
             this.menu.hidden = false; this.ubtn.setAttribute('aria-expanded', 'true');
             const first = $('[role=menuitem]', this.menu); if (first) first.focus({ preventScroll: true });
@@ -151,12 +153,12 @@
         closeDaily() { if (this.pop && !this.pop.hidden) { this.pop.hidden = true; this.btn.setAttribute('aria-expanded', 'false'); } },
         /** Anillo de XP y avatar junto al nivel. */
         renderUser() {
-            const user = Nexus.services.users.current(); if (!user) return;
-            const lv = Nexus.services.progress.level();
+            const M = Nexus.model, user = M.session.get().user; if (!user) return;
+            const lv = M.progress.get();
             const ring = $('#topbar-ring'); if (ring) ring.title = `Nivel ${lv.level} · ${formatNumber(lv.xp)} / ${formatNumber(lv.next)} XP`;
             const xp = $('#topbar-xp'); if (xp) xp.style.width = lv.pct + '%';
             const lvEl = $('#topbar-level'); if (lvEl) lvEl.textContent = `Nivel ${lv.level}`;
-            const rb = $('#topbar-rombos-n'); if (rb && Nexus.services.rewards) rb.textContent = Nexus.util.formatNumber(Nexus.services.rewards.balance());
+            const rb = $('#topbar-rombos-n'); if (rb) rb.textContent = Nexus.util.formatNumber(M.wallet.get().balance);
             const av = $('#topbar-avatar'); if (av) { Nexus.ui.avatar.set(av, user.avatar, Nexus.ui.avatar.pick(38)); av.parentElement.style.setProperty('--user-color', Nexus.ui.avatar.accent(user.avatar)); Nexus.ui.avatar.applyFrame(av.parentElement); }
         },
         /** Miga de pan de la barra superior. */

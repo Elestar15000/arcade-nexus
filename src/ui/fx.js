@@ -1,3 +1,4 @@
+import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/fx.js
    Efectos visuales compartidos: confeti a pantalla completa.

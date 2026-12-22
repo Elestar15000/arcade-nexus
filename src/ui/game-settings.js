@@ -4,6 +4,7 @@
    su cabecera que abre un panel con sus opciones. (La página de
    Ajustes sólo tiene los ajustes generales.)
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

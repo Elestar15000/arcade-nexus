@@ -1,3 +1,6 @@
+import { Nexus } from '../../core/namespace.js';
+import { arcade } from '../sdk.js';
+import { cardCore } from './core.js';
 /* ============================================================
    NEXUS ARCADE · games/cardgames/rules-mentiroso.js
    Reglas (puras, sin DOM) del Mentiroso con baraja española de
@@ -26,7 +29,7 @@
 (function () {
     'use strict';
 
-    const K = Nexus.games.cardCore;
+    const K = cardCore;
     const { rankOf } = K;
     const PLURAL = { 1: 'ases', 2: 'doses', 3: 'treses', 4: 'cuatros', 5: 'cincos', 6: 'seises', 7: 'sietes', 10: 'sotas', 11: 'caballos', 12: 'reyes' };
     const SING = { 1: 'as', 2: 'dos', 3: 'tres', 4: 'cuatro', 5: 'cinco', 6: 'seis', 7: 'siete', 10: 'sota', 11: 'caballo', 12: 'rey' };
@@ -35,7 +38,7 @@
     const who = (st, s) => (st.names ? st.names[s] : `Jugador ${s + 1}`);
     function log(st, t) { st.log.push(t); if (st.log.length > 10) st.log.shift(); }
     const next = (st, s) => (s + 1) % st.n;
-    const setting = (k) => { try { return Nexus.services.settings.get(k); } catch (_) { return undefined; } };
+    const setting = (k) => { try { return arcade.settings.get(k); } catch (_) { return undefined; } };
     const VARIANTS = ['same', 'next', 'up'];
     /** Número siguiente (cíclico, saltando los muertos). */
     const nextRank = (st, r) => { let i = K.RANKS.indexOf(r); for (let k = 0; k < 10; k++) { i = (i + 1) % 10; if (!st.dead.includes(K.RANKS[i])) return K.RANKS[i]; } return r; };

@@ -2,11 +2,10 @@
 // los bots sólo hacen jugadas legales, obligaciones del arrastre, cantes, cierre y combinaciones).
 // node tests/cardgames_rules_test.mjs
 import fs from 'node:fs';
-import vm from 'node:vm';
+import { runScript, gameStubs } from '../tools/lib/script.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const ctx = { Nexus: { games: {} }, Math };
-vm.createContext(ctx);
-for (const f of ['core', 'rules-tricks', 'rules-chinchon']) vm.runInContext(fs.readFileSync(`${root}src/games/cardgames/${f}.js`, 'utf8'), ctx);
+for (const f of ['core', 'rules-tricks', 'rules-chinchon']) runScript(`${root}src/games/cardgames/${f}.js`, ctx);
 const R = ctx.Nexus.games.cardRules, K = ctx.Nexus.games.cardCore;
 let bad = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 

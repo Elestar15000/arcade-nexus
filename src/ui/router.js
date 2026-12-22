@@ -1,9 +1,11 @@
 /* ============================================================
    NEXUS ARCADE · ui/router.js
-   Router por hash (#/home, #/game/wordle…). Funciona con
-   file:// y mantiene el botón "atrás" del navegador.
+   Router por hash (#/home, #/game/wordle…). Mantiene el botón
+   "atrás" del navegador.
    Una página es { title, render(root, params) → cleanup? }.
+   Las partidas las monta controllers/game-session.js.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
@@ -53,14 +55,8 @@
                 const game = Nexus.games.registry.get(route.params.id);
                 if (!game) return this.notFound();
                 title = game.name;
-                page = { render: (root) => {
-                    // Abre la partida en el servidor (billete con la hora de inicio) antes de jugar
-                    if (Nexus.services.users) Nexus.services.users.prepareGame(game.id);
-                    const inst = game.mount(root);
-                    // Todos los juegos llevan la piel de la identidad (fondo, tarjetas, menús y botones)
-                    const g = root.querySelector('.game'); if (g) g.classList.add('nx-skin');
-                    Nexus.ui.gameSettings.attach(root, game.id);
-                    return () => { if (Nexus.services.users) Nexus.services.users.prepareGame(null); if (inst && inst.destroy) inst.destroy(); }; } };
+                // La partida la abre y la cierra su controlador (trae el código del juego si hace falta)
+                page = { render: (root) => Nexus.controllers.game.open(game.id, root) };
                 Nexus.ui.sidebar.enterGame();
             } else if (route.name === 'info') {
                 const game = Nexus.games.registry.get(route.params.id);

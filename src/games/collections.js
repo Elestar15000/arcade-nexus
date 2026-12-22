@@ -4,6 +4,7 @@
    ficha de juego) y utilidades comunes: favoritos, juegos con
    modo online o con reto diario, y el estado de los retos de hoy.
    ============================================================ */
+import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 

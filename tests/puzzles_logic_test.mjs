@@ -1,16 +1,19 @@
 // Generadores de Sudoku, 2048, Sopa de letras, Crucigrama y Conexiones: node tests/puzzles_logic_test.mjs
 import { readFileSync } from 'node:fs';
+import { asScript, gameStubs } from '../tools/lib/script.mjs';
 import vm from 'node:vm';
 const ctx = {
     console, Math, Date, Set, Map,
     Nexus: {
-        util: { esc: (s) => String(s), formatTime: (s) => String(s), formatNumber: (n) => String(n), dayKey: () => '2026-11-09', shuffle: (a) => a },
+        util: { esc: (s) => String(s), formatTime: (s) => String(s), formatNumber: (n) => String(n), dayKey: () => '2026-11-09', shuffle: (a) => a,
+            fold: (s) => String(s).toUpperCase().replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'Ñ') },
         games: { kit: {}, registry: { register() {} } },
         services: { achievements: { register() {}, counter: () => ({}) } }
-    }
+    },
+    ...gameStubs()
 };
 ctx.window = ctx;
-const load = (f) => vm.runInNewContext(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), ctx, { filename: f });
+const load = (f) => vm.runInNewContext(asScript(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')), ctx, { filename: f });
 for (const f of ['src/games/shared/puzzle.js', 'src/games/pasapalabra/bank.js', 'src/games/sudoku/game.js', 'src/games/g2048/game.js',
     'src/games/wordsearch/game.js', 'src/games/crossword/game.js', 'src/games/connections/bank.js', 'src/games/connections/game.js']) load(f);
 const G = ctx.Nexus.games, rng = G.seed.rng;

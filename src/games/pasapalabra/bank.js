@@ -1,3 +1,4 @@
+import { Nexus } from '../../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · games/pasapalabra/bank.js
    Banco de definiciones del Pasapalabra. 12 por letra y nivel (300 por nivel, 1.200 en total).
@@ -1244,3 +1245,5 @@ Z|Instrumento de viento rústico compuesto de varias flautas.|zampoña
 
     Nexus.games.pasapalabraBank = { LETTERS, CONTAINS, LEVELS, norm };
 })();
+
+export const pasapalabraBank = Nexus.games.pasapalabraBank;

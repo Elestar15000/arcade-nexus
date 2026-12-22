@@ -44,7 +44,8 @@ with sync_playwright() as p:
     # ── F1 · Tetris: soltar una dirección sigue hacia la otra pulsada ──
     page.evaluate(HOOK, ['tetris', '__tt'])
     page.goto(URL + '#/game/tetris'); page.wait_for_timeout(600)
-    page.evaluate("__tt.state = 'playing'; __tt.piece = __tt.piece || {}; __tt.held = []; __tt.move = () => true")
+    # (pieza de mentira: el bucle del juego no debe moverla mientras dura la comprobación)
+    page.evaluate("__tt.update = () => {}; __tt.state = 'playing'; __tt.piece = __tt.piece || {}; __tt.held = []; __tt.move = () => true")
     page.evaluate("__tt.act('left', true); __tt.act('right', true); __tt.act('right', false)")
     check(page.evaluate("__tt.dir") == -1, 'Tetris: izquierda y derecha a la vez, al soltar derecha sigue a la izquierda')
 
