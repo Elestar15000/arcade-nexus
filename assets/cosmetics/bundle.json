@@ -1,12 +1,12 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:7d21a85f765d62376c3f5f2b707c64c94b837470",
+    "cat": "v3:88fcb8b9a6f1a6ef79619d6774ff243e894cc4ee",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "fe56b3b57346bd1517006936acf0eb7ce4772307",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221"
   },
-  "updatedAt": 1797981272423,
+  "updatedAt": 1797982012339,
   "items": [
     {
       "id": "fr-silver",
@@ -33,14 +33,6 @@
       "desc": "Un anillo de luz que late.",
       "price": 350,
       "css": ".avatar.frame-fr-neon::after { border: 2px solid #3de0f5; box-shadow: 0 0 10px #3de0f5, inset 0 0 8px #3de0f5; animation: rw-pulse 1.8s ease-in-out infinite; }"
-    },
-    {
-      "id": "fr-diamond",
-      "kind": "frame",
-      "name": "Rombos",
-      "desc": "Rombos dorados girando alrededor del avatar.",
-      "price": 600,
-      "css": ".avatar.frame-fr-diamond::after { inset: -7px; background: repeating-conic-gradient(#FFD43B 0 10deg, transparent 10deg 30deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); animation: rw-spin 10s linear infinite; }"
     },
     {
       "id": "fr-fire",
@@ -1059,7 +1051,8 @@
     "av:rw-legend": 0,
     "av:rw-nexito": 0,
     "fr-nexito": 0,
-    "bn-geoda": 0
+    "bn-geoda": 0,
+    "fr-diamond": 0
   },
   "svg": {
     "t-estratega": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\r\n  <path d=\"M7 21h11l-.8-5.5c-.4-3 .3-6.4-1.2-9.2C14.4 3.5 11.5 2.5 9 3l1 2-4.5 4.5L6 12l3-.5 2-1.5c-.3 2.5-2.5 4-3.5 6.5z\"/>\r\n  <path d=\"M5.5 21.5h13\"/>\r\n</svg>\r\n",
