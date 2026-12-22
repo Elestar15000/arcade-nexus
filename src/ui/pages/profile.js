@@ -25,13 +25,13 @@ import { Nexus } from '../../core/namespace.js';
     function openPassword(rerender) {
         const body = document.createElement('div');
         body.innerHTML = `
-            <label class="field"><span class="field-label">Contraseña actual</span>
-                <input class="input" id="pw-cur" type="password" autocomplete="current-password" /></label>
-            <label class="field"><span class="field-label">Nueva contraseña <small>(mínimo ${users().limits.PASS_MIN} caracteres)</small></span>
-                <input class="input" id="pw-new" type="password" autocomplete="new-password" /></label>
-            <label class="field"><span class="field-label">Repite la nueva contraseña</span>
-                <input class="input" id="pw-new2" type="password" autocomplete="new-password" /></label>
-            <p class="form-error" role="alert" hidden></p>`;
+            <label class="field"><span class="form-label">Contraseña actual</span>
+                <input class="form-control" id="pw-cur" type="password" autocomplete="current-password" /></label>
+            <label class="field"><span class="form-label">Nueva contraseña <small>(mínimo ${users().limits.PASS_MIN} caracteres)</small></span>
+                <input class="form-control" id="pw-new" type="password" autocomplete="new-password" /></label>
+            <label class="field"><span class="form-label">Repite la nueva contraseña</span>
+                <input class="form-control" id="pw-new2" type="password" autocomplete="new-password" /></label>
+            <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" role="alert" hidden></p>`;
         const err = $('.form-error', body);
 
         const m = Nexus.ui.modal.open({
@@ -59,9 +59,9 @@ import { Nexus } from '../../core/namespace.js';
         const body = document.createElement('div');
         body.innerHTML = `
             <p class="modal-text left">${has ? 'Se creará un código nuevo y <b>el anterior dejará de valer</b>.' : 'Con este código podrás poner una contraseña nueva si algún día la olvidas.'}</p>
-            <label class="field"><span class="field-label">Escribe tu contraseña para confirmar</span>
-                <input class="input" id="rc-pw" type="password" autocomplete="current-password" /></label>
-            <p class="form-error" role="alert" hidden></p>`;
+            <label class="field"><span class="form-label">Escribe tu contraseña para confirmar</span>
+                <input class="form-control" id="rc-pw" type="password" autocomplete="current-password" /></label>
+            <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" role="alert" hidden></p>`;
         const err = $('.form-error', body);
         let code = '';
         const m = Nexus.ui.modal.open({
@@ -89,9 +89,9 @@ import { Nexus } from '../../core/namespace.js';
         const body = document.createElement('div');
         body.innerHTML = `
             <p class="modal-text left">Se borrarán tu cuenta, tu progreso, tus logros y tu puesto en el ranking. No se puede deshacer.</p>
-            <label class="field"><span class="field-label">Escribe tu contraseña para confirmar</span>
-                <input class="input" id="del-pw" type="password" autocomplete="current-password" /></label>
-            <p class="form-error" role="alert" hidden></p>`;
+            <label class="field"><span class="form-label">Escribe tu contraseña para confirmar</span>
+                <input class="form-control" id="del-pw" type="password" autocomplete="current-password" /></label>
+            <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" role="alert" hidden></p>`;
         const err = $('.form-error', body);
         const m = Nexus.ui.modal.open({
             title: 'Eliminar cuenta', icon: '🗑️', className: 'modal-sm', body,
@@ -135,9 +135,9 @@ import { Nexus } from '../../core/namespace.js';
                         <div class="profile-hero-info">
                             <h2>${esc(user.name)}</h2>
                             ${RW && RW.equipped('title') ? Nexus.ui.titleChip(RW.equipped('title'), 'lg') : ''}
-                            <p class="muted">${esc(lv.rank.icon)} ${esc(lv.rank.name)} · Nivel ${lv.level} · Miembro desde ${esc(formatDate(user.createdAt))}</p>
+                            <p class="text-body-tertiary">${esc(lv.rank.icon)} ${esc(lv.rank.name)} · Nivel ${lv.level} · Miembro desde ${esc(formatDate(user.createdAt))}</p>
                             ${C.progressBar(lv.pct)}
-                            <small class="muted">${formatNumber(lv.xp)} / ${formatNumber(lv.next)} XP · ${formatNumber(lv.total)} XP totales · ${esc(formatDuration(data.meta.playTime))} jugados</small>
+                            <small class="text-body-tertiary">${formatNumber(lv.xp)} / ${formatNumber(lv.next)} XP · ${formatNumber(lv.total)} XP totales · ${esc(formatDuration(data.meta.playTime))} jugados</small>
                         </div>
                         <div class="pf-hero-side">
                             <a class="rw-wallet" href="#/cosmetics" data-cos-tab="tienda" title="Rombos">${Nexus.ui.celebrate.diamond(18)}<b>${formatNumber(RW ? RW.balance() : 0)}</b><small>Rombos</small></a>
@@ -148,7 +148,7 @@ import { Nexus } from '../../core/namespace.js';
 
                     <section class="section card-surface pf-showcase">
                         <div class="section-head"><h2 class="section-title"><span>⭐</span> Escaparate</h2>
-                            <span class="muted small">${formatNumber(A.points())} puntos de logro</span></div>
+                            <span class="text-body-tertiary small">${formatNumber(A.points())} puntos de logro</span></div>
                         ${showcase.length ? `<div class="pf-show">${showcase.map(id => { const d = A.get(id); return `<div class="pf-show-item rarity-${esc(d.rarity)}">${Nexus.ui.celebrate.badge(d, 'lg')}<b>${esc(d.name)}</b><small>${esc(A.RARITY[d.rarity].label)}</small></div>`; }).join('')}</div>`
                             : C.empty('⭐', 'Tu escaparate está vacío', 'En Logros, pulsa ☆ en hasta 3 logros conseguidos para enseñarlos aquí, en el ranking y en las salas online.')}
                     </section>
@@ -169,7 +169,7 @@ import { Nexus } from '../../core/namespace.js';
 
                     <section class="section card-surface">
                         <h2 class="section-title"><span>🔐</span> Cuenta y seguridad</h2>
-                        <p class="muted" id="pf-sync">${esc(SYNC_TEXT[U.sync] || '')}</p>
+                        <p class="text-body-tertiary" id="pf-sync">${esc(SYNC_TEXT[U.sync] || '')}</p>
                         <div class="pf-rc${user.recovery ? '' : ' is-missing'}"><span>${user.recovery
                             ? '🔑 Tienes un <b>código de recuperación</b>. Si lo has perdido, crea otro (el anterior dejará de valer).'
                             : '⚠️ No tienes <b>código de recuperación</b>: si olvidas la contraseña no podrás entrar. Créalo y guárdalo.'}</span>
@@ -183,8 +183,8 @@ import { Nexus } from '../../core/namespace.js';
                     <section class="section card-surface danger-zone">
                         <h2 class="section-title"><span>⚠️</span> Zona de peligro</h2>
                         <div class="btn-row">
-                            <button class="btn btn-danger-ghost" id="pf-reset" type="button">Reiniciar progreso</button>
-                            <button class="btn btn-danger-ghost" id="pf-delete" type="button">Eliminar cuenta</button>
+                            <button class="btn btn-outline-danger" id="pf-reset" type="button">Reiniciar progreso</button>
+                            <button class="btn btn-outline-danger" id="pf-delete" type="button">Eliminar cuenta</button>
                         </div>
                     </section>
                 </div>`;

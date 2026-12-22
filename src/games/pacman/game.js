@@ -223,11 +223,11 @@ export default (function () {
                     { id: 'level', icon: '🏁', init: '1', title: 'Nivel' }] })}
                 <div class="ax-body">
                     <div class="ax-stage-wrap" id="pm-wrap">
-                        <div class="ax-stage" id="pm-stage">
+                        <div class="ax-stage overflow-hidden" id="pm-stage">
                             <canvas id="pm-canvas" aria-label="Laberinto de Pac-Man Nexus"></canvas>
-                            <div class="ax-toast" id="pm-toast" role="status"></div>
+                            <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="pm-toast" role="status"></div>
                         </div>
-                        <div class="ax-overlay" id="pm-overlay"></div>
+                        <div class="ax-overlay overflow-y-auto" id="pm-overlay"></div>
                     </div>
                     <aside class="ax-side">
                         <div class="ax-card" id="pm-powers-card">
@@ -948,8 +948,8 @@ export default (function () {
             if (this.state !== 'playing') return;
             this.state = 'paused';
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">PAUSA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">PAUSA</h2>
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
@@ -973,18 +973,18 @@ export default (function () {
             const best = ms ? `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts` : 'Aún sin récord';
             const bestiary = ORDER.map(id => `<li><span class="pm-dot" style="background:${GHOSTS[id].color}"></span><b>${GHOSTS[id].name}</b> — ${GHOSTS[id].desc}</li>`).join('');
             const powers = Object.values(POWERS).map(p => `<li>${p.icon} <b>${p.name}</b> — ${p.desc}</li>`).join('');
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">PAC-MAN NEXUS</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">PAC-MAN NEXUS</h2>
                 <p class="ax-sub">Laberinto clásico con poderes y enemigos con personalidad</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
-                <details class="ax-help"><summary>📖 Controles y reglas</summary><ul>
+                <details class="ax-help text-start"><summary>📖 Controles y reglas</summary><ul>
                     <li><kbd>←↑↓→</kbd> / <kbd>WASD</kbd> mover (o desliza en pantallas táctiles) · <kbd>Espacio</kbd> o <kbd>1</kbd> usa el poder de la ranura 1, <kbd>2</kbd> el de la ranura 2 · <kbd>P</kbd> pausa.</li>
                     <li>Come todas las pastillas. Las píldoras grandes asustan a los fantasmas (menos al Blindado): cómelos en cadena para 200-400-800-1600.</li>
                     <li>Los <b>poderes</b> aparecen en el mapa (modos Nexus y Horda) y se guardan en 2 ranuras; con las dos llenas, el nuevo se activa al instante. Caducan si no los recoges.</li>
                     <li>Vida extra cada 10.000 puntos.</li>
                 </ul></details>
-                <details class="ax-help"><summary>👾 Bestiario (8 enemigos)</summary><ul>${bestiary}</ul></details>
-                <details class="ax-help"><summary>⚡ Poderes (7)</summary><ul>${powers}</ul></details>
+                <details class="ax-help text-start"><summary>👾 Bestiario (8 enemigos)</summary><ul>${bestiary}</ul></details>
+                <details class="ax-help text-start"><summary>⚡ Poderes (7)</summary><ul>${powers}</ul></details>
                 <div class="ax-best">${best}</div>
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="start" type="button">▶ Jugar · ${esc(this.mode.label)}</button></div>
             </div>`;
@@ -1225,8 +1225,8 @@ export default (function () {
             const el = this.$('#pm-slots');
             if (!el) return;
             el.innerHTML = this.slots.map((k, i) => k
-                ? `<button type="button" class="pm-slot on" data-slot="${i}" title="${esc(POWERS[k].desc)}"><span class="pm-slot-icon">${POWERS[k].icon}</span><span class="pm-slot-name">${esc(POWERS[k].name)}</span><kbd>${i === 0 ? 'Espacio' : '2'}</kbd></button>`
-                : `<button type="button" class="pm-slot" data-slot="${i}" disabled><span class="pm-slot-icon">·</span><span class="pm-slot-name">Vacía</span><kbd>${i === 0 ? 'Espacio' : '2'}</kbd></button>`).join('');
+                ? `<button type="button" class="pm-slot on" data-slot="${i}" title="${esc(POWERS[k].desc)}"><span class="pm-slot-icon">${POWERS[k].icon}</span><span class="pm-slot-name fw-bold">${esc(POWERS[k].name)}</span><kbd>${i === 0 ? 'Espacio' : '2'}</kbd></button>`
+                : `<button type="button" class="pm-slot" data-slot="${i}" disabled><span class="pm-slot-icon">·</span><span class="pm-slot-name fw-bold">Vacía</span><kbd>${i === 0 ? 'Espacio' : '2'}</kbd></button>`).join('');
             this.slots.forEach((k, i) => { const b = this.$('#pm-t' + i); if (b) { b.textContent = k ? POWERS[k].icon : '·'; b.classList.toggle('empty', !k); } });
         }
         updateEffects() {

@@ -91,12 +91,12 @@ export default (function () {
                 <div class="ax-body bi-body">
                     <div class="bi-main">
                     <div class="ax-stage-wrap" id="bi-wrap">
-                        <div class="ax-stage bi-stage" id="bi-stage">
+                        <div class="ax-stage overflow-hidden bi-stage" id="bi-stage">
                             <canvas id="bi-canvas" aria-label="Mesa de billar" tabindex="0"></canvas>
-                            <div class="ax-toast" id="bi-toast" role="status"></div>
+                            <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="bi-toast" role="status"></div>
                         </div>
-                        <div class="ax-overlay bi-overlay" id="bi-overlay"></div>
-                        <div class="ol-overlay" id="bi-online" hidden></div>
+                        <div class="ax-overlay overflow-y-auto bi-overlay" id="bi-overlay"></div>
+                        <div class="ol-overlay justify-content-center overflow-y-auto" id="bi-online" hidden></div>
                     </div>
                     <div class="bi-touch" id="bi-touch">
                         <div class="bi-spin bi-spin-m" data-spin role="slider" tabindex="0" aria-label="Efecto"><i></i></div>
@@ -120,7 +120,7 @@ export default (function () {
                                     <button class="btn btn-primary btn-glow bi-shoot" id="bi-shoot" type="button">🎱 Tirar</button>
                                 </div>
                             </div>
-                            <p class="bi-tip muted small" id="bi-tip"></p>
+                            <p class="bi-tip text-body-tertiary small" id="bi-tip"></p>
                         </div>
                         <div class="ax-card">
                             <div class="bi-actions">
@@ -646,8 +646,8 @@ export default (function () {
             const playing = this.phase === 'aim' || this.phase === 'moving';
             this.overlay.hidden = false;
             const best = arcade.stats('billiards');
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <div class="bi-logo"><span class="bi-logo-ball" aria-hidden="true"><b>8</b></span> BILLAR</div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="bi-logo lh-1 justify-content-center"><span class="bi-logo-ball" aria-hidden="true"><b>8</b></span> BILLAR</div>
                 <p class="ax-sub">Bola 8: mete tus siete bolas (lisas o rayadas) y después la negra.</p>
                 <div class="bi-choices">
                     <button type="button" class="bi-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>
@@ -655,7 +655,7 @@ export default (function () {
                     <button type="button" class="bi-choice" data-do="practice"><span>🎯</span><strong>Práctica</strong><small>Mete las 15 bolas en el menor número de tiros</small></button>
                 </div>
                 ${best.played ? `<div class="ax-best">Llevas <b>${best.wins}</b> victorias en ${best.played} partidas</div>` : ''}
-                <details class="bi-rules"><summary>Reglas de la bola 8</summary>
+                <details class="bi-rules text-start text-body-secondary"><summary>Reglas de la bola 8</summary>
                     <ul>
                         <li>Rompe un jugador desde detrás de la línea de saque. Tras el saque la mesa está «abierta».</li>
                         <li>La primera bola que metas (sin falta) decide tu grupo: lisas (1–7) o rayadas (9–15).</li>
@@ -673,8 +673,8 @@ export default (function () {
             const ms = arcade.stats('billiards').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">CONTRA LA MÁQUINA</h2>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), this.level.id)}
                 <div class="ax-best">${rec}</div>
                 <div class="ax-play-row">

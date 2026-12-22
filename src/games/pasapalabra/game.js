@@ -163,18 +163,18 @@ export default (function () {
                     ${kit.heroHeader({ emoji: Nexus.ui.icons.logo('pasapalabra'), title: 'Pasapalabra', badge: 'Reto mental', sub: 'Completa el rosco de la A a la Z antes de que se acabe el tiempo',
                         stats: `<div class="pill" title="Aciertos"><span class="pill-ico" aria-hidden="true">✅</span><span class="pill-text"><small class="pill-label">Aciertos</small><span class="pill-value" data-el="hOk">0</span></span></div>
                             <div class="pill" title="Fallos"><span class="pill-ico" aria-hidden="true">❌</span><span class="pill-text"><small class="pill-label">Fallos</small><span class="pill-value" data-el="hBad">0</span></span></div>` })}
-                    <div class="pp-body">
-                        <div class="pp-toolbar">
-                            <div class="segmented" role="radiogroup" aria-label="Modo de juego" data-el="modes">
-                                ${MODE_ORDER.map(m => `<button type="button" role="radio" data-mode="${m}">${m === 'daily'
+                    <div class="pp-body overflow-y-auto">
+                        <div class="pp-toolbar flex-wrap justify-content-center">
+                            <div class="btn-group segmented" role="radiogroup" aria-label="Modo de juego" data-el="modes">
+                                ${MODE_ORDER.map(m => `<button class="btn" type="button" role="radio" data-mode="${m}">${m === 'daily'
                                     // Icono propio con el día de hoy (el del sistema dibuja «17 de julio» y parecía la fecha del rosco)
                                     ? `<span class="pp-cal" aria-hidden="true">${new Date().getDate()}</span>`
                                     : DIFF[m].emoji} ${DIFF[m].label}</button>`).join('')}
                             </div>
                             <button type="button" class="btn btn-ghost btn-sm" data-el="new">🔄 Nuevo rosco</button>
-                            <button type="button" class="icon-btn" data-el="help" aria-label="Cómo se juega" title="Cómo se juega">?</button>
+                            <button type="button" class="icon-btn align-items-center fw-bold" data-el="help" aria-label="Cómo se juega" title="Cómo se juega">?</button>
                         </div>
-                        <div class="pp-main">
+                        <div class="pp-main flex-wrap justify-content-center">
                             <div class="pp-ring-wrap" data-el="ring"></div>
                             <div class="pp-side" data-el="panel"></div>
                         </div>
@@ -422,8 +422,8 @@ export default (function () {
         missedHtml() {
             const st = this.st;
             const miss = st.qs.map((q, i) => ({ q, r: st.res[i] })).filter(x => x.r !== RESULT.OK);
-            if (!miss.length) return '<p class="muted small" style="text-align:center">¡Rosco perfecto! 🎉</p>';
-            return `<div class="pp-missed"><strong>Para repasar</strong>${miss.map(({ q, r }) =>
+            if (!miss.length) return '<p class="text-body-tertiary small" style="text-align:center">¡Rosco perfecto! 🎉</p>';
+            return `<div class="pp-missed flex-wrap justify-content-center"><strong>Para repasar</strong>${miss.map(({ q, r }) =>
                 `<span class="pp-miss ${r === RESULT.FAIL ? 'f' : ''}"><b>${esc(q.l)}</b> ${esc(q.a)}</span>`).join('')}</div>`;
         }
 
@@ -485,7 +485,7 @@ export default (function () {
                 title: 'Cómo se juega', icon: '🎡', className: 'modal-help',
                 body: `
                     <p class="modal-text left">Completa el <b>rosco de ${B().LETTERS.length} letras</b> lo más rápido que puedas. Cada letra tiene una definición: la respuesta <b>empieza por</b> esa letra (o <b>contiene</b> la Ñ o la X).</p>
-                    <ul class="help-list">
+                    <ul class="help-list text-body-secondary">
                         <li>Escribe la respuesta y pulsa <b>Enter</b>. Las tildes no importan; la <b>Ñ</b> sí es una letra distinta.</li>
                         <li>🟩 acierto · 🟥 fallo (no se puede repetir) · 🟦 pasada. Escribe <b>pasapalabra</b> o pulsa el botón para dejarla para la siguiente vuelta.</li>
                         <li>Superas el rosco con <b>20 aciertos en Básico, 18 en Medio y en la Diaria, 16 en Difícil y 14 en Profesional</b>. Acertar las 25 es un <b>rosco perfecto</b> (+500 puntos).</li>
@@ -524,10 +524,10 @@ export default (function () {
             this.el('ring').innerHTML = `
                 <div class="pp-ring" role="img" aria-label="Rosco: ${ok} aciertos, ${bad} fallos, ${pend} pendientes">
                     ${st.qs.map((q, i) => `<div class="pp-l" data-s="${st.res[i]}"${st.status === 'playing' && i === st.idx ? ' data-cur' : ''}${st.status === 'over' && st.res[i] !== RESULT.OK && st.res[i] !== RESULT.FAIL ? ' data-miss' : ''} style="--a:${(i * 360 / n - 90).toFixed(3)}deg"><span>${esc(q.l)}</span></div>`).join('')}
-                    <div class="pp-core">
+                    <div class="pp-core justify-content-center">
                         ${st.status === 'over'
-                            ? `<div class="pp-time" title="Tu marca">${formatTime(st.time)}</div>`
-                            : `<div class="pp-time pp-cur-letter">${st.status === 'playing' ? esc(st.qs[st.idx].l) : '🎡'}</div>`}
+                            ? `<div class="pp-time lh-1" title="Tu marca">${formatTime(st.time)}</div>`
+                            : `<div class="pp-time lh-1 pp-cur-letter">${st.status === 'playing' ? esc(st.qs[st.idx].l) : '🎡'}</div>`}
                         <div class="pp-score"><span class="ok">✔ ${ok}</span><span class="bad">✖ ${bad}</span><span class="pend">… ${pend}</span></div>
                     </div>
                 </div>`;
@@ -541,7 +541,7 @@ export default (function () {
 
         patternHtml(q) {
             const st = this.st, d = DIFF[st.mode];
-            if (!d.showLen) return '<span class="pp-pattern muted">Longitud oculta</span>';
+            if (!d.showLen) return '<span class="pp-pattern pp-muted">Longitud oculta</span>';
             const word = B().norm(q.a);
             const shown = (q.c ? 0 : 1) + (st.hints[st.idx] || 0);
             const chars = Array.from(word).map((ch, i) => i < shown ? ch.toUpperCase() : '_');
@@ -553,16 +553,16 @@ export default (function () {
             if (st.status === 'ready') {
                 el.innerHTML = `
                     <div class="pp-card pp-intro">
-                        <div class="pp-intro-emoji">${d.emoji}</div>
+                        <div class="pp-intro-emoji lh-1">${d.emoji}</div>
                         <h2>${esc(st.mode === 'daily' ? 'Rosco diario' : 'Rosco ' + d.label.toLowerCase())}</h2>
                         <p>${esc(d.desc)}</p>
-                        <ul class="pp-rules">
+                        <ul class="pp-rules flex-wrap justify-content-center">
                             <li>⏱️ <b>Sin cuenta atrás</b></li>
                             <li>💡 <b>${d.hints}</b> ${d.hints === 1 ? 'pista' : 'pistas'}</li>
                             <li>✨ Puntos ×<b>${d.mult}</b></li>
                         </ul>
                         <button type="button" class="btn btn-primary btn-glow btn-lg" data-act="start">▶ Empezar</button>
-                        <small class="muted">Juega a tu ritmo: al terminar verás tu marca de tiempo${d.penalty ? ` (cada fallo suma ${d.penalty} s)` : ''}.</small>
+                        <small class="text-body-tertiary">Juega a tu ritmo: al terminar verás tu marca de tiempo${d.penalty ? ` (cada fallo suma ${d.penalty} s)` : ''}.</small>
                     </div>`;
                 return;
             }
@@ -577,10 +577,10 @@ export default (function () {
                             <div><span>Fallos</span><b>${st.fails}</b></div>
                             <div><span>Puntos</span><b>${formatNumber(st.score)}</b></div>
                         </div>
-                        <div class="pp-end-actions">
+                        <div class="pp-end-actions flex-wrap">
                             <button type="button" class="btn btn-ghost" data-act="share">📋 Compartir</button>
                             ${st.mode === 'daily'
-                                ? `<span class="muted small">Vuelve mañana para un rosco nuevo, o prueba un aleatorio.</span>`
+                                ? `<span class="text-body-tertiary small">Vuelve mañana para un rosco nuevo, o prueba un aleatorio.</span>`
                                 : `<button type="button" class="btn btn-primary" data-act="again">🔄 Otro rosco</button>`}
                         </div>
                         <details class="pp-review"><summary>📖 Ver respuestas</summary>
@@ -598,15 +598,15 @@ export default (function () {
                         <span class="pp-qletter">${esc(q.l)}</span>
                         <span class="pp-qtype">${q.c ? 'Contiene la' : 'Empieza por'} <b>${esc(q.l)}</b></span>
                     </div>
-                    ${st.contest ? '<div class="pp-clock" data-el="clock" role="timer">⏳</div>' : ''}
-                    <p class="pp-def" data-el="def">${esc(q.d)}</p>
+                    ${st.contest ? '<div class="pp-clock align-self-start" data-el="clock" role="timer">⏳</div>' : ''}
+                    <p class="pp-def fw-semibold" data-el="def">${esc(q.d)}</p>
                     ${this.patternHtml(q)}
                     <form class="pp-form" data-el="form" autocomplete="off">
                         <input type="text" name="a" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tu respuesta…" aria-label="Respuesta">
                         <button type="submit" class="btn btn-primary">Responder</button>
                     </form>
                     <div class="pp-msg" data-el="msg" role="status" aria-live="polite"></div>
-                    <div class="pp-actions">
+                    <div class="pp-actions flex-wrap">
                         <button type="button" class="btn btn-ghost" data-act="pass">⏭ Pasapalabra</button>
                         ${d.hints ? `<button type="button" class="btn btn-ghost" data-act="hint" ${canHint ? '' : 'disabled'}>💡 Pista (${st.hintsLeft})</button>` : ''}
                         <button type="button" class="btn btn-ghost" data-act="giveup">🏳️ Rendirse</button>
@@ -639,9 +639,9 @@ export default (function () {
     function statsExtra(gs) {
         const ex = gs.extra || {};
         return `
-            <h3 class="subhead">Roscos</h3>
-            <p class="muted small">Mejor rosco: <b>${ex.bestOk || 0}/${B().LETTERS.length}</b> · Roscos perfectos: <b>${ex.perfects || 0}</b> · Letras acertadas en total: <b>${formatNumber(ex.totalOk || 0)}</b></p>
-            <p class="muted small">Racha diaria: <b>${ex.dailyStreak || 0}</b> · Mejor racha diaria: <b>${ex.dailyBest || 0}</b></p>`;
+            <h3 class="subhead fw-bold text-body-secondary">Roscos</h3>
+            <p class="text-body-tertiary small">Mejor rosco: <b>${ex.bestOk || 0}/${B().LETTERS.length}</b> · Roscos perfectos: <b>${ex.perfects || 0}</b> · Letras acertadas en total: <b>${formatNumber(ex.totalOk || 0)}</b></p>
+            <p class="text-body-tertiary small">Racha diaria: <b>${ex.dailyStreak || 0}</b> · Mejor racha diaria: <b>${ex.dailyBest || 0}</b></p>`;
     }
 
     const plugin = definePlugin({ pasapalabra: (root) => new Pasapalabra(root) });

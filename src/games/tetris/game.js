@@ -153,21 +153,21 @@ export default (function () {
                         ${Kit.mascot('¡Tú puedes! ¡Vamos!')}
                     </aside>
                     <div class="ax-stage-wrap" id="tt-wrap">
-                        <div class="ax-stage" id="tt-stage">
+                        <div class="ax-stage overflow-hidden" id="tt-stage">
                             <canvas id="tt-canvas" aria-label="Tablero de Tetris Fusion"></canvas>
-                            <div class="ax-toast" id="tt-toast" role="status"></div>
+                            <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="tt-toast" role="status"></div>
                         </div>
                         <div class="tt-mcol" aria-hidden="true">
                             <small>Reserva</small><canvas id="tt-hold-m" width="120" height="96"></canvas>
                             <small>Siguen</small><canvas id="tt-next-m" width="120" height="300"></canvas>
                         </div>
-                        <div class="ax-overlay" id="tt-overlay"></div>
+                        <div class="ax-overlay overflow-y-auto" id="tt-overlay"></div>
                     </div>
                     <aside class="ax-side tt-right">
                         <div class="ax-card tt-next-card"><h3>⏭️ Siguientes</h3><canvas id="tt-next" class="ax-mini" width="160" height="432"></canvas></div>
                         <div class="ax-card" id="tt-energy-card">
                             <h3>⚡ Energía</h3>
-                            <div class="ax-bar"><i id="tt-energy"></i></div>
+                            <div class="ax-bar overflow-hidden"><i id="tt-energy"></i></div>
                             <div class="ax-btn-row">
                                 <button class="btn btn-ghost" id="tt-btn-rewind" type="button" title="Deshace la última pieza (Q)">⏪ Rebobinar · ${ENERGY_REWIND}</button>
                                 <button class="btn btn-ghost" id="tt-btn-purge" type="button" title="Borra las 3 filas de abajo (E)">🧹 Purga · ${ENERGY_PURGE}</button>
@@ -791,8 +791,8 @@ export default (function () {
             this.state = 'paused';
             this.dir = 0; this.softDrop = false;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">PAUSA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">PAUSA</h2>
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
@@ -810,11 +810,11 @@ export default (function () {
             const gs = arcade.stats('tetris');
             const ms = gs.byMode[this.mode.id];
             const best = ms ? (this.mode.sprint && ms.bestTime !== null ? `Mejor: <b>${Nexus.util.formatTime(ms.bestTime)}</b>` : `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts`) : 'Aún sin récord';
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">TETRIS FUSION</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">TETRIS FUSION</h2>
                 <p class="ax-sub">${esc(this.mode.desc)}</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
-                <details class="ax-help"><summary>📖 Cómo se juega</summary><ul>
+                <details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>
                     <li><kbd>←</kbd><kbd>→</kbd> mover · <kbd>↑</kbd>/<kbd>X</kbd> girar · <kbd>Z</kbd> girar al revés · <kbd>↓</kbd> bajar · <kbd>Espacio</kbd> caída directa · <kbd>C</kbd> reserva · <kbd>P</kbd> pausa.</li>
                     <li><b>Bloques de poder</b>: un cuadro de la pieza trae 💥 Bomba (área 5×5), ⚡ Rayo (columna entera), ❄️ Hielo (congela la caída 6 s) o ⭐ Estrella (×2 en 3 limpiezas). Se activan <i>al limpiar su línea</i> y pueden encadenarse. Los ves venir en «Siguientes».</li>
                     <li><b>Energía</b>: cada línea la carga. <kbd>Q</kbd> ⏪ Rebobinar (${ENERGY_REWIND}) deshace la última pieza y su puntuación; <kbd>E</kbd> 🧹 Purga (${ENERGY_PURGE}) borra las 3 filas de abajo.</li>

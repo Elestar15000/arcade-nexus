@@ -120,7 +120,7 @@
 .nxt-settings { display: flex; flex-direction: column; gap: 14px; }
 .nxt-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .nxt-form label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-.nxt-form .input { width: 200px; }
+.nxt-form .form-control { width: 200px; }
 .nxt-form input[type=number] { width: 80px; }
 .nxt-form > span:first-child { font-weight: 600; min-width: 220px; display: flex; flex-direction: column; }
 .nxt-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-dim); }
@@ -224,6 +224,6 @@ html[data-pet-hidden] .nav-item[data-route="pet"] { display: none; }
     .nxt-acts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .nxt-need { grid-template-columns: 26px 74px minmax(0, 1fr) 42px; gap: 8px; }
     .nxt-foods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .nxt-form .input { width: 100%; }
+    .nxt-form .form-control { width: 100%; }
 }
 .nxt-wear-shop { text-decoration: none; }

@@ -28,7 +28,7 @@ export default (function () {
     function streetLine(v, g) {
         const L = v.streetLog && v.streetLog.length ? v.streetLog : null;
         if (!L) return '';
-        return `<div class="pk-line">${L.slice(-6).map(x => `<span><b>${nm(g, x.s)}</b> ${x.allin && x.t !== 'fold' && x.t !== 'check' ? 'all-in' : ACT[x.t]}${x.t === 'raise' ? ' ' + formatNumber(x.to) : ''}</span>`).join(' · ')}</div>`;
+        return `<div class="pk-line text-body-tertiary text-center mt-1">${L.slice(-6).map(x => `<span><b>${nm(g, x.s)}</b> ${x.allin && x.t !== 'fold' && x.t !== 'check' ? 'all-in' : ACT[x.t]}${x.t === 'raise' ? ' ' + formatNumber(x.to) : ''}</span>`).join(' · ')}</div>`;
     }
     const poker = {
         id: 'poker', name: 'Póker', title: 'PÓKER', emoji: '♠️', accent: '#10b981', rules: PK,
@@ -50,17 +50,17 @@ export default (function () {
             if (sd && v.phase !== 'bet') {
                 // Resultado compacto: las cartas enseñadas ya se ven en cada asiento
                 res = sd.uncontested
-                    ? `<div class="pk-result"><b>🏆 ${nm(g, sd.winners[0])}</b> se lleva ${formatNumber(sd.amounts[sd.winners[0]])}: los demás se retiran.</div>`
-                    : `<div class="pk-result">${sd.pots.map((pt, k) => `<div>${sd.pots.length > 1 ? `<small>${k === 0 ? 'Bote principal' : 'Bote secundario'}</small> ` : ''}<b>🏆 ${pt.winners.map(i => nm(g, i)).join(' y ')}</b> gana${pt.winners.length > 1 ? 'n' : ''} ${formatNumber(pt.amount)} · ${esc(pt.name)}</div>`).join('')}
+                    ? `<div class="pk-result text-center"><b>🏆 ${nm(g, sd.winners[0])}</b> se lleva ${formatNumber(sd.amounts[sd.winners[0]])}: los demás se retiran.</div>`
+                    : `<div class="pk-result text-center">${sd.pots.map((pt, k) => `<div>${sd.pots.length > 1 ? `<small>${k === 0 ? 'Bote principal' : 'Bote secundario'}</small> ` : ''}<b>🏆 ${pt.winners.map(i => nm(g, i)).join(' y ')}</b> gana${pt.winners.length > 1 ? 'n' : ''} ${formatNumber(pt.amount)} · ${esc(pt.name)}</div>`).join('')}
                         <ul>${sd.results.filter(r => !sd.winners.includes(r.seat)).map(r => `<li>${nm(g, r.seat)}: ${esc(r.name)}</li>`).join('')}</ul></div>`;
             }
             return `<div class="pk-center">
-                <div class="pk-street">${esc(STREET[v.street] || '')} · Mano ${v.handNo} · ciegas ${v.sb}/${v.bb}</div>
+                <div class="pk-street text-uppercase">${esc(STREET[v.street] || '')} · Mano ${v.handNo} · ciegas ${v.sb}/${v.bb}</div>
                 <div class="pk-board">${slots}</div>
-                <div class="pk-pot"><span class="pk-chip" aria-hidden="true"></span> Bote <b>${formatNumber(v.pot)}</b></div>
+                <div class="pk-pot fw-bold"><span class="pk-chip" aria-hidden="true"></span> Bote <b>${formatNumber(v.pot)}</b></div>
                 ${streetLine(v, g)}${res}</div>`;
         },
-        handHtml: (v) => (v.hand.length ? v.hand.map(c => cardHtml(c, { cls: 'pk-hole' })).join('') + (v.myHand ? `<span class="pk-mine">${esc(v.myHand)}</span>` : '')
+        handHtml: (v) => (v.hand.length ? v.hand.map(c => cardHtml(c, { cls: 'pk-hole' })).join('') + (v.myHand ? `<span class="pk-mine align-self-center">${esc(v.myHand)}</span>` : '')
             : '<span class="cg-tip">Te has quedado sin fichas</span>'),
         onCard: () => null,
         extraButtons: (v) => (v.turn === v.me ? [
@@ -75,18 +75,18 @@ export default (function () {
             const p = v.players[i];
             if (!p.active) return 'Eliminado';
             const tags = [];
-            if (i === v.dealer) tags.push('<span class="pk-btn" title="Botón">D</span>');
+            if (i === v.dealer) tags.push('<span class="pk-btn me-1" title="Botón">D</span>');
             if (v.handNo && i === v.sbSeat && v.street === 'preflop') tags.push(`<span class="pk-tag" title="Ciega pequeña: ${v.sb}">Ciega peq.</span>`);
             if (v.handNo && i === v.bbSeat && v.street === 'preflop') tags.push(`<span class="pk-tag" title="Ciega grande: ${v.bb}">Ciega gr.</span>`);
             const st = p.folded ? ' · retirado' : p.allin ? ' · <b>all-in</b>' : '';
-            const chip = p.bet ? ` <span class="pk-bet" title="Apuesta en esta calle"><i></i>${formatNumber(p.bet)}</span>` : '';
-            const cards = p.cards && i !== v.me ? ` <span class="pk-show">${p.cards.map(c => cardHtml(c, { cls: 'xs' })).join('')}</span>` : '';
+            const chip = p.bet ? ` <span class="pk-bet ms-1" title="Apuesta en esta calle"><i></i>${formatNumber(p.bet)}</span>` : '';
+            const cards = p.cards && i !== v.me ? ` <span class="pk-show align-middle ms-1">${p.cards.map(c => cardHtml(c, { cls: 'xs' })).join('')}</span>` : '';
             const mucked = v.showdown && v.showdown.mucked && v.showdown.mucked.includes(i) ? ' · <i>tira sin enseñar</i>' : '';
             return `${tags.join('')}🪙 ${formatNumber(p.chips)}${st}${chip}${mucked}${cards}`;
         },
         scoreHtml: (v, g) => `<div class="cg-ch-scores">${v.players.map((p, i) => [p, i]).sort((a, b) => b[0].chips - a[0].chips).map(([p, i]) => `
             <div class="cg-ch-row ${i === v.me ? 'mine' : ''} ${p.active ? '' : 'out'}"><span>${Nexus.ui.avatar.html(g.pub[i].avatar)} ${nm(g, i)}</span><b>${formatNumber(p.chips)}</b>
-            <span class="cg-bar"><i style="width:${Math.min(100, p.chips / (PK.START * v.n) * 100)}%"></i></span></div>`).join('')}</div>
+            <span class="cg-bar overflow-hidden"><i style="width:${Math.min(100, p.chips / (PK.START * v.n) * 100)}%"></i></span></div>`).join('')}</div>
             <small class="cg-note">Ciegas ${v.sb}/${v.bb} · ${v.fixedBlinds ? 'fijas' : `suben en ${v.nextLevelIn} mano${v.nextLevelIn === 1 ? '' : 's'}`}.</small>`,
         pill: (v) => `${formatNumber(v.players[v.me].chips)} 🪙`,
         sounds: (p, v, g) => {
@@ -135,14 +135,14 @@ export default (function () {
                 ? `<div class="mt-claim">Se dicen <b>${esc(cap(MT.PLURAL[v.rank]))}</b></div>` : `<div class="mt-claim">${v.turn !== null && v.turn !== undefined ? `Abre ${v.turn === v.me ? '<b>tú</b>' : nm(g, v.turn)}` : ''}</div>`;
             const last = v.last && !rv ? `<div class="mt-last">${v.last.seat === v.me ? 'Has puesto' : nm(g, v.last.seat) + ' pone'} <b>${esc(MT.claimText(v.last.count, v.last.rank))}</b></div>` : '';
             const warn = v.pendingWin !== null && v.pendingWin !== undefined && !rv ? `<div class="mt-warn">⚠️ ¡${v.pendingWin === v.me ? 'Te has' : nm(g, v.pendingWin) + ' se ha'} quedado sin cartas!${v.pendingWin === v.me ? ' Si nadie te acusa, ganas.' : ' Si nadie le acusa, gana.'}</div>` : '';
-            const reveal = rv ? `<div class="cg-summary mt-reveal ${rv.lie ? 'lie' : 'truth'}">
+            const reveal = rv ? `<div class="cg-summary overflow-y-auto mt-reveal ${rv.lie ? 'lie' : 'truth'}">
                 <h4>${rv.lie ? '🤥 ¡MENTIRA!' : '😇 ¡Era verdad!'}</h4>
                 <p>${nm(g, rv.caller)} acusa a ${nm(g, rv.seat)}, que decía ${esc(MT.claimText(rv.cards.length, rv.rank))}:</p>
-                <div class="mt-cards">${rv.cards.map(c => cardHtml(c, { cls: 'sm ' + (K.rankOf(c) === rv.rank ? 'ok' : 'bad') })).join('')}</div>
+                <div class="mt-cards justify-content-center">${rv.cards.map(c => cardHtml(c, { cls: 'sm ' + (K.rankOf(c) === rv.rank ? 'ok' : 'bad') })).join('')}</div>
                 <p>${rv.taker === v.me ? '<b>Te llevas</b>' : `<b>${nm(g, rv.taker)}</b> se lleva`} ${rv.count} carta${rv.count === 1 ? '' : 's'}.${rv.dropped && rv.dropped.length ? ` Junta los cuatro ${rv.dropped.map(r => MT.PLURAL[r]).join(' y ')} y los descarta.` : ''}</p></div>` : '';
-            const dead = v.dead.length ? `<div class="mt-dead">Muertos: ${v.dead.map(r => `<span>${esc(cap(MT.PLURAL[r]))}</span>`).join('')}</div>` : '';
+            const dead = v.dead.length ? `<div class="mt-dead flex-wrap justify-content-center">Muertos: ${v.dead.map(r => `<span>${esc(cap(MT.PLURAL[r]))}</span>`).join('')}</div>` : '';
             // Línea de jugadas de la ronda: «Pepa 1 · Paco 2 · Antonio 1»
-            const line = v.plays && v.plays.length ? `<div class="mt-line">${v.plays.slice(-8).map(p => `<span><b>${nm(g, p.seat)}</b> ${p.count}</span>`).join(' · ')}</div>` : '';
+            const line = v.plays && v.plays.length ? `<div class="mt-line text-body-tertiary mt-1">${v.plays.slice(-8).map(p => `<span><b>${nm(g, p.seat)}</b> ${p.count}</span>`).join(' · ')}</div>` : '';
             const win = v.window && !rv ? `<div class="mt-window">⏳ Se puede acusar…</div>` : '';
             return rv ? `<div class="mt-center">${reveal}</div>` : `<div class="mt-center">${claim}${pile}${line}${last}${warn}${win}${dead}</div>`;
         },
@@ -171,7 +171,7 @@ export default (function () {
             const lies = (r) => sel.some(c => K.rankOf(c) !== r);
             if (v.mustOpen) {
                 out.push(`<span class="cg-tip">${sel.length ? `Pon ${sel.length} carta${sel.length === 1 ? '' : 's'} diciendo…` : 'Elige de 1 a 4 cartas y di un número'}</span>`);
-                out.push(`<span class="mt-ranks">${K.RANKS.filter(r => !v.dead.includes(r)).map(r => `<button class="btn btn-sm ${sel.length ? 'btn-primary' : 'btn-ghost'}${sel.length && lies(r) ? ' mt-lie' : ''}" type="button" ${sel.length ? act({ type: 'play', cards: sel, rank: r }) : 'disabled'} title="${esc(cap(MT.PLURAL[r]))}${sel.length && lies(r) ? ' · vas a mentir' : ''}">${esc(cap(MT.PLURAL[r]))}</button>`).join('')}</span>`);
+                out.push(`<span class="mt-ranks flex-wrap justify-content-center">${K.RANKS.filter(r => !v.dead.includes(r)).map(r => `<button class="btn btn-sm ${sel.length ? 'btn-primary' : 'btn-ghost'}${sel.length && lies(r) ? ' mt-lie' : ''}" type="button" ${sel.length ? act({ type: 'play', cards: sel, rank: r }) : 'disabled'} title="${esc(cap(MT.PLURAL[r]))}${sel.length && lies(r) ? ' · vas a mentir' : ''}">${esc(cap(MT.PLURAL[r]))}</button>`).join('')}</span>`);
                 return out;
             }
             if (v.canCall) out.push(`<button class="btn btn-danger mt-call" type="button" ${act({ type: 'call' })}>🗣️ ¡Mentiroso!</button>`);
@@ -184,7 +184,7 @@ export default (function () {
         seatBadge: (v, i) => `${v.players[i].count} carta${v.players[i].count === 1 ? '' : 's'}${v.pendingWin === i ? ' · ¡sin cartas!' : ''}`,
         scoreHtml: (v, g) => `<div class="cg-ch-scores">${v.players.map((p, i) => [p, i]).sort((a, b) => a[0].count - b[0].count).map(([p, i]) => `
             <div class="cg-ch-row ${i === v.me ? 'mine' : ''}"><span>${Nexus.ui.avatar.html(g.pub[i].avatar)} ${nm(g, i)}</span><b>${p.count}</b>
-            <span class="cg-bar"><i style="width:${Math.min(100, p.count / 40 * 100 * v.n / 2)}%"></i></span></div>`).join('')}</div>
+            <span class="cg-bar overflow-hidden"><i style="width:${Math.min(100, p.count / 40 * 100 * v.n / 2)}%"></i></span></div>`).join('')}</div>
             <small class="cg-note">Ronda ${v.round} · montón ${v.pileCount} · retiradas ${v.discarded}. Tus acusaciones: ${v.stats.goodCalls}/${v.stats.calls} acertadas.</small>`,
         pill: (v) => `${v.hand.length} cartas`,
         sounds: (p, v, g) => {

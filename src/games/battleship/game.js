@@ -310,7 +310,7 @@ export default (function () {
 
         build() {
             const board = (id, title) => `
-                <div class="bs-board" id="${id}">
+                <div class="bs-board user-select-none" id="${id}">
                     <div class="bs-corner"></div>
                     ${Array.from({ length: S }, (_, i) => `<div class="bs-lab top">${i + 1}</div>`).join('')}
                     ${Array.from({ length: S }, (_, i) => `<div class="bs-lab side" style="grid-row:${i + 2}">${COLS[i]}</div>`).join('')}
@@ -329,20 +329,20 @@ export default (function () {
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
                 <div class="bs-body" id="bs-body">
                     <div class="bs-banner" id="bs-banner" role="status" aria-live="polite"></div>
-                    <div class="bs-arena">
+                    <div class="bs-arena justify-content-center flex-wrap">
                         <section class="bs-side bs-enemy-side" id="bs-enemy-side">
-                            <h3 class="bs-title" id="bs-enemy-title"><span class="bs-who" id="bs-enemy-who">🎯 Aguas enemigas</span><span class="bs-fleet" id="bs-enemy-fleet"></span></h3>
+                            <h3 class="bs-title m-0 justify-content-between text-uppercase text-body-secondary" id="bs-enemy-title"><span class="bs-who flex-wrap" id="bs-enemy-who">🎯 Aguas enemigas</span><span class="bs-fleet" id="bs-enemy-fleet"></span></h3>
                             <button type="button" class="bs-minimap" id="bs-minimap" aria-label="Tu flota (toca para verla)" title="Tu flota"></button>
                             ${board('bs-enemy', 'Tablero rival')}
                         </section>
                         <section class="bs-side bs-mine-side" id="bs-mine-side">
-                            <h3 class="bs-title" id="bs-mine-title"><span class="bs-who" id="bs-mine-who">⚓ Tu flota</span><span class="bs-fleet" id="bs-my-fleet"></span></h3>
+                            <h3 class="bs-title m-0 justify-content-between text-uppercase text-body-secondary" id="bs-mine-title"><span class="bs-who flex-wrap" id="bs-mine-who">⚓ Tu flota</span><span class="bs-fleet" id="bs-my-fleet"></span></h3>
                             ${board('bs-mine', 'Tu tablero')}
                             <div class="bs-dock" id="bs-dock"></div>
                         </section>
                     </div>
-                    <div class="ax-overlay bs-overlay" id="bs-overlay"></div>
-                    <div class="ol-overlay" id="bs-online" hidden></div>
+                    <div class="ax-overlay overflow-y-auto bs-overlay" id="bs-overlay"></div>
+                    <div class="ol-overlay justify-content-center overflow-y-auto" id="bs-online" hidden></div>
                 </div>
             </div>`;
             this.$ = (s) => this.root.querySelector(s);
@@ -674,7 +674,7 @@ export default (function () {
                 if (this.destroyed) return;
                 let extra = '';
                 let verified = null;
-                if (online && reason !== 'forfeit') { const v = this.verifyPeer(); verified = v.ok; extra = `<p class="bs-verify ${v.ok === true ? 'ok' : v.ok === false ? 'bad' : ''}">${esc(v.text)}</p>`; }
+                if (online && reason !== 'forfeit') { const v = this.verifyPeer(); verified = v.ok; extra = `<p class="bs-verify text-center ${v.ok === true ? 'ok' : v.ok === false ? 'bad' : ''}">${esc(v.text)}</p>`; }
                 extra += this.finalBoardsHtml(verified);
                 const actions = online ? [
                     { label: '🔄 Revancha', kind: 'primary', onClick: () => this.later(() => this.lobby.ready(), 50) },
@@ -723,8 +723,8 @@ export default (function () {
                     const ttl = `${label(i)}${sh ? ' · barco' : ''}${k === 'miss' ? ' · agua' : k === 'hit' ? ' · tocado' : k === 'sunk' ? ' · hundido' : ''}`;
                     return `<i class="${cls.join(' ')}" title="${ttl}"></i>`;
                 }).join('');
-                return `<div class="bsf-board"><div class="bsf-head"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
-                    <div class="bsf-grid">${cells}</div>${note ? `<p class="bsf-note">${esc(note)}</p>` : ''}</div>`;
+                return `<div class="bsf-board text-start"><div class="bsf-head"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
+                    <div class="bsf-grid">${cells}</div>${note ? `<p class="bsf-note m-0 text-body-tertiary">${esc(note)}</p>` : ''}</div>`;
             };
             const fromShots = (arr) => (i) => (arr[i] === MISS ? 'miss' : arr[i] === HIT ? 'hit' : arr[i] === SUNK ? 'sunk' : '');
             const me = arcade.player();
@@ -735,7 +735,7 @@ export default (function () {
             else { foeShips = this.view ? this.view.sunk : []; note = 'Solo se ven los barcos hundidos: el rival no reveló su tablero.'; }
             const foe = board(`🎯 ${this.peerName() === 'la CPU' ? 'CPU' : this.peerName()}`, `${foeShips.length} barcos · ${this.stats.shots} disparos tuyos`, foeShips, fromShots(this.view ? this.view.k : []), note);
             return `<div class="bsf"><div class="bsf-boards">${mine}${foe}</div>
-                <div class="bsf-legend"><span><i class="bsf-c ship"></i> Barco</span><span><i class="bsf-c ship hit"></i> Tocado</span><span><i class="bsf-c ship down sunk"></i> Hundido</span><span><i class="bsf-c miss"></i> Agua</span></div></div>`;
+                <div class="bsf-legend flex-wrap justify-content-center text-body-secondary"><span><i class="bsf-c ship"></i> Barco</span><span><i class="bsf-c ship hit"></i> Tocado</span><span><i class="bsf-c ship down sunk"></i> Hundido</span><span><i class="bsf-c miss"></i> Agua</span></div></div>`;
         }
 
         // ── Menús ───────────────────────────────────────────
@@ -743,17 +743,17 @@ export default (function () {
             if (this.phase !== 'battle' && this.phase !== 'place') this.phase = 'menu';
             this.overlay.hidden = false;
             const resumable = (this.phase === 'battle' || this.phase === 'place') && this.kind === 'cpu';
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <div class="bs-logo">HUNDIR <span>LA FLOTA</span></div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="bs-logo lh-1">HUNDIR <span>LA FLOTA</span></div>
                 <p class="ax-sub">Coloca tu flota y hunde la del rival antes que él. Si aciertas, repites.</p>
                 <div class="bs-variants" role="radiogroup" aria-label="Variante">${Object.values(VARIANTS).map(v => `
-                    <button type="button" class="bs-variant ${this.variant === v.id ? 'on' : ''}" data-variant="${v.id}" role="radio" aria-checked="${this.variant === v.id}">
+                    <button type="button" class="bs-variant text-start ${this.variant === v.id ? 'on' : ''}" data-variant="${v.id}" role="radio" aria-checked="${this.variant === v.id}">
                         <span>${v.emoji}</span><b>${esc(v.label)}</b><small>${esc(v.desc)}</small></button>`).join('')}</div>
                 <div class="ch-choices">
                     <button type="button" class="ch-choice bs-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>
                     <button type="button" class="ch-choice bs-choice" data-do="go-online"><span>🌐</span><strong>Online 1 contra 1</strong><small>Crea una sala o entra con un código</small></button>
                 </div>
-                <details class="ax-help"><summary>📖 Cómo se juega</summary><ul>
+                <details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>
                     <li><b>Clásica</b>: Portaaviones (5), Acorazado (4), Crucero (3), Submarino (3) y Destructor (2).</li>
                     <li><b>Libre</b>: tienes <b>18 casillas</b> para repartir en los barcos que quieras (de 1 a 10 casillas, en línea recta). Cada jugador puede tener un número y tamaño de barcos distinto.</li>
                     <li>Los barcos <b>pueden colocarse pegados</b>, también en diagonal.</li>
@@ -772,8 +772,8 @@ export default (function () {
             const ms = arcade.stats('battleship').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">CONTRA LA MÁQUINA</h2>
                 <p class="ax-sub">Variante: <b>${esc(VARIANTS[this.variant].emoji + ' ' + VARIANTS[this.variant].label)}</b></p>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), this.level.id)}
                 <div class="ax-best">${rec}</div>
@@ -936,20 +936,20 @@ export default (function () {
             const left = this.freeLeft();
             const ships = this.variant === 'libre' ? `
                 <div class="bs-free">
-                    <div class="bs-free-meter"><b>${FREE_CELLS - left}</b>/${FREE_CELLS} casillas · ${this.placing.length} barco${this.placing.length === 1 ? '' : 's'}
-                        <span class="bs-free-bar"><i style="width:${(FREE_CELLS - left) / FREE_CELLS * 100}%"></i></span></div>
+                    <div class="bs-free-meter text-body-secondary flex-wrap"><b>${FREE_CELLS - left}</b>/${FREE_CELLS} casillas · ${this.placing.length} barco${this.placing.length === 1 ? '' : 's'}
+                        <span class="bs-free-bar overflow-hidden"><i style="width:${(FREE_CELLS - left) / FREE_CELLS * 100}%"></i></span></div>
                     <div class="bs-free-lens" role="radiogroup" aria-label="Tamaño del barco">${Array.from({ length: FREE_MAX }, (_, k) => k + 1).map(n => `
                         <button type="button" class="bs-len${this.sel === 'new' && this.selLen === n ? ' sel' : ''}" data-len="${n}" ${this.ready || n > left ? 'disabled' : ''} title="Barco de ${n}">
                             <span class="bs-dock-hull">${'<i></i>'.repeat(n)}</span><small>${n}</small></button>`).join('')}</div>
-                    <p class="bs-free-tip">${left ? 'Elige un tamaño y toca tu tablero. Toca un barco colocado para recogerlo.' : '¡Has repartido las 18 casillas!'}</p>
+                    <p class="bs-free-tip m-0 text-body-tertiary">${left ? 'Elige un tamaño y toca tu tablero. Toca un barco colocado para recogerlo.' : '¡Has repartido las 18 casillas!'}</p>
                 </div>` : `
                 <div class="bs-dock-ships">${FLEET.map(f => {
                     const placed = this.placing.some(s => s.id === f.id);
-                    return `<button type="button" class="bs-dock-ship${this.sel === f.id ? ' sel' : ''}${placed ? ' placed' : ''}" data-ship="${f.id}" ${this.ready ? 'disabled' : ''}>
+                    return `<button type="button" class="bs-dock-ship text-start${this.sel === f.id ? ' sel' : ''}${placed ? ' placed' : ''}" data-ship="${f.id}" ${this.ready ? 'disabled' : ''}>
                         <span class="bs-dock-hull">${'<i></i>'.repeat(f.len)}</span><span>${f.name} <small>(${f.len})</small></span>${placed ? '<em>✓</em>' : ''}</button>`;
                 }).join('')}</div>`;
             dock.innerHTML = `${ships}
-                <div class="bs-dock-btns">
+                <div class="bs-dock-btns flex-wrap">
                     <button class="btn btn-ghost" data-dock="rotate" type="button" ${this.ready ? 'disabled' : ''}>↻ Girar (${this.vertical ? 'vertical' : 'horizontal'})</button>
                     <button class="btn btn-ghost" data-dock="random" type="button" ${this.ready ? 'disabled' : ''}>🎲 Aleatorio</button>
                     <button class="btn btn-ghost" data-dock="clear" type="button" ${this.ready ? 'disabled' : ''}>🧹 Vaciar</button>

@@ -214,22 +214,22 @@ export default (function () {
             const people = seats.filter(s => s.kind !== 'bot').length;
             const owner = (c) => seats.find(s => s.color === c);
             this.el.hidden = false;
-            this.el.innerHTML = `<div class="ol-panel pa-room">
-                <h2 class="ol-title">MESA ${esc(n.code)}</h2>
-                ${host ? `<div class="ol-code-big" aria-label="Código de sala">${esc(n.code).split('').map(ch => `<span>${ch}</span>`).join('')}</div>
-                <div class="ol-row"><button class="btn btn-ghost" data-ol-do="copy-code" type="button">📋 Copiar código</button><button class="btn btn-ghost" data-ol-do="copy-link" type="button">🔗 Copiar enlace</button></div>` : ''}
-                <div class="pa-room-opts">
-                    <div class="ol-setting"><span class="ol-setting-l">Tablero</span>
-                        <div class="ol-setting-opts" role="radiogroup" aria-label="Tablero">${[4, 6].map(v => `<button type="button" class="ol-chip${v === size ? ' on' : ''}" role="radio" aria-checked="${v === size}" ${host ? `data-ol-do="seats" data-n="${v}" ${v < people ? 'disabled' : ''}` : 'disabled'}>${v} colores</button>`).join('')}</div></div>
-                    <div class="ol-setting"><span class="ol-setting-l">Bots</span>
-                        <div class="ol-setting-opts"><button type="button" class="ol-chip pa-bots${bots ? ' on' : ''}" role="switch" aria-checked="${bots}" ${host ? 'data-ol-do="pbots"' : 'disabled'}>🤖 ${bots ? 'Activados: rellenan los huecos' : 'Desactivados: sólo personas'}</button></div>
+            this.el.innerHTML = `<div class="ol-panel m-auto text-center pa-room">
+                <h2 class="ol-title m-0">MESA ${esc(n.code)}</h2>
+                ${host ? `<div class="ol-code-big justify-content-center" aria-label="Código de sala">${esc(n.code).split('').map(ch => `<span>${ch}</span>`).join('')}</div>
+                <div class="ol-row justify-content-center flex-wrap"><button class="btn btn-ghost" data-ol-do="copy-code" type="button">📋 Copiar código</button><button class="btn btn-ghost" data-ol-do="copy-link" type="button">🔗 Copiar enlace</button></div>` : ''}
+                <div class="pa-room-opts flex-wrap justify-content-center">
+                    <div class="ol-setting"><span class="ol-setting-l text-uppercase">Tablero</span>
+                        <div class="ol-setting-opts flex-wrap justify-content-center" role="radiogroup" aria-label="Tablero">${[4, 6].map(v => `<button type="button" class="ol-chip${v === size ? ' on' : ''}" role="radio" aria-checked="${v === size}" ${host ? `data-ol-do="seats" data-n="${v}" ${v < people ? 'disabled' : ''}` : 'disabled'}>${v} colores</button>`).join('')}</div></div>
+                    <div class="ol-setting"><span class="ol-setting-l text-uppercase">Bots</span>
+                        <div class="ol-setting-opts flex-wrap justify-content-center"><button type="button" class="ol-chip pa-bots${bots ? ' on' : ''}" role="switch" aria-checked="${bots}" ${host ? 'data-ol-do="pbots"' : 'disabled'}>🤖 ${bots ? 'Activados: rellenan los huecos' : 'Desactivados: sólo personas'}</button></div>
                         ${host ? '' : '<small>Lo elige el anfitrión</small>'}</div>
-                    <div class="ol-setting"><span class="ol-setting-l">Dados</span>
-                        <div class="ol-setting-opts"><button type="button" class="ol-chip pa-dice-chip${two ? ' on' : ''}" role="switch" aria-checked="${two}" ${host ? 'data-ol-do="pdice"' : 'disabled'}>🎲${two ? '🎲 Dos dados' : ' Un dado'}</button></div></div>
-                    <div class="ol-setting"><span class="ol-setting-l">Fin</span>
-                        <div class="ol-setting-opts"><button type="button" class="ol-chip pa-full${full ? ' on' : ''}" role="switch" aria-checked="${full}" ${host ? 'data-ol-do="pfull"' : 'disabled'}>🏁 ${full ? 'Hasta el final (todos los puestos)' : 'Al primero que gana'}</button></div></div>
+                    <div class="ol-setting"><span class="ol-setting-l text-uppercase">Dados</span>
+                        <div class="ol-setting-opts flex-wrap justify-content-center"><button type="button" class="ol-chip pa-dice-chip${two ? ' on' : ''}" role="switch" aria-checked="${two}" ${host ? 'data-ol-do="pdice"' : 'disabled'}>🎲${two ? '🎲 Dos dados' : ' Un dado'}</button></div></div>
+                    <div class="ol-setting"><span class="ol-setting-l text-uppercase">Fin</span>
+                        <div class="ol-setting-opts flex-wrap justify-content-center"><button type="button" class="ol-chip pa-full${full ? ' on' : ''}" role="switch" aria-checked="${full}" ${host ? 'data-ol-do="pfull"' : 'disabled'}>🏁 ${full ? 'Hasta el final (todos los puestos)' : 'Al primero que gana'}</button></div></div>
                 </div>
-                <h3 class="pa-room-h">🎨 Elige tu color <small>(se lo queda quien lo elige primero)</small></h3>
+                <h3 class="pa-room-h text-center">🎨 Elige tu color <small>(se lo queda quien lo elige primero)</small></h3>
                 <div class="pa-colors" role="group" aria-label="Colores">${COLORS.slice(0, size).map((col, c) => {
                     const o = owner(c), me = mine === c, taken = o && !me;
                     return `<button type="button" class="pa-color${me ? ' mine' : ''}${taken ? ' taken' : ''}" style="--c:${col.hex}" data-ol-do="pcolor" data-c="${c}" ${taken ? 'disabled' : ''} aria-pressed="${me}">
@@ -237,12 +237,12 @@ export default (function () {
                 }).join('')}</div>
                 <div class="pa-seats">${seats.map((s, i) => cards.seatPlate(this.game, s, i, this.myKey, {
                     cls: `pa-seat ${s.kind}`, color: s.color !== null && s.color !== undefined && s.kind !== 'bot' ? hex(s.color) : '',
-                    lead: `<span class="pa-seat-n">${i + 1}</span>`, botText: 'Color al azar al empezar',
+                    lead: `<span class="pa-seat-n text-center">${i + 1}</span>`, botText: 'Color al azar al empezar',
                     tail: `${s.kind === 'bot' ? '<span class="pa-seat-color rnd">🎲</span>' : s.color !== null ? `<span class="pa-seat-color" style="--c:${hex(s.color)}" title="${esc(COLORS[s.color].name)}"></span>` : '<span class="pa-seat-color none" title="Sin elegir">?</span>'}
                         ${host && (s.kind === 'guest' || s.kind === 'joining') ? `<button class="btn btn-ghost btn-sm" data-ol-do="kick" data-id="${esc(s.id)}" type="button">Echar</button>` : ''}` })).join('')}</div>
                 <p class="ol-hint">${host ? (seats.length < 2 ? 'Hace falta al menos otro jugador: comparte el código o activa los bots.' : 'Quien no elija color tendrá uno al azar. Empieza cuando quieras.') : 'Esperando a que el anfitrión empiece la partida…'}</p>
-                <div class="ol-row">
-                    ${host ? `<button class="btn btn-primary btn-glow" data-ol-do="start" type="button" ${seats.length < 2 ? 'disabled' : ''}>▶ Empezar partida</button>` : '<div class="ol-spinner"></div>'}
+                <div class="ol-row justify-content-center flex-wrap">
+                    ${host ? `<button class="btn btn-primary btn-glow" data-ol-do="start" type="button" ${seats.length < 2 ? 'disabled' : ''}>▶ Empezar partida</button>` : '<div class="ol-spinner align-self-center"></div>'}
                     <button class="btn btn-ghost" data-ol-do="cancel" type="button">🚪 ${host ? 'Cerrar mesa' : 'Salir de la mesa'}</button>
                 </div>
             </div>`;
@@ -327,8 +327,8 @@ export default (function () {
                         <div class="ax-card pa-log-card"><h3>📜 Partida</h3><ol class="pa-log" id="pa-log"></ol></div>
                         <div class="ax-card"><div class="pa-side-btns"><button class="btn btn-ghost" id="pa-menu" type="button">☰ Menú</button><button class="btn btn-ghost" id="pa-leave" type="button">🚪 Abandonar</button></div></div>
                     </aside>
-                    <div class="ax-overlay pa-overlay" id="pa-overlay"></div>
-                    <div class="ol-overlay" id="pa-online" hidden></div>
+                    <div class="ax-overlay overflow-y-auto pa-overlay" id="pa-overlay"></div>
+                    <div class="ol-overlay justify-content-center overflow-y-auto" id="pa-online" hidden></div>
                 </div>
             </div>`;
             this.$ = (q) => this.root.querySelector(q);
@@ -567,7 +567,7 @@ export default (function () {
         showOpening(v, ev) {
             const el = this.$('#pa-opening'); if (!el || !ev.rounds || !ev.rounds.length) return;
             const nm = (s) => esc(this.pub[s] ? this.pub[s].name : COLORS[v.colors[s]].name);
-            el.innerHTML = `<div class="pa-open-card"><h4>🎲 Tirada inicial</h4>${ev.rounds.map((r, i) => `<div class="pa-open-round">${i ? '<small>Desempate</small>' : ''}<div class="pa-open-dice">${Object.keys(r).map(s => `<span class="pa-open-p${+s === ev.seat && i === ev.rounds.length - 1 ? ' win' : ''}" style="--c:${hex(v.colors[s])}"><span class="pa-open-dd">${(Array.isArray(r[s]) ? r[s] : [r[s]]).map(x => dieHtml(x)).join('')}</span><b>${nm(+s)}</b></span>`).join('')}</div></div>`).join('')}
+            el.innerHTML = `<div class="pa-open-card text-center"><h4>🎲 Tirada inicial</h4>${ev.rounds.map((r, i) => `<div class="pa-open-round">${i ? '<small>Desempate</small>' : ''}<div class="pa-open-dice flex-wrap justify-content-center">${Object.keys(r).map(s => `<span class="pa-open-p${+s === ev.seat && i === ev.rounds.length - 1 ? ' win' : ''}" style="--c:${hex(v.colors[s])}"><span class="pa-open-dd">${(Array.isArray(r[s]) ? r[s] : [r[s]]).map(x => dieHtml(x)).join('')}</span><b>${nm(+s)}</b></span>`).join('')}</div></div>`).join('')}
                 <p>Empieza <b>${nm(ev.seat)}</b></p></div>`;
             el.hidden = false; el.classList.remove('out'); void el.offsetWidth;
             arcade.audio.play('paDice');
@@ -748,7 +748,7 @@ export default (function () {
             else if (v.myTurn && v.phase === 'bonus') msg = `Premio: cuenta <b>${v.steps}</b> con una ficha`;
             else msg = `Turno de <b>${esc(nm)}</b>${this.pub[v.turn] && this.pub[v.turn].bot ? ' 🤖' : ''}${v.phase === 'bonus' ? ` · premio de ${v.steps}` : ''}`;
             if (!v.over && v.ranking && v.ranking.includes(v.me) && !v.myTurn) msg = `Has terminado ${v.ranking.indexOf(v.me) + 1}º · ${msg}`;
-            const tl = this.turnEnd && !v.over ? `<span class="pa-timer" data-timer></span>` : '';
+            const tl = this.turnEnd && !v.over ? `<span class="pa-timer ms-auto" data-timer></span>` : '';
             // Premios pendientes: el que se está contando y los que vienen detrás
             const prizes = v.over ? [] : (v.phase === 'bonus' ? [v.steps] : []).concat(v.bonus || []);
             const bh = prizes.map((b, i) => `<span class="pa-prize${i === 0 && v.phase === 'bonus' ? ' now' : ''}" title="${b === 20 ? 'Premio por comer' : 'Premio por llegar a la meta'}">+${b}</span>`).join('');
@@ -762,7 +762,7 @@ export default (function () {
             }
             const bh2 = dh + bh;
             const be = this.$('#pa-bonus'); if (be && be.innerHTML !== bh2) be.innerHTML = bh2;
-            const html = `<span class="pa-turn-dot" style="--c:${hex(c)}"></span><span class="pa-turn-txt">${msg}</span>${tl}`;
+            const html = `<span class="pa-turn-dot" style="--c:${hex(c)}"></span><span class="pa-turn-txt overflow-hidden">${msg}</span>${tl}`;
             const el = this.$('#pa-turn'); if (el.innerHTML !== html) el.innerHTML = html;
             const btn = this.$('#pa-roll');
             btn.disabled = !this.canRoll();
@@ -794,7 +794,7 @@ export default (function () {
                     <span class="pa-player-av">${P.av(p, 'sm')}<span class="pa-player-tok" title="${esc(COLORS[c].name)}">${GLYPH[c]}</span></span>
                     <span class="pa-player-info"><b>${esc(p.name || '')}${i === v.me ? ' <small>(tú)</small>' : ''}${p.bot ? ' <small>🤖</small>' : ''}</b>${online && !p.bot ? P.tags(p, 'parchis', { level: false, of: false, hideUnranked: true }) : ''}
                         <small><span title="Fichas en casa">${inBase} en casa</span> · <span title="Fichas rivales comidas">${st.captures} ${st.captures === 1 ? 'comida' : 'comidas'}</span></small>
-                        <span class="pa-prog" title="Recorrido: ${Math.round(v.progress[i] * 100)} %"><i style="width:${Math.round(v.progress[i] * 100)}%"></i></span></span>
+                        <span class="pa-prog overflow-hidden" title="Recorrido: ${Math.round(v.progress[i] * 100)} %"><i style="width:${Math.round(v.progress[i] * 100)}%"></i></span></span>
                     <span class="pa-player-meta" title="Fichas en la meta">${rank >= 0 && (v.full || v.over) ? `<em class="pa-rank">${rank + 1}º</em>` : ''}🏁 ${home}/4</span>` };
             });
             const pe = this.$('#pa-players');
@@ -903,15 +903,15 @@ export default (function () {
             const resumable = this.state === 'playing' && this.kind === 'cpu';
             const best = arcade.stats('parchis');
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <div class="pa-logo">${dieHtml(5, 'logo')} PARCHÍS</div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="pa-logo justify-content-center">${dieHtml(5, 'logo')} PARCHÍS</div>
                 <p class="ax-sub">El de toda la vida: saca con un 5, cuenta 20 al comer y 10 al llegar, barreras y seguros. Tablero de 4 o de 6 colores.</p>
                 <div class="pa-choices">
                     <button type="button" class="pa-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>De 1 a 5 rivales, 3 niveles</small></button>
                     <button type="button" class="pa-choice" data-do="go-online"><span>🌐</span><strong>Online</strong><small>De 2 a 6 jugadores, con o sin bots</small></button>
                 </div>
                 ${best.played ? `<div class="ax-best">Llevas <b>${best.wins}</b> victorias en ${best.played} partidas</div>` : ''}
-                <details class="ax-help pa-rules"><summary>📖 Reglas</summary><ul>
+                <details class="ax-help text-start pa-rules"><summary>📖 Reglas</summary><ul>
                     <li>Cada jugador tiene 4 fichas en casa. Con un <b>5</b> sacas una a tu salida (si puedes sacar, es obligatorio).</li>
                     <li>Se avanza lo que marca el dado. Con un <b>6</b> vuelves a tirar; si ya no te queda ninguna ficha en casa, el 6 vale <b>7</b>. Con tres 6 seguidos, tu última ficha movida vuelve a casa.</li>
                     <li><b>Comer:</b> si caes en una casilla normal donde hay una ficha rival, vuelve a su casa y tú cuentas <b>20</b> con la ficha que quieras. En tu salida también comes al sacar ficha si está ocupada.</li>
@@ -931,18 +931,18 @@ export default (function () {
             const cfg = this.cfg;
             const ms = arcade.stats('parchis').byMode[cfg.level];
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pa-setup">
-                <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pa-setup">
+                <h2 class="ax-big m-0">CONTRA LA MÁQUINA</h2>
                 <p class="ax-sub">Tablero</p>
-                <div class="segmented pa-seg" role="radiogroup" aria-label="Tablero">${[4, 6].map(n => `<button type="button" class="${n === cfg.size ? 'active' : ''}" data-size="${n}" role="radio" aria-checked="${n === cfg.size}">${n} colores</button>`).join('')}</div>
+                <div class="btn-group segmented pa-seg justify-content-center" role="radiogroup" aria-label="Tablero">${[4, 6].map(n => `<button type="button" class="btn ${n === cfg.size ? 'active' : ''}" data-size="${n}" role="radio" aria-checked="${n === cfg.size}">${n} colores</button>`).join('')}</div>
                 <p class="ax-sub">Tu color</p>
                 <div class="pa-colors pa-colors-cpu" role="radiogroup" aria-label="Tu color">${COLORS.slice(0, cfg.size).map((col, c) => `<button type="button" class="pa-color${c === cfg.color ? ' mine' : ''}" style="--c:${col.hex}" data-color="${c}" role="radio" aria-checked="${c === cfg.color}"><span class="pa-color-dot"></span><b>${esc(col.name)}</b></button>`).join('')}</div>
                 <p class="ax-sub">Rivales <small>(se reparten alrededor del tablero; con uno, enfrente)</small></p>
-                <div class="segmented pa-seg" role="radiogroup" aria-label="Rivales">${Array.from({ length: cfg.size - 1 }, (_, i) => i + 1).map(n => `<button type="button" class="${n === cfg.rivals ? 'active' : ''}" data-rivals="${n}" role="radio" aria-checked="${n === cfg.rivals}">${n}</button>`).join('')}</div>
+                <div class="btn-group segmented pa-seg justify-content-center" role="radiogroup" aria-label="Rivales">${Array.from({ length: cfg.size - 1 }, (_, i) => i + 1).map(n => `<button type="button" class="btn ${n === cfg.rivals ? 'active' : ''}" data-rivals="${n}" role="radio" aria-checked="${n === cfg.rivals}">${n}</button>`).join('')}</div>
                 <p class="ax-sub">Dados</p>
-                <div class="segmented pa-seg" role="radiogroup" aria-label="Dados">${[[1, '🎲 Un dado'], [2, '🎲🎲 Dos dados']].map(([n, l]) => `<button type="button" class="${n === cfg.dice ? 'active' : ''}" data-dice="${n}" role="radio" aria-checked="${n === cfg.dice}">${l}</button>`).join('')}</div>
+                <div class="btn-group segmented pa-seg justify-content-center" role="radiogroup" aria-label="Dados">${[[1, '🎲 Un dado'], [2, '🎲🎲 Dos dados']].map(([n, l]) => `<button type="button" class="btn ${n === cfg.dice ? 'active' : ''}" data-dice="${n}" role="radio" aria-checked="${n === cfg.dice}">${l}</button>`).join('')}</div>
                 <p class="ax-sub">Fin de la partida</p>
-                <div class="segmented pa-seg" role="radiogroup" aria-label="Fin de la partida">${[[false, 'Al primero que gana'], [true, 'Hasta el final']].map(([f, l]) => `<button type="button" class="${f === cfg.full ? 'active' : ''}" data-full="${f ? 1 : 0}" role="radio" aria-checked="${f === cfg.full}">${l}</button>`).join('')}</div>
+                <div class="btn-group segmented pa-seg justify-content-center" role="radiogroup" aria-label="Fin de la partida">${[[false, 'Al primero que gana'], [true, 'Hasta el final']].map(([f, l]) => `<button type="button" class="btn ${f === cfg.full ? 'active' : ''}" data-full="${f ? 1 : 0}" role="radio" aria-checked="${f === cfg.full}">${l}</button>`).join('')}</div>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), cfg.level)}
                 <div class="ax-best">${ms && ms.played ? `En ${esc((LEVELS.find(l => l.id === cfg.level) || {}).label || '')}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : 'Aún no has jugado en este nivel'}</div>
                 <div class="ax-play-row"><button class="btn btn-ghost" data-do="home" type="button">← Volver</button>

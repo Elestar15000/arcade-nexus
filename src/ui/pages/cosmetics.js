@@ -37,7 +37,7 @@ import { Nexus } from '../../core/namespace.js';
                 <text x="${c}" y="${c - ir + cr + 22}" text-anchor="middle" class="rl-seg-n">${i + 1}</text></g>`;
         }).join('');
         const studs = Array.from({ length: 16 }, (_, i) => `<circle cx="${pt(i * 22.5, r + 1).split(' ')[0]}" cy="${pt(i * 22.5, r + 1).split(' ')[1]}" r="4" fill="#FFD43B"/>`).join('');
-        return `<svg class="rl-svg" viewBox="0 0 300 300" aria-hidden="true">${segs}${studs}<circle cx="${c}" cy="${c}" r="30" fill="#141640" stroke="#FFD43B" stroke-width="5"/><svg x="${c - 14}" y="${c - 14}" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFD43B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${Nexus.ui.icons.GLYPHS.sparkles || ''}</svg></svg>`;
+        return `<svg class="d-block w-100 h-100" viewBox="0 0 300 300" aria-hidden="true">${segs}${studs}<circle cx="${c}" cy="${c}" r="30" fill="#141640" stroke="#FFD43B" stroke-width="5"/><svg x="${c - 14}" y="${c - 14}" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFD43B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${Nexus.ui.icons.GLYPHS.sparkles || ''}</svg></svg>`;
     }
     /** Ángulo que deja el gajo i bajo el puntero. */
     const angleOf = (i, n) => -((i + 0.5) * 360 / n);
@@ -48,8 +48,8 @@ import { Nexus } from '../../core/namespace.js';
         return d >= 1 ? `Termina en ${d} día${d === 1 ? '' : 's'}` : `Termina en ${h} h`;
     }
     /** Nombre del premio para las listas (insignia si es un título). */
-    const prizeChip = (it) => it.kind === 'title' ? Nexus.ui.titleChip(it, 'md') : `<span class="rl-prize"><span class="rl-prize-k">${esc(RW().KINDS[it.kind] || '')}</span>${esc(it.name)}</span>`;
-    const rombos = (n) => `<span class="rw-amount">${CEL().diamond(16)}${formatNumber(n)}</span>`;
+    const prizeChip = (it) => it.kind === 'title' ? Nexus.ui.titleChip(it, 'md') : `<span class="rl-prize d-inline-flex align-items-baseline gap-2 fw-bold"><span class="rl-prize-k text-uppercase">${esc(RW().KINDS[it.kind] || '')}</span>${esc(it.name)}</span>`;
+    const rombos = (n) => `<span class="rw-amount d-inline-flex align-items-center">${CEL().diamond(16)}${formatNumber(n)}</span>`;
     let family = 'all';
 
     /** Vista previa de un cosmético. */
@@ -87,7 +87,7 @@ import { Nexus } from '../../core/namespace.js';
                         meta: `<b>${owned}</b> cosmético${owned === 1 ? '' : 's'} en tu colección${rl.length ? ` · Ruletas: <b>${open ? `${open} por girar` : 'todas giradas'}</b>` : ''}`, art: 'palette',
                         side: `<a class="rw-wallet nx-kpi" style="--k:var(--primary)" href="#/achievements" title="Gana Rombos con logros, misiones y rachas">${rombos(RW().balance())}<small>Rombos</small></a>
                             <div class="nx-kpi" style="--k:#A879FF">${Nexus.ui.brand.icon('crown', 26)}<b>${titles}</b><small>Título${titles === 1 ? '' : 's'}</small></div>` })}
-                    <nav class="rw-tabs" role="tablist" aria-label="Secciones de cosméticos">
+                    <nav class="rw-tabs gap-2 overflow-x-auto" role="tablist" aria-label="Secciones de cosméticos">
                         ${TABS.map(([id, label, ic]) => `<button type="button" role="tab" class="rw-tab${id === tab ? ' active' : ''}" data-tab="${id}" aria-selected="${id === tab}"><span aria-hidden="true">${ic}</span>${label}</button>`).join('')}
                     </nav>`;
             };
@@ -101,21 +101,21 @@ import { Nexus } from '../../core/namespace.js';
                 const status = ro.done ? (ro.left ? 'Ya tienes todos sus premios' : ro.spins === 1 ? 'Ya la has girado' : 'Has usado todos tus giros')
                     : `${ro.spins === 1 ? 'Un giro por cuenta' : `Te quedan ${ro.left} de ${ro.spins} giros`} · ${ro.cost ? `${formatNumber(ro.cost)} Rombos por giro` : 'gratis'}`;
                 return `
-                    <section class="rl card-surface${ro.done ? ' used' : ''}" id="ruleta-${esc(ro.id)}" data-roulette-card="${esc(ro.id)}" aria-labelledby="rl-h-${key}">
-                        <span class="rl-glow" aria-hidden="true"></span>
-                        <div class="rl-wheel-wrap">
-                            <span class="rl-pointer" aria-hidden="true"></span>
+                    <section class="rl card card-body${ro.done ? ' used' : ''}" id="ruleta-${esc(ro.id)}" data-roulette-card="${esc(ro.id)}" aria-labelledby="rl-h-${key}">
+                        <span class="rl-glow position-absolute rounded-circle" aria-hidden="true"></span>
+                        <div class="rl-wheel-wrap position-relative w-100 m-auto">
+                            <span class="rl-pointer position-absolute z-2" aria-hidden="true"></span>
                             <div class="rl-wheel" style="transform:rotate(${rot}deg)">${wheelSvg(items, key)}</div>
                         </div>
                         <div class="rl-info">
-                            <span class="rl-kicker">🎡 Ruleta${ends ? ` · ${esc(ends)}` : ''}</span>
+                            <span class="rl-kicker d-inline-block text-uppercase">🎡 Ruleta${ends ? ` · ${esc(ends)}` : ''}</span>
                             <h3 id="rl-h-${key}">${esc(ro.name)}</h3>
-                            <p class="muted">${esc(ro.desc || 'Gira y llévate uno de estos premios. Lo que ya tienes no cuenta: siempre te toca algo nuevo.')}</p>
-                            <ul class="rl-list">${items.map((it, i) => { const own = RW().owns(it.id), won = ro.st.got && ro.st.got.includes(it.id);
-                                return `<li class="${won ? 'won' : own ? 'owned' : ''}" data-rl="${esc(it.id)}"><span class="rl-n">${i + 1}</span>${prizeChip(it)}${it.exclusive ? '<span class="rw-excl-badge" title="Exclusivo: no se vende">💎</span>' : ''}${won ? '<b class="rl-won">¡Tuyo!</b>' : own ? '<b class="rl-won rl-own">Ya lo tienes</b>' : ''}</li>`; }).join('')}</ul>
-                            <div class="rl-acts">${ro.done
-                                ? (ro.last && ro.last.kind !== 'avatar' && RW().equipped(ro.last.kind) !== ro.last.id ? `<button type="button" class="btn btn-primary" data-equip="${esc(ro.last.kind)}" data-id="${esc(ro.last.id)}">Equipar «${esc(ro.last.name)}»</button>` : '<span class="rw-ok">✓ Completada</span>') + `<small class="muted">${esc(status)}</small>`
-                                : `<button type="button" class="btn btn-primary rl-spin" data-spin="${esc(ro.id)}">🎡 Girar ${ro.cost ? `· ${cost}` : 'gratis'}</button><small class="muted">${esc(status)}</small>`}</div>
+                            <p class="text-body-tertiary">${esc(ro.desc || 'Gira y llévate uno de estos premios. Lo que ya tienes no cuenta: siempre te toca algo nuevo.')}</p>
+                            <ul class="rl-list p-0 d-grid gap-2">${items.map((it, i) => { const own = RW().owns(it.id), won = ro.st.got && ro.st.got.includes(it.id);
+                                return `<li class="${won ? 'won' : own ? 'owned' : ''}" data-rl="${esc(it.id)}"><span class="rl-n rounded-circle">${i + 1}</span>${prizeChip(it)}${it.exclusive ? '<span class="rw-excl-badge" title="Exclusivo: no se vende">💎</span>' : ''}${won ? '<b class="rl-won ms-auto">¡Tuyo!</b>' : own ? '<b class="rl-won ms-auto rl-own fw-semibold">Ya lo tienes</b>' : ''}</li>`; }).join('')}</ul>
+                            <div class="rl-acts d-flex flex-wrap align-items-center">${ro.done
+                                ? (ro.last && ro.last.kind !== 'avatar' && RW().equipped(ro.last.kind) !== ro.last.id ? `<button type="button" class="btn btn-primary" data-equip="${esc(ro.last.kind)}" data-id="${esc(ro.last.id)}">Equipar «${esc(ro.last.name)}»</button>` : '<span class="rw-ok">✓ Completada</span>') + `<small class="text-body-tertiary">${esc(status)}</small>`
+                                : `<button type="button" class="btn btn-primary rl-spin" data-spin="${esc(ro.id)}">🎡 Girar ${ro.cost ? `· ${cost}` : 'gratis'}</button><small class="text-body-tertiary">${esc(status)}</small>`}</div>
                         </div>
                     </section>`;
             };
@@ -150,13 +150,13 @@ import { Nexus } from '../../core/namespace.js';
             const reveal = (it, ro) => {
                 const canEquip = it.kind !== 'avatar';
                 Nexus.ui.modal.open({ className: 'modal-sm rl-reveal', icon: '🎉', title: '¡Premio conseguido!',
-                    body: `<div class="rl-reveal-chip">${it.kind === 'title' ? Nexus.ui.titleChip(it, 'lg') : preview(it)}</div><p class="modal-text"><b>${esc(it.name)}</b>${it.exclusive ? ' · 💎 Exclusivo' : ''}. Ya es tuyo para siempre (${esc(ro.name)}).</p>`,
+                    body: `<div class="rl-reveal-chip d-grid">${it.kind === 'title' ? Nexus.ui.titleChip(it, 'lg') : preview(it)}</div><p class="modal-text"><b>${esc(it.name)}</b>${it.exclusive ? ' · 💎 Exclusivo' : ''}. Ya es tuyo para siempre (${esc(ro.name)}).</p>`,
                     actions: canEquip ? [{ label: 'Más tarde', value: false }, { label: 'Equipar ahora', kind: 'primary', onClick: () => { RW().equip(it.kind, it.id); Nexus.ui.toast('Equipado', { type: 'success' }); draw(); } }]
                         : [{ label: 'Más tarde', value: false }, { label: 'Elegir icono', kind: 'primary', onClick: () => Nexus.ui.avatarPicker.open() }] });
             };
 
-            const familyBar = () => `<div class="segmented rw-family" role="group" aria-label="Tipo de cosmético">
-                ${[['all', 'Todo', '✨']].concat(RW().GROUPS.map(g => [g.id, g.name, g.icon])).map(([id, label, ic]) => `<button type="button" data-family="${id}" class="${family === id ? 'active' : ''}">${ic} ${label}</button>`).join('')}</div>`;
+            const familyBar = () => `<div class="btn-group segmented rw-family" role="group" aria-label="Tipo de cosmético">
+                ${[['all', 'Todo', '✨']].concat(RW().GROUPS.map(g => [g.id, g.name, g.icon])).map(([id, label, ic]) => `<button type="button" data-family="${id}" class="btn ${family === id ? 'active' : ''}">${ic} ${label}</button>`).join('')}</div>`;
             const groups = () => RW().GROUPS.filter(g => family === 'all' || g.id === family);
 
             // ── Tienda: todo el catálogo, siempre ──
@@ -167,47 +167,47 @@ import { Nexus } from '../../core/namespace.js';
                     return `<div class="rw-item${own ? ' owned' : ''}${!own && !sale ? ' earn' : ''}" data-item="${esc(it.id)}">${preview(it)}<b>${esc(it.name)}</b><small>${esc(it.desc)}</small>
                         ${own ? '<span class="rw-ok">✓ Ya es tuyo</span>'
                             : sale ? `<button type="button" class="btn ${bal >= it.price ? 'btn-primary' : 'btn-ghost'} btn-sm" data-buy="${esc(it.id)}">${rombos(it.price)}</button>`
-                            : prize ? `<a class="rw-earn rw-earn-rl" href="#ruleta-${esc(prize.id)}" data-to-roulette="${esc(prize.id)}">🎡 En la ruleta «${esc(prize.name)}»</a>`
-                            : it.earn ? '<span class="rw-earn">🏅 Se consigue jugando</span>'
-                            : '<span class="rw-earn">🎁 Lo entrega el equipo</span>'}</div>`;
+                            : prize ? `<a class="rw-earn rounded-pill rw-earn-rl text-decoration-none" href="#ruleta-${esc(prize.id)}" data-to-roulette="${esc(prize.id)}">🎡 En la ruleta «${esc(prize.name)}»</a>`
+                            : it.earn ? '<span class="rw-earn rounded-pill">🏅 Se consigue jugando</span>'
+                            : '<span class="rw-earn rounded-pill">🎁 Lo entrega el equipo</span>'}</div>`;
                 };
                 const rl = RW().roulettes();
                 return `${rl.map(drawRuleta).join('')}
                     <section class="section">
-                        <div class="rw-shop-head"><h3 class="section-title"><span>🛍</span> Tienda <small class="muted">${all.length} cosméticos</small></h3>${familyBar()}</div>
-                        <p class="muted small">Todo es cosmético. Lo comprado se equipa en Colección. Lo que no tiene precio se gana con logros, rachas de Nexito, rangos, eventos o las ruletas. Tienes ${rombos(bal)}.</p>
-                        ${groups().map(g => `<h3 class="rw-family-title"><span>${g.icon}</span> ${esc(g.name)}</h3>` + g.kinds.map(k => {
+                        <div class="rw-shop-head d-flex flex-wrap align-items-center justify-content-between"><h3 class="section-title"><span>🛍</span> Tienda <small class="text-body-tertiary">${all.length} cosméticos</small></h3>${familyBar()}</div>
+                        <p class="text-body-tertiary small">Todo es cosmético. Lo comprado se equipa en Colección. Lo que no tiene precio se gana con logros, rachas de Nexito, rangos, eventos o las ruletas. Tienes ${rombos(bal)}.</p>
+                        ${groups().map(g => `<h3 class="rw-family-title d-flex align-items-center gap-2"><span>${g.icon}</span> ${esc(g.name)}</h3>` + g.kinds.map(k => {
                             const list = all.filter(it => it.kind === k);
                             const own = list.filter(it => RW().owns(it.id)).length;
-                            return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])} <small class="muted">${own}/${list.length}</small></h4><div class="rw-shop${k === 'banner' ? ' wide' : ''}">${list.map(card).join('')}</div>`;
+                            return `<h4 class="rw-kind-title fw-bold">${esc(RW().KINDS[k])} <small class="text-body-tertiary">${own}/${list.length}</small></h4><div class="rw-shop${k === 'banner' ? ' wide' : ''}">${list.map(card).join('')}</div>`;
                         }).join('')).join('')}
                     </section>
-                    <section class="section card-surface"><h3 class="section-title"><span>🧾</span> Últimos movimientos</h3>
-                        ${(RW().data().log || []).length ? `<ul class="rw-log">${RW().data().log.slice(0, 10).map(l => `<li><span>${esc(l.why)}</span><b class="${l.n < 0 ? 'neg' : ''}">${l.n > 0 ? '+' : ''}${formatNumber(l.n)}</b></li>`).join('')}</ul>` : '<p class="muted">Todavía no has ganado Rombos. Juega, completa misiones y desbloquea logros.</p>'}</section>`;
+                    <section class="section card card-body"><h3 class="section-title"><span>🧾</span> Últimos movimientos</h3>
+                        ${(RW().data().log || []).length ? `<ul class="rw-log d-flex p-0 flex-column m-0">${RW().data().log.slice(0, 10).map(l => `<li><span>${esc(l.why)}</span><b class="${l.n < 0 ? 'neg' : ''}">${l.n > 0 ? '+' : ''}${formatNumber(l.n)}</b></li>`).join('')}</ul>` : '<p class="text-body-tertiary">Todavía no has ganado Rombos. Juega, completa misiones y desbloquea logros.</p>'}</section>`;
             };
 
             // ── Colección: solo lo que ya tienes ──
             const drawColeccion = () => {
                 const owned = RW().data().cosmetics.owned.map(id => RW().item(id)).filter(it => it && RW().KINDS[it.kind]);
-                const body = groups().map(g => `<h3 class="rw-family-title"><span>${g.icon}</span> ${esc(g.name)}</h3>` + g.kinds.map(k => {
+                const body = groups().map(g => `<h3 class="rw-family-title d-flex align-items-center gap-2"><span>${g.icon}</span> ${esc(g.name)}</h3>` + g.kinds.map(k => {
                     const list = owned.filter(it => it.kind === k);
                     const eq = RW().equipped(k), canEquip = k !== 'avatar';
-                    if (!list.length) return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])}</h4><p class="muted small rw-empty">Aún no tienes ninguno. <a href="#/cosmetics" data-goto-shop>Ver en la tienda</a></p>`;
-                    return `<h4 class="rw-kind-title">${esc(RW().KINDS[k])} <small class="muted">${list.length}</small></h4>
+                    if (!list.length) return `<h4 class="rw-kind-title fw-bold">${esc(RW().KINDS[k])}</h4><p class="text-body-tertiary small rw-empty">Aún no tienes ninguno. <a href="#/cosmetics" data-goto-shop>Ver en la tienda</a></p>`;
+                    return `<h4 class="rw-kind-title fw-bold">${esc(RW().KINDS[k])} <small class="text-body-tertiary">${list.length}</small></h4>
                         <div class="rw-shop${k === 'banner' ? ' wide' : ''}">${canEquip ? `<div class="rw-item${!eq ? ' equipped' : ''}"><span class="rw-prev none">—</span><b>Ninguno</b><small>Por defecto</small>${eq ? `<button type="button" class="btn btn-ghost btn-sm" data-equip="${k}" data-id="">Usar</button>` : '<span class="rw-ok">En uso</span>'}</div>` : ''}
                             ${list.map(it => {
                                 const on = eq === it.id;
-                                return `<div class="rw-item${on ? ' equipped' : ''}${it.exclusive ? ' rw-exclusive' : ''}" data-item="${esc(it.id)}">${it.exclusive ? '<span class="rw-excl-tag">💎 Exclusivo</span>' : ''}${preview(it)}<b>${esc(it.name)}</b><small>${esc(it.desc)}</small>
+                                return `<div class="rw-item${on ? ' equipped' : ''}${it.exclusive ? ' rw-exclusive' : ''}" data-item="${esc(it.id)}">${it.exclusive ? '<span class="rw-excl-tag position-absolute rounded-pill">💎 Exclusivo</span>' : ''}${preview(it)}<b>${esc(it.name)}</b><small>${esc(it.desc)}</small>
                                     ${!canEquip ? '<button type="button" class="btn btn-ghost btn-sm" data-avatar-pick>Elegir icono</button>'
                                         : on ? '<span class="rw-ok">En uso</span>' : `<button type="button" class="btn btn-primary btn-sm" data-equip="${k}" data-id="${esc(it.id)}">Usar</button>`}</div>`;
                             }).join('')}</div>`;
                 }).join('')).join('');
-                return `<section class="section"><div class="rw-shop-head"><h3 class="section-title"><span>🎨</span> Tu colección <small class="muted">${owned.length} cosmético${owned.length === 1 ? '' : 's'}</small></h3>${familyBar()}</div>${body}</section>`;
+                return `<section class="section"><div class="rw-shop-head d-flex flex-wrap align-items-center justify-content-between"><h3 class="section-title"><span>🎨</span> Tu colección <small class="text-body-tertiary">${owned.length} cosmético${owned.length === 1 ? '' : 's'}</small></h3>${familyBar()}</div>${body}</section>`;
             };
 
             const draw = () => {
                 const body = { tienda: drawTienda, coleccion: drawColeccion }[tab]();
-                root.innerHTML = `<div class="page-body ach-page cos-page">${head()}<div class="rw-panel" role="tabpanel">${body}</div></div>`;
+                root.innerHTML = `<div class="page-body ach-page cos-page">${head()}<div class="rw-panel d-flex flex-column" role="tabpanel">${body}</div></div>`;
                 bind();
             };
 
@@ -248,8 +248,8 @@ import { Nexus } from '../../core/namespace.js';
         const m = Nexus.ui.modal.open({ className: 'modal-sm nx-news', title: n.title, titleClass: 'nx-news-title',
             body: `<div class="nx-news-art" aria-hidden="true"><span>🎡</span></div>
                 <p class="modal-text">${esc(n.text)}</p>
-                <div class="nx-news-titles">${ro.items.map(it => prizeChip(it)).join('')}</div>
-                <p class="muted small nx-news-note">${ro.used ? 'Ya giraste tu ruleta: ¡luce tu título!' : 'Gratis y una sola vez por cuenta. Además, se retiran los títulos anteriores y el pase de temporada (lo comprado con Rombos se ha reembolsado).'}</p>`,
+                <div class="nx-news-titles d-flex flex-wrap justify-content-center gap-2">${ro.items.map(it => prizeChip(it)).join('')}</div>
+                <p class="text-body-tertiary small text-center">${ro.used ? 'Ya giraste tu ruleta: ¡luce tu título!' : 'Gratis y una sola vez por cuenta. Además, se retiran los títulos anteriores y el pase de temporada (lo comprado con Rombos se ha reembolsado).'}</p>`,
             actions: [{ label: 'Ahora no', value: false }, { label: ro.used ? 'Ver mis títulos' : '🎡 Girar la ruleta', kind: 'primary', value: true }] });
         RW().markNews(n.id);
         m.closed.then(go => {

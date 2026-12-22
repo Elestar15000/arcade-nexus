@@ -25,8 +25,8 @@ import { arcade } from '../sdk.js';
                 pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span class="pill-ico" aria-hidden="true">${p.icon}</span><span class="pill-text"><small class="pill-label">${esc(p.title || '')}</small><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></span></div>`).join('') });
             return `
                 <header class="game-header">
-                    <a class="btn-back" href="#/library"><span class="back-arrow">←</span><span>Biblioteca</span></a>
-                    <div class="game-title"><span>${esc(emoji)}</span> ${esc(title)}</div>
+                    <a class="btn-back d-flex align-items-center gap-2 fw-bold" href="#/library"><span class="back-arrow lh-1">←</span><span>Biblioteca</span></a>
+                    <div class="game-title align-items-center gap-2"><span>${esc(emoji)}</span> ${esc(title)}</div>
                     <div class="game-header-stats">
                         ${pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span aria-hidden="true">${p.icon}</span><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></div>`).join('')}
                     </div>
@@ -40,12 +40,12 @@ import { arcade } from '../sdk.js';
             const tc = g && C && C.tileColors ? C.tileColors(g) : null;
             return `
                 <header class="game-header gh-hero">
-                    <a class="btn-back" href="#/library" title="Volver a la biblioteca"><span class="back-arrow" aria-hidden="true">←</span><span class="gh-sr">Biblioteca</span></a>
+                    <a class="btn-back d-flex align-items-center gap-2 fw-bold" href="#/library" title="Volver a la biblioteca"><span class="back-arrow lh-1" aria-hidden="true">←</span><span class="gh-sr overflow-hidden text-nowrap">Biblioteca</span></a>
                     <div class="gh-tile" aria-hidden="true"${tc ? ` style="--ta:${esc(tc[0])};--tb:${esc(tc[1])}"` : ''}>${esc(emoji)}</div>
                     <div class="gh-text">
                         <div class="gh-line">${badge ? `<span class="gh-badge">${esc(badge)}</span>` : ''}</div>
-                        <div class="game-title">${esc(title)}</div>
-                        ${sub ? `<p class="gh-sub">${esc(sub)}</p>` : ''}
+                        <div class="game-title align-items-center gap-2">${esc(title)}</div>
+                        ${sub ? `<p class="gh-sub m-0 text-body-secondary text-nowrap overflow-hidden">${esc(sub)}</p>` : ''}
                     </div>
                     <div class="game-header-stats">${stats || ''}</div>
                 </header>`;
@@ -68,14 +68,14 @@ import { arcade } from '../sdk.js';
         /** Nexito decorativo (con lo que lleve puesto) y, si se quiere, un bocadillo. */
         mascot(text, mood = 'content') {
             const svg = Nexus.ui.nexito ? Nexus.ui.nexito.mini({ mood }) : (Nexus.ui.art ? Nexus.ui.art.nexito({ mood }) : '');
-            return `<div class="nx-mascot" aria-hidden="true">${svg}${text ? `<span class="nx-bubble">${esc(text)}</span>` : ''}</div>`;
+            return `<div class="nx-mascot justify-content-center" aria-hidden="true">${svg}${text ? `<span class="nx-bubble">${esc(text)}</span>` : ''}</div>`;
         },
 
         /** Tarjetas de selección de modo. */
         modeCards(modes, selected) {
-            return `<div class="ax-modes" role="radiogroup" aria-label="Modo de juego">${modes.map(m => `
-                <button type="button" class="ax-mode${m.id === selected ? ' on' : ''}" role="radio" aria-checked="${m.id === selected}" data-mode="${esc(m.id)}">
-                    <span class="ax-mode-emoji">${esc(m.emoji || '🎮')}</span>
+            return `<div class="ax-modes text-start" role="radiogroup" aria-label="Modo de juego">${modes.map(m => `
+                <button type="button" class="ax-mode text-start${m.id === selected ? ' on' : ''}" role="radio" aria-checked="${m.id === selected}" data-mode="${esc(m.id)}">
+                    <span class="ax-mode-emoji lh-1">${esc(m.emoji || '🎮')}</span>
                     <span class="ax-mode-text"><strong>${esc(m.label)}</strong><small>${esc(m.desc || '')}</small></span>
                 </button>`).join('')}</div>`;
         },

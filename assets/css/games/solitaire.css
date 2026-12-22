@@ -2,7 +2,7 @@
    NEXUS ARCADE · solitaire.css — Solitario (Klondike)
    ============================================================ */
 .pz-solitaire .pz-main { align-items: stretch; }
-.sol-bar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.sol-bar { display: flex; gap: 8px; }
 .sol {
     --cw: 80px; --gap: 8px; position: relative; width: 100%; max-width: 760px; margin: 0 auto; padding: 14px;
     border-radius: 18px; user-select: none; -webkit-user-select: none; touch-action: none;

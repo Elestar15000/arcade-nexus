@@ -148,7 +148,7 @@ export default (function () {
                     <div class="cw-wrap"><div class="cw-grid" id="cw-grid"></div></div>
                     <div class="cw-kbd" id="cw-kbd">${KEYS.map(row => `<div>${row.split('').map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}${row === 'ZXCVBNM' ? '<button type="button" data-k="DEL" class="wide">⌫</button>' : ''}</div>`).join('')}</div>`,
                 side: `<div class="ax-card cw-tools"><button type="button" class="btn btn-ghost" data-t="check">✔️ Comprobar</button><button type="button" class="btn btn-ghost" data-t="letter">🔡 Letra</button><button type="button" class="btn btn-ghost" data-t="word">🧾 Palabra</button></div>
-                    <div class="ax-card cw-clues-card"><h3>Horizontales</h3><ol class="cw-clues" id="cw-across"></ol><h3>Verticales</h3><ol class="cw-clues" id="cw-down"></ol></div>`
+                    <div class="ax-card cw-clues-card flex-fill overflow-y-auto"><h3>Horizontales</h3><ol class="cw-clues" id="cw-across"></ol><h3>Verticales</h3><ol class="cw-clues" id="cw-down"></ol></div>`
             };
         }
         bindGame() {

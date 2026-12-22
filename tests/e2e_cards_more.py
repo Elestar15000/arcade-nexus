@@ -51,6 +51,15 @@ def open_game(page, gid):
     if page.evaluate('location.hash').startswith('#/game/'): page.goto(URL + '#/home'); page.wait_for_timeout(150)
     page.goto(URL + f'#/game/{gid}'); page.wait_for_timeout(400)
 
+DEAL = """() => { window.__deal = null; const o = new MutationObserver(() => {
+  if (!window.__deal && document.querySelector('#cg-hand .pc') && window.__g && window.__g.v) { window.__deal = JSON.parse(JSON.stringify(window.__g.v)); o.disconnect(); } });
+  o.observe(document.body, { subtree: true, childList: true }); }"""
+
+def first_deal(page):
+    """Estado justo al repartir (con la velocidad de prueba la máquina puede jugar antes de que la prueba lo lea)."""
+    page.wait_for_selector('#cg-hand .pc', timeout=5000)
+    return page.evaluate('window.__deal || __g.v')
+
 def wait_over(page, timeout=180000):
     page.wait_for_function('window.__g && window.__g.state === "over"', timeout=timeout)
 
@@ -67,9 +76,8 @@ try:
         # ═════════ PÓKER contra la máquina ═════════
         open_game(A, 'poker')
         check('Texas' in A.inner_text('#cg-overlay'), 'póker: menú con ayuda')
-        A.click('[data-do=go-cpu]'); A.click('[data-players="3"]'); A.click('[data-do=start]')
-        A.wait_for_selector('#cg-hand .pc', timeout=5000)
-        v = A.evaluate('__g.v')
+        A.click('[data-do=go-cpu]'); A.click('[data-players="3"]'); A.evaluate(DEAL); A.click('[data-do=start]')
+        v = first_deal(A)
         check(len(v['hand']) == 2 and v['hand'][0][0] in 'SHDC' and v['pot'] == 30, 'póker: 2 cartas francesas y ciegas 10/20 en el bote')
         check(A.locator('#cg-hand .pc.fr').count() == 2 and A.locator('.pk-board .pc.empty').count() == 5, 'póker: cartas francesas dibujadas y mesa vacía')
         check(all(p['cards'] is None for i, p in enumerate(v['players']) if i != v['me']), 'póker: no ves las cartas de los bots')
@@ -98,9 +106,8 @@ try:
 
         # ═════════ MENTIROSO contra la máquina ═════════
         open_game(A, 'mentiroso')
-        A.click('[data-do=go-cpu]'); A.click('[data-players="3"]'); A.click('[data-do=start]')
-        A.wait_for_selector('#cg-hand .pc', timeout=5000)
-        v = A.evaluate('__g.v')
+        A.click('[data-do=go-cpu]'); A.click('[data-players="3"]'); A.evaluate(DEAL); A.click('[data-do=start]')
+        v = first_deal(A)
         check(sum(p['count'] for p in v['players']) + len(v['dead']) * 4 == 40, 'mentiroso: se reparten las 40 cartas (y se descartan los cuatro iguales)')
         A.evaluate('Nexus.games.cards.TableSession.speed = 1')       # a velocidad normal para ver el levantamiento
         A.wait_for_function('__g.v.turn === __g.v.me', timeout=20000)

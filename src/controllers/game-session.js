@@ -80,13 +80,13 @@ Nexus.controllers.game = {
         const fail = (e) => {
             if (closed) return;
             console.error('[juego] no se pudo cargar', id, e);
-            root.innerHTML = `<div class="empty-state"><div class="empty-emoji">📡</div><h2>No se pudo cargar ${esc(entry.name)}</h2>
+            root.innerHTML = `<div class="empty-state d-flex flex-column align-items-center gap-2 text-center text-body-secondary"><div class="empty-emoji">📡</div><h2>No se pudo cargar ${esc(entry.name)}</h2>
                 <p>Revisa la conexión y vuelve a intentarlo.</p><button class="btn btn-primary" type="button" data-retry>Reintentar</button></div>`;
             const b = root.querySelector('[data-retry]');
             if (b) b.addEventListener('click', () => { root.innerHTML = ''; load(); });
         };
         const load = () => {
-            root.innerHTML = '<div class="game-loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span> Cargando…</div>';
+            root.innerHTML = '<div class="game-loading" role="status" aria-live="polite"><span class="spinner-border" aria-hidden="true"></span> Cargando…</div>';
             entry.load().then(mount).catch(fail);
         };
         if (entry.loaded) mount(); else load();         // ya descargado: se monta al momento, como antes (y un error lo ve el router)

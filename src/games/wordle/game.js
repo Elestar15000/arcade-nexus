@@ -129,16 +129,16 @@ export default (function () {
                         stats: `<div class="pill"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" data-el="timer">00:00</span></span></div>
                             <div class="pill"><span class="pill-ico" aria-hidden="true">🎯</span><span class="pill-text"><small class="pill-label">Intento</small><span class="pill-value" data-el="attempt">1/${MAX_TRIES}</span></span></div>` })}
 
-                    <div class="wordle-body">
-                        <div class="wordle-toolbar">
-                            <div class="segmented" role="radiogroup" aria-label="Modo de juego" data-el="modes">
-                                <button type="button" role="radio" data-mode="random">🎲 Aleatoria</button>
-                                <button type="button" role="radio" data-mode="daily">📅 Diaria</button>
-                                <button type="button" role="radio" data-mode="phrase">🧩 Frase del día</button>
+                    <div class="wordle-body overflow-y-auto">
+                        <div class="wordle-toolbar flex-wrap justify-content-center">
+                            <div class="btn-group segmented" role="radiogroup" aria-label="Modo de juego" data-el="modes">
+                                <button class="btn" type="button" role="radio" data-mode="random">🎲 Aleatoria</button>
+                                <button class="btn" type="button" role="radio" data-mode="daily">📅 Diaria</button>
+                                <button class="btn" type="button" role="radio" data-mode="phrase">🧩 Frase del día</button>
                             </div>
                             <button type="button" class="chip-btn" data-el="hard" title="Debes reutilizar las pistas reveladas">🔥 Modo difícil</button>
                             <button type="button" class="btn btn-ghost btn-sm" data-el="new">🔄 Nueva palabra</button>
-                            <button type="button" class="icon-btn" data-el="help" aria-label="Cómo se juega" title="Cómo se juega">?</button>
+                            <button type="button" class="icon-btn align-items-center fw-bold" data-el="help" aria-label="Cómo se juega" title="Cómo se juega">?</button>
                         </div>
 
                         <div class="wordle-message" data-el="msg" role="status" aria-live="polite"></div>
@@ -151,8 +151,8 @@ export default (function () {
                         <div class="wp" data-el="phrase" hidden></div>
                         <div class="wordle-end" data-el="end" hidden></div>
 
-                        <div class="wordle-keyboard" data-el="kb" aria-label="Teclado">
-                            ${KB_ROWS.map(row => `<div class="kb-row">${Array.from(row).map(k => {
+                        <div class="wordle-keyboard mt-auto" data-el="kb" aria-label="Teclado">
+                            ${KB_ROWS.map(row => `<div class="kb-row justify-content-center">${Array.from(row).map(k => {
                                 const wide = k === '⏎' || k === '⌫';
                                 const label = k === '⏎' ? 'Enter' : k === '⌫' ? 'Borrar' : k.toUpperCase();
                                 return `<button type="button" tabindex="-1" class="key${wide ? ' key-wide' : ''}" data-key="${k}" aria-label="${label}">${k === '⏎' ? 'ENTER' : k === '⌫' ? '⌫' : k.toUpperCase()}</button>`;
@@ -491,9 +491,9 @@ export default (function () {
             const st = this.st, known = this.knownLetters(), total = this.ph.letters.size;
             const found = [...this.ph.letters].filter(l => known.has(l)).length;
             this.el('phrase').innerHTML = `
-                <div class="wp-card">
-                    <div class="wp-tag">🧩 Frase del día #${D().dailyNumber(st.date)} · ${found}/${total} letras · ${this.ph.words.length} ${this.ph.words.length === 1 ? 'palabra' : 'palabras'}</div>
-                    <div class="wp-phrase">${this.phraseHtml(st.status === 'lost', fresh)}</div>
+                <div class="wp-card text-center">
+                    <div class="wp-tag text-uppercase text-body-tertiary">🧩 Frase del día #${D().dailyNumber(st.date)} · ${found}/${total} letras · ${this.ph.words.length} ${this.ph.words.length === 1 ? 'palabra' : 'palabras'}</div>
+                    <div class="wp-phrase flex-wrap justify-content-center">${this.phraseHtml(st.status === 'lost', fresh)}</div>
                 </div>`;
         }
 
@@ -551,7 +551,7 @@ export default (function () {
         }
 
         answerHtml() {
-            if (this.mode === 'phrase') return `<div class="wp-phrase wp-answer">${this.phraseHtml(true)}</div>`;
+            if (this.mode === 'phrase') return `<div class="wp-phrase flex-wrap justify-content-center wp-answer">${this.phraseHtml(true)}</div>`;
             const word = D().display(this.st.target).toUpperCase();
             return `<div class="answer-tiles" aria-label="La palabra era ${esc(word)}">${Array.from(word).map(l => `<span class="tile mini" data-state="correct">${esc(l)}</span>`).join('')}</div>`;
         }
@@ -653,10 +653,10 @@ export default (function () {
                 title: 'Cómo se juega', icon: '🔤', className: 'modal-help',
                 body: `
                     <p class="modal-text left">Adivina la palabra oculta en <b>${MAX_TRIES} intentos</b>. Cada intento debe ser una <b>palabra real de ${LEN} letras</b> (sin importar las tildes).</p>
-                    <div class="help-example">${ex('GATOS', ['correct', 'absent', 'absent', 'absent', 'absent'])}<p><b>G</b> está en la palabra y en su sitio.</p></div>
-                    <div class="help-example">${ex('PLAYA', ['absent', 'present', 'absent', 'absent', 'absent'])}<p><b>L</b> está en la palabra pero en otra posición.</p></div>
-                    <div class="help-example">${ex('NUBES', ['absent', 'absent', 'absent', 'absent', 'absent'])}<p>Ninguna letra está en la palabra.</p></div>
-                    <ul class="help-list">
+                    <div class="help-example mb-2">${ex('GATOS', ['correct', 'absent', 'absent', 'absent', 'absent'])}<p><b>G</b> está en la palabra y en su sitio.</p></div>
+                    <div class="help-example mb-2">${ex('PLAYA', ['absent', 'present', 'absent', 'absent', 'absent'])}<p><b>L</b> está en la palabra pero en otra posición.</p></div>
+                    <div class="help-example mb-2">${ex('NUBES', ['absent', 'absent', 'absent', 'absent', 'absent'])}<p>Ninguna letra está en la palabra.</p></div>
+                    <ul class="help-list text-body-secondary">
                         <li>La <b>Ñ</b> es una letra distinta de la N.</li>
                         <li>Toca una casilla (o usa <b>← →</b>) para escribir o corregir en mitad de la palabra; <b>⌫</b> borra la casilla seleccionada.</li>
                         <li><b>Aleatoria</b>: palabras ilimitadas. <b>Diaria</b>: una al día, igual para todos.</li>
@@ -738,12 +738,12 @@ export default (function () {
             box.className = 'wordle-end ' + (won ? 'won' : 'lost');
             if (this.mode === 'phrase') {
                 box.innerHTML = `
-                    <div class="wordle-end-text">
+                    <div class="wordle-end-text text-center">
                         <strong>${won ? `¡Frase descubierta en ${n} ${n === 1 ? 'intento' : 'intentos'}!` : 'La frase era:'}</strong>
                         ${won ? '' : this.answerHtml()}
                         <small>Vuelve mañana para la frase #${D().dailyNumber(st.date) + 1}.</small>
                     </div>
-                    <div class="wordle-end-actions">
+                    <div class="wordle-end-actions flex-wrap justify-content-center">
                         <button class="btn btn-ghost btn-sm" data-act="share">📋 Compartir</button>
                         <button class="btn btn-primary btn-sm" data-act="new">🎲 Probar aleatoria</button>
                     </div>`;
@@ -752,12 +752,12 @@ export default (function () {
                 return;
             }
             box.innerHTML = `
-                <div class="wordle-end-text">
+                <div class="wordle-end-text text-center">
                     <strong>${won ? `¡Acertada en ${n} ${n === 1 ? 'intento' : 'intentos'}!` : 'La palabra era:'}</strong>
                     ${won ? '' : this.answerHtml()}
                     ${daily ? `<small>Vuelve mañana para el reto #${D().dailyNumber(st.date) + 1}.</small>` : ''}
                 </div>
-                <div class="wordle-end-actions">
+                <div class="wordle-end-actions flex-wrap justify-content-center">
                     <button class="btn btn-ghost btn-sm" data-act="share">📋 Compartir</button>
                     <button class="btn btn-primary btn-sm" data-act="new">${daily ? '🎲 Probar aleatoria' : '🔄 Nueva palabra'}</button>
                 </div>`;
@@ -790,15 +790,15 @@ export default (function () {
         const max = Math.max(1, ...dist);
         const lost = gs.losses;
         const rows = dist.map((n, i) => `
-            <div class="dist-row"><span class="dist-n">${i + 1}</span>
-                <div class="dist-bar"><div class="dist-fill" style="width:${Math.max(n ? 8 : 0, (n / max) * 100)}%">${n}</div></div></div>`).join('');
+            <div class="dist-row d-flex align-items-center"><span class="dist-n fw-bold text-body-secondary">${i + 1}</span>
+                <div class="dist-bar"><div class="dist-fill fw-bold text-end" style="width:${Math.max(n ? 8 : 0, (n / max) * 100)}%">${n}</div></div></div>`).join('');
         const ex = gs.extra || {};
         return `
-            <h3 class="subhead">Distribución de intentos</h3>
+            <h3 class="subhead fw-bold text-body-secondary">Distribución de intentos</h3>
             <div class="dist">${rows}
-                <div class="dist-row"><span class="dist-n">✗</span><div class="dist-bar"><div class="dist-fill lost" style="width:${Math.max(lost ? 8 : 0, (lost / max) * 100)}%">${lost}</div></div></div>
+                <div class="dist-row d-flex align-items-center"><span class="dist-n fw-bold text-body-secondary">✗</span><div class="dist-bar"><div class="dist-fill fw-bold text-end lost" style="width:${Math.max(lost ? 8 : 0, (lost / max) * 100)}%">${lost}</div></div></div>
             </div>
-            <p class="muted small">Racha diaria: <b>${ex.dailyStreak || 0}</b> · Mejor racha diaria: <b>${ex.dailyBest || 0}</b></p>`;
+            <p class="text-body-tertiary small">Racha diaria: <b>${ex.dailyStreak || 0}</b> · Mejor racha diaria: <b>${ex.dailyBest || 0}</b></p>`;
     }
 
     const plugin = definePlugin({ wordle: (root) => new Wordle(root) });

@@ -106,10 +106,7 @@
     cursor: not-allowed;
 }
 
-.power-icon {
-    font-size: 1.4em;
-    flex-shrink: 0;
-}
+.power-icon { font-size: 1.4em; }
 
 .power-info {
     display: flex;
@@ -130,13 +127,7 @@
 }
 
 /* ── Combo Display ─────────────────────────── */
-.combo-display {
-    text-align: center;
-    padding: 12px;
-    background: var(--bg-card);
-    border-radius: var(--radius);
-    border: 1px solid var(--border);
-}
+.combo-display { padding: 12px; background: var(--bg-card); border-radius: var(--radius); border: 1px solid var(--border); }
 
 .combo-multiplier {
     font-family: var(--font-title);
@@ -158,13 +149,7 @@
     animation: comboPop 0.4s ease;
 }
 
-.combo-bar-wrap {
-    height: 6px;
-    background: var(--bg-dark);
-    border-radius: 3px;
-    overflow: hidden;
-    margin: 10px 0;
-}
+.combo-bar-wrap { height: 6px; background: var(--bg-dark); border-radius: 3px; margin: 10px 0; }
 
 .combo-bar {
     height: 100%;
@@ -378,15 +363,7 @@
     gap: 6px;
 }
 
-.stat-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 12px;
-    background: var(--bg-card);
-    border-radius: 8px;
-    font-size: 0.85em;
-}
+.stat-row { display: flex; align-items: center; padding: 8px 12px; background: var(--bg-card); border-radius: 8px; font-size: 0.85em; }
 
 .stat-row span:first-child {
     color: var(--text-dim);

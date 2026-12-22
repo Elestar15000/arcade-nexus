@@ -150,7 +150,7 @@ import { Nexus } from '../core/namespace.js';
                         <span class="avp-swap-arrow" aria-hidden="true">${icon('arrow', 28)}</span>
                         <figure><span class="avp-big is-new" style="--av-accent:${esc(a.accent)}">${Nexus.ui.avatar.html(a.id, { size: 512 })}</span><figcaption>${esc(a.name)}<small>Nuevo · ${esc(a.collectionName)}</small></figcaption></figure>
                     </div>
-                    <p class="form-error" role="alert" hidden></p>
+                    <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" role="alert" hidden></p>
                     <div class="avp-confirm-actions">
                         <button type="button" class="btn btn-primary" data-c-save>Guardar</button>
                         <button type="button" class="btn btn-ghost" data-c-cancel>Volver</button>

@@ -1,0 +1,228 @@
+/* ============================================================
+   NEXUS ARCADE · bootstrap-theme.css
+   Bootstrap 5.3 con la identidad de Nexus (fase de estilos).
+   index.html carga, en este orden: vendor/bootstrap.min.css (sólo el
+   CSS de Bootstrap: las ventanas, avisos y menús son código propio),
+   base.css (tokens de Nexus) y esta hoja, que:
+     1. pone la paleta, las fuentes y los radios de Nexus en las
+        variables de Bootstrap (--bs-*), con <html data-bs-theme="dark">;
+     2. deshace lo del «reboot» de Bootstrap que cambiaría el aspecto
+        de siempre (márgenes de párrafos y listas, tamaños de títulos…):
+        el reset de base.css manda;
+     3. da a los componentes de Bootstrap que usa la web (botones,
+        ventanas, avisos, tablas, formularios, pestañas…) el aspecto de
+        Nexus a través de sus variables.
+   Lo que Bootstrap no tiene (tableros, cartas, Nexito, rankings…)
+   sigue en las demás hojas.
+   ============================================================ */
+
+/* ── 1. Paleta de Nexus en las variables de Bootstrap ── */
+:root, [data-bs-theme=dark] {
+    color-scheme: dark;
+    --bs-body-bg: var(--bg-darkest); --bs-body-bg-rgb: 14, 16, 53;
+    --bs-body-color: var(--text); --bs-body-color-rgb: 242, 243, 255;
+    --bs-body-font-family: var(--font-body); --bs-body-font-size: 1rem; --bs-body-font-weight: 400; --bs-body-line-height: 1.55;
+    --bs-emphasis-color: #fff; --bs-emphasis-color-rgb: 255, 255, 255; --bs-heading-color: inherit;
+    --bs-secondary-color: var(--text-dim); --bs-secondary-color-rgb: 176, 181, 226;
+    --bs-tertiary-color: var(--text-muted); --bs-tertiary-color-rgb: 127, 134, 189;
+    --bs-secondary-bg: var(--bg-surface); --bs-secondary-bg-rgb: 25, 28, 76;
+    --bs-tertiary-bg: var(--bg-dark); --bs-tertiary-bg-rgb: 19, 21, 63;
+    --bs-border-color: var(--border-light); --bs-border-color-translucent: var(--panel-border);
+    --bs-border-radius: var(--radius); --bs-border-radius-sm: 10px; --bs-border-radius-lg: 14px; --bs-border-radius-xl: var(--radius-lg); --bs-border-radius-xxl: 22px; --bs-border-radius-pill: 999px;
+    --bs-link-color: var(--primary); --bs-link-color-rgb: 255, 212, 59; --bs-link-hover-color: var(--primary-light); --bs-link-hover-color-rgb: 255, 226, 122; --bs-link-decoration: none;
+    --bs-code-color: var(--secondary); --bs-highlight-bg: rgba(var(--primary-rgb), .3); --bs-highlight-color: var(--text);
+    --bs-focus-ring-color: rgba(var(--secondary-rgb), .5); --bs-focus-ring-width: 3px;
+    --bs-box-shadow: var(--shadow-pop);
+    --bs-primary: #ffd43b; --bs-primary-rgb: 255, 212, 59; --bs-primary-text-emphasis: #ffd43b; --bs-primary-bg-subtle: rgba(255, 212, 59, .14); --bs-primary-border-subtle: rgba(255, 212, 59, .35);
+    --bs-secondary: #b0b5e2; --bs-secondary-rgb: 176, 181, 226; --bs-secondary-text-emphasis: #b0b5e2; --bs-secondary-bg-subtle: rgba(255, 255, 255, .035); --bs-secondary-border-subtle: rgba(152, 160, 255, .16);
+    --bs-info: #3de0f5; --bs-info-rgb: 61, 224, 245; --bs-info-text-emphasis: #3de0f5; --bs-info-bg-subtle: rgba(61, 224, 245, .09); --bs-info-border-subtle: rgba(61, 224, 245, .35);
+    --bs-success: #38d996; --bs-success-rgb: 56, 217, 150; --bs-success-text-emphasis: #38d996; --bs-success-bg-subtle: rgba(56, 217, 150, .12); --bs-success-border-subtle: rgba(56, 217, 150, .45);
+    --bs-warning: #ffb74d; --bs-warning-rgb: 255, 183, 77; --bs-warning-text-emphasis: #ffb74d; --bs-warning-bg-subtle: rgba(255, 183, 77, .14); --bs-warning-border-subtle: rgba(255, 183, 77, .4);
+    --bs-danger: #ff5c6c; --bs-danger-rgb: 255, 92, 108; --bs-danger-text-emphasis: #ffc2c8; --bs-danger-bg-subtle: rgba(255, 92, 108, .12); --bs-danger-border-subtle: rgba(255, 92, 108, .45);
+}
+
+/* ── 2. Reset de Nexus por encima del «reboot» de Bootstrap ──
+   El reset de base.css (* { margin: 0; padding: 0 }) pesa menos que las reglas por elemento de Bootstrap: aquí se
+   devuelven esos elementos a como estaban (revert = el valor del navegador, como antes de cargar Bootstrap). */
+:root { scroll-behavior: auto; }
+h1, h2, h3, h4, h5, h6 { margin: 0; font-size: revert; font-weight: revert; color: inherit; }
+h4, h5, h6 { line-height: revert; }
+p, ol, ul, dl, dd, blockquote, figure, pre, address { margin: 0; }
+ol, ul { padding: 0; }
+dt { font-weight: revert; }
+small { font-size: revert; }
+label { display: revert; }
+legend { float: none; width: auto; font-size: revert; line-height: revert; padding: 0; margin: 0; }
+fieldset { min-width: revert; }
+hr { margin: revert; color: revert; border: revert; opacity: revert; }
+img, svg { vertical-align: revert; }
+table { border-collapse: revert; caption-side: revert; }
+th { text-align: revert; font-weight: revert; }
+thead, tbody, tfoot, tr, td, th { border-style: revert; border-width: revert; border-color: revert; }
+code, kbd, pre, samp { font-size: revert; }
+code { color: revert; }
+kbd { padding: revert; color: revert; background-color: revert; border-radius: revert; }
+mark { padding: revert; background-color: revert; color: revert; }
+sub, sup { font-size: revert; line-height: revert; position: revert; }
+input, button, select, optgroup, textarea { font-size: revert; line-height: revert; }
+textarea { resize: revert; }
+iframe { border: revert; }
+[type=search] { outline-offset: revert; }
+button:focus:not(:focus-visible) { outline: revert; }
+
+/* ── 3. Componentes de Bootstrap con el aspecto de Nexus ── */
+/* Botones: teclas de 2 px que se elevan al pasar y se hunden al pulsar. Cada variante da sus colores a Bootstrap
+   (normal, al pasar, pulsado y desactivado) para que sus estados no pinten otros. */
+.btn {
+    --bs-btn-padding-x: 24px; --bs-btn-padding-y: 12px; --bs-btn-font-family: inherit; --bs-btn-font-size: .94em; --bs-btn-font-weight: 800; --bs-btn-line-height: inherit;
+    --bs-btn-border-width: 2px; --bs-btn-border-radius: var(--radius); --bs-btn-box-shadow: none; --bs-btn-disabled-opacity: .45;
+    --bs-btn-color: inherit; --bs-btn-bg: transparent; --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--bs-btn-color); --bs-btn-hover-bg: var(--bs-btn-bg); --bs-btn-hover-border-color: var(--bs-btn-border-color);
+    --bs-btn-active-color: var(--bs-btn-hover-color); --bs-btn-active-bg: var(--bs-btn-hover-bg); --bs-btn-active-border-color: var(--bs-btn-hover-border-color);
+    --bs-btn-disabled-color: var(--bs-btn-color); --bs-btn-disabled-bg: var(--bs-btn-bg); --bs-btn-disabled-border-color: var(--bs-btn-border-color);
+    --bs-btn-focus-box-shadow: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; position: relative; user-select: none;
+    transition: transform .08s ease, box-shadow .08s ease, background var(--transition), border-color var(--transition), color var(--transition);
+}
+.btn:disabled, .btn.disabled { box-shadow: none; cursor: not-allowed; pointer-events: auto; }
+.btn:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; }
+/* Como antes: los <button> con el interlineado normal del navegador y los enlaces .btn con el del texto */
+button.btn, input.btn { --bs-btn-line-height: normal; }
+.btn-sm { --bs-btn-padding-x: 15px; --bs-btn-padding-y: 8px; --bs-btn-font-size: .84em; --bs-btn-border-radius: 10px; }
+.btn-lg { --bs-btn-padding-x: 28px; --bs-btn-padding-y: 14px; --bs-btn-font-size: 1.02em; --bs-btn-border-radius: 14px; }
+.btn-primary {
+    --bs-btn-color: var(--on-primary); --bs-btn-bg: var(--primary); --bs-btn-border-color: var(--primary);
+    --bs-btn-hover-color: var(--on-primary); --bs-btn-hover-bg: var(--primary-light); --bs-btn-hover-border-color: var(--primary-light);
+    --bs-btn-active-color: var(--on-primary); --bs-btn-active-bg: var(--primary); --bs-btn-active-border-color: var(--primary);
+    --bs-btn-disabled-color: var(--on-primary); --bs-btn-disabled-bg: var(--primary); --bs-btn-disabled-border-color: var(--primary);
+    box-shadow: 0 8px 22px rgba(var(--primary-rgb), .3);
+}
+.btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(var(--primary-rgb), .4); }
+.btn-primary:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 3px 10px rgba(var(--primary-rgb), .3); }
+/* Variante propia (Bootstrap no tiene una «fantasma» con fondo de panel) */
+.btn-ghost {
+    --bs-btn-color: var(--text); --bs-btn-bg: var(--panel); --bs-btn-border-color: var(--panel-border);
+    --bs-btn-hover-color: var(--text); --bs-btn-hover-bg: var(--panel-hover); --bs-btn-hover-border-color: var(--text-muted);
+}
+.btn-ghost:hover:not(:disabled) { transform: translateY(-1px); }
+.btn-ghost:active:not(:disabled) { transform: translateY(1px); }
+.btn-danger {
+    --bs-btn-color: #26040a; --bs-btn-bg: var(--danger); --bs-btn-border-color: var(--danger);
+    --bs-btn-hover-color: #26040a; --bs-btn-hover-bg: var(--danger); --bs-btn-hover-border-color: var(--danger);
+    box-shadow: 0 8px 22px rgba(var(--danger-rgb), .3);
+}
+.btn-danger:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.btn-danger:active:not(:disabled) { transform: translateY(1px); }
+.btn-outline-danger {
+    --bs-btn-color: var(--danger); --bs-btn-bg: transparent; --bs-btn-border-color: rgba(var(--danger-rgb), .5);
+    --bs-btn-hover-color: var(--danger); --bs-btn-hover-bg: rgba(var(--danger-rgb), .12); --bs-btn-hover-border-color: var(--danger);
+    --bs-btn-active-color: var(--danger); --bs-btn-active-bg: rgba(var(--danger-rgb), .12); --bs-btn-active-border-color: var(--danger);
+}
+/* Enlace con aspecto de texto (Bootstrap: btn-link) */
+.btn-link { --bs-btn-color: var(--secondary); --bs-btn-hover-color: var(--secondary-light); --bs-btn-padding-x: 0; --bs-btn-padding-y: 0; --bs-btn-font-weight: 700; text-decoration: underline; }
+/* Carga: el texto se oculta y aparece un indicador */
+.btn.is-loading { color: transparent !important; pointer-events: none; }
+.btn.is-loading::after { content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--on-primary); border-right-color: transparent; animation: spin .7s linear infinite; }
+.btn-ghost.is-loading::after { border-color: var(--text); border-right-color: transparent; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner-border { --bs-spinner-width: 18px; --bs-spinner-height: 18px; --bs-spinner-border-width: 3px; color: var(--primary); }
+
+/* Ventanas (modal de Bootstrap: lo abre y lo cierra ui/modal.js, sin su JavaScript) */
+.modal { --bs-modal-zindex: 1000; --bs-modal-width: 440px; --bs-modal-padding: 34px 32px 28px; --bs-modal-margin: 16px; --bs-modal-color: var(--text);
+    --bs-modal-bg: var(--bg-surface); --bs-modal-border-color: var(--panel-border); --bs-modal-border-width: 1px; --bs-modal-border-radius: 22px;
+    --bs-modal-box-shadow: var(--shadow-pop); --bs-modal-inner-border-radius: 21px; }
+.modal-overlay { display: flex !important; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 5, 18, .78); backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.modal-overlay.active { opacity: 1; pointer-events: auto; }
+.modal-overlay > .modal-dialog { margin: 0; width: 100%; max-width: var(--bs-modal-width); pointer-events: inherit; transform: scale(.92) translateY(14px); transition: transform .3s cubic-bezier(.34, 1.4, .64, 1); }
+.modal-overlay.active > .modal-dialog { transform: none; }
+.modal-overlay .modal-content { pointer-events: inherit; }
+.nx-modal { position: relative; max-height: 92vh; overflow-y: auto; padding: var(--bs-modal-padding); text-align: center; display: block; }
+.nx-modal .modal-body { padding: 0; }
+.nx-modal .modal-title { line-height: 1.15; }
+.nx-modal .modal-x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; padding: 0; border-radius: 8px; background-size: 12px; opacity: .55; }
+.nx-modal .modal-x:hover { opacity: 1; background-color: var(--bg-card); }
+
+/* Avisos (toast de Bootstrap: los crea ui/toast.js) */
+.toast { --bs-toast-zindex: 2000; --bs-toast-padding-x: 18px; --bs-toast-padding-y: 12px; --bs-toast-max-width: 100%; --bs-toast-font-size: .92em;
+    --bs-toast-color: var(--text); --bs-toast-bg: var(--bg-card); --bs-toast-border-width: 1px; --bs-toast-border-color: var(--panel-border);
+    --bs-toast-border-radius: 14px; --bs-toast-box-shadow: var(--shadow-pop); --bs-toast-spacing: 0; }
+.toast-container > :not(:last-child) { margin-bottom: 0; }
+
+/* Tablas */
+.table { --bs-table-color: inherit; --bs-table-bg: transparent; --bs-table-border-color: var(--panel-border); --bs-table-hover-bg: var(--panel-hover); --bs-table-hover-color: inherit; border-collapse: collapse; }
+.table { margin-bottom: 0; vertical-align: middle; }
+
+/* Formularios */
+.form-control, .form-select { padding: 12px 14px; border-radius: 12px; background-color: var(--bg-darkest); color: var(--text); border: 1px solid var(--border-light);
+    font-size: 1em; line-height: normal; transition: border-color var(--transition), box-shadow var(--transition); }
+.form-select { padding-right: 2.5rem; }
+.form-control::placeholder { color: var(--text-muted); opacity: 1; }
+.form-control:hover, .form-select:hover { border-color: var(--text-muted); }
+.form-control:focus, .form-select:focus { background-color: var(--bg-darkest); color: var(--text); outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(var(--primary-rgb), .18); }
+.form-control[aria-invalid="true"] { border-color: var(--danger); }
+.form-label { margin: 0; font-size: .86em; font-weight: 700; color: var(--text-dim); }
+.form-label small { font-weight: 500; color: var(--text-muted); }
+.form-text { margin: 0 0 8px; font-size: .8em; color: var(--text-muted); text-align: left; }
+.invalid-feedback { margin-top: 6px; font-size: .88em; font-weight: 600; color: var(--danger); text-align: left; }
+/* Interruptor (form-switch): pista de 50×28 y bola que se desliza; amarillo al encenderlo */
+.form-switch { padding: 0; margin: 0; min-height: 0; flex-shrink: 0; display: inline-flex; }
+.form-switch .form-check-input {
+    --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23b0b5e2'/%3e%3c/svg%3e");
+    width: 50px; height: 28px; margin: 0; float: none; cursor: pointer; border: 2px solid var(--border-light); border-radius: 999px; background-color: var(--bg-dark);
+    background-position: left 1px center; background-size: auto 22px; transition: background-position .2s cubic-bezier(.34, 1.56, .64, 1), background-color .2s, border-color .2s; }
+.form-switch .form-check-input:checked { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%2317130a'/%3e%3c/svg%3e");
+    background-color: var(--primary); border-color: var(--primary); background-position: right 1px center; }
+.form-switch .form-check-input:focus { box-shadow: none; border-color: var(--border-light); --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23b0b5e2'/%3e%3c/svg%3e"); }
+.form-switch .form-check-input:checked:focus { border-color: var(--primary); --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%2317130a'/%3e%3c/svg%3e"); }
+.form-switch .form-check-input:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; }
+
+/* Avisos dentro de la página (alert): error de formulario y nota informativa */
+.alert { --bs-alert-margin-bottom: 0; --bs-alert-padding-x: 14px; --bs-alert-padding-y: 11px; --bs-alert-border-radius: 10px; font-size: .9em; }
+.alert-danger { --bs-alert-border: 2px solid var(--bs-alert-border-color); }
+.alert-info { --bs-alert-color: var(--text); --bs-alert-padding-x: 18px; --bs-alert-padding-y: 14px; --bs-alert-border-radius: var(--radius); font-size: .92em; }
+
+/* Selector segmentado (btn-group) */
+.btn-group.segmented { padding: 3px; gap: 2px; border-radius: 12px; background: var(--bg-darkest); border: 1px solid var(--panel-border); flex-wrap: wrap; position: static; vertical-align: baseline; }
+.btn-group.segmented > .btn { --bs-btn-padding-x: 14px; --bs-btn-padding-y: 7px; --bs-btn-font-size: .86em; --bs-btn-font-weight: 700; --bs-btn-border-width: 0;
+    --bs-btn-color: var(--text-dim); --bs-btn-hover-color: var(--text); --bs-btn-active-bg: var(--primary); --bs-btn-active-color: var(--on-primary);
+    display: block; gap: 0; white-space: normal; position: static; font-family: inherit; vertical-align: baseline; border-radius: 9px !important; flex: 0 1 auto; transition: all .15s; }
+/* sin el -1px de solape entre botones del btn-group (aquí no hay bordes) */
+.btn-group.segmented > .btn:not(.btn-check) { margin-left: 0; }
+/* (minesweeper.css trae un .btn.active general; en el segmentado manda este) */
+.btn-group.segmented > .btn.active { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+
+/* Pestañas (nav-pills): como las de la Biblioteca */
+.nav-pills { --bs-nav-link-padding-x: 18px; --bs-nav-link-padding-y: 11px; --bs-nav-link-font-weight: 600; --bs-nav-link-color: var(--text); --bs-nav-link-hover-color: var(--text);
+    --bs-nav-pills-border-radius: 16px; --bs-nav-pills-link-active-bg: var(--primary); --bs-nav-pills-link-active-color: var(--on-primary); }
+.nav-pills.tabs { flex-wrap: nowrap; gap: 10px; padding: 6px 2px 14px; margin-bottom: 8px; overflow-x: auto; scrollbar-width: none; }
+.nav-pills.tabs::-webkit-scrollbar { display: none; }
+.nav-pills .nav-link { flex: none; white-space: nowrap; font-family: var(--font-title); font-size: 1em; background: var(--bg-surface); border: 1px solid var(--panel-border); transition: all .15s; }
+.nav-pills .nav-link:hover { background: var(--bg-card); border-color: rgba(var(--primary-rgb), .55); transform: translateY(-1px); }
+.nav-pills .nav-link.active { border-color: var(--primary); box-shadow: 0 8px 18px rgba(var(--primary-rgb), .3); }
+
+/* Insignias: chips (logro, récord) y etiquetas */
+.badge { --bs-badge-font-weight: 800; }
+.badge.chip { --bs-badge-padding-x: 12px; --bs-badge-padding-y: 4px; --bs-badge-font-size: .8em; line-height: 1.55; }
+.badge.tag { --bs-badge-padding-x: 10px; --bs-badge-padding-y: 3px; --bs-badge-font-size: .74em; --bs-badge-font-weight: 700; line-height: 1.55; }
+
+/* Estado vacío (utilidades de Bootstrap + este hueco) */
+.empty-state { padding: 34px 20px; }
+.empty-state h2, .empty-state h3 { color: var(--text); }
+
+/* El tema oscuro de Bootstrap pone color-scheme: dark (casillas y barras nativas oscuras); Nexus usa las normales */
+[data-bs-theme=dark] { color-scheme: normal; }
+/* [hidden] gana a las utilidades d-flex/d-block (!important) de Bootstrap */
+[hidden] { display: none !important; }
+
+/* Paneles de las páginas (card + card-body en el mismo elemento) */
+.card { --bs-card-spacer-y: 22px; --bs-card-spacer-x: 22px; --bs-card-bg: var(--bg-surface); --bs-card-border-color: var(--panel-border); --bs-card-border-radius: 22px;
+    --bs-card-inner-border-radius: 21px; }
+/* card + card-body en el mismo elemento: un bloque normal (sin la columna flex de Bootstrap); las clases de cada panel pueden cambiarlo */
+.card:where(.card-body) { display: block; position: static; flex: 0 1 auto; flex-direction: row; }
+@media (max-width: 700px) { .card { --bs-card-spacer-y: 16px; --bs-card-spacer-x: 16px; } }
+
+/* Barras de progreso (progress + progress-bar) */
+.progress { --bs-progress-height: 8px; --bs-progress-bg: var(--bg-darkest); --bs-progress-border-radius: 4px; --bs-progress-bar-bg: var(--primary);
+    --bs-progress-bar-transition: width .6s cubic-bezier(.34, 1.56, .64, 1); width: 100%; border: 1px solid var(--panel-border); }
+.progress-bar { width: 0; border-radius: 4px; }

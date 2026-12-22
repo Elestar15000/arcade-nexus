@@ -93,8 +93,8 @@ export default (function () {
             return {
                 main: `<div class="g2-zone" id="g2-zone"><div class="g2-top"><div class="g2-box"><small>Puntos</small><b id="g2-score">0</b></div><div class="g2-box"><small id="g2-sublbl">Récord</small><b id="g2-rec">0</b></div></div>
                     <div class="g2-wrap"><div class="g2-board" id="g2-board"><div class="g2-bg" id="g2-bg"></div><div class="g2-tiles" id="g2-tiles"></div></div></div>
-                    <div class="g2-bottom"><button type="button" class="btn btn-ghost" id="g2-undo">↶ Deshacer <span id="g2-undo-n"></span></button></div>
-                    <p class="ax-hint g2-tip">Desliza en cualquier parte de esta zona o usa las flechas del teclado.</p></div>`,
+                    <div class="g2-bottom justify-content-center"><button type="button" class="btn btn-ghost" id="g2-undo">↶ Deshacer <span id="g2-undo-n"></span></button></div>
+                    <p class="ax-hint g2-tip text-center">Desliza en cualquier parte de esta zona o usa las flechas del teclado.</p></div>`,
                 side: `<div class="ax-card"><h3>Partida</h3><div class="ax-rows">
                     <div class="ax-row"><span>Modo</span><b data-s="mode">–</b></div>
                     <div class="ax-row"><span>Movimientos</span><b data-s="moves">0</b></div>

@@ -2,6 +2,8 @@ import { Nexus } from '../core/namespace.js';
 /* ============================================================
    NEXUS ARCADE · ui/toast.js
    Notificaciones emergentes y aviso de logro desbloqueado.
+   Son «toasts» de Bootstrap (sólo su CSS): se crean visibles (.show) y
+   entran y salen con la clase .in (bootstrap-theme.css + components.css).
    ============================================================ */
 (function () {
     'use strict';
@@ -13,6 +15,7 @@ import { Nexus } from '../core/namespace.js';
         if (!el) {
             el = document.createElement('div');
             el.id = 'toast-root';
+            el.className = 'toast-container';
             el.setAttribute('aria-live', 'polite');
             document.body.appendChild(el);
         }
@@ -21,7 +24,7 @@ import { Nexus } from '../core/namespace.js';
 
     function show(html, { duration = 3000, className = '' } = {}) {
         const el = document.createElement('div');
-        el.className = 'toast ' + className;
+        el.className = 'toast show ' + className;
         el.setAttribute('role', 'status');
         el.innerHTML = html;
         const host = root();
@@ -29,9 +32,9 @@ import { Nexus } from '../core/namespace.js';
         // máx. 4 toasts visibles
         while (host.children.length > 4) host.firstElementChild.remove();
 
-        requestAnimationFrame(() => el.classList.add('show'));
+        requestAnimationFrame(() => el.classList.add('in'));
         const close = () => {
-            el.classList.remove('show');
+            el.classList.remove('in');
             setTimeout(() => el.remove(), 350);
         };
         const timer = setTimeout(close, duration);

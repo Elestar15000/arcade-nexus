@@ -26,12 +26,12 @@ import { Nexus } from '../../core/namespace.js';
                 <div class="page-body">
                     ${Nexus.ui.brand.hero({ kicker: 'Rankings', title: 'Compite por', accent: 'el número 1', sub: 'Cargando clasificación…', subId: 'rk-sub', art: 'trophy',
                         side: '<button class="btn btn-ghost nx-hero-btn" id="rk-refresh" type="button">↻ Actualizar</button>' })}
-                    <div class="tabs" role="tablist">
-                        ${tabs.map(t => `<button class="tab" role="tab" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
+                    <div class="nav nav-pills tabs" role="tablist">
+                        ${tabs.map(t => `<button class="nav-link tab" role="tab" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
                     </div>
                     <div id="rk-filters"></div>
                     <div id="rk-table" class="card-surface"></div>
-                    <p class="muted small center" id="rk-note"></p>
+                    <p class="text-body-tertiary small text-center" id="rk-note"></p>
                 </div>`;
 
             const RW = Nexus.services.rewards, A = Nexus.services.achievements;
@@ -44,7 +44,7 @@ import { Nexus } from '../../core/namespace.js';
                 $('#rk-filters', root).innerHTML = '';
                 const rows = L.overall();
                 if (!rows.length) return C.empty('🏆', 'Sin jugadores', 'Crea un perfil para aparecer en el ranking.');
-                return `<div class="table-wrap"><table class="table table-rank">
+                return `<div class="table-responsive"><table class="table table-rank">
                     <thead><tr><th>#</th><th>Jugador</th><th>Rango</th><th class="num">XP total</th><th class="num">Victorias</th><th class="num">% vict.</th><th class="num">Logros</th></tr></thead>
                     <tbody>${rows.map(r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, r)}</td>
                         <td>${esc(r.rank.icon)} ${esc(r.rank.name)} · Nv. ${r.level}</td>
@@ -58,9 +58,9 @@ import { Nexus } from '../../core/namespace.js';
                 const modes = [{ id: 'all', label: 'Todos' }].concat(g.modes);
                 $('#rk-filters', root).innerHTML = `
                     <div class="filters">
-                        ${g.modes.length > 1 ? `<div class="chips" role="group" aria-label="Modo">${modes.map(m =>
+                        ${g.modes.length > 1 ? `<div class="d-flex flex-wrap gap-2" role="group" aria-label="Modo">${modes.map(m =>
                             `<button class="chip-btn${m.id === state.mode ? ' active' : ''}" data-mode="${esc(m.id)}">${esc(m.label)}</button>`).join('')}</div>` : ''}
-                        ${g.metrics.length > 1 ? `<div class="chips" role="group" aria-label="Ordenar por">${g.metrics.map(m =>
+                        ${g.metrics.length > 1 ? `<div class="d-flex flex-wrap gap-2" role="group" aria-label="Ordenar por">${g.metrics.map(m =>
                             `<button class="chip-btn${m.id === state.metric ? ' active' : ''}" data-metric="${esc(m.id)}">${esc(m.label)}</button>`).join('')}</div>` : ''}
                     </div>`;
                 $$('[data-mode]', root).forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.mode; draw(); }));
@@ -71,7 +71,7 @@ import { Nexus } from '../../core/namespace.js';
                     'Gana una partida en este modo para entrar en la clasificación.',
                     `<a class="btn btn-primary btn-sm" href="#/game/${esc(g.id)}">Jugar</a>`);
                 const hi = (m) => (state.metric === m ? ' strong hi' : '');
-                return `<div class="table-wrap"><table class="table table-rank">
+                return `<div class="table-responsive"><table class="table table-rank">
                     <thead><tr><th>#</th><th>Jugador</th><th class="num">Mejor punt.</th><th class="num">Mejor tiempo</th>
                     <th class="num">Victorias</th><th class="num">% vict.</th><th class="num">Partidas</th></tr></thead>
                     <tbody>${rows.map(r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user)}</td>
@@ -84,11 +84,11 @@ import { Nexus } from '../../core/namespace.js';
                 $('#rk-filters', root).innerHTML = '';
                 const rows = L.byPoints();
                 if (!rows.length) return C.empty('🏅', 'Sin jugadores', 'Desbloquea logros para sumar puntos.');
-                return `<div class="table-wrap"><table class="table table-rank">
+                return `<div class="table-responsive"><table class="table table-rank">
                     <thead><tr><th>#</th><th>Jugador</th><th class="num">Puntos</th><th class="num">Logros</th><th>Escaparate</th></tr></thead>
                     <tbody>${rows.map(r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, Object.assign({}, r, { showcase: [] }))}</td>
                         <td class="num strong">${formatNumber(r.points)}</td><td class="num">${r.achievements}</td><td><span class="rk-shows">${showIcons(r.showcase)}</span></td></tr>`).join('')}</tbody></table></div>
-                    <p class="muted small center">10 / 25 / 50 / 100 puntos por logro común / raro / épico / legendario. Pulsa un jugador para comparar.</p>`;
+                    <p class="text-body-tertiary small text-center">10 / 25 / 50 / 100 puntos por logro común / raro / épico / legendario. Pulsa un jugador para comparar.</p>`;
             };
 
             const petArt = (pt) => pt && Nexus.ui.nexito ? `<span class="rk-pet">${Nexus.ui.art.nexito({ mood: 'content', outfit: { 'pet-hat': pt.hat || '' } })}</span>` : '';
@@ -96,11 +96,11 @@ import { Nexus } from '../../core/namespace.js';
                 $('#rk-filters', root).innerHTML = '';
                 const rows = L.byStreak();
                 if (!rows.length) return C.empty('🔥', 'Sin rachas todavía', 'Cuida a Nexito (1 partida y 1 comida al día) para entrar.');
-                return `<div class="table-wrap"><table class="table table-rank">
+                return `<div class="table-responsive"><table class="table table-rank">
                     <thead><tr><th>#</th><th>Jugador</th><th></th><th class="num">Mejor racha</th><th class="num">Racha actual</th><th class="num">Días cuidados</th></tr></thead>
                     <tbody>${rows.map(r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, r)}</td><td>${petArt(r.pet)}</td>
                         <td class="num strong">${formatNumber(r.pet.best)}</td><td class="num">${formatNumber(r.pet.count)}</td><td class="num">${formatNumber(r.pet.days || 0)}</td></tr>`).join('')}</tbody></table></div>
-                    <p class="muted small center">Un día cuenta con 1 partida y 1 comida para Nexito. Pulsa un jugador para ver su Nexito y comparar logros.</p>`;
+                    <p class="text-body-tertiary small text-center">Un día cuenta con 1 partida y 1 comida para Nexito. Pulsa un jugador para ver su Nexito y comparar logros.</p>`;
             };
 
             /** Comparar mis logros con los de otro jugador, juego a juego. */
@@ -112,14 +112,14 @@ import { Nexus } from '../../core/namespace.js';
                     const list = A.all().filter(d => d.game === g.id && !d.window);
                     if (!list.length) return '';
                     const a = list.filter(d => mine.has(d.id)).length, b = list.filter(d => theirs.has(d.id)).length;
-                    return `<tr><td>${esc(g.emoji)} ${esc(g.name)}</td><td class="num${a > b ? ' strong hi' : ''}">${a}</td><td class="num${b > a ? ' strong hi' : ''}">${b}</td><td class="num muted">${list.length}</td></tr>`;
+                    return `<tr><td>${esc(g.emoji)} ${esc(g.name)}</td><td class="num${a > b ? ' strong hi' : ''}">${a}</td><td class="num${b > a ? ' strong hi' : ''}">${b}</td><td class="num text-body-tertiary">${list.length}</td></tr>`;
                 }).join('');
                 const onlyThem = A.all().filter(d => theirs.has(d.id) && !mine.has(d.id) && !d.hidden).slice(0, 6);
                 const body = document.createElement('div');
                 const pt = p.pet && !p.pet.hidden ? p.pet : null;
                 body.innerHTML = `${pt ? `<div class="rk-cmp-pet">${petArt(pt)}<span><b>${esc(pt.name || 'Nexito')} de ${esc(p.name)}</b><small>Racha de ${formatNumber(pt.count)} días · mejor ${formatNumber(pt.best)} · ${formatNumber(pt.days || 0)} días cuidados</small></span></div>` : ''}<div class="rk-cmp-head">${C.avatar(p, 'lg')}<div><b>${esc(p.name)}</b>${p.title ? Nexus.ui.titleChip(p.title, 'md') : ''}
-                        <small class="muted">${formatNumber(p.points || 0)} puntos · ${p.achievements} logros</small><span class="rk-shows">${showIcons(p.showcase)}</span></div></div>
-                    <div class="table-wrap"><table class="table"><thead><tr><th>Juego</th><th class="num">Tú</th><th class="num">${esc(p.name)}</th><th class="num">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+                        <small class="text-body-tertiary">${formatNumber(p.points || 0)} puntos · ${p.achievements} logros</small><span class="rk-shows">${showIcons(p.showcase)}</span></div></div>
+                    <div class="table-responsive"><table class="table"><thead><tr><th>Juego</th><th class="num">Tú</th><th class="num">${esc(p.name)}</th><th class="num">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
                     ${onlyThem.length ? `<p class="small"><b>Tiene y tú no:</b> ${onlyThem.map(d => `${esc(d.icon)} ${esc(d.name)}`).join(' · ')}</p>` : ''}`;
                 Nexus.ui.modal.open({ title: 'Comparar logros', icon: '🏅', className: 'modal-wide', body, actions: [{ label: 'Cerrar', kind: 'primary' }] });
             };
@@ -142,7 +142,7 @@ import { Nexus } from '../../core/namespace.js';
             note.textContent = 'Las marcas se envían al terminar cada partida. Ranking global de todos los jugadores registrados.';
             const fetchBoard = async (force) => {
                 btn.disabled = true;
-                if (!L.players.length) $('#rk-table', root).innerHTML = '<div class="loading-block"><span class="spinner"></span> Cargando clasificación…</div>';
+                if (!L.players.length) $('#rk-table', root).innerHTML = '<div class="d-flex align-items-center justify-content-center gap-3 py-5 px-3 text-body-secondary"><span class="spinner-border"></span> Cargando clasificación…</div>';
                 try {
                     await L.load(force);
                     if (!alive) return;

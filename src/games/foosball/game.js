@@ -105,9 +105,9 @@ export default (function () {
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
                 <div class="ax-body fb-body">
                     <div class="ax-stage-wrap" id="fb-wrap">
-                        <div class="ax-stage fb-stage" id="fb-stage">
+                        <div class="ax-stage overflow-hidden fb-stage" id="fb-stage">
                             <canvas id="fb-canvas" aria-label="Campo de futbolín" tabindex="0"></canvas>
-                            <div class="ax-toast" id="fb-toast" role="status"></div>
+                            <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="fb-toast" role="status"></div>
                         </div>
                         <div class="fb-touch fb-touch-2" id="fb-touch2" aria-hidden="true">
                             <button class="btn fb-raise-m" type="button" data-raise="1">⤴</button>
@@ -117,8 +117,8 @@ export default (function () {
                             <button class="btn fb-raise-m" type="button" data-raise="0" aria-label="Levantar las figuras">⤴</button>
                             <button class="btn btn-primary fb-kick-m" type="button" data-kick="0">⚽ Chutar</button>
                         </div>
-                        <div class="ax-overlay fb-overlay" id="fb-overlay"></div>
-                        <div class="ol-overlay" id="fb-online" hidden></div>
+                        <div class="ax-overlay overflow-y-auto fb-overlay" id="fb-overlay"></div>
+                        <div class="ol-overlay justify-content-center overflow-y-auto" id="fb-online" hidden></div>
                     </div>
                     <aside class="ax-side fb-side">
                         <div class="ax-card fb-board" id="fb-board"></div>
@@ -304,8 +304,8 @@ export default (function () {
             this.phase = 'paused'; this.keys.clear();
             this.save();
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">PAUSA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">PAUSA</h2>
                 <p class="ax-sub">${this.st.score[0]} – ${this.st.score[1]} · partido a ${this.st.target} goles</p>
                 <div class="ax-play-row">
                     <button class="btn btn-ghost" data-do="home" type="button">☰ Menú</button>
@@ -552,8 +552,8 @@ export default (function () {
             const playing = this.playing;
             this.overlay.hidden = false;
             const best = arcade.stats('foosball');
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <div class="fb-logo"><span class="fb-logo-ball" aria-hidden="true"></span> FUTBOLÍN</div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="fb-logo lh-1 justify-content-center"><span class="fb-logo-ball" aria-hidden="true"></span> FUTBOLÍN</div>
                 <p class="ax-sub">Modelo Tsunami: portero, dos defensas, cinco medios y tres delanteros. Partido a ${goalsSetting()} goles.</p>
                 <div class="fb-choices">
                     <button type="button" class="fb-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>
@@ -561,7 +561,7 @@ export default (function () {
                     <button type="button" class="fb-choice" data-do="go-online"><span>🌐</span><strong>Online 1 contra 1</strong><small>En tiempo real, con sala o código</small></button>
                 </div>
                 ${best.played ? `<div class="ax-best">Llevas <b>${best.wins}</b> victorias en ${best.played} partidos</div>` : ''}
-                <details class="fb-rules"><summary>Cómo se juega</summary>
+                <details class="fb-rules text-start text-body-secondary"><summary>Cómo se juega</summary>
                     <ul>
                         <li>Manejas <b>una barra cada vez</b>: la que tienes bajo el ratón o el dedo (con teclado, la que tiene la bola delante, o la que elijas con 1-4). Las demás se quedan quietas donde las dejaste.</li>
                         <li>Mueves la <b>barra entera</b>, como en un futbolín de verdad: se desplaza lo mismo que el ratón o el dedo, con todas sus figuras a la vez, hasta el tope de su recorrido (la zona sombreada).</li>
@@ -579,8 +579,8 @@ export default (function () {
             const ms = arcade.stats('foosball').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidos` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">CONTRA LA MÁQUINA</h2>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), this.level.id)}
                 <div class="ax-best">${rec}</div>
                 <div class="ax-play-row">

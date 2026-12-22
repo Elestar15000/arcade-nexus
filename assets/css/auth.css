@@ -61,14 +61,14 @@
 .auth-form .field { margin-bottom: 0; }
 
 .auth-field { position: relative; display: block; }
-.auth-field .input { height: 52px; padding-left: 50px; border-radius: 14px; background: rgba(8, 9, 40, .55); border: 1px solid rgba(152, 160, 255, .22); font-size: .98em; }
-.auth-field .input::placeholder { color: var(--text-muted); }
-.auth-field .input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(var(--primary-rgb), .14); }
+.auth-field .form-control { height: 52px; padding-left: 50px; border-radius: 14px; background: rgba(8, 9, 40, .55); border: 1px solid rgba(152, 160, 255, .22); font-size: .98em; }
+.auth-field .form-control::placeholder { color: var(--text-muted); }
+.auth-field .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(var(--primary-rgb), .14); }
 .auth-ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #c7cbf3; background: rgba(152, 160, 255, .14); pointer-events: none; }
 .auth-field:focus-within .auth-ic { color: var(--on-primary); background: var(--primary); }
 .auth-eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 10px; border: 0; background: none; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
 .auth-eye:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
-.auth-field:has(.auth-eye) .input { padding-right: 50px; }
+.auth-field:has(.auth-eye) .form-control { padding-right: 50px; }
 .auth-hint { color: var(--text-muted); font-size: .76em; margin: -8px 4px 0; }
 .auth-strength { display: block; margin: -6px 4px 0; }
 
@@ -80,7 +80,7 @@
 
 /* Campos genéricos (también se usan en otras pantallas) */
 .input-wrap { position: relative; }
-.input-wrap .input { padding-right: 52px; }
+.input-wrap .form-control { padding-right: 52px; }
 .input-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 32px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: var(--text-muted); font-size: .8em; font-weight: 700; cursor: pointer; }
 .input-toggle:hover { color: var(--text); background: var(--bg-hover); }
 .strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; }

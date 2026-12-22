@@ -33,16 +33,16 @@ import { Nexus } from '../../core/namespace.js';
 
                     <section class="section card-surface st-beta">
                         <h2 class="section-title"><span>🧪</span> Modos BETA</h2>
-                        <p class="muted small">Funciones experimentales que no vienen activadas de serie. Se desbloquean con un código y, después, puedes activarlas o desactivarlas cuando quieras, también a mitad de partida.</p>
+                        <p class="text-body-tertiary small">Funciones experimentales que no vienen activadas de serie. Se desbloquean con un código y, después, puedes activarlas o desactivarlas cuando quieras, también a mitad de partida.</p>
                         <form class="st-beta-form" id="st-beta-form" autocomplete="off">
-                            <input class="input" id="st-beta-code" maxlength="24" placeholder="Código de letras y números" aria-label="Código BETA" spellcheck="false" autocapitalize="characters" />
+                            <input class="form-control" id="st-beta-code" maxlength="24" placeholder="Código de letras y números" aria-label="Código BETA" spellcheck="false" autocapitalize="characters" />
                             <button class="btn btn-primary" type="submit">🔓 Desbloquear</button>
                         </form>
                         <div id="st-beta-list"></div>
                     </section>
 
-                    <p class="muted small">Las opciones de cada juego (pieza fantasma, modo difícil, cuadrícula…) están dentro del propio juego, en el botón ⚙️ de su cabecera.</p>
-                    <p class="muted small center st-legal">Nexus Arcade v${esc(Nexus.VERSION)} · <a href="#/privacy">Política de privacidad</a> · <a href="#/terms">Términos y condiciones</a></p>
+                    <p class="text-body-tertiary small">Las opciones de cada juego (pieza fantasma, modo difícil, cuadrícula…) están dentro del propio juego, en el botón ⚙️ de su cabecera.</p>
+                    <p class="text-body-tertiary small text-center st-legal">Nexus Arcade v${esc(Nexus.VERSION)} · <a href="#/privacy">Política de privacidad</a> · <a href="#/terms">Términos y condiciones</a></p>
                 </div>`;
 
             const syncControls = () => {
@@ -53,7 +53,7 @@ import { Nexus } from '../../core/namespace.js';
                 const list = S().BETA.filter(b => S().betaUnlocked(b.id));
                 $('#st-beta-list', root).innerHTML = list.length
                     ? list.map(b => `<div class="st-beta-item"><span class="st-beta-ic">${b.icon}</span>${C.switchRow(b.key, b.name + ' · BETA', b.desc)}</div>`).join('')
-                    : '<p class="muted small st-beta-none">Aún no has desbloqueado ningún modo BETA.</p>';
+                    : '<p class="text-body-tertiary small st-beta-none">Aún no has desbloqueado ningún modo BETA.</p>';
                 syncControls();
             };
 

@@ -81,8 +81,8 @@ import { kit } from './kit.js';
                             <button class="btn btn-ghost" data-pz="menu" type="button">☰ Menú</button>
                         </div>
                     </aside>
-                    <div class="ax-overlay pz-overlay"></div>
-                    <div class="ax-toast pz-toast"></div>
+                    <div class="ax-overlay overflow-y-auto pz-overlay"></div>
+                    <div class="ax-toast fw-bold text-nowrap overflow-hidden pz-toast"></div>
                 </div>
             </div>`;
             this.$ = (q) => this.root.querySelector(q);
@@ -114,15 +114,15 @@ import { kit } from './kit.js';
             const dm = c.modes.find(m => m.daily);
             const drec = s.daily[today];
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pz-menu">
+            this.overlay.innerHTML = `<div class="ax-panel text-center pz-menu">
                 <div class="pz-logo">${esc(Nexus.ui.icons.logo(c.id, c.emoji))} ${esc(c.name.toUpperCase())}</div>
                 <p class="ax-sub">${esc(c.tagline)}</p>
-                ${run ? `<div class="pz-resume"><span>⏯ Partida a medias: <b>${esc((c.modes.find(m => m.id === run.mode) || {}).label || '')}</b> · ${formatTime(run.elapsed || 0)}</span>
+                ${run ? `<div class="pz-resume flex-wrap justify-content-center"><span>⏯ Partida a medias: <b>${esc((c.modes.find(m => m.id === run.mode) || {}).label || '')}</b> · ${formatTime(run.elapsed || 0)}</span>
                     <button class="btn btn-primary btn-glow" data-do="resume" type="button">Continuar</button></div>` : ''}
                 ${Kit.modeCards(c.modes.map(m => Object.assign({}, m, { desc: m.daily ? `${m.desc} · #${dayNumber(today)}${drec && drec.won ? ' · ✅ ' + (drec.label || 'resuelto') : ''}` : m.desc })), this.modeId)}
-                ${dm && this.modeId === dm.id && drec && drec.won ? `<p class="pz-note">Ya has resuelto el reto de hoy${drec.label ? ` (${esc(drec.label)})` : ''}. Puedes repetirlo, pero cuenta tu primer resultado. Racha: 🔥 ${this.dailyStreak()}</p>` : ''}
+                ${dm && this.modeId === dm.id && drec && drec.won ? `<p class="pz-note m-0 text-body-secondary">Ya has resuelto el reto de hoy${drec.label ? ` (${esc(drec.label)})` : ''}. Puedes repetirlo, pero cuenta tu primer resultado. Racha: 🔥 ${this.dailyStreak()}</p>` : ''}
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="new" type="button">▶ ${run ? 'Nueva partida' : 'Jugar'}</button></div>
-                <details class="ax-help"><summary>📖 Cómo se juega</summary><ul>${c.help.map(h => `<li>${h}</li>`).join('')}</ul></details>
+                <details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>${c.help.map(h => `<li>${h}</li>`).join('')}</ul></details>
                 ${this.menuExtra ? this.menuExtra() : ''}
             </div>`;
         }
@@ -194,7 +194,7 @@ import { kit } from './kit.js';
             if (toMenu) { this.state = 'menu'; this.showMenu(); return; }
             this.state = 'paused';
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel"><h2 class="ax-big">⏸ PAUSA</h2><p class="ax-sub">${esc(this.mode.label)} · ${formatTime(this.elapsed)}</p>
+            this.overlay.innerHTML = `<div class="ax-panel text-center"><h2 class="ax-big m-0">⏸ PAUSA</h2><p class="ax-sub">${esc(this.mode.label)} · ${formatTime(this.elapsed)}</p>
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="unpause" type="button">▶ Seguir</button>
                 ${this.cfg.noGiveUp ? '' : '<button class="btn btn-ghost" data-do="giveup" type="button">🏳️ Rendirse</button>'}</div></div>`;
         }

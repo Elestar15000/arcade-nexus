@@ -106,9 +106,9 @@ import { arcade } from '../sdk.js';
 
     function tags(info, game, o = {}) {
         if (!info || info.bot) return o.bot ? `<span class="nxp-tag bot">${esc(o.bot)}</span>` : '';
-        const t = info.title ? `<span class="nxp-title" title="Título">${esc(info.title)}</span>` : '';
+        const t = info.title ? `<span class="nxp-title overflow-hidden text-nowrap" title="Título">${esc(info.title)}</span>` : '';
         const lv = o.level === false ? '' : `<span class="nxp-tag">Nv. ${info.level | 0 || 1}</span>`;
-        return `<span class="nxp-tags">${t}${rankHtml(game, info, o)}${lv}</span>`;
+        return `<span class="nxp-tags flex-wrap">${t}${rankHtml(game, info, o)}${lv}</span>`;
     }
 
     function av(info, size = 'md') {
@@ -168,9 +168,9 @@ import { arcade } from '../sdk.js';
         info = info || {};
         const size = o.size || 'seat', bot = !!info.bot;
         const accent = o.color || (Nexus.ui.avatar.accent ? Nexus.ui.avatar.accent(info.avatar || 'nx-nexo') : '#8b5cf6');
-        const roles = [o.host ? '<span class="nxp-role host" title="Anfitrión">👑 Anfitrión</span>' : '', o.you ? '<span class="nxp-role you">Tú</span>' : ''].join('');
-        const state = o.state ? `<span class="nxp-state ${esc(o.state)}">${o.stateText || STATE[o.state] || ''}</span>` : '';
-        return `<div class="nxp nxp-${size} nxp-host${o.state ? ' is-' + esc(o.state) : ''}${o.you ? ' is-you' : ''}${bot ? ' is-bot' : ''} ${o.cls || ''}" style="--nxp-c:${esc(accent)}"${o.attrs ? ' ' + o.attrs : ''}>
+        const roles = [o.host ? '<span class="nxp-role text-uppercase text-nowrap host" title="Anfitrión">👑 Anfitrión</span>' : '', o.you ? '<span class="nxp-role text-uppercase text-nowrap you">Tú</span>' : ''].join('');
+        const state = o.state ? `<span class="nxp-state text-nowrap ${esc(o.state)}">${o.stateText || STATE[o.state] || ''}</span>` : '';
+        return `<div class="nxp overflow-hidden nxp-${size} nxp-host${o.state ? ' is-' + esc(o.state) : ''}${o.you ? ' is-you' : ''}${bot ? ' is-bot' : ''} ${o.cls || ''}" style="--nxp-c:${esc(accent)}"${o.attrs ? ' ' + o.attrs : ''}>
             ${decor(info, { scrim: size })}
             ${o.lead || ''}
             <span class="nxp-av">${av(info, size === 'seat' ? 'xl' : 'md')}</span>

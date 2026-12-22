@@ -31,7 +31,7 @@ import { Nexus } from '../../core/namespace.js';
     function html(c, o = {}) {
         if (!c || o.back) return `<span class="pc back ${o.cls || ''}" ${o.attrs || ''}><i></i></span>`;
         const s = suitOf(c), r = rankOf(c), fig = r >= 11, sym = SYM[s];
-        const mid = fig ? `<span class="fr-fig">${label(c)}</span><span class="fr-figsuit">${sym}</span>` : `<span class="fr-mid${r === 1 ? ' ace' : ''}">${sym}</span>`;
+        const mid = fig ? `<span class="fr-fig lh-1">${label(c)}</span><span class="fr-figsuit">${sym}</span>` : `<span class="fr-mid lh-1${r === 1 ? ' ace' : ''}">${sym}</span>`;
         return `<span class="pc fr ${isRed(c) ? 'fr-red' : 'fr-black'}${fig ? ' fig' : ''} ${o.cls || ''}" data-card="${esc(c)}" title="${esc(cardName(c))}" ${o.attrs || ''}>
             <b class="fr-c tl">${label(c)}<i>${sym}</i></b>${mid}<b class="fr-c br">${label(c)}<i>${sym}</i></b></span>`;
     }

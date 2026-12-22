@@ -47,7 +47,7 @@ import { players } from './players.js';
         </div>`;
     }
     /** Asiento vacío a la espera de rival. */
-    const emptySeat = (text) => `<div class="nxp nxp-seat is-empty"><span class="nxp-av"><span class="nxp-ghost">?</span></span><span class="nxp-body"><b class="nxp-name">${text}</b></span><span class="ol-dots"><i></i><i></i><i></i></span></div>`;
+    const emptySeat = (text) => `<div class="nxp overflow-hidden nxp-seat is-empty"><span class="nxp-av"><span class="nxp-ghost">?</span></span><span class="nxp-body"><b class="nxp-name">${text}</b></span><span class="ol-dots"><i></i><i></i><i></i></span></div>`;
 
     function copy(text, ok) {
         const done = () => Nexus.ui.toast(ok, { icon: '📋' });
@@ -136,29 +136,29 @@ import { players } from './players.js';
             P().prefetch();
             const pub = arcade.settings.get('online.publicRooms') !== false;
             this.el.hidden = false;
-            this.el.innerHTML = `<div class="ol-panel">
-                <h2 class="ol-title">${esc(this.o.title || 'ONLINE 1 CONTRA 1')}</h2>
-                <div class="ol-status" data-ol="status"></div>
+            this.el.innerHTML = `<div class="ol-panel m-auto text-center">
+                <h2 class="ol-title m-0">${esc(this.o.title || 'ONLINE 1 CONTRA 1')}</h2>
+                <div class="ol-status align-self-center flex-wrap justify-content-center" data-ol="status"></div>
                 ${errorMsg ? `<div class="ol-error" role="alert">${esc(errorMsg)}</div>` : ''}
                 <div class="ol-grid">
-                    <div class="ol-box">
+                    <div class="ol-box text-start">
                         <h3>🏠 Crear sala</h3>
                         <p class="ol-hint">Tu navegador hará de servidor. Comparte el código con tu rival.</p>
                         <label class="ol-check"><input type="checkbox" data-ol="public" ${pub ? 'checked' : ''}> Pública (aparece en el buscador)</label>
                         <button class="btn btn-primary btn-glow" data-ol-do="create" type="button">＋ Crear sala</button>
                     </div>
-                    <form class="ol-box ol-join-form" autocomplete="off">
+                    <form class="ol-box text-start ol-join-form" autocomplete="off">
                         <h3>🔑 Unirse con código</h3>
                         <p class="ol-hint">5 caracteres, sin I, O, 0 ni 1.</p>
                         <input class="ol-code-input" maxlength="5" placeholder="ABCDE" aria-label="Código de sala" autocapitalize="characters" spellcheck="false">
                         <button class="btn btn-ghost" type="submit">Entrar →</button>
                     </form>
                 </div>
-                <div class="ol-box">
+                <div class="ol-box text-start">
                     <h3>🔎 Salas abiertas</h3>
-                    <div class="ol-rooms" data-ol="rooms"></div>
+                    <div class="ol-rooms overflow-y-auto" data-ol="rooms"></div>
                 </div>
-                <div class="ol-row"><button class="btn btn-ghost" data-ol-do="exit" type="button">← Volver</button></div>
+                <div class="ol-row justify-content-center flex-wrap"><button class="btn btn-ghost" data-ol-do="exit" type="button">← Volver</button></div>
             </div>`;
             this.el.querySelector('[data-ol="public"]').addEventListener('change', (e) => arcade.settings.set('online.publicRooms', e.target.checked));
             this.renderStatus(); this.renderRooms();
@@ -169,7 +169,7 @@ import { players } from './players.js';
             const st = this.lobby.status, hub = this.lobby.hub;
             el.dataset.state = st;
             el.innerHTML = st === 'online' ? `<i></i> Conectado a la red de partidas · ${hub.online}/${hub.total} servidores`
-                : st === 'error' ? '<i></i> No se pudo conectar con la red de partidas. <button class="ol-link" data-ol-do="retry" type="button">Reintentar</button>'
+                : st === 'error' ? '<i></i> No se pudo conectar con la red de partidas. <button class="ol-link fw-bold" data-ol-do="retry" type="button">Reintentar</button>'
                     : st === 'offline' ? '<i></i> Conexión perdida, reintentando…' : '<i></i> Conectando con la red de partidas…';
         }
 
@@ -177,7 +177,7 @@ import { players } from './players.js';
             const el = this.el.querySelector('[data-ol="rooms"]'); if (!el || !this.lobby) return;
             const rooms = this.lobby.rooms;
             if (!rooms.length) {
-                el.innerHTML = `<p class="ol-empty">${this.lobby.status === 'online' ? 'No hay salas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando salas…'}</p>`;
+                el.innerHTML = `<p class="ol-empty text-center">${this.lobby.status === 'online' ? 'No hay salas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando salas…'}</p>`;
                 return;
             }
             el.innerHTML = rooms.map(r => roomRow(r, this.game, `Sala ${esc(r.code)}`)).join('');
@@ -209,7 +209,7 @@ import { players } from './players.js';
             const host = new arcade.net.RoomHost({ game: this.game, info: myInfo(this.game), isPublic });
             this.net = { role: 'host', conn: host, peer: null, ready: [false, false], code: host.code, isPublic, linking: false };
             this.view = 'opening';
-            this.el.innerHTML = '<div class="ol-panel"><div class="ol-spinner"></div><p class="ol-hint">Abriendo sala…</p></div>';
+            this.el.innerHTML = '<div class="ol-panel m-auto text-center"><div class="ol-spinner align-self-center"></div><p class="ol-hint">Abriendo sala…</p></div>';
             host.on('joining', (g) => { if (this.net && this.net.conn === host) { this.net.peer = g.info; this.net.linking = true; if (!this.playing) this.showWait(); } });
             host.on('guest', (g, mode) => {
                 if (!this.net || this.net.conn !== host) return;
@@ -237,18 +237,18 @@ import { players } from './players.js';
             this.view = 'wait';
             const n = this.net;
             this.el.hidden = false;
-            this.el.innerHTML = `<div class="ol-panel">
-                <h2 class="ol-title">TU SALA</h2>
+            this.el.innerHTML = `<div class="ol-panel m-auto text-center">
+                <h2 class="ol-title m-0">TU SALA</h2>
                 <p class="ol-hint">${n.isPublic ? 'Sala pública: aparece en el buscador.' : 'Sala privada: sólo se entra con el código o el enlace.'}</p>
-                <div class="ol-code-big" aria-label="Código de sala">${esc(n.code).split('').map(ch => `<span>${ch}</span>`).join('')}</div>
-                <div class="ol-row">
+                <div class="ol-code-big justify-content-center" aria-label="Código de sala">${esc(n.code).split('').map(ch => `<span>${ch}</span>`).join('')}</div>
+                <div class="ol-row justify-content-center flex-wrap">
                     <button class="btn btn-ghost" data-ol-do="copy-code" type="button">📋 Copiar código</button>
                     <button class="btn btn-ghost" data-ol-do="copy-link" type="button">🔗 Copiar enlace</button>
                 </div>
                 <div class="ol-duel is-wait">${P().plate(myInfo(this.game), { game: this.game, you: true, host: true })}<span class="ol-vs">VS</span>${n.linking && n.peer
                     ? P().plate(n.peer, { game: this.game, state: 'joining' })
                     : emptySeat('Esperando a un rival…')}</div>
-                <div class="ol-row"><button class="btn btn-ghost" data-ol-do="cancel" type="button">✕ Cerrar sala</button></div>
+                <div class="ol-row justify-content-center flex-wrap"><button class="btn btn-ghost" data-ol-do="cancel" type="button">✕ Cerrar sala</button></div>
             </div>`;
         }
 
@@ -276,7 +276,7 @@ import { players } from './players.js';
         settingHtml() {
             const s = this.o.setting; if (!s || !this.net) return '';
             const v = this.settingValue(), host = this.net.role === 'host';
-            return `<div class="ol-setting"><span class="ol-setting-l">${esc(s.label)}</span><div class="ol-setting-opts" role="radiogroup" aria-label="${esc(s.label)}">${s.choices.map(c =>
+            return `<div class="ol-setting"><span class="ol-setting-l text-uppercase">${esc(s.label)}</span><div class="ol-setting-opts flex-wrap justify-content-center" role="radiogroup" aria-label="${esc(s.label)}">${s.choices.map(c =>
                 `<button type="button" class="ol-chip${c.id === v ? ' on' : ''}" role="radio" aria-checked="${c.id === v}" ${host ? `data-ol-do="setting" data-v="${esc(c.id)}"` : 'disabled'}>${esc(c.label)}</button>`).join('')}</div>${host ? '' : '<small>Lo elige el anfitrión</small>'}</div>`;
         }
 
@@ -290,10 +290,10 @@ import { players } from './players.js';
             this.net = { role: 'guest', conn: guest, peer: null, ready: [false, false], code };
             this.view = 'joining';
             this.el.hidden = false;
-            this.el.innerHTML = `<div class="ol-panel">
-                <h2 class="ol-title">SALA ${esc(code)}</h2>
-                <div class="ol-waiting"><div class="ol-spinner"></div><span data-ol="joinmsg">Buscando la sala…</span></div>
-                <div class="ol-row"><button class="btn btn-ghost" data-ol-do="cancel" type="button">✕ Cancelar</button></div>
+            this.el.innerHTML = `<div class="ol-panel m-auto text-center">
+                <h2 class="ol-title m-0">SALA ${esc(code)}</h2>
+                <div class="ol-waiting justify-content-center"><div class="ol-spinner align-self-center"></div><span data-ol="joinmsg">Buscando la sala…</span></div>
+                <div class="ol-row justify-content-center flex-wrap"><button class="btn btn-ghost" data-ol-do="cancel" type="button">✕ Cancelar</button></div>
             </div>`;
             guest.on('welcome', (h) => {
                 if (!this.net || this.net.conn !== guest) return;
@@ -333,13 +333,13 @@ import { players } from './players.js';
             const seat = (info, isMe, rdy, isHost) => P().plate(info, { game: this.game, you: isMe, host: isHost, state: rdy ? 'ready' : 'wait', cls: `ol-seat ${isMe ? 'me' : 'foe'}${rdy ? ' ready' : ''}` });
             const mode = n.conn.mode, rtt = n.conn.rtt;
             this.el.hidden = false;
-            this.el.innerHTML = `<div class="ol-panel">
-                <h2 class="ol-title">SALA ${esc(n.code)}</h2>
+            this.el.innerHTML = `<div class="ol-panel m-auto text-center">
+                <h2 class="ol-title m-0">SALA ${esc(n.code)}</h2>
                 <p class="ol-hint">${mode === 'p2p' ? '⚡ Conexión directa entre navegadores' : '📡 Conexión retransmitida'}${rtt != null ? ` · ${Math.round(rtt)} ms` : ''}</p>
                 <div class="ol-duel ol-seats">${seat(mine, true, n.ready[me], n.role === 'host')}<span class="ol-vs">VS</span>${seat(peer, false, n.ready[1 - me], n.role !== 'host')}</div>
                 ${this.settingHtml()}
                 ${this.o.roomNote ? `<p class="ol-hint">${this.o.roomNote}</p>` : ''}
-                <div class="ol-row">
+                <div class="ol-row justify-content-center flex-wrap">
                     <button class="btn ${n.ready[me] ? 'btn-ghost' : 'btn-primary btn-glow'}" data-ol-do="ready" type="button">${n.ready[me] ? '✋ No estoy listo' : (this.round ? '🔄 ¡Revancha!' : '✅ ¡Listo!')}</button>
                     <button class="btn btn-ghost" data-ol-do="cancel" type="button">🚪 Salir de la sala</button>
                 </div>

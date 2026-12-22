@@ -261,7 +261,7 @@ import { Nexus } from '../core/namespace.js';
                 icon: '⛔', title: 'Cuenta suspendida', className: 'modal-sm notice-modal notice-alert',
                 body: `<p class="modal-text">Un administrador ha suspendido tu cuenta${until ? ` hasta el <strong>${Nexus.util.esc(until)}</strong>` : ''}.</p>
                     ${reason ? `<p class="notice-quote">${Nexus.util.esc(reason)}</p>` : ''}
-                    <p class="modal-text muted small">Mientras dure la suspensión no podrás iniciar sesión.</p>`,
+                    <p class="modal-text text-body-tertiary small">Mientras dure la suspensión no podrás iniciar sesión.</p>`,
                 actions: [{ label: 'Entendido', kind: 'primary' }]
             });
         }

@@ -27,16 +27,17 @@ import { Nexus } from '../core/namespace.js';
     function open(o) {
         const previousFocus = document.activeElement;
         const overlay = document.createElement('div');
-        overlay.className = 'modal-overlay';
-        overlay.innerHTML = `
-            <div class="modal ${esc(o.className || '')}" role="dialog" aria-modal="true" ${o.title ? 'aria-labelledby="modal-title-x"' : ''}>
-                ${o.dismissable === false ? '' : '<button class="modal-x" aria-label="Cerrar" type="button">✕</button>'}
+        // Estructura del modal de Bootstrap (sólo su CSS): .modal (fondo) > .modal-dialog > .modal-content (la ventana)
+        overlay.className = 'modal-overlay modal';
+        overlay.innerHTML = `<div class="modal-dialog">
+            <div class="modal-content nx-modal ${esc(o.className || '')}" role="dialog" aria-modal="true" ${o.title ? 'aria-labelledby="modal-title-x"' : ''}>
+                ${o.dismissable === false ? '' : '<button class="modal-x btn-close" aria-label="Cerrar" type="button"></button>'}
                 ${o.icon ? `<div class="modal-emoji">${esc(o.icon)}</div>` : ''}
                 ${o.title ? `<h2 class="modal-title ${esc(o.titleClass || '')}" id="modal-title-x">${esc(o.title)}</h2>` : ''}
                 <div class="modal-body"></div>
                 <div class="modal-buttons"></div>
-            </div>`;
-        const modal = overlay.firstElementChild;
+            </div></div>`;
+        const modal = overlay.querySelector('.nx-modal');
         const body = modal.querySelector('.modal-body');
         const btns = modal.querySelector('.modal-buttons');
 
@@ -83,7 +84,7 @@ import { Nexus } from '../core/namespace.js';
         const dismiss = () => { if (o.dismissable !== false) api.close(undefined); };
         const x = modal.querySelector('.modal-x');
         if (x) x.addEventListener('click', dismiss);
-        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) dismiss(); });
+        overlay.addEventListener('mousedown', (e) => { if (e.target === overlay || e.target === modal.parentElement) dismiss(); });
 
         function onKey(e) {
             if (stack[stack.length - 1] !== api) return;
@@ -130,11 +131,11 @@ import { Nexus } from '../core/namespace.js';
             body.innerHTML = `
                 ${message ? `<p class="modal-text">${esc(message)}</p>` : ''}
                 <label class="field">
-                    ${label ? `<span class="field-label">${esc(label)}</span>` : ''}
-                    <input class="input" type="${esc(type)}" placeholder="${esc(placeholder)}" ${maxLength ? `maxlength="${maxLength}"` : ''} autocomplete="off" />
+                    ${label ? `<span class="form-label">${esc(label)}</span>` : ''}
+                    <input class="form-control" type="${esc(type)}" placeholder="${esc(placeholder)}" ${maxLength ? `maxlength="${maxLength}"` : ''} autocomplete="off" />
                 </label>
                 ${extraHtml}
-                <p class="field-error" role="alert" hidden></p>`;
+                <p class="invalid-feedback d-block field-error" role="alert" hidden></p>`;
             const input = body.querySelector('input');
             const err = body.querySelector('.field-error');
             let result = null;
@@ -178,8 +179,8 @@ import { Nexus } from '../core/namespace.js';
         if (o.extraHtml) parts.push(o.extraHtml);
 
         const badges = [];
-        if (r.records && r.records.score) badges.push('<span class="chip chip-gold">🏆 ¡Nueva mejor puntuación!</span>');
-        if (r.records && r.records.time) badges.push('<span class="chip chip-gold">⚡ ¡Nuevo mejor tiempo!</span>');
+        if (r.records && r.records.score) badges.push('<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-2 border-warning-subtle chip">🏆 ¡Nueva mejor puntuación!</span>');
+        if (r.records && r.records.time) badges.push('<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-2 border-warning-subtle chip">⚡ ¡Nuevo mejor tiempo!</span>');
         if (badges.length) parts.push(`<div class="modal-badges">${badges.join('')}</div>`);
 
         if (r.xp > 0) {

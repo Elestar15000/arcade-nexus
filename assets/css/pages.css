@@ -103,7 +103,7 @@
 .hcar-side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
 .hcar-stat { display: flex; flex-direction: column; padding: 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--panel-border); }
 .hcar-stat b { font-family: var(--font-title); font-size: 1.45em; font-weight: 800; line-height: 1.1; }
-.hcar-stat b .muted { font-size: .6em; font-weight: 600; }
+.hcar-stat b .text-body-tertiary { font-size: .6em; font-weight: 600; }
 .hcar-stat small { font-size: .72em; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .hcar-level { grid-column: 1 / -1; --p: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--panel-border); }
 .hcar-level:hover { border-color: var(--primary); }

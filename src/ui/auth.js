@@ -55,7 +55,7 @@ import { Nexus } from '../core/namespace.js';
                             </div>
                             <form class="auth-form" id="auth-form" novalidate>
                                 ${registering ? this.registerFields() : recovering ? this.recoverFields() : this.loginFields()}
-                                <p class="form-error" id="au-error" role="alert" hidden></p>
+                                <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" id="au-error" role="alert" hidden></p>
                                 <button class="btn btn-primary auth-submit" id="au-submit" type="submit"${blocked ? ' disabled' : ''}>${registering ? 'Crear mi cuenta' : recovering ? 'Cambiar contraseña y entrar' : 'Entrar'}</button>
                                 <p class="auth-switch">${registering || recovering
                                     ? (recovering ? '¿Ya te acuerdas? ' : '¿Ya tienes cuenta? ') + '<button type="button" data-tab="login">Inicia sesión</button>'
@@ -84,11 +84,11 @@ import { Nexus } from '../core/namespace.js';
                     <p class="lead">Tu progreso y tus récords te están esperando.</p></div>
                 <label class="field auth-field"><span class="sr-only">Usuario</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
-                    <input class="input" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
+                    <input class="form-control" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
                         maxlength="${users().limits.NAME_MAX}" value="${esc(users().lastUsername())}" /></label>
                 <label class="field auth-field"><span class="sr-only">Contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
-                    <input class="input" id="au-pass" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" />
+                    <input class="form-control" id="au-pass" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" />
                     <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
                 <p class="auth-forgot"><button type="button" data-tab="recover">¿Has olvidado tu contraseña?</button></p>`;
         },
@@ -101,21 +101,21 @@ import { Nexus } from '../core/namespace.js';
                     <p class="lead">Escribe tu código de recuperación y elige una contraseña nueva.</p></div>
                 <label class="field auth-field"><span class="sr-only">Usuario</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
-                    <input class="input" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
+                    <input class="form-control" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
                         maxlength="${U.limits.NAME_MAX}" value="${esc(name)}" /></label>
                 <label class="field auth-field"><span class="sr-only">Código de recuperación</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('key', 20)}</span>
-                    <input class="input auth-code-in" id="au-code" type="text" placeholder="Código de recuperación" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="au-code-hint" /></label>
+                    <input class="form-control auth-code-in" id="au-code" type="text" placeholder="Código de recuperación" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="au-code-hint" /></label>
                 <small class="auth-hint" id="au-code-hint">El que te dimos al crear la cuenta (o en Perfil), tipo <b>ABCD-EFGH-JKLM-NPQR</b>. Si no lo tienes, pide al administrador un código temporal.</small>
                 <label class="field auth-field"><span class="sr-only">Nueva contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
-                    <input class="input" id="au-pass" name="password" type="password" placeholder="Nueva contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
+                    <input class="form-control" id="au-pass" name="password" type="password" placeholder="Nueva contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
                     <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
                 <span class="auth-strength"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                     <span class="strength-text" id="au-strength-text"></span></span>
                 <label class="field auth-field"><span class="sr-only">Repite la nueva contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
-                    <input class="input" id="au-pass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" /></label>`;
+                    <input class="form-control" id="au-pass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" /></label>`;
         },
 
         registerFields() {
@@ -125,18 +125,18 @@ import { Nexus } from '../core/namespace.js';
                     <p class="lead">Tu progreso se guarda y puedes entrar desde cualquier dispositivo.</p></div>
                 <label class="field auth-field"><span class="sr-only">Usuario</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
-                    <input class="input" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="${U.limits.NAME_MAX}" aria-describedby="au-name-hint" /></label>
+                    <input class="form-control" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="${U.limits.NAME_MAX}" aria-describedby="au-name-hint" /></label>
                 <small class="auth-hint" id="au-name-hint">3–${U.limits.NAME_MAX} caracteres: letras, números, - y _</small>
                 <label class="field auth-field"><span class="sr-only">Contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
-                    <input class="input" id="au-pass" name="password" type="password" placeholder="Contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
+                    <input class="form-control" id="au-pass" name="password" type="password" placeholder="Contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
                     <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
                 <span class="auth-strength"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                     <span class="strength-text" id="au-strength-text"></span></span>
                 <label class="field auth-field"><span class="sr-only">Repite la contraseña</span>
                     <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
-                    <input class="input" id="au-pass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" /></label>
-                <p class="field-hint" style="margin:0">Al crear la cuenta te daremos un <b>código de recuperación</b>: guárdalo, sirve para cambiar la contraseña si la olvidas.</p>
+                    <input class="form-control" id="au-pass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" /></label>
+                <p class="form-text" style="margin:0">Al crear la cuenta te daremos un <b>código de recuperación</b>: guárdalo, sirve para cambiar la contraseña si la olvidas.</p>
                 <label class="auth-accept"><input type="checkbox" id="au-accept" /><span>Tengo al menos 14 años (o autorización de mis padres) y acepto los
                     <a href="#" data-legal="terms">Términos y condiciones</a> y la <a href="#" data-legal="privacy">Política de privacidad</a>.</span></label>`;
         },
@@ -184,7 +184,7 @@ import { Nexus } from '../core/namespace.js';
         setError(msg, field) {
             const box = $('#au-error');
             box.textContent = msg; box.hidden = !msg;
-            document.querySelectorAll('#auth-form .input').forEach(i => i.removeAttribute('aria-invalid'));
+            document.querySelectorAll('#auth-form .form-control').forEach(i => i.removeAttribute('aria-invalid'));
             if (field && $('#' + field)) { $('#' + field).setAttribute('aria-invalid', 'true'); $('#' + field).focus(); }
         },
 

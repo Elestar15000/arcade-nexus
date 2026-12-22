@@ -100,7 +100,7 @@ import { Nexus } from '../core/namespace.js';
             root.innerHTML = `<div class="page-body narrow">
                 <div class="page-head"><div><h2 class="page-title">${DOCS[kind].title}</h2></div></div>
                 <div class="card-surface legal-card">${docHtml(kind)}</div>
-                <p class="muted small center">${kind === 'privacy' ? '<a href="#/terms">Términos y condiciones</a>' : '<a href="#/privacy">Política de privacidad</a>'} · <a href="#/settings">Ajustes</a></p>
+                <p class="text-body-tertiary small text-center">${kind === 'privacy' ? '<a href="#/terms">Términos y condiciones</a>' : '<a href="#/privacy">Política de privacidad</a>'} · <a href="#/settings">Ajustes</a></p>
             </div>`;
         }
     });
@@ -118,7 +118,7 @@ import { Nexus } from '../core/namespace.js';
         if (accepted() || document.querySelector('.legal-accept')) return;
         const body = document.createElement('div');
         body.innerHTML = `<p class="modal-text">Hemos publicado nuestra <a href="#" data-legal="privacy">Política de privacidad</a> y nuestros <a href="#" data-legal="terms">Términos y condiciones</a>. Explican qué datos guardamos, qué ven los demás jugadores, las normas de juego limpio y cómo funcionan los Rombos y los cosméticos.</p>
-            <p class="muted small">Para seguir jugando necesitamos que los aceptes. Si no estás de acuerdo, puedes cerrar sesión y pedir la eliminación de tu cuenta.</p>`;
+            <p class="text-body-tertiary small">Para seguir jugando necesitamos que los aceptes. Si no estás de acuerdo, puedes cerrar sesión y pedir la eliminación de tu cuenta.</p>`;
         body.addEventListener('click', (e) => { const a = e.target.closest('[data-legal]'); if (a) { e.preventDefault(); open(a.dataset.legal); } });
         Nexus.ui.modal.open({
             icon: '📜', title: 'Privacidad y condiciones', className: 'modal-sm legal-accept', body, dismissable: false,

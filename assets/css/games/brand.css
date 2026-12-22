@@ -42,7 +42,7 @@
     background: rgba(36, 42, 66, .55); border: 1px solid var(--nx-line); }
 .gh-hero .btn-back:hover { background: rgba(36, 42, 66, .9); border-color: var(--nx-yellow); color: var(--nx-yellow); }
 .gh-hero .back-arrow { font-size: 1.35em; }
-.gh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gh-sr { position: absolute; width: 1px; height: 1px; clip: rect(0 0 0 0); }
 .gh-tile { flex: none; width: 66px; height: 66px; border-radius: 20px; display: grid; place-items: center; font-size: 34px; color: #fff;
     background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, .3), transparent 55%), linear-gradient(150deg, var(--ta, var(--ax-accent, #7b4dff)), var(--tb, color-mix(in srgb, var(--ax-accent, #7b4dff) 45%, #10123a)));
     border: 1px solid rgba(255, 255, 255, .22);
@@ -53,7 +53,7 @@
 .gh-badge { display: inline-block; padding: 3px 11px; border-radius: 99px; font: 700 .72rem/1.3 var(--font-body); color: #1b1503;
     background: var(--nx-yellow); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25) inset, 0 4px 12px rgba(255, 212, 59, .3); }
 .gh-hero .game-title { font-family: var(--font-title); font-size: clamp(1.35rem, 2.1vw, 1.95rem); font-weight: 800; line-height: 1.05; letter-spacing: -.01em; color: #fff; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gh-sub { margin: 0; color: var(--text-dim); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh-sub { font-size: .9rem; text-overflow: ellipsis; }
 .gh-hero .game-header-stats { margin-left: auto; gap: 10px; align-items: stretch; flex-wrap: nowrap; }
 .gh-hero .pill { min-height: 54px; padding: 8px 16px 8px 12px; gap: 10px; border-radius: 16px; background: var(--nx-card); border: 1px solid var(--nx-line);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 22px rgba(4, 6, 20, .3); }
@@ -136,7 +136,7 @@
 .nx-skin .ax-touch button.down { background: rgba(255, 212, 59, .22); border-color: var(--nx-yellow); }
 
 /* ── Nexito (decoración) ──────────────────────────────────── */
-.nx-mascot { position: relative; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
+.nx-mascot { position: relative; display: flex; align-items: flex-end; pointer-events: none; }
 .nx-mascot .nx-art { width: 128px; height: auto; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .45)) drop-shadow(0 0 26px rgba(255, 212, 59, .25)); animation: nx-bob 3.2s ease-in-out infinite; }
 .nx-mascot::after { content: ''; position: absolute; bottom: 2px; left: 50%; width: 150px; height: 24px; transform: translateX(-50%); z-index: -1;
     background: radial-gradient(ellipse at center, rgba(168, 121, 255, .55), transparent 70%); filter: blur(4px); }

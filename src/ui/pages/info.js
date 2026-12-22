@@ -67,7 +67,7 @@ import { Nexus } from '../../core/namespace.js';
 
                     <div class="ginfo-grid">
                         <section class="lpanel">
-                            <div class="lpanel-head"><h2>🎚️ Modos</h2><span class="muted small">tus mejores marcas</span></div>
+                            <div class="lpanel-head"><h2>🎚️ Modos</h2><span class="text-body-tertiary small">tus mejores marcas</span></div>
                             <div class="ginfo-modes">${g.modes.map(m => {
                                 const ms = gs.byMode[m.id];
                                 const isOnline = m.id === 'online', isDaily = /diari|daily|phrase/.test(m.id);
@@ -79,7 +79,7 @@ import { Nexus } from '../../core/namespace.js';
                         </section>
 
                         <section class="lpanel">
-                            <div class="lpanel-head"><h2>🏅 Logros</h2><span class="muted small">${got}/${achs.length}</span></div>
+                            <div class="lpanel-head"><h2>🏅 Logros</h2><span class="text-body-tertiary small">${got}/${achs.length}</span></div>
                             ${(() => { const ms = A.mastery(g.id); return ms.total ? `<div class="ginfo-mastery${ms.done ? ' done' : ''}" title="Consigue todos los logros del juego">
                                 <span>👑 <b>Maestría</b> ${ms.got}/${ms.total}${ms.done ? ' · ¡conseguida!' : ''}</span><span class="nh-gbar"><i style="width:${pct(ms.got, ms.total)}%"></i></span>
                                 <small>${ms.done ? `Título «Maestro de ${esc(g.name)}» y marco Maestría` : 'Recompensa: título «Maestro de …», marco Maestría y 500 Rombos'}</small></div>` : ''; })()}

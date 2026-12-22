@@ -131,8 +131,8 @@ import { Nexus } from '../core/namespace.js';
                 <div class="tpop-list">${d.map(x => `
                     <a class="tpop-item ${x.done ? 'done' : ''}" href="${esc(x.href)}" style="--game-accent:${esc(x.accent || 'var(--primary)')}">
                         <span class="tpop-emo">${esc(x.emoji)}</span><span class="tpop-txt"><b>${esc(x.label)}</b><small>${esc(x.name)} · ${esc(x.text)}</small></span>
-                        <span class="tpop-state">${x.done ? '✅' : '▶'}</span></a>`).join('') || '<p class="muted small">No hay retos diarios.</p>'}</div>
-                <div class="tpop-foot"><span class="muted small">🔥 Racha de ${esc(Nexus.services.pet.name())}: <b>${formatNumber((Nexus.services.pet.streak() || { count: 0 }).count)}</b></span></div>`;
+                        <span class="tpop-state">${x.done ? '✅' : '▶'}</span></a>`).join('') || '<p class="text-body-tertiary small">No hay retos diarios.</p>'}</div>
+                <div class="tpop-foot"><span class="text-body-tertiary small">🔥 Racha de ${esc(Nexus.services.pet.name())}: <b>${formatNumber((Nexus.services.pet.streak() || { count: 0 }).count)}</b></span></div>`;
             this.pop.hidden = false; this.btn.setAttribute('aria-expanded', 'true');
         },
         openMenu() {

@@ -508,7 +508,7 @@ puro y repositorios NoSQL sobre el repositorio privado). Se hace por fases; cada
 | 4 · Servidor autoritativo | Hecha | `game.start` / `game.finish` validados (modo «sólo registrar»), logros contra el catálogo, se retira `PUT /api/data` |
 | 5a · Datos | Hecha | `players/<id>/` con documentos versionados (`_v`), índice de nombres y migración (sola o desde el panel) |
 | 5b · Cliente MVC | Hecha | Módulos ES con una entrada (`src/main.js`) y sin global, modelo (almacenes) y controladores, juegos como *plugins* con su contexto y su código bajo demanda |
-| 5c · Panel MVC | Pendiente | Interfaz del panel por módulos |
+| 5c · Panel MVC | Hecha | Interfaz del panel (`nexus-admin/public/js`) en módulos ES por capas: modelo con almacenes, controladores (navegación, pendientes, acciones de administración) y una vista por página; pruebas de capas y de la interfaz en el navegador |
 
 **Reloj y azar.** La lógica de negocio pide la hora y los números aleatorios a `Nexus.clock` (web, `src/core/clock.js`)
 y a `clockNow()` / `SYS.random()` (Worker). Las pruebas los fijan: en la web con
@@ -571,6 +571,27 @@ no tiene dirección pública. El sitio se publica empaquetado y minificado (`too
 
 **CI.** `.github/workflows/ci.yml` pasa las pruebas en cada push (`tools/ci/node-tests.sh` y `tools/ci/e2e-tests.sh`).
 `deploy.yml` repite las de Node antes de desplegar: si fallan, no se publica ni la web ni el Worker.
+
+### Estilos con Bootstrap
+
+La web y el panel usan **Bootstrap 5.3 (sólo el CSS**, sin su JavaScript: ventanas, avisos y menús siguen siendo
+código propio). Está copiado en `assets/css/vendor/bootstrap.min.css` con su licencia MIT al lado, así que no hace
+falta CDN ni `npm install`. `assets/css/bootstrap-theme.css` le pone los colores y medidas de Nexus a través de sus
+variables `--bs-*` (`data-bs-theme="dark"` en `<html>`) y neutraliza el *reboot* de Bootstrap para que el aspecto sea
+el de siempre. El marcado usa sus componentes y utilidades: `btn`, `modal`/`modal-dialog`/`modal-content`, `toast`,
+`form-control`, `form-label`, `form-switch`, `btn-group`, `nav-pills`, `badge`, `alert`, `table`, `d-flex`, `gap-*`,
+`text-body-secondary`… Algunas clases propias se mantienen como gancho para el código y las pruebas (`tab`, `switch`,
+`chip`, `field-error`, `form-error`, `empty-state`). Lo que Bootstrap no cubre (tableros y lienzos de los juegos,
+animaciones, la portada, la barra lateral, Nexito…) sigue en las hojas propias. En las páginas, la maquetación
+(flex, rejilla, alineación, márgenes y rellenos de 4/8/16/24/48 px, pesos de letra, posiciones…) va en utilidades de Bootstrap
+en el propio marcado, y cada clase propia guarda en su hoja sólo lo que Bootstrap no tiene (medidas propias, degradados,
+sombras, animaciones). Los paneles son `card card-body` (como un bloque normal: `.card:where(.card-body)`), las barras de
+progreso `progress` + `progress-bar` y el texto para lectores de pantalla `visually-hidden`. Si cambias una utilidad por
+CSS propio, recuerda que las utilidades llevan `!important`. Los juegos siguen la misma regla: sus menús, barras y
+paneles usan utilidades y componentes de Bootstrap (los selectores de modo son `btn-group segmented` con botones `btn`),
+y en sus hojas (`assets/css/games/`) queda lo que es solo del juego: tableros, lienzos, cartas, fichas y animaciones. Las
+propiedades que el JavaScript de un juego cambia en `el.style` no se pasan a utilidades, para no pelearse con su
+`!important`.
 
 ## Administración: sólo en el panel de escritorio
 
@@ -712,7 +733,8 @@ partidas completas entre bots.
 index.html    carga config.js y src/main.js (un módulo ES)
 package.json  sólo { "type": "module" } (sin dependencias)
 assets/
-  css/        base · layout · components · pages · games/{minesweeper,wordle,pasapalabra,arcade,tetris,pacman,snake,pong,
+  css/        vendor/bootstrap.min.css (Bootstrap 5.3, sólo CSS, licencia MIT al lado) · bootstrap-theme.css (Bootstrap con el aspecto de Nexus)
+              base · layout · components · pages · games/{minesweeper,wordle,pasapalabra,arcade,tetris,pacman,snake,pong,
               online,chess,battleship,cards,puzzles,solitaire} · icons · avatars · library · rewards · achievements · pet
   data/       words-es.js (diccionario)
   avatars/    manifest.js (catálogo) · una carpeta de PNG por colección

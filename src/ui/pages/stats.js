@@ -70,7 +70,7 @@ import { Nexus } from '../../core/namespace.js';
                             ${C.statTile('Mejor racha', gs.bestStreak)}
                         </div>
                         ${C.progressBar(pct(gs.wins, gs.played), 'bar-win')}
-                        ${modeRows ? `<div class="table-wrap"><table class="table">
+                        ${modeRows ? `<div class="table-responsive"><table class="table">
                             <thead><tr><th>Modo</th><th>Partidas</th><th>Victorias</th><th>Mejor punt.</th><th>Mejor tiempo</th></tr></thead>
                             <tbody>${modeRows}</tbody></table></div>` : ''}
                         ${extra}`}
@@ -95,7 +95,7 @@ import { Nexus } from '../../core/namespace.js';
                     <section class="section card-surface">
                         <h2 class="section-title"><span>📈</span> Actividad (14 días)</h2>
                         ${data.history.length ? activityChart(data.history) : C.empty('📈', 'Sin actividad', 'Juega alguna partida para ver tu gráfico.')}
-                        ${data.history.length ? '<p class="muted small">Basado en tus últimas 100 partidas.</p>' : ''}
+                        ${data.history.length ? '<p class="text-body-tertiary small">Basado en tus últimas 100 partidas.</p>' : ''}
                     </section>
 
                     <div class="stats-games">${gameCards}</div>

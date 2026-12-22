@@ -241,7 +241,7 @@ export default (function () {
             this.words.forEach((p, i) => { if (this.found.includes(p.w)) for (let k = 0; k < p.w.length; k++) foundCells.set(`${p.r + p.dr * k},${p.c + p.dc * k}`, i); });
             this.$('#ws-grid').innerHTML = this.grid.map((row, y) => row.map((ch, x) => `<span class="ws-cell ${foundCells.has(`${y},${x}`) ? 'got' : ''}" data-r="${y}" data-c="${x}">${ch}</span>`).join('')).join('');
             this.$('#ws-theme').innerHTML = `<span>${esc(this.themeEmoji)}</span> ${esc(this.theme)}`;
-            this.$('#ws-words').innerHTML = this.words.map((p, i) => `<span class="ws-word ${this.found.includes(p.w) ? 'got' : ''}" style="--h:${HUES[i % HUES.length]}">${esc(p.label)}</span>`).join('');
+            this.$('#ws-words').innerHTML = this.words.map((p, i) => `<span class="ws-word fw-bold ${this.found.includes(p.w) ? 'got' : ''}" style="--h:${HUES[i % HUES.length]}">${esc(p.label)}</span>`).join('');
             const set = (k, v) => { const e = this.$(`[data-s="${k}"]`); if (e) e.textContent = v; };
             set('found', `${this.found.length}/${this.words.length}`); set('hints', this.hints);
             this.pill('found', `${this.found.length}/${this.words.length}`);

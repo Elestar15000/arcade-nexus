@@ -124,18 +124,18 @@ export default (function () {
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
                 <div class="ax-body">
                     <div class="ax-stage-wrap" id="pg-wrap">
-                        <div class="ax-stage" id="pg-stage">
+                        <div class="ax-stage overflow-hidden" id="pg-stage">
                             <canvas id="pg-canvas" aria-label="Pista de Pong Turbo"></canvas>
-                            <div class="ax-toast" id="pg-toast" role="status"></div>
+                            <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="pg-toast" role="status"></div>
                         </div>
-                        <div class="ax-overlay" id="pg-overlay"></div>
+                        <div class="ax-overlay overflow-y-auto" id="pg-overlay"></div>
                     </div>
                     <aside class="ax-side">
                         <div class="ax-card">
                             <h3>Marcador</h3>
                             <div class="pg-vs">
-                                <div class="pg-player me" id="pg-me-card"><span class="pg-av" id="pg-me-av"></span><span class="pg-who"><span class="pg-name" id="pg-me-name">Tú</span><span class="pg-tags" id="pg-me-tags"></span></span><b class="pg-pts" id="pg-me-pts">0</b></div>
-                                <div class="pg-player foe" id="pg-foe-card"><span class="pg-av" id="pg-foe-av"></span><span class="pg-who"><span class="pg-name" id="pg-foe-name">CPU</span><span class="pg-tags" id="pg-foe-tags"></span></span><b class="pg-pts" id="pg-foe-pts">0</b></div>
+                                <div class="pg-player me" id="pg-me-card"><span class="pg-av text-center" id="pg-me-av"></span><span class="pg-who"><span class="pg-name overflow-hidden text-nowrap" id="pg-me-name">Tú</span><span class="pg-tags" id="pg-me-tags"></span></span><b class="pg-pts" id="pg-me-pts">0</b></div>
+                                <div class="pg-player foe" id="pg-foe-card"><span class="pg-av text-center" id="pg-foe-av"></span><span class="pg-who"><span class="pg-name overflow-hidden text-nowrap" id="pg-foe-name">CPU</span><span class="pg-tags" id="pg-foe-tags"></span></span><b class="pg-pts" id="pg-foe-pts">0</b></div>
                             </div>
                             <div class="ax-rows">
                                 <div class="ax-row"><span>Rival</span><b id="pg-mode">–</b></div>
@@ -147,7 +147,7 @@ export default (function () {
                         </div>
                         <div class="ax-card pg-turbo-card" id="pg-turbo-card">
                             <h3>⚡ Turbo</h3>
-                            <div class="ax-bar pg-meter"><i id="pg-meter"></i></div>
+                            <div class="ax-bar overflow-hidden pg-meter"><i id="pg-meter"></i></div>
                             <p class="ax-hint" id="pg-turbo-hint">Devuelve la bola para cargarlo.</p>
                             <div class="ax-btn-row"><button class="btn btn-ghost" id="pg-btn-turbo" type="button" disabled>⚡ Activar Turbo</button></div>
                         </div>
@@ -621,8 +621,8 @@ export default (function () {
             this.state = 'paused';
             this.keys.up = this.keys.down = false; this.keys2.up = this.keys2.down = false; this.ptrs.clear();
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">PAUSA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">PAUSA</h2>
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
@@ -641,8 +641,8 @@ export default (function () {
             this.state = 'menu';
             if (!this.sim.demo) this.sim = this.newSim(true);
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel">
-                <div class="pg-logo"><span class="pg-logo-a">PONG</span><span class="pg-logo-b">TURBO</span></div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
+                <div class="pg-logo user-select-none"><span class="pg-logo-a">PONG</span><span class="pg-logo-b">TURBO</span></div>
                 <p class="ax-sub">La bola acelera con cada golpe. Carga el ⚡ Turbo y remata. Gana quien llegue a ${target()} con 2 de ventaja (⚙️ para jugar a 7, 11 o 21).</p>
                 <div class="pg-choices">
                     <button type="button" class="pg-choice" data-do="go-cpu">
@@ -666,7 +666,7 @@ export default (function () {
         }
 
         helpHtml() {
-            return `<details class="ax-help"><summary>📖 Cómo se juega</summary><ul>
+            return `<details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>
                 <li>Mueve tu pala con <kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd>, con el ratón o arrastrando el dedo sobre la pista.</li>
                 <li>El <b>punto de contacto</b> decide el ángulo: el centro la devuelve recta, los bordes la cruzan. Si mueves la pala al golpear, le das <b>efecto</b>.</li>
                 <li>Cada golpe acelera la bola un 5 %. Cuanto más dura el peloteo, más rápido va.</li>
@@ -683,8 +683,8 @@ export default (function () {
             const ms = arcade.stats('pong').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas · mejor <b>${formatNumber(ms.bestScore)}</b> pts` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel">
-                <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
+                <h2 class="ax-big m-0">CONTRA LA MÁQUINA</h2>
                 <p class="ax-sub">Elige el nivel de la IA. La puntuación se multiplica según la dificultad.</p>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), this.level.id)}
                 <div class="ax-best">${rec}</div>
@@ -727,25 +727,25 @@ export default (function () {
             this.updateSide(true);
             const pub = arcade.settings.get('pong.publicRooms') !== false;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel pg-lobby">
-                <h2 class="ax-big">ONLINE 1 CONTRA 1</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel pg-lobby">
+                <h2 class="ax-big m-0">ONLINE 1 CONTRA 1</h2>
                 <div class="pg-net-status" id="pg-net-status"></div>
                 ${errorMsg ? `<div class="pg-error" role="alert">${esc(errorMsg)}</div>` : ''}
                 <div class="pg-lobby-grid">
-                    <div class="pg-box">
+                    <div class="pg-box text-start">
                         <h3>🏠 Crear sala</h3>
                         <p class="ax-hint">Tu navegador hará de servidor. Comparte el código con tu rival.</p>
                         <label class="pg-check"><input type="checkbox" id="pg-public" ${pub ? 'checked' : ''}> Pública (aparece en el buscador)</label>
                         <button class="btn btn-primary btn-glow" data-do="create" type="button">＋ Crear sala</button>
                     </div>
-                    <form class="pg-box" id="pg-join-form" autocomplete="off">
+                    <form class="pg-box text-start" id="pg-join-form" autocomplete="off">
                         <h3>🔑 Unirse con código</h3>
                         <p class="ax-hint">5 caracteres, sin I, O, 0 ni 1.</p>
-                        <input class="pg-code-input" id="pg-code" maxlength="5" placeholder="ABCDE" aria-label="Código de sala" autocapitalize="characters" spellcheck="false">
+                        <input class="pg-code-input text-center text-uppercase" id="pg-code" maxlength="5" placeholder="ABCDE" aria-label="Código de sala" autocapitalize="characters" spellcheck="false">
                         <button class="btn btn-ghost" data-do="join-code" type="button">Entrar →</button>
                     </form>
                 </div>
-                <div class="pg-box pg-rooms-box">
+                <div class="pg-box text-start pg-rooms-box">
                     <h3>🔎 Salas abiertas</h3>
                     <div class="pg-rooms" id="pg-rooms"></div>
                 </div>
@@ -761,7 +761,7 @@ export default (function () {
             const st = this.lobby.status, hub = this.lobby.hub;
             el.dataset.state = st;
             el.innerHTML = st === 'online' ? `<i></i> Conectado a la red de partidas · ${hub.online}/${hub.total} servidores`
-                : st === 'error' ? `<i></i> No se pudo conectar con la red de partidas. <button class="btn-link" data-do="retry" type="button">Reintentar</button>`
+                : st === 'error' ? `<i></i> No se pudo conectar con la red de partidas. <button class="btn-link fw-bold" data-do="retry" type="button">Reintentar</button>`
                     : st === 'offline' ? '<i></i> Conexión perdida, reintentando…' : '<i></i> Conectando con la red de partidas…';
         }
 
@@ -769,7 +769,7 @@ export default (function () {
             const el = this.$('#pg-rooms'); if (!el || !this.lobby) return;
             const rooms = this.lobby.rooms.filter(r => !this.net || r.code !== this.net.code);
             if (!rooms.length) {
-                el.innerHTML = `<p class="pg-empty">${this.lobby.status === 'online' ? 'No hay salas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando salas…'}</p>`;
+                el.innerHTML = `<p class="pg-empty text-center">${this.lobby.status === 'online' ? 'No hay salas públicas abiertas ahora mismo. ¡Crea una!' : 'Buscando salas…'}</p>`;
                 return;
             }
             el.innerHTML = rooms.map(r => OnlineLobby.roomRow(r, 'pong', `Sala ${esc(r.code)} · ${this.ago(r.ts)}`).replace('class="ol-room nxp-host"', 'class="ol-room pg-room nxp-host"').replace('data-ol-do="join"', 'data-do="join"')).join('');
@@ -787,7 +787,7 @@ export default (function () {
             const host = new arcade.net.RoomHost({ game: 'pong', info: this.myInfo(), isPublic });
             this.net = { role: 'host', conn: host, peer: null, ready: [false, false], code: host.code, isPublic, linking: false };
             this.view = 'opening';
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel"><div class="pg-spinner"></div><p class="ax-sub">Abriendo sala…</p></div>`;
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel"><div class="pg-spinner align-self-center"></div><p class="ax-sub">Abriendo sala…</p></div>`;
             host.on('joining', (g) => { if (this.net && this.net.conn === host) { this.net.peer = g.info; this.net.linking = true; if (this.state !== 'playing') this.showHostWait(); } });
             host.on('guest', (g, mode) => {
                 if (!this.net || this.net.conn !== host) return;
@@ -818,10 +818,10 @@ export default (function () {
             this.state = 'menu';
             const n = this.net;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel">
-                <h2 class="ax-big">TU SALA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
+                <h2 class="ax-big m-0">TU SALA</h2>
                 <p class="ax-sub">${n.isPublic ? 'Sala pública: aparece en el buscador.' : 'Sala privada: sólo se entra con el código.'}</p>
-                <div class="pg-code-big" aria-label="Código de sala">${esc(n.code).split('').map(ch => `<span>${ch}</span>`).join('')}</div>
+                <div class="pg-code-big justify-content-center" aria-label="Código de sala">${esc(n.code).split('').map(ch => `<span>${ch}</span>`).join('')}</div>
                 <div class="ax-play-row">
                     <button class="btn btn-ghost" data-do="copy-code" type="button">📋 Copiar código</button>
                     <button class="btn btn-ghost" data-do="copy-link" type="button">🔗 Copiar enlace</button>
@@ -846,9 +846,9 @@ export default (function () {
             this.net = { role: 'guest', conn: guest, peer: null, ready: [false, false], code };
             this.view = 'joining';
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel">
-                <h2 class="ax-big">SALA ${esc(code)}</h2>
-                <div class="pg-waiting"><div class="pg-spinner"></div><span id="pg-join-msg">Buscando la sala…</span></div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
+                <h2 class="ax-big m-0">SALA ${esc(code)}</h2>
+                <div class="pg-waiting justify-content-center"><div class="pg-spinner align-self-center"></div><span id="pg-join-msg">Buscando la sala…</span></div>
                 <div class="ax-play-row"><button class="btn btn-ghost" data-do="cancel-room" type="button">✕ Cancelar</button></div>
             </div>`;
             guest.on('welcome', (h) => {
@@ -895,8 +895,8 @@ export default (function () {
                 state: rdy ? 'ready' : 'wait', cls: `pg-seat ${isMe ? 'me' : 'foe'}${rdy ? ' ready' : ''}` });
             const conn = n.conn, mode = conn.mode;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel">
-                <h2 class="ax-big">SALA ${esc(n.code)}</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
+                <h2 class="ax-big m-0">SALA ${esc(n.code)}</h2>
                 <p class="ax-sub">${mode === 'p2p' ? '⚡ Conexión directa entre navegadores' : '📡 Conexión retransmitida (algo más de latencia)'}${conn.rtt != null ? ` · ${Math.round(conn.rtt)} ms` : ''}</p>
                 <div class="ol-duel pg-seats">${card(mine, true, ready[me])}<span class="ol-vs">VS</span>${card(peer, false, ready[1 - me])}</div>
                 <p class="ax-hint">La partida empieza cuando los dos estéis listos. Gana quien llegue a ${target()} con 2 puntos de ventaja (lo fija el anfitrión).</p>
@@ -1082,8 +1082,8 @@ export default (function () {
             if (this.kind !== 'online' || !this.net) return;
             if (this.state !== 'playing') { this.leaveRoom(); this.showOnline(); return; }
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel pg-panel">
-                <h2 class="ax-big">¿ABANDONAR?</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
+                <h2 class="ax-big m-0">¿ABANDONAR?</h2>
                 <p class="ax-sub">La partida online no se puede pausar y sigue mientras decides. Si abandonas, cuenta como derrota.</p>
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="stay" type="button">▶ Seguir jugando</button>

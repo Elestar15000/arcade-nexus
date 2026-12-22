@@ -69,7 +69,7 @@
 .rl-kicker { display: inline-block; padding: 4px 12px; border-radius: 99px; font-size: .74rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
     color: #141640; background: #FFD43B; }
 .rl-info h3 { margin: 10px 0 6px; font-family: var(--font-title, inherit); font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.1; }
-.rl-info .muted { color: rgba(255, 255, 255, .72); }
+.rl-info .text-body-tertiary { color: rgba(255, 255, 255, .72) !important; }
 .rl-list { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 8px; }
 .rl-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 14px; background: rgba(255, 255, 255, .05); transition: background .2s, transform .2s; }
 .rl-list li.won { background: rgba(255, 212, 59, .16); box-shadow: inset 0 0 0 1.5px #FFD43B; transform: translateX(4px); }

@@ -104,7 +104,7 @@ import { Nexus } from '../../core/namespace.js';
                     return `<div class="nxt-food${n ? '' : ' empty'}"><span class="nxt-food-ic">${f.icon}</span><b>${esc(f.name)}</b><small>${esc(f.desc)}</small>
                         <span class="nxt-food-fx">+${f.food} comida${f.fun ? ` · +${f.fun} diversión` : ''}</span>
                         <div class="nxt-food-foot"><span class="nxt-food-n">×${n}</span>
-                        ${n ? `<button type="button" class="btn btn-primary btn-sm" data-feed="${k}">Dar</button>` : f.price ? `<button type="button" class="btn btn-ghost btn-sm" data-treat="${k}">${rombos(f.price)}</button>` : '<span class="muted small">Gana con misiones</span>'}</div></div>`;
+                        ${n ? `<button type="button" class="btn btn-primary btn-sm" data-feed="${k}">Dar</button>` : f.price ? `<button type="button" class="btn btn-ghost btn-sm" data-treat="${k}">${rombos(f.price)}</button>` : '<span class="text-body-tertiary small">Gana con misiones</span>'}</div></div>`;
                 }).join('');
                 return `<section class="nxt-panel"><h3><span>🍽</span>Despensa<small>Cada misión completada da una comida: fácil = galleta, media = bocadillo, difícil = tarta y semanal = banquete.</small></h3><div class="nxt-foods">${own}</div></section>`;
             };
@@ -136,10 +136,10 @@ import { Nexus } from '../../core/namespace.js';
                 const d = P().data(), v = d.vacation, left = P().vacationLeft(), today = Nexus.util.dayKey();
                 const onVac = v.from && v.to >= today;
                 return `<section class="nxt-panel nxt-settings"><h3><span>⚙️</span>Ajustes de ${esc(P().name())}</h3>
-                    <form class="nxt-form" data-rename><label>Nombre<input class="input" name="name" value="${esc(P().name())}" maxlength="16" required></label><button class="btn btn-primary btn-sm">Guardar</button></form>
-                    <div class="nxt-form"><span>Modo vacaciones <small class="muted">${left} día${left === 1 ? '' : 's'} libres este año</small></span>
+                    <form class="nxt-form" data-rename><label>Nombre<input class="form-control" name="name" value="${esc(P().name())}" maxlength="16" required></label><button class="btn btn-primary btn-sm">Guardar</button></form>
+                    <div class="nxt-form"><span>Modo vacaciones <small class="text-body-tertiary">${left} día${left === 1 ? '' : 's'} libres este año</small></span>
                         ${onVac ? `<span>Del ${fmtDay(v.from)} al ${fmtDay(v.to)}</span><button type="button" class="btn btn-ghost btn-sm" data-vac-stop>Terminar vacaciones</button>`
-                            : `<label><span class="sr-only">Días</span><input class="input" type="number" min="1" max="${left}" value="${Math.min(3, Math.max(1, left))}" data-vac-days ${left ? '' : 'disabled'}></label><button type="button" class="btn btn-ghost btn-sm" data-vac-start ${left ? '' : 'disabled'}>Empezar mañana</button>`}</div>
+                            : `<label><span class="sr-only">Días</span><input class="form-control" type="number" min="1" max="${left}" value="${Math.min(3, Math.max(1, left))}" data-vac-days ${left ? '' : 'disabled'}></label><button type="button" class="btn btn-ghost btn-sm" data-vac-start ${left ? '' : 'disabled'}>Empezar mañana</button>`}</div>
                     <label class="nxt-toggle"><input type="checkbox" data-alerts ${d.noAlerts ? '' : 'checked'}><span>Avisos de racha (en peligro, pausa tras 45 min)</span></label>
                     <label class="nxt-toggle"><input type="checkbox" data-hidden ${d.hidden ? 'checked' : ''}><span>Ocultar a ${esc(P().name())} en Inicio, el menú y los resultados (la racha sigue contando)</span></label>
                 </section>`;

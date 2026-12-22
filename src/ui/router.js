@@ -93,7 +93,7 @@ import { Nexus } from '../core/namespace.js';
                 this.container.focus({ preventScroll: true });
             } catch (e) {
                 console.error('[router] error al pintar', route.key, e);
-                this.container.innerHTML = `<div class="empty-state"><div class="empty-emoji">💥</div>
+                this.container.innerHTML = `<div class="empty-state d-flex flex-column align-items-center gap-2 text-center text-body-secondary"><div class="empty-emoji">💥</div>
                     <h2>Algo ha fallado</h2><p>${esc(e.message)}</p>
                     <a class="btn btn-primary" href="#/home">Volver al inicio</a></div>`;
             }
@@ -111,7 +111,7 @@ import { Nexus } from '../core/namespace.js';
         },
 
         notFound() {
-            this.container.innerHTML = `<div class="empty-state"><div class="empty-emoji">🛰️</div>
+            this.container.innerHTML = `<div class="empty-state d-flex flex-column align-items-center gap-2 text-center text-body-secondary"><div class="empty-emoji">🛰️</div>
                 <h2>Página no encontrada</h2><p>Esta ruta no existe.</p>
                 <a class="btn btn-primary" href="#/home">Volver al inicio</a></div>`;
             document.title = 'No encontrada · Nexus Arcade';

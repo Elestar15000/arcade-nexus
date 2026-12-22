@@ -3,7 +3,7 @@
    ============================================================ */
 .chess { --sq-light: var(--skin-sq-light, #e6e1f5); --sq-dark: var(--skin-sq-dark, #8a7bc0); --ch-hl: rgba(253, 224, 71, .5); }
 .ch-body { position: relative; flex: 1; min-height: 0; display: flex; gap: 14px; padding: 10px 14px 14px; overflow: hidden; }
-.ch-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.ch-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ch-board-wrap { position: relative; width: min(100%, calc(100vh - 315px), 680px); min-width: 260px; aspect-ratio: 1; }
 .ch-board { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
     box-shadow: 0 0 0 3px rgba(167, 139, 250, .45), 0 18px 50px rgba(0, 0, 0, .45), 0 0 50px rgba(167, 139, 250, .18); }
@@ -36,19 +36,18 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, .6), 0 0 0 2px var(--ax-accent); overflow: hidden; }
 .ch-promo[hidden] { display: none; }
 .ch-promo[data-side="top"] { top: 0; } .ch-promo[data-side="bottom"] { bottom: 0; flex-direction: column-reverse; }
-.ch-piece-btn { aspect-ratio: 1; border: 0; background: var(--bg-card); cursor: pointer; display: grid; place-items: center; line-height: 1;
-    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; font-size: min(8vmin, 54px); }
+.ch-piece-btn { aspect-ratio: 1; border: 0; background: var(--bg-card); cursor: pointer; display: grid; place-items: center; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; font-size: min(8vmin, 54px); }
 .ch-piece-btn:hover { background: color-mix(in srgb, var(--ax-accent) 35%, var(--bg-card)); }
 .ch-piece-btn.w { color: #fbfaff; text-shadow: 0 0 1px #1e1b4b, 0 0 1px #1e1b4b, 0 1px 1px #1e1b4b; }
 .ch-piece-btn.b { color: #1b1530; text-shadow: 0 0 1px rgba(255, 255, 255, .6); background: #cfc8ec; }
-.ch-promo-x { border: 0; background: var(--bg-surface); color: var(--text-muted); cursor: pointer; padding: 4px; font-weight: 800; }
+.ch-promo-x { border: 0; background: var(--bg-surface); cursor: pointer; padding: 4px; font-weight: 800; }
 
 /* Jugadores */
 .ch-player { width: min(100%, calc(100vh - 315px), 680px); min-width: 260px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px;
     background: var(--bg-surface); border: 1px solid var(--border); transition: border-color .2s, box-shadow .2s; min-height: 48px; }
 .ch-player.turn { border-color: var(--ax-accent); box-shadow: 0 0 16px rgba(167, 139, 250, .25); }
 .ch-pl-av { font-size: 1.5em; }
-.ch-pl-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.ch-pl-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ch-pl-name > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-player.nxp-host { min-height: 54px; }
 .ch-pl-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -71,7 +70,7 @@
 .ch-offer[hidden] { display: none; }
 .ch-offer p { margin: 0 0 8px; font-size: .9em; text-align: center; }
 .ch-offer-btns { display: flex; gap: 6px; } .ch-offer-btns .btn { flex: 1; justify-content: center; }
-.ch-moves-card { flex: 1 1 auto; min-height: 140px; }
+.ch-moves-card { min-height: 140px; }
 .ch-moves { list-style: none; margin: 0; padding: 0; counter-reset: mv; overflow-y: auto; max-height: 280px; font-variant-numeric: tabular-nums; font-size: .9em; }
 .ch-moves li { counter-increment: mv; display: grid; grid-template-columns: 34px 1fr 1fr; gap: 4px; padding: 2px 4px; border-radius: 6px; }
 .ch-moves li:nth-child(odd) { background: rgba(255, 255, 255, .03); }
@@ -86,16 +85,13 @@
 
 /* Menús */
 .ch-overlay { z-index: 18; }
-.ch-logo { font-family: var(--font-title); font-weight: 800; font-size: clamp(2em, 6vw, 3.2em); letter-spacing: .06em; line-height: 1;
-    background: linear-gradient(90deg, #f5f3ff, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ch-logo { font-family: var(--font-title); font-weight: 800; font-size: clamp(2em, 6vw, 3.2em); letter-spacing: .06em; background: linear-gradient(90deg, #f5f3ff, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ch-logo span { -webkit-text-fill-color: #a78bfa; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; }
 .ch-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ch-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 14px; border-radius: 16px; cursor: pointer; color: var(--text); font: inherit;
     background: linear-gradient(160deg, rgba(167, 139, 250, .16), var(--bg-surface)); border: 2px solid rgba(167, 139, 250, .45); transition: transform .15s, box-shadow .15s; }
 .ch-choice:hover, .ch-choice:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(167, 139, 250, .25); }
 .ch-choice span { font-size: 2.2em; line-height: 1.1; } .ch-choice strong { font-family: var(--font-title); font-size: 1.05em; } .ch-choice small { color: var(--text-muted); font-size: .78em; }
-.ch-color { align-self: center; }
-
 @media (max-width: 900px) {
     .ch-body { flex-direction: column; overflow-y: auto; padding: 8px 8px 14px; }
     .ch-main { flex: 0 0 auto; }
@@ -106,8 +102,7 @@
 @media (prefers-reduced-motion: reduce) { .ch-piece { transition: none; } .ch-thinking i { animation: none; } }
 
 /* Reloj online (auditoría F3) */
-.ch-clock { margin-left: auto; padding: 4px 10px; border-radius: 8px; font: 700 1.05rem/1.2 var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums;
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: var(--text-muted); min-width: 4.4em; text-align: center; }
+.ch-clock { padding: 4px 10px; border-radius: 8px; font: 700 1.05rem/1.2 var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: var(--text-muted); min-width: 4.4em; }
 .ch-clock.run { background: var(--ax-accent); border-color: transparent; color: #0b0a1a; }
 .ch-clock.low { color: #fca5a5; }
 .ch-clock.run.low { background: #dc2626; color: #fff; }
@@ -122,18 +117,18 @@
 .ch-arrows line { stroke: rgba(16, 185, 129, .82); stroke-width: .17; stroke-linecap: round; }
 .ch-arrows polygon { fill: rgba(16, 185, 129, .88); }
 .ch-beta h3 { margin: 0 0 8px; }
-.ch-beta-tg { display: flex; gap: 6px; flex-wrap: wrap; }
+.ch-beta-tg { display: flex; gap: 6px; }
 .ch-beta-btn { flex: 1; padding: 7px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .04); color: var(--text-dim); font-weight: 700; font-size: .85em; cursor: pointer; }
 .ch-beta-btn.on { background: rgba(167, 139, 250, .2); border-color: var(--ax-accent); color: var(--text); }
 .ch-hint-txt { margin: 10px 0 0; font-size: .92em; text-align: center; }
 .ch-hint-txt .ch-thinking { display: inline-flex; vertical-align: middle; margin-right: 4px; }
 
 /* Entrenamiento: tercera opción a lo ancho y tarjeta con el selector de recomendación */
-.ch-choice-train { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; text-align: left; }
+.ch-choice-train { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 14px; }
 .ch-choice-train span { font-size: 1.9em; }
 .ch-tr-txt { font-style: normal; display: flex; flex-direction: column; gap: 3px; }
 .ch-choice-train small { max-width: 44ch; }
-.ch-train-sub { margin: -2px 0 8px; font-size: .84em; color: var(--text-dim); }
+.ch-train-sub { margin: -2px 0 8px; font-size: .84em; }
 .ch-train-tg { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; width: 100%; }
 .ch-train-tg button { padding: 8px 4px; font-size: .9em; white-space: nowrap; justify-content: center; }
 .ch-train .ch-hint-txt { margin-top: 10px; }

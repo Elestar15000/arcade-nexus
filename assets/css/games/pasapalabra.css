@@ -2,9 +2,9 @@
    Pasapalabra — estilos del juego
    ============================================================ */
 .pasapalabra { --ring: clamp(280px, min(92vw, 62vh), 520px); }
-.pp-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 14px 28px; }
-.pp-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
-.pp-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px 36px; width: 100%; max-width: 1100px; }
+.pp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 14px 28px; }
+.pp-toolbar { display: flex; align-items: center; gap: 10px; }
+.pp-main { display: flex; align-items: center; gap: 22px 36px; width: 100%; max-width: 1100px; }
 
 /* Rosco */
 .pp-ring-wrap { flex: 0 0 auto; }
@@ -29,8 +29,8 @@
 @keyframes ppPulse { 50% { box-shadow: 0 3px 0 var(--primary-dark), 0 0 0 9px rgba(var(--primary-rgb), .1); } }
 @keyframes ppShake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
-.pp-core { position: absolute; inset: 21%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
-.pp-time { font-family: var(--font-title); font-weight: 800; font-size: calc(var(--ring) * .15); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pp-core { position: absolute; inset: 21%; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.pp-time { font-family: var(--font-title); font-weight: 800; font-size: calc(var(--ring) * .15); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .pp-cur-letter { font-size: calc(var(--ring) * .2); color: var(--warning); text-shadow: 0 0 18px rgba(245, 158, 11, .5); }
 .pp-mark { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px auto 12px; padding: 10px 18px; border-radius: 14px;
     background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .45); text-align: center; }
@@ -48,30 +48,30 @@
 .pp-qletter { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-family: var(--font-title); font-weight: 800; font-size: 1.7rem; box-shadow: 0 3px 0 var(--primary-dark); }
 .pp-qtype { color: var(--text-dim); font-weight: 700; }
 .pp-qtype b { color: var(--text); }
-.pp-def { font-size: 1.12rem; line-height: 1.5; font-weight: 600; min-height: 4.2em; }
+.pp-def { font-size: 1.12rem; line-height: 1.5; min-height: 4.2em; }
 .pp-pattern { font-family: var(--font-title); font-weight: 800; letter-spacing: .14em; font-size: 1.1rem; color: var(--secondary); }
 .pp-pattern small { letter-spacing: 0; font-family: var(--font-body); font-weight: 600; color: var(--text-muted); font-size: .72em; }
-.pp-pattern.muted { letter-spacing: 0; font-family: var(--font-body); color: var(--text-muted); font-size: .9rem; }
+.pp-pattern.pp-muted { letter-spacing: 0; font-family: var(--font-body); color: var(--text-muted); font-size: .9rem; }
 .pp-form { display: flex; gap: 8px; }
 .pp-form input { flex: 1; min-width: 0; padding: 12px 14px; font-size: 1.1rem; font-weight: 700; border-radius: 12px; border: 2px solid var(--border-light); background: var(--bg-dark); color: var(--text); outline: none; }
 .pp-form input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .2); }
 .pp-msg { min-height: 24px; font-weight: 700; font-size: .92rem; color: var(--text-dim); opacity: 0; transition: opacity .2s; }
 .pp-msg.show { opacity: 1; } .pp-msg.bad { color: var(--danger); } .pp-msg.good { color: var(--success); }
-.pp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-actions { display: flex; gap: 8px; }
 .pp-actions .btn { flex: 1 1 auto; justify-content: center; }
 .pp-actions .btn:disabled { opacity: .4; cursor: not-allowed; }
 
 .pp-intro { align-items: center; text-align: center; }
-.pp-intro-emoji { font-size: 3rem; line-height: 1; }
+.pp-intro-emoji { font-size: 3rem; }
 .pp-intro h2, .pp-end h2 { font-family: var(--font-title); font-size: 1.5rem; }
 .pp-intro p { color: var(--text-dim); }
-.pp-rules { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pp-rules { list-style: none; display: flex; gap: 8px; }
 .pp-rules li { padding: 6px 12px; border-radius: 999px; background: var(--bg-card); border: 2px solid var(--border); font-size: .88rem; }
 
 .pp-end-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pp-end-stats div { background: var(--bg-card); border-radius: 12px; padding: 10px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .pp-end-stats span { font-size: .75rem; color: var(--text-muted); } .pp-end-stats b { font-family: var(--font-title); font-size: 1.3rem; }
-.pp-end-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pp-end-actions { display: flex; align-items: center; gap: 10px; }
 .pp-review summary { cursor: pointer; font-weight: 700; color: var(--text-dim); }
 .pp-review ol { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
 .pp-review li { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: baseline; font-size: .85rem; padding: 6px 8px; border-radius: 8px; background: var(--bg-card); border-left: 4px solid var(--border-light); }
@@ -79,7 +79,7 @@
 .pp-review li span { color: var(--text-dim); } .pp-review li em { font-style: normal; font-weight: 800; color: var(--primary); }
 
 /* Resumen en el modal */
-.pp-missed { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.pp-missed { display: flex; gap: 6px; margin: 8px 0; }
 .pp-missed strong { flex: 1 0 100%; text-align: center; font-size: .8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; }
 .pp-miss { padding: 4px 10px; border-radius: 999px; background: var(--bg-card); border: 2px solid var(--border); font-size: .85rem; }
 .pp-miss.f { border-color: rgba(var(--danger-rgb), .5); }
@@ -104,6 +104,6 @@
     .pasapalabra.pp-playing .pp-side { position: sticky; bottom: 0; z-index: 3; width: 100%; }
     .pasapalabra.pp-playing .pp-play { box-shadow: 0 -10px 30px rgba(0, 0, 0, .45); }
 }
-.pp-clock { align-self: flex-start; font: 800 1rem/1 var(--font-title); padding: 6px 12px; border-radius: 99px; background: rgba(var(--primary-rgb, 124, 58, 237), .18); font-variant-numeric: tabular-nums; }
+.pp-clock { font: 800 1rem/1 var(--font-title); padding: 6px 12px; border-radius: 99px; background: rgba(var(--primary-rgb, 124, 58, 237), .18); font-variant-numeric: tabular-nums; }
 .pp-clock.paused { opacity: .7; }
 .pp-clock.low { background: rgba(239, 68, 68, .25); color: #fecaca; }

@@ -54,7 +54,7 @@ import { Nexus } from '../core/namespace.js';
         const body = document.createElement('div');
         body.className = 'game-settings';
         body.innerHTML = defs.map(d => d.type === 'switch' ? C.switchRow(d.key, d.title, d.desc) : C.choiceRow(d.key, d.title, d.desc, d.options)).join('')
-            + `<p class="muted small">Sonido, tema y animaciones están en <a href="#/settings">Ajustes</a>.</p>`;
+            + `<p class="text-body-tertiary small">Sonido, tema y animaciones están en <a href="#/settings">Ajustes</a>.</p>`;
         const sync = () => {
             body.querySelectorAll('[data-setting]').forEach(i => { i.checked = !!S().get(i.dataset.setting); });
             body.querySelectorAll('[data-choice]').forEach(g => g.querySelectorAll('[data-value]').forEach(b => {

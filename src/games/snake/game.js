@@ -112,11 +112,11 @@ export default (function () {
                     { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
                 <div class="ax-body">
                     <div class="ax-stage-wrap" id="sn-wrap">
-                        <div class="ax-stage" id="sn-stage">
+                        <div class="ax-stage overflow-hidden" id="sn-stage">
                             <canvas id="sn-canvas" aria-label="Tablero de Snake Neón"></canvas>
-                            <div class="ax-toast" id="sn-toast" role="status"></div>
+                            <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="sn-toast" role="status"></div>
                         </div>
-                        <div class="ax-overlay" id="sn-overlay"></div>
+                        <div class="ax-overlay overflow-y-auto" id="sn-overlay"></div>
                     </div>
                     <aside class="ax-side">
                         ${Kit.mascot('¡A por el récord!')}
@@ -132,7 +132,7 @@ export default (function () {
                         </div>
                         <div class="ax-card" id="sn-skill-card">
                             <h3>⚡ Energía</h3>
-                            <div class="ax-bar"><i id="sn-energy"></i></div>
+                            <div class="ax-bar overflow-hidden"><i id="sn-energy"></i></div>
                             <div class="ax-btn-row">
                                 <button class="btn btn-ghost" id="sn-btn-hop" type="button" title="Salta 3 casillas por encima de lo que haya (Z)">🦘 Salto · ${HOP_COST}</button>
                             </div>
@@ -828,8 +828,8 @@ export default (function () {
             this.state = 'paused';
             this.turboHeld = false; this.turboOn = false;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">PAUSA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">PAUSA</h2>
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
@@ -848,11 +848,11 @@ export default (function () {
             const ms = gs.byMode[this.mode.id];
             const best = ms ? `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts` : 'Aún sin récord';
             this.updateModeUI();
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">SNAKE NEÓN</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">SNAKE NEÓN</h2>
                 <p class="ax-sub">La serpiente de siempre, con energía, poderes, portales y rivales</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
-                <details class="ax-help"><summary>📖 Cómo se juega</summary><ul>
+                <details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>
                     <li><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> o <kbd>WASD</kbd> para girar (en móvil, desliza) · <kbd>P</kbd> pausa.</li>
                     <li><b>⚡ Turbo</b>: mantén <kbd>Espacio</kbd>; vas el doble de rápido y los puntos valen ×1,5, pero gasta energía. <b>🦘 Salto</b> (<kbd>Z</kbd>, ${HOP_COST} de energía): saltas ${HOP_LEN} casillas por encima de tu cuerpo, rocas o rivales; el aterrizaje debe estar libre. La energía se recarga sola y comiendo.</li>
                     <li><b>Racha</b>: comer en menos de ${COMBO_WINDOW} s seguidos sube el multiplicador hasta ×3.</li>

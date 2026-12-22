@@ -31,8 +31,7 @@
 
 /* Menús */
 .fb-overlay { z-index: 18; }
-.fb-logo { font-family: var(--font-title); font-weight: 800; font-size: clamp(2em, 6vw, 3.2em); letter-spacing: .06em; line-height: 1; display: flex; align-items: center; justify-content: center; gap: 14px;
-    background: linear-gradient(90deg, #c8f31d, #ffffff 50%, #3b82ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fb-logo { font-family: var(--font-title); font-weight: 800; font-size: clamp(2em, 6vw, 3.2em); letter-spacing: .06em; display: flex; align-items: center; gap: 14px; background: linear-gradient(90deg, #c8f31d, #ffffff 50%, #3b82ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .fb-logo-ball { width: .95em; height: .95em; border-radius: 50%; flex: none; position: relative;
     background: radial-gradient(circle at 35% 32%, #ffd2c4, #ff4d3d 45%, #a3121f); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
 .fb-logo-ball::after { content: ''; position: absolute; left: -.35em; right: -.35em; top: 50%; height: .12em; margin-top: -.06em; border-radius: 99px;
@@ -42,7 +41,7 @@
     background: linear-gradient(160deg, rgba(47, 107, 255, .2), var(--bg-surface)); border: 2px solid rgba(59, 130, 255, .5); transition: transform .15s, box-shadow .15s; }
 .fb-choice:hover, .fb-choice:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(47, 107, 255, .3); }
 .fb-choice span { font-size: 2.1em; line-height: 1.1; } .fb-choice strong { font-family: var(--font-title); font-size: 1em; } .fb-choice small { color: var(--text-muted); font-size: .76em; }
-.fb-rules { text-align: left; font-size: .86em; color: var(--text-dim); background: var(--bg-dark); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.fb-rules { font-size: .86em; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
 .fb-rules summary { cursor: pointer; font-weight: 700; color: var(--text); }
 .fb-rules ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 5px; }
 

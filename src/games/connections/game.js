@@ -97,7 +97,7 @@ export default (function () {
         }
         layout() {
             return {
-                main: `<p class="cx-top">Forma cuatro grupos de cuatro</p>
+                main: `<p class="m-0 text-body-secondary">Forma cuatro grupos de cuatro</p>
                     <div class="cx-solved" id="cx-solved"></div>
                     <div class="cx-grid" id="cx-grid"></div>
                     <div class="cx-lives" id="cx-lives"></div>
@@ -177,7 +177,7 @@ export default (function () {
 
         render() {
             if (!this.groups) return;
-            this.$('#cx-solved').innerHTML = this.solved.map(i => { const g = this.groups[i]; return `<div class="cx-row c-${COLORS[g.lv]}"><b>${esc(g.name)}</b><span>${g.words.map(esc).join(', ')}</span></div>`; }).join('');
+            this.$('#cx-solved').innerHTML = this.solved.map(i => { const g = this.groups[i]; return `<div class="cx-row text-center c-${COLORS[g.lv]}"><b>${esc(g.name)}</b><span>${g.words.map(esc).join(', ')}</span></div>`; }).join('');
             // Palabras largas: letra más pequeña y cortes por sílabas (guion suave) en lugar de partir en cualquier letra
             this.$('#cx-grid').innerHTML = this.order.map(w => `<button type="button" class="cx-tile ${this.sel.includes(w) ? 'sel' : ''} ${w.length > 12 ? 'long xlong' : w.length > 9 ? 'long' : ''}" data-w="${esc(w)}" aria-label="${esc(w)}">${w.length > 8 ? syllables(w).map(esc).join('&shy;') : esc(w)}</button>`).join('');
             const left = this.mode.lives - this.misses;

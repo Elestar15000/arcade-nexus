@@ -255,7 +255,7 @@ export default (function () {
 
         layout() {
             return {
-                main: `<div class="sol-bar">
+                main: `<div class="sol-bar justify-content-center flex-wrap">
                         <button type="button" class="btn btn-ghost btn-sm" id="sol-undo">↶ Deshacer</button>
                         <button type="button" class="btn btn-ghost btn-sm" id="sol-hint">💡 Pista</button>
                         <button type="button" class="btn btn-primary btn-sm" id="sol-auto" hidden>⚡ Terminar</button>

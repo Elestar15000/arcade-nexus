@@ -52,9 +52,9 @@ export default (function () {
             const mine = v.players[v.me].side, sidesL = v.teams ? [mine, 1 - mine] : [v.me, 1 - v.me];
             const name = (sd) => (v.teams ? `Pareja ${sd === 0 ? 'A' : 'B'}${sd === mine ? ' (tú)' : ''}` : `${Nexus.ui.avatar.html(g.pub[sd].avatar)} ${esc(g.pub[sd].name)}`);
             return `<div class="cg-score2">${sidesL.map(sd => `
-            <div class="cg-sc ${sd === mine ? 'mine' : ''}"><span>${name(sd)}</span><b>${v.pts ? v.pts[sd] : '¿?'}</b><small>${v.tricks[sd]} bazas · ${v.games[sd]} ${v.games[sd] === 1 ? 'mano' : 'manos'}</small></div>`).join('')}</div>
+            <div class="cg-sc text-center ${sd === mine ? 'mine' : ''}"><span>${name(sd)}</span><b>${v.pts ? v.pts[sd] : '¿?'}</b><small>${v.tricks[sd]} bazas · ${v.games[sd]} ${v.games[sd] === 1 ? 'mano' : 'manos'}</small></div>`).join('')}</div>
             <div class="cg-trump-line">${suitSvg(v.trump)} Triunfo: <b>${SUITW[v.trump]}</b> · mazo ${v.deck} · mano ${v.handNo} (al mejor de 3)</div>
-            ${v.pts ? `<div class="cg-bar"><i style="width:${Math.min(100, v.pts[mine] / 1.2)}%"></i><em style="left:50%"></em></div>` : ''}
+            ${v.pts ? `<div class="cg-bar overflow-hidden"><i style="width:${Math.min(100, v.pts[mine] / 1.2)}%"></i><em style="left:50%"></em></div>` : ''}
             <small class="cg-note">${v.hiddenScore ? 'Los puntos no se ven: cuenta tus bazas. Gana la mano quien pase de 60.' : 'Gana la mano quien pase de 60 de 120.'}</small>`;
         },
         pill: (v) => { const mine = v.players[v.me].side; return `🏆 ${v.games[mine]}–${v.games[1 - mine]}${v.pts ? ` · ${v.pts[mine]}–${v.pts[1 - mine]}` : ''}`; },
@@ -66,7 +66,7 @@ export default (function () {
         if (v.phase !== 'handEnd' || !v.lastHand) return '';
         const h = v.lastHand, mine = v.players[v.me].side;
         const name = (sd) => (v.teams ? `Pareja ${sd === 0 ? 'A' : 'B'}` : esc(g.pub[sd].name));
-        return `<div class="cg-summary"><h4>Fin de la mano ${v.handNo}</h4>
+        return `<div class="cg-summary overflow-y-auto"><h4>Fin de la mano ${v.handNo}</h4>
             <p>${h.win < 0 ? 'Empate a 60: la mano no cuenta.' : `${name(h.win)} gana la mano con <b>${h.pts[h.win]}</b> puntos.`}</p>
             <p>Partido (al mejor de 3): <b>${h.games[mine]} – ${h.games[1 - mine]}</b></p></div>`;
     }
@@ -78,11 +78,11 @@ export default (function () {
     const mbBar = (t, M = 50) => `<span class="gu-bar" title="${esc(mbText(t))}">
         <i class="gu-m" style="width:${Math.min(t, M) / (2 * M) * 100}%"></i><i class="gu-b" style="width:${Math.max(0, Math.min(t - M, M)) / (2 * M) * 100}%"></i><em></em></span>`;
     function guinoteSummary(v) {
-        if (v.phase === 'gameEnd' && v.lastGame) return `<div class="cg-summary"><h4>Fin de la partida ${v.gameNo}</h4><p>${esc(v.lastGame.text)}.</p>
+        if (v.phase === 'gameEnd' && v.lastGame) return `<div class="cg-summary overflow-y-auto"><h4>Fin de la partida ${v.gameNo}</h4><p>${esc(v.lastGame.text)}.</p>
             <p>Coto (a ${v.coto} partidas): <b>Pareja A ${v.games[0]} – ${v.games[1]} Pareja B</b></p></div>`;
         if (v.phase !== 'handEnd' || !v.lastHand) return '';
         const h = v.lastHand;
-        return `<div class="cg-summary"><h4>Fin de la mano ${v.handNo}${v.handNo === 1 ? ' (idas)' : ''}</h4>
+        return `<div class="cg-summary overflow-y-auto"><h4>Fin de la mano ${v.handNo}${v.handNo === 1 ? ' (idas)' : ''}</h4>
             <table><tr><th></th><th>Antes</th><th>Bazas</th><th>Cantes</th><th>Ahora</th></tr>
             ${[0, 1].map(i => `<tr class="${i === v.mySide ? 'mine' : ''}"><td>Pareja ${i === 0 ? 'A' : 'B'}${i === v.mySide ? ' (tú)' : ''}</td><td>${mbText(h.before[i])}</td><td>+${h.pts[i]}</td><td>+${h.cantes[i]}</td><td><b class="gu-${mb(v.score[i]).k}">${mbText(v.score[i])}</b></td></tr>`).join('')}
             </table><p>Cartas (hacen falta ${v.cardsMin} para salir): A ${h.cards[0]} · B ${h.cards[1]}</p>
@@ -108,13 +108,13 @@ export default (function () {
         center: (v, g) => trickCenter(v, g) + guinoteSummary(v),
         seatBadge: (v, i) => `Pareja ${i % 2 === 0 ? 'A' : 'B'}${i !== v.me && i % 2 === v.me % 2 ? ' · compañero' : ''}`,
         scoreHtml: (v, g) => `<div class="cg-score2">${[v.mySide, 1 - v.mySide].map(sd => { const x = mb(v.score[sd]); return `
-            <div class="cg-sc ${sd === v.mySide ? 'mine' : ''}" data-side="${sd}"><span>Pareja ${sd === 0 ? 'A' : 'B'}${sd === v.mySide ? ' (tú)' : ''}</span>
+            <div class="cg-sc text-center ${sd === v.mySide ? 'mine' : ''}" data-side="${sd}"><span>Pareja ${sd === 0 ? 'A' : 'B'}${sd === v.mySide ? ' (tú)' : ''}</span>
             <b class="gu-${x.k}">${x.n}</b><em class="gu-tag gu-${x.k}">${x.k === 'malas' ? `malas / ${v.malas}` : `buenas / ${v.malas}`}</em>
             ${mbBar(v.score[sd], v.malas)}
             <small>${[0, 1, 2, 3].filter(i => i % 2 === sd).map(i => esc(g.pub[i].name)).join(' y ')}</small>
             <small>Esta mano: ${v.pts[sd]} + ${v.cantes[sd]} cantes · ${v.tricks[sd]} bazas</small></div>`; }).join('')}</div>
             <div class="cg-trump-line">${suitSvg(v.trump)} Triunfo: <b>${SUITW[v.trump]}</b> · mazo ${v.deck}</div>
-            <div class="gu-phase ${v.vueltas ? 'vueltas' : ''}">${v.vueltas ? `🔁 <b>Vueltas</b> (mano ${v.handNo}): tras ganar una baza, «¡Fuera!» si pasáis de ${v.malas} buenas con ${v.cardsMin} de cartas.` : `▶️ <b>Idas</b>: se juega la mano entera; sale quien pase de ${v.malas} buenas con ${v.cardsMin} de cartas.`}</div>
+            <div class="gu-phase mt-2 ${v.vueltas ? 'vueltas' : ''}">${v.vueltas ? `🔁 <b>Vueltas</b> (mano ${v.handNo}): tras ganar una baza, «¡Fuera!» si pasáis de ${v.malas} buenas con ${v.cardsMin} de cartas.` : `▶️ <b>Idas</b>: se juega la mano entera; sale quien pase de ${v.malas} buenas con ${v.cardsMin} de cartas.`}</div>
             <div class="gu-coto">🏆 Coto (a ${v.coto}): <b>A ${v.games[0]} – ${v.games[1]} B</b> · partida ${v.gameNo} · cartas: A ${v.cards[0]} · B ${v.cards[1]}</div>`,
         pill: (v) => { const a = mb(v.score[v.mySide]), b = mb(v.score[1 - v.mySide]); return `${a.n} ${a.k} – ${b.n} ${b.k}`; },
         result: (v) => ({ won: iWon(v), draw: false, score: v.score[v.mySide] * 5, extra: { team: v.score[v.mySide] },
@@ -138,7 +138,7 @@ export default (function () {
         const L = v.lastDraw;
         if (!L || L.seat === null || L.seat === undefined || v.phase === 'roundEnd') return '';
         const who = L.seat === v.me ? 'Tú' : esc(g.pub[L.seat].name);
-        return `<div class="ch-lastdraw ${L.from}">${L.from === 'discard'
+        return `<div class="ch-lastdraw mt-2 ${L.from}">${L.from === 'discard'
             ? `♻️ <b>${who}</b> ${L.seat === v.me ? 'has cogido' : 'coge'} del <b>montón</b>${L.card ? ` ${cardHtml(L.card, { cls: 'xs' })}` : ''}`
             : `🂠 <b>${who}</b> ${L.seat === v.me ? 'has robado' : 'roba'} del <b>mazo</b>`}</div>`;
     }
@@ -147,20 +147,20 @@ export default (function () {
         const byOwner = {};
         L.melds.forEach((m, i) => (byOwner[m.owner] = byOwner[m.owner] || []).push({ m, i }));
         const mine = !L.done;
-        return `<div class="cg-summary ch-ligar"><h4>${esc(g.pub[L.closer].name)} cierra · ${KIND[L.kind]}</h4>
-            <p class="ch-ligar-tip">${mine ? (sel ? 'Toca una combinación donde encaje la carta elegida.' : 'Toca una de tus cartas sueltas (resaltadas) y luego la combinación de otro jugador donde quieras ligarla.')
+        return `<div class="cg-summary overflow-y-auto ch-ligar"><h4>${esc(g.pub[L.closer].name)} cierra · ${KIND[L.kind]}</h4>
+            <p class="ch-ligar-tip text-body-tertiary">${mine ? (sel ? 'Toca una combinación donde encaje la carta elegida.' : 'Toca una de tus cartas sueltas (resaltadas) y luego la combinación de otro jugador donde quieras ligarla.')
                 : L.pending.length ? `Esperando a que ${L.pending.map(s => esc(g.pub[s].name)).join(', ')} liguen…` : ''}</p>
-            ${Object.keys(byOwner).map(o => `<div class="ch-lig-row"><span class="ch-lig-name">${Nexus.ui.avatar.html(g.pub[o].avatar)} ${esc(g.pub[o].name)}</span>
-                <span class="ch-lig-melds">${byOwner[o].map(({ m, i }) => {
+            ${Object.keys(byOwner).map(o => `<div class="ch-lig-row flex-wrap"><span class="ch-lig-name">${Nexus.ui.avatar.html(g.pub[o].avatar)} ${esc(g.pub[o].name)}</span>
+                <span class="ch-lig-melds flex-wrap">${byOwner[o].map(({ m, i }) => {
                     const ok = mine && sel && Number(o) !== v.me && CH.fits(m.cards, sel);
                     return `<button type="button" class="cg-meld ch-meld ${ok ? 'can' : ''}" ${ok ? act({ type: 'ligar', card: sel, meld: i }) : 'disabled'}>${m.cards.map(c => cardHtml(c, { cls: 'sm' })).join('')}</button>`;
                 }).join('')}</span></div>`).join('')}</div>`;
     }
     function chRound(v, g) {
         const rr = v.roundResult;
-        return `<div class="cg-summary cg-round"><h4>${rr.nulled ? 'Ronda nula' : rr.chinchon ? `¡CHINCHÓN de ${esc(g.pub[rr.closer].name)}!` : `${esc(g.pub[rr.closer].name)}: ${KIND[rr.kind]}`}</h4>
+        return `<div class="cg-summary overflow-y-auto cg-round"><h4>${rr.nulled ? 'Ronda nula' : rr.chinchon ? `¡CHINCHÓN de ${esc(g.pub[rr.closer].name)}!` : `${esc(g.pub[rr.closer].name)}: ${KIND[rr.kind]}`}</h4>
             ${rr.results.map(r => `<div class="cg-rr ${r.seat === v.me ? 'mine' : ''}"><span class="cg-rr-name">${Nexus.ui.avatar.html(g.pub[r.seat].avatar)} ${esc(g.pub[r.seat].name)}</span>
-                <span class="cg-rr-cards">${r.melds.map(m => `<span class="cg-meld">${m.map(c => cardHtml(c, { cls: 'sm' })).join('')}</span>`).join('')}${(r.tied || []).map(c => cardHtml(c, { cls: 'sm tied', attrs: 'title="Ligada: no suma"' })).join('')}${(r.loose || []).map(c => cardHtml(c, { cls: 'sm loose' })).join('')}</span>
+                <span class="cg-rr-cards flex-wrap">${r.melds.map(m => `<span class="cg-meld">${m.map(c => cardHtml(c, { cls: 'sm' })).join('')}</span>`).join('')}${(r.tied || []).map(c => cardHtml(c, { cls: 'sm tied', attrs: 'title="Ligada: no suma"' })).join('')}${(r.loose || []).map(c => cardHtml(c, { cls: 'sm loose' })).join('')}</span>
                 <b class="cg-rr-pts">${r.pts > 0 ? '+' : ''}${r.pts}</b></div>`).join('')}</div>`;
     }
     const chinchon = {
@@ -238,7 +238,7 @@ export default (function () {
             const cols = v.players.map((p, i) => i);
             const rows = v.history.slice(-12).map(h => `<tr><th>R${h.round}</th>${cols.map(i => `<td class="${h.closer === i ? 'closer' : ''}">${h.pts[i] === null ? '·' : (h.pts[i] > 0 ? '+' : '') + h.pts[i]}</td>`).join('')}</tr>`).join('');
             return `<table class="ch-sum"><thead><tr><th></th>${cols.map(i => `<th class="${i === v.me ? 'mine' : ''}${v.players[i].active ? '' : ' out'}" title="${esc(g.pub[i].name)}">${Nexus.ui.avatar.html(g.pub[i].avatar)}<small>${esc(g.pub[i].name)}</small></th>`).join('')}</tr></thead>
-                <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="muted">Aún no se ha cerrado ninguna ronda</td></tr>`}</tbody>
+                <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="text-body-tertiary">Aún no se ha cerrado ninguna ronda</td></tr>`}</tbody>
                 <tfoot><tr><th>Total</th>${cols.map(i => `<td class="${i === v.me ? 'mine' : ''}${v.players[i].active ? '' : ' out'}"><b>${v.players[i].score}</b></td>`).join('')}</tr></tfoot></table>
                 <small class="cg-note">Ronda ${v.round} · se juega a ${v.limit}: quien llega a ${v.limit} queda eliminado.</small>`;
         },

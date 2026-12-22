@@ -177,7 +177,7 @@ export default (function () {
                     { id: 'move', icon: '#', init: '1', title: 'Jugada' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
                 <div class="ch-body" id="ch-body">
-                    <div class="ch-main">
+                    <div class="ch-main justify-content-center">
                         <div class="ch-player" id="ch-top"></div>
                         <div class="ch-board-wrap" id="ch-wrap">
                             <div class="ch-board" id="ch-board" role="grid" aria-label="Tablero de ajedrez">
@@ -196,7 +196,7 @@ export default (function () {
                         </div>
                         <div class="ax-card ch-train" id="ch-train" hidden></div>
                         <div class="ax-card ch-beta" id="ch-beta" hidden></div>
-                        <div class="ax-card ch-moves-card">
+                        <div class="ax-card ch-moves-card flex-fill">
                             <h3>Jugadas</h3>
                             <ol class="ch-moves" id="ch-moves"></ol>
                         </div>
@@ -211,8 +211,8 @@ export default (function () {
                             </div>
                         </div>
                     </aside>
-                    <div class="ax-overlay ch-overlay" id="ch-overlay"></div>
-                    <div class="ol-overlay" id="ch-online" hidden></div>
+                    <div class="ax-overlay overflow-y-auto ch-overlay" id="ch-overlay"></div>
+                    <div class="ol-overlay justify-content-center overflow-y-auto" id="ch-online" hidden></div>
                 </div>
             </div>`;
             this.$ = (s) => this.root.querySelector(s);
@@ -322,20 +322,20 @@ export default (function () {
             el.hidden = false;
             const lv = trainHint(), turnW = this.pos.turn === WHITE;
             let info;
-            if (this.state !== 'playing') info = '<p class="ch-hint-txt muted">La partida de entrenamiento ha terminado.</p>';
-            else if (lv.id === 'off') info = '<p class="ch-hint-txt muted">Recomendación apagada: elige cuántas jugadas futuras quieres que compruebe la CPU.</p>';
+            if (this.state !== 'playing') info = '<p class="ch-hint-txt text-body-tertiary">La partida de entrenamiento ha terminado.</p>';
+            else if (lv.id === 'off') info = '<p class="ch-hint-txt text-body-tertiary">Recomendación apagada: elige cuántas jugadas futuras quieres que compruebe la CPU.</p>';
             else {
                 const h = this.hint && this.hint.key === this.hintKey() ? this.hint : null, rec = this.hintFor();
                 if (rec) {
                     const sc = rec.score, mate = Math.abs(sc) > 20000;
                     const eval_ = mate ? (sc > 0 ? 'mate a la vista' : 'el rival tiene mate') : `${sc >= 0 ? '+' : ''}${(sc / 100).toFixed(1)}`;
-                    info = `<p class="ch-hint-txt">💡 Para <b>${turnW ? 'blancas' : 'negras'}</b>: <b>${esc(this.pos.san(rec.m))}</b> <small class="muted">(${esc(C.sqName(rec.from))}→${esc(C.sqName(rec.to))} · ${eval_} · ${h.depth || lv.depth} jugadas comprobadas)</small></p>`;
-                } else if (h && h.error) info = '<p class="ch-hint-txt muted">No se pudo calcular la recomendación.</p>';
-                else if (h && h.pending) info = `<p class="ch-hint-txt muted"><span class="ch-thinking"><i></i><i></i><i></i></span> Comprobando ${lv.depth} jugadas futuras para ${turnW ? 'blancas' : 'negras'}…</p>`;
-                else info = '<p class="ch-hint-txt muted">Sin jugada que recomendar.</p>';
+                    info = `<p class="ch-hint-txt">💡 Para <b>${turnW ? 'blancas' : 'negras'}</b>: <b>${esc(this.pos.san(rec.m))}</b> <small class="text-body-tertiary">(${esc(C.sqName(rec.from))}→${esc(C.sqName(rec.to))} · ${eval_} · ${h.depth || lv.depth} jugadas comprobadas)</small></p>`;
+                } else if (h && h.error) info = '<p class="ch-hint-txt text-body-tertiary">No se pudo calcular la recomendación.</p>';
+                else if (h && h.pending) info = `<p class="ch-hint-txt text-body-tertiary"><span class="ch-thinking"><i></i><i></i><i></i></span> Comprobando ${lv.depth} jugadas futuras para ${turnW ? 'blancas' : 'negras'}…</p>`;
+                else info = '<p class="ch-hint-txt text-body-tertiary">Sin jugada que recomendar.</p>';
             }
-            const html = `<h3>🎓 Entrenamiento</h3><p class="ch-train-sub">Mueves las blancas y las negras. Recomendación de la CPU (jugadas futuras que comprueba):</p>
-                <div class="ch-train-tg segmented" role="radiogroup" aria-label="Recomendación de jugada">${TRAIN_HINTS.map(h => `<button type="button" class="${h.id === lv.id ? 'active' : ''}" data-train="${h.id}" role="radio" aria-checked="${h.id === lv.id}" title="${esc(h.label)}">${esc(h.short)}</button>`).join('')}</div>${info}`;
+            const html = `<h3>🎓 Entrenamiento</h3><p class="ch-train-sub text-body-secondary">Mueves las blancas y las negras. Recomendación de la CPU (jugadas futuras que comprueba):</p>
+                <div class="ch-train-tg btn-group segmented" role="radiogroup" aria-label="Recomendación de jugada">${TRAIN_HINTS.map(h => `<button type="button" class="btn ${h.id === lv.id ? 'active' : ''}" data-train="${h.id}" role="radio" aria-checked="${h.id === lv.id}" title="${esc(h.label)}">${esc(h.short)}</button>`).join('')}</div>${info}`;
             if (el.innerHTML !== html) el.innerHTML = html;
         }
         drawArrow(h) {
@@ -355,7 +355,7 @@ export default (function () {
             const list = (S.BETA || []).filter(b => b.game === 'chess' && S.betaUnlocked(b.id));
             if (!list.length) { el.hidden = true; return; }
             el.hidden = false;
-            const html = `<h3>🧪 Modos BETA</h3><div class="ch-beta-tg">${list.map(b => `<button type="button" class="ch-beta-btn${S.get(b.key) ? ' on' : ''}" data-beta="${esc(b.key)}" aria-pressed="${!!S.get(b.key)}" title="${esc(b.desc)}">${b.icon} ${b.id === 'chess-danger' ? 'Peligro' : esc(b.name)}</button>`).join('')}</div>`;
+            const html = `<h3>🧪 Modos BETA</h3><div class="ch-beta-tg flex-wrap">${list.map(b => `<button type="button" class="ch-beta-btn${S.get(b.key) ? ' on' : ''}" data-beta="${esc(b.key)}" aria-pressed="${!!S.get(b.key)}" title="${esc(b.desc)}">${b.icon} ${b.id === 'chess-danger' ? 'Peligro' : esc(b.name)}</button>`).join('')}</div>`;
             if (el.innerHTML !== html) el.innerHTML = html;
         }
 
@@ -517,8 +517,8 @@ export default (function () {
             const c = this.side();
             box.style.left = `${x * 12.5}%`;
             box.dataset.side = y === 0 ? 'top' : 'bottom';
-            box.innerHTML = [Q, R, B, N].map(t => `<button type="button" class="ch-piece-btn ${c ? 'b' : 'w'}" data-promo="${t}" aria-label="Coronar ${NAMES[t]}">${glyph(t | c)}</button>`).join('')
-                + '<button type="button" class="ch-promo-x" data-promo="0" aria-label="Cancelar">✕</button>';
+            box.innerHTML = [Q, R, B, N].map(t => `<button type="button" class="ch-piece-btn lh-1 ${c ? 'b' : 'w'}" data-promo="${t}" aria-label="Coronar ${NAMES[t]}">${glyph(t | c)}</button>`).join('')
+                + '<button type="button" class="ch-promo-x text-body-tertiary" data-promo="0" aria-label="Cancelar">✕</button>';
             box.hidden = false;
         }
 
@@ -917,13 +917,13 @@ export default (function () {
         showHome() {
             this.state = this.state === 'playing' ? 'playing' : 'menu';
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <div class="ch-logo"><span>♞</span> AJEDREZ</div>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="ch-logo lh-1"><span>♞</span> AJEDREZ</div>
                 <p class="ax-sub">Jaque mate al rey rival. Contra la máquina, contra otra persona online o entrenando con los dos colores.</p>
                 <div class="ch-choices">
                     <button type="button" class="ch-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>
                     <button type="button" class="ch-choice" data-do="go-online"><span>🌐</span><strong>Online 1 contra 1</strong><small>Crea una sala o entra con un código</small></button>
-                    <button type="button" class="ch-choice ch-choice-train" data-do="go-train"><span>🎓</span><em class="ch-tr-txt"><strong>Entrenamiento</strong><small>Mueves blancas y negras; la CPU te recomienda la jugada (3, 5 u 8 jugadas futuras)</small></em></button>
+                    <button type="button" class="ch-choice ch-choice-train text-start" data-do="go-train"><span>🎓</span><em class="ch-tr-txt"><strong>Entrenamiento</strong><small>Mueves blancas y negras; la CPU te recomienda la jugada (3, 5 u 8 jugadas futuras)</small></em></button>
                 </div>
                 ${this.state === 'playing' ? '<div class="ax-play-row"><button class="btn btn-ghost" data-do="close" type="button">▶ Volver a la partida</button></div>' : ''}
             </div>`;
@@ -933,12 +933,12 @@ export default (function () {
             if (this.state !== 'playing') this.state = 'menu';
             const ms = arcade.stats('chess').byMode[this.level.id];
             const rec = ms && ms.played ? `Contra ${esc(this.level.label)}: <b>${ms.wins}</b> victorias en ${ms.played} partidas` : `Aún no has jugado contra el nivel ${esc(this.level.label)}`;
-            const col = (id, label) => `<button type="button" class="${this.colorPref === id ? 'active' : ''}" data-color="${id}" role="radio" aria-checked="${this.colorPref === id}">${label}</button>`;
+            const col = (id, label) => `<button type="button" class="btn ${this.colorPref === id ? 'active' : ''}" data-color="${id}" role="radio" aria-checked="${this.colorPref === id}">${label}</button>`;
             this.overlay.hidden = false;
-            this.overlay.innerHTML = `<div class="ax-panel">
-                <h2 class="ax-big">CONTRA LA MÁQUINA</h2>
+            this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <h2 class="ax-big m-0">CONTRA LA MÁQUINA</h2>
                 ${Kit.modeCards(LEVELS.map(l => ({ ...l, desc: l.desc + ' (×' + String(l.mult).replace('.', ',') + ')' })), this.level.id)}
-                <div class="ch-color segmented" role="radiogroup" aria-label="Color">${col('white', '⚪ Blancas')}${col('random', '🎲 Al azar')}${col('black', '⚫ Negras')}</div>
+                <div class="align-self-center btn-group segmented" role="radiogroup" aria-label="Color">${col('white', '⚪ Blancas')}${col('random', '🎲 Al azar')}${col('black', '⚫ Negras')}</div>
                 <div class="ax-best">${rec}</div>
                 <div class="ax-play-row">
                     <button class="btn btn-ghost" data-do="home" type="button">← Volver</button>
@@ -995,10 +995,10 @@ export default (function () {
                 const adv = c === 0 ? mat.diff : -mat.diff;
                 const turn = this.state === 'playing' && this.pos.turn === color;
                 return `<span class="ch-pl-av">${P.av(info, 'sm')}</span>
-                    <span class="ch-pl-info"><span class="ch-pl-name"><b>${esc(info.name)}${train ? ` <small>(${c ? 'negras' : 'blancas'})</small>` : isMe ? ' <small>(tú)</small>' : ''}</b>${train ? '' : P.tags(info, 'chess', { level: false, of: false, hideUnranked: true })}</span>
+                    <span class="ch-pl-info"><span class="ch-pl-name flex-wrap"><b>${esc(info.name)}${train ? ` <small>(${c ? 'negras' : 'blancas'})</small>` : isMe ? ' <small>(tú)</small>' : ''}</b>${train ? '' : P.tags(info, 'chess', { level: false, of: false, hideUnranked: true })}</span>
                         <span class="ch-caps ${c ? 'w' : 'b'}">${caps.map(t => glyph(t | (c ? WHITE : BLACK))).join('')}${adv > 0 ? ` <em>+${adv}</em>` : ''}</span></span>
                     <span class="ch-pl-color ${c ? 'b' : 'w'}${turn ? ' turn' : ''}" title="${c ? 'Negras' : 'Blancas'}"></span>
-                    <span class="ch-clock" data-clock="${c ? 'b' : 'w'}" role="timer" aria-label="Reloj de ${c ? 'negras' : 'blancas'}" hidden></span>
+                    <span class="ch-clock ms-auto text-center" data-clock="${c ? 'b' : 'w'}" role="timer" aria-label="Reloj de ${c ? 'negras' : 'blancas'}" hidden></span>
                     ${!isMe && this.thinking ? '<span class="ch-thinking"><i></i><i></i><i></i></span>' : ''}`;
             };
             const topColor = this.flipped ? WHITE : BLACK, bottomColor = topColor ^ 8;

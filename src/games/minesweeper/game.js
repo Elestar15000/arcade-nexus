@@ -534,7 +534,7 @@ export default (function () {
                 btn.setAttribute('aria-pressed', String(this.activePower === id));
 
                 btn.innerHTML = `
-                    <span class="power-icon">${power.icon}</span>
+                    <span class="power-icon flex-shrink-0">${power.icon}</span>
                     <span class="power-badge" aria-hidden="true">${power.charges}</span>
                     <div class="power-info">
                         <span class="power-name">${power.name}</span>
@@ -1235,9 +1235,9 @@ export default (function () {
                             </div>
                             <div class="panel-section">
                                 <h3 class="panel-heading">🔥 Combo</h3>
-                                <div class="combo-display">
+                                <div class="combo-display text-center">
                                     <div class="combo-multiplier" id="combo-multiplier">×0</div>
-                                    <div class="combo-bar-wrap"><div class="combo-bar" id="combo-bar"></div></div>
+                                    <div class="combo-bar-wrap overflow-hidden"><div class="combo-bar" id="combo-bar"></div></div>
                                     <div class="combo-label" id="combo-label">Sin combo</div>
                                 </div>
                             </div>
@@ -1271,19 +1271,19 @@ export default (function () {
                             <div class="panel-section">
                                 <h3 class="panel-heading">📊 Partida</h3>
                                 <div class="stat-rows">
-                                    <div class="stat-row"><span>Celdas</span><span id="info-cells">0 / 0</span></div>
-                                    <div class="stat-row"><span>Combo Máx</span><span id="info-max-combo">0</span></div>
-                                    <div class="stat-row"><span>Poderes</span><span id="info-powers-used">0</span></div>
-                                    <div class="stat-row"><span>Banderas</span><span id="info-flags">0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Celdas</span><span id="info-cells">0 / 0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Combo Máx</span><span id="info-max-combo">0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Poderes</span><span id="info-powers-used">0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Banderas</span><span id="info-flags">0</span></div>
                                 </div>
                             </div>
                             <div class="panel-section">
                                 <h3 class="panel-heading">🏆 Récords</h3>
                                 <div class="stat-rows">
-                                    <div class="stat-row"><span>Mejor Punt.</span><span id="info-best-score">0</span></div>
-                                    <div class="stat-row"><span>Mejor Tiempo</span><span id="info-best-time">--:--</span></div>
-                                    <div class="stat-row"><span>Racha</span><span id="info-streak">0</span></div>
-                                    <div class="stat-row"><span>Victorias</span><span id="info-wins">0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Mejor Punt.</span><span id="info-best-score">0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Mejor Tiempo</span><span id="info-best-time">--:--</span></div>
+                                    <div class="stat-row justify-content-between"><span>Racha</span><span id="info-streak">0</span></div>
+                                    <div class="stat-row justify-content-between"><span>Victorias</span><span id="info-wins">0</span></div>
                                 </div>
                             </div>
                         </aside>
