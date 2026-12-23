@@ -5,7 +5,7 @@
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
-    "pk": "742a8019aa98c45fb2e67619e4eea689adc6fcd8"
+    "pk": "32f25ee4969e324196e698534ff7aae77519262d"
   },
   "updatedAt": 1798047660495,
   "items": [
@@ -1257,6 +1257,21 @@
       "items": [
         "av:rw-ronin-hoja",
         "bn-bambu"
+      ]
+    },
+    {
+      "id": "bosque-magico",
+      "name": "Bosque Mágico",
+      "colors": [
+        "#2e763a",
+        "#8041be"
+      ],
+      "items": [
+        "fr-duende",
+        "fr-hada",
+        "av:rw-duende-burlon",
+        "av:rw-hada-amorosa",
+        "bn-bosque"
       ]
     }
   ],
