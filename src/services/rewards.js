@@ -442,6 +442,7 @@ import { Nexus } from '../core/namespace.js';
             // Imagen de Nexito subida desde el panel (WebP en la base de datos, por su sha): la sirve /app/nximg
             if (/^[0-9a-f]{40}$/.test(x.img || '')) o.img = x.img;
             if (/^[0-9a-f]{40}$/.test(x.imgFront || '')) o.imgFront = x.imgFront;
+            if (x.nest && typeof x.nest === 'object' && [x.nest.x, x.nest.y, x.nest.s].every(v => Number.isFinite(+v))) o.nest = { x: +x.nest.x, y: +x.nest.y, s: +x.nest.s };
             // Dibujo propio (cosmetics/svg/<id>.svg): el icono de los títulos y los SVG de Nexito
             if (typeof x.svg === 'string' && /^svg\/[a-z0-9:_-]+\.svg$/i.test(x.svg)) o.svg = x.svg;
             if (x.custom) o.custom = true;

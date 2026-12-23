@@ -116,7 +116,12 @@ import { Nexus } from '../core/namespace.js';
     const PET_AT = { x: 43.9, y: 77.6, s: 149.6 / 1254 };       // dónde cae la imagen de Nexito en el espacio de 240
     const PET_S = PET_AT.s * 1254;
     // Nexito dentro de la cúpula (imagen de 1254): sus pies (118.5, 211) en el centro del suelo (627, 945)
-    const IN_SCALE = 4.6, IN_DOME = `translate(${627 - 118.5 * IN_SCALE} ${945 - 211 * IN_SCALE}) scale(${IN_SCALE})`;
+    // (nest: dónde y de qué tamaño va Nexito en una cúpula en imagen —sus pies en (x, y) del lienzo de 1254, escala s—;
+    //  lo ajusta el panel para cada cúpula; sin nest, el de la cúpula por defecto)
+    const IN_SCALE = 4.6, NEST_DEFAULT = { x: 627, y: 945, s: IN_SCALE };
+    const nestTf = (n) => `translate(${n.x - 118.5 * n.s} ${n.y - 211 * n.s}) scale(${n.s})`;
+    const IN_DOME = nestTf(NEST_DEFAULT);
+    const NEST = {};                                             // id de cúpula en imagen → { x, y, s }
     // Parpadeo de la imagen por defecto: párpados sobre los ojos pintados (en píxeles de la imagen)
     const LID = '#fddf02', BR = '#6b2a00';
     const EYES = [[450, 488, 150], [832, 488, 158]];
@@ -175,7 +180,7 @@ import { Nexus } from '../core/namespace.js';
             const D = DOME_PNG[domeId] || DOME_IMG;
             return `<svg class="nx-art nx-scene" viewBox="100 0 1054 1254" aria-hidden="true" focusable="false">${defs}
                 <image href="${D.back}" width="1254" height="1254"/>
-                <g transform="${IN_DOME}">${cape}<g class="nxp-float">${pet}</g></g>
+                <g transform="${NEST[domeId] ? nestTf(NEST[domeId]) : IN_DOME}">${cape}<g class="nxp-float">${pet}</g></g>
                 ${D.front ? `<image href="${D.front}" width="1254" height="1254"/>` : ''}
             </svg>`;
         }
@@ -248,8 +253,10 @@ import { Nexus } from '../core/namespace.js';
     /** Olvida todo lo registrado (al recibir un catálogo nuevo). */
     /** Alto extra del lienzo de sombreros y accesorios (640 × 960): el panel lo mira para saber si esta web ya lo entiende. */
     nexito.overTop = OVER_TOP;
+    /** Sitio de Nexito en las cúpulas en imagen (el panel lo usa al ajustar una cúpula). */
+    nexito.NEST_DEFAULT = NEST_DEFAULT;
     nexito.clear = () => {
-        for (const o of [HATS, GLASSES, SCARF, XF, HAT_AT, IMG, DOME_PNG, KIND, DOMES]) for (const k of Object.keys(o)) delete o[k];
+        for (const o of [HATS, GLASSES, SCARF, XF, HAT_AT, IMG, DOME_PNG, KIND, DOMES, NEST]) for (const k of Object.keys(o)) delete o[k];
         BACK_WEAR.clear();
     };
     /** Registra una prenda o cúpula: con su imagen (WebP) o su SVG de la base de datos. */
@@ -261,7 +268,14 @@ import { Nexus } from '../core/namespace.js';
         const own = it.imgUrl || url(it.id, it.img);
         if (own) {
             KIND[it.id] = it.kind;
-            if (it.kind === 'pet-dome') DOME_PNG[it.id] = { back: own, front: it.imgFrontUrl || url(it.id + '-front', it.imgFront) };
+            // Con imagen ya no vale su dibujo SVG anterior (p. ej. la vista previa del panel tras subir un PNG)
+            for (const o of [HATS, GLASSES, SCARF, XF, HAT_AT, DOMES]) delete o[it.id];
+            BACK_WEAR.delete(it.id);
+            if (it.kind === 'pet-dome') {
+                DOME_PNG[it.id] = { back: own, front: it.imgFrontUrl || url(it.id + '-front', it.imgFront) };
+                const n = it.nest;
+                if (n && [n.x, n.y, n.s].every(Number.isFinite) && n.s > 0) NEST[it.id] = { x: +n.x, y: +n.y, s: +n.s }; else delete NEST[it.id];
+            }
             else IMG[it.id] = own;
             return;
         }

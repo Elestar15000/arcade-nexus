@@ -462,6 +462,10 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
         }
         if (/^pet-/.test(kind) && typeof x.img === 'string' && SHA_RE.test(x.img)) o.img = x.img;
         if (kind === 'pet-dome' && o.img && typeof x.imgFront === 'string' && SHA_RE.test(x.imgFront)) o.imgFront = x.imgFront;
+        // Cúpula en imagen: dónde van los pies de Nexito (x, y en el lienzo de 1254) y su escala (lo ajusta el panel)
+        if (kind === 'pet-dome' && o.img && isObj(x.nest) && [x.nest.x, x.nest.y, x.nest.s].every((v) => Number.isFinite(+v))) {
+            o.nest = { x: Math.round(Math.max(0, Math.min(1254, +x.nest.x)) * 10) / 10, y: Math.round(Math.max(0, Math.min(1254, +x.nest.y)) * 10) / 10, s: Math.round(Math.max(1, Math.min(9, +x.nest.s)) * 1000) / 1000 };
+        }
         if (kind === 'pet-dome' && !o.img) {
             const d = isObj(x.dome) ? x.dome : {};
             const glass = Array.isArray(d.glass) ? d.glass.filter((c) => HEX_RE.test(c)) : [], base = Array.isArray(d.base) ? d.base.filter((c) => HEX_RE.test(c)) : [];
