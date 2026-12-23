@@ -1,12 +1,12 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:6e7c953627132b937a6df4e590ae9737f62b4875",
+    "cat": "v3:10311efcbf8348ced4ad798f1e1d97c16833abde",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221"
   },
-  "updatedAt": 1798042136413,
+  "updatedAt": 1798043026938,
   "items": [
     {
       "id": "fr-silver",
@@ -496,7 +496,7 @@
       "name": "Sombrero de copa",
       "desc": "Elegancia de casino.",
       "price": 500,
-      "img": "f2ddaabab98e57fc43c7ff1a6357ecc020d1b303",
+      "img": "771b59a02f5f58248ff106b0ae90b99f59f20df6",
       "svg": "svg/nx-copa.svg"
     },
     {
