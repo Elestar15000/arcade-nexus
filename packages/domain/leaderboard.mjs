@@ -39,7 +39,7 @@ export function summarize(rec, { avatarId = (v) => v } = {}) {
         season: { id: clampInt(season.id, 9999), played: clampInt(season.played, 1e6) },
         // Nexito: mejor racha, racha actual, fase y sombrero (perfil, ranking de rachas y «visitar»)
         pet: { name: typeof p.name === 'string' ? p.name.slice(0, 16) : 'Nexito', best: clampInt(s.best, 4000), count: clampInt(s.count, 4000),
-            days, stage: petStage(days), hat: cosmetic(eq['pet-hat']), dome: cosmetic(eq['pet-dome']), hidden: !!p.hidden }
+            days, stage: petStage(days), hat: cosmetic(eq['pet-hat']), glasses: cosmetic(eq['pet-glasses']), wear: cosmetic(eq['pet-scarf']), dome: cosmetic(eq['pet-dome']), hidden: !!p.hidden }
     };
 }
 

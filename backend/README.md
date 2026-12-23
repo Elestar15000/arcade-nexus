@@ -70,7 +70,7 @@ players/
     saves.json            partidas en curso (Wordle, Pasapalabra…)
     wallet.json           Rombos: saldo, ganado, gastado, tope diario del servidor, movimientos y registro de control
     cosmetics.json        cosméticos en propiedad (con fecha y origen: compra, premio, administrador…), equipados y retirados
-    streak.json           Nexito: racha (actual, mejor, último día, escudos, hitos), días cuidados, comida y ajustes
+    streak.json           Nexito: racha (actual, mejor, último día que entró, hitos), días con Nexito y ajustes
     rewards.json          el resto de recompensas: misiones, temporada, escaparate, rangos, eventos…
 leaderboard/              ranking repartido (así los guardados de distintos jugadores no se pisan):
     profiles/<0-f>.json   perfil público de los jugadores (16 trozos por id): nivel, XP, logros, cosméticos equipados, Nexito…
@@ -153,7 +153,7 @@ El primer volcado lo hace el panel («Volcar el catálogo a la base de datos») 
 del repo de datos y sube cada cambio con `git push` (exporta `localAdmin` para eso). Ver su README.
 
 **Panel de administración** (`POST /api/admin/rewards`, ficha de la cuenta): sumar o quitar Rombos con motivo, dar o retirar
-cosméticos y fijar la racha y los escudos de Nexito. Cada ajuste queda en el registro del panel y en el de la cuenta. Si hubiera cuentas creadas con una versión anterior
+cosméticos y fijar la racha de Nexito. Cada ajuste queda en el registro del panel y en el de la cuenta. Si hubiera cuentas creadas con una versión anterior
 (un único `users/<nombre>.json`), no se leen: hay que volver a registrarlas.
 
 **Cuentas de antes de la fase 5a** (`users/<nombre>/`, sin versión): se siguen leyendo; la primera vez que se guardan pasan

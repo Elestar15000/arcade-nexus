@@ -30,13 +30,13 @@ import { Nexus } from '../../core/namespace.js';
                         ${tabs.map(t => `<button class="nav-link tab" role="tab" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
                     </div>
                     <div id="rk-filters"></div>
-                    <div id="rk-table" class="card-surface"></div>
+                    <div id="rk-table" class="card card-body"></div>
                     <p class="text-body-tertiary small text-center" id="rk-note"></p>
                 </div>`;
 
             const RW = Nexus.services.rewards, A = Nexus.services.achievements;
-            const showIcons = (ids) => (ids || []).map(id => A.get(id)).filter(Boolean).map(d => `<span class="rk-show rarity-${esc(d.rarity)}" title="${esc(d.name)}">${esc(d.icon)}</span>`).join('');
-            const who = (u, r) => `<button type="button" class="player rk-player" data-player="${esc(u.id)}" title="Comparar logros">${C.avatar(u, 'sm')}<span class="player-name">${esc(u.name)}${me && u.id === me.id ? ' <em>(tú)</em>' : ''}${r && r.title ? `<small class="rk-title">${Nexus.ui.titleChip(r.title, 'sm')}</small>` : ''}</span>${r ? `<span class="rk-shows">${showIcons(r.showcase)}</span>` : ''}</button>`;
+            const showIcons = (ids) => (ids || []).map(id => A.get(id)).filter(Boolean).map(d => `<span class="rk-show d-grid rarity-${esc(d.rarity)}" title="${esc(d.name)}">${esc(d.icon)}</span>`).join('');
+            const who = (u, r) => `<button type="button" class="player rk-player p-0 text-start" data-player="${esc(u.id)}" title="Comparar logros">${C.avatar(u, 'sm')}<span class="player-name">${esc(u.name)}${me && u.id === me.id ? ' <em>(tú)</em>' : ''}${r && r.title ? `<small class="rk-title d-block">${Nexus.ui.titleChip(r.title, 'sm')}</small>` : ''}</span>${r ? `<span class="rk-shows d-inline-flex">${showIcons(r.showcase)}</span>` : ''}</button>`;
             const posCell = (pos) => `<td class="col-pos">${MEDALS[pos - 1] || pos}</td>`;
             const rowCls = (u) => (me && u.id === me.id ? ' class="me"' : '');
 
@@ -57,7 +57,7 @@ import { Nexus } from '../../core/namespace.js';
                 if (!state.metric || !g.metrics.some(m => m.id === state.metric)) state.metric = g.metrics[0].id;
                 const modes = [{ id: 'all', label: 'Todos' }].concat(g.modes);
                 $('#rk-filters', root).innerHTML = `
-                    <div class="filters">
+                    <div class="filters d-flex flex-wrap">
                         ${g.modes.length > 1 ? `<div class="d-flex flex-wrap gap-2" role="group" aria-label="Modo">${modes.map(m =>
                             `<button class="chip-btn${m.id === state.mode ? ' active' : ''}" data-mode="${esc(m.id)}">${esc(m.label)}</button>`).join('')}</div>` : ''}
                         ${g.metrics.length > 1 ? `<div class="d-flex flex-wrap gap-2" role="group" aria-label="Ordenar por">${g.metrics.map(m =>
@@ -87,17 +87,17 @@ import { Nexus } from '../../core/namespace.js';
                 return `<div class="table-responsive"><table class="table table-rank">
                     <thead><tr><th>#</th><th>Jugador</th><th class="num">Puntos</th><th class="num">Logros</th><th>Escaparate</th></tr></thead>
                     <tbody>${rows.map(r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, Object.assign({}, r, { showcase: [] }))}</td>
-                        <td class="num strong">${formatNumber(r.points)}</td><td class="num">${r.achievements}</td><td><span class="rk-shows">${showIcons(r.showcase)}</span></td></tr>`).join('')}</tbody></table></div>
+                        <td class="num strong">${formatNumber(r.points)}</td><td class="num">${r.achievements}</td><td><span class="rk-shows d-inline-flex">${showIcons(r.showcase)}</span></td></tr>`).join('')}</tbody></table></div>
                     <p class="text-body-tertiary small text-center">10 / 25 / 50 / 100 puntos por logro común / raro / épico / legendario. Pulsa un jugador para comparar.</p>`;
             };
 
-            const petArt = (pt) => pt && Nexus.ui.nexito ? `<span class="rk-pet">${Nexus.ui.art.nexito({ mood: 'content', outfit: { 'pet-hat': pt.hat || '' } })}</span>` : '';
+            const petArt = (pt) => pt && Nexus.ui.nexito ? `<span class="rk-pet d-inline-block align-middle">${Nexus.ui.art.nexito({ outfit: { 'pet-hat': pt.hat || '', 'pet-glasses': pt.glasses || '', 'pet-scarf': pt.wear || '' } })}</span>` : '';
             const drawStreaks = () => {
                 $('#rk-filters', root).innerHTML = '';
                 const rows = L.byStreak();
-                if (!rows.length) return C.empty('🔥', 'Sin rachas todavía', 'Cuida a Nexito (1 partida y 1 comida al día) para entrar.');
+                if (!rows.length) return C.empty('🔥', 'Sin rachas todavía', 'Entra en Nexus Arcade cada día para hacer racha con Nexito.');
                 return `<div class="table-responsive"><table class="table table-rank">
-                    <thead><tr><th>#</th><th>Jugador</th><th></th><th class="num">Mejor racha</th><th class="num">Racha actual</th><th class="num">Días cuidados</th></tr></thead>
+                    <thead><tr><th>#</th><th>Jugador</th><th></th><th class="num">Mejor racha</th><th class="num">Racha actual</th><th class="num">Días con Nexito</th></tr></thead>
                     <tbody>${rows.map(r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, r)}</td><td>${petArt(r.pet)}</td>
                         <td class="num strong">${formatNumber(r.pet.best)}</td><td class="num">${formatNumber(r.pet.count)}</td><td class="num">${formatNumber(r.pet.days || 0)}</td></tr>`).join('')}</tbody></table></div>
                     <p class="text-body-tertiary small text-center">Un día cuenta con 1 partida y 1 comida para Nexito. Pulsa un jugador para ver su Nexito y comparar logros.</p>`;
@@ -117,8 +117,8 @@ import { Nexus } from '../../core/namespace.js';
                 const onlyThem = A.all().filter(d => theirs.has(d.id) && !mine.has(d.id) && !d.hidden).slice(0, 6);
                 const body = document.createElement('div');
                 const pt = p.pet && !p.pet.hidden ? p.pet : null;
-                body.innerHTML = `${pt ? `<div class="rk-cmp-pet">${petArt(pt)}<span><b>${esc(pt.name || 'Nexito')} de ${esc(p.name)}</b><small>Racha de ${formatNumber(pt.count)} días · mejor ${formatNumber(pt.best)} · ${formatNumber(pt.days || 0)} días cuidados</small></span></div>` : ''}<div class="rk-cmp-head">${C.avatar(p, 'lg')}<div><b>${esc(p.name)}</b>${p.title ? Nexus.ui.titleChip(p.title, 'md') : ''}
-                        <small class="text-body-tertiary">${formatNumber(p.points || 0)} puntos · ${p.achievements} logros</small><span class="rk-shows">${showIcons(p.showcase)}</span></div></div>
+                body.innerHTML = `${pt ? `<div class="rk-cmp-pet d-flex align-items-center">${petArt(pt)}<span><b>${esc(pt.name || 'Nexito')} de ${esc(p.name)}</b><small>Racha de ${formatNumber(pt.count)} días · mejor ${formatNumber(pt.best)} · ${formatNumber(pt.days || 0)} días con Nexito</small></span></div>` : ''}<div class="rk-cmp-head d-flex align-items-center">${C.avatar(p, 'lg')}<div><b>${esc(p.name)}</b>${p.title ? Nexus.ui.titleChip(p.title, 'md') : ''}
+                        <small class="text-body-tertiary">${formatNumber(p.points || 0)} puntos · ${p.achievements} logros</small><span class="rk-shows d-inline-flex">${showIcons(p.showcase)}</span></div></div>
                     <div class="table-responsive"><table class="table"><thead><tr><th>Juego</th><th class="num">Tú</th><th class="num">${esc(p.name)}</th><th class="num">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
                     ${onlyThem.length ? `<p class="small"><b>Tiene y tú no:</b> ${onlyThem.map(d => `${esc(d.icon)} ${esc(d.name)}`).join(' · ')}</p>` : ''}`;
                 Nexus.ui.modal.open({ title: 'Comparar logros', icon: '🏅', className: 'modal-wide', body, actions: [{ label: 'Cerrar', kind: 'primary' }] });

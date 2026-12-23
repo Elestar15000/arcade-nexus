@@ -295,36 +295,24 @@ function sanitizeRewards(r) {
 const day = (v) => (typeof v === 'string' && DAY_RE.test(v) ? v : '');
 const daysSince = (k) => (k ? Math.floor((clockNow() - Date.parse(k + 'T00:00:00Z')) / 864e5) + 2 : 0);
 function sanitizePet(p) {
-    const out = plain(p);
-    const n = isObj(p.needs) ? p.needs : {};
-    const pct = (v) => Math.max(0, Math.min(100, Number(v) || 0));
-    out.needs = { food: pct(n.food), fun: pct(n.fun), rest: pct(n.rest) };
+    // Nexito: sólo racha (cuenta al entrar), hitos y ajustes. Lo de antes (estados, necesidades, comida, escudos,
+    // rescate y vacaciones) se descarta.
+    const out = {};
     out.name = typeof p.name === 'string' ? p.name.slice(0, 16) : 'Nexito';
     out.born = day(p.born);
-    // Días cuidados: nunca más que los días desde que nació (+1 de margen por husos horarios)
+    // Días con Nexito: nunca más que los días desde que nació (+1 de margen por husos horarios)
     const maxDays = out.born ? Math.max(1, daysSince(out.born)) : 4000;
     out.caredDays = Math.min(clampInt(p.caredDays, 4000), maxDays);
-    const now = clockNow();
-    for (const k of ['tick', 'lastPlay', 'sessionStart', 'tiredAt', 'restedUntil', 'happyUntil', 'wokeUntil']) {
-        // Sin fechas en el futuro: el reloj del dispositivo no adelanta a Nexito
-        const v = Number(p[k]) || 0; out[k] = Math.max(0, Math.min(v, now + (k.endsWith('Until') ? 25 * 36e5 : 10 * 60e3)));
-    }
     const s = isObj(p.streak) ? p.streak : {};
     out.streak = {
         count: Math.min(clampInt(s.count, 4000), out.caredDays), best: Math.min(clampInt(s.best, 4000), Math.max(out.caredDays, clampInt(s.best, 4000))),
-        last: day(s.last), shields: Math.min(3, clampInt(s.shields, 3)), shieldWeek: day(s.shieldWeek),
-        shieldLog: (Array.isArray(s.shieldLog) ? s.shieldLog : []).map(day).filter(Boolean).slice(0, 10),
-        danger: day(s.danger), rescueUsed: day(s.rescueUsed),
+        last: day(s.last),
         milestones: (Array.isArray(s.milestones) ? s.milestones : []).map(x => clampInt(x, 4000)).filter(Boolean).slice(0, 20)
     };
     out.streak.best = Math.max(out.streak.best, out.streak.count);
-    const f = isObj(p.food) ? p.food : {};
-    out.food = {};
-    for (const k of ['galleta', 'bocadillo', 'tarta', 'banquete', 'helado', 'pizza']) out.food[k] = Math.min(99, clampInt(f[k], 99));
-    const v = isObj(p.vacation) ? p.vacation : {};
-    out.vacation = { from: day(v.from), to: day(v.to), year: /^\d{4}$/.test(v.year || '') ? v.year : '', used: Math.min(14, clampInt(v.used, 14)) };
     const st = isObj(p.stats) ? p.stats : {};
-    out.stats = { fed: clampInt(st.fed, 1e6), nightFeeds: clampInt(st.nightFeeds, 1e6), wakes: clampInt(st.wakes, 1e6), pokes: clampInt(st.pokes, 1e7) };
+    out.stats = { pokes: clampInt(st.pokes, 1e7), nightVisits: clampInt(st.nightVisits, 1e6) };
+    out.hidden = p.hidden === true; out.noAlerts = p.noAlerts === true; out.migrated = p.migrated === true;
     return out;
 }
 // ── Control de Rombos, cosméticos y racha ────────────────────
@@ -348,10 +336,14 @@ function cosmeticInfo(id) {
  *   cosmetics/pet-hats.json · pet-glasses.json · pet-scarves.json · pet-domes.json
  *        { v: 3, kind, updatedAt, by, items: [ficha…] }
  *   cosmetics/retired.json   { v: 3, updatedAt, by, retired: { id: sustituto | Rombos } }
- *   cosmetics/svg/<id>.svg   dibujo de cada prenda y cúpula de Nexito, e icono de cada título
+ *   cosmetics/svg/<id>.svg   dibujo de cada prenda y cúpula de Nexito (antiguo), e icono de cada título
+ *   cosmetics/img/<id>.webp  imagen de cada prenda o cúpula de Nexito subida desde el panel (img = su sha); las cúpulas
+ *                            llevan además <id>-front.webp (reflejos del cristal, delante de Nexito: imgFront = su sha).
+ *                            Se sirven en GET /api/nximg/<id>(-front).webp?v=<sha> (caché larga).
  * Ficha: { id, kind, name, desc, price, shop?:false (oculto en la tienda), exclusive?:true (exclusivo: nunca a la
  *          venta; sólo lo da el equipo o una ruleta), earn?:true (se gana jugando), icon, tone, colors (títulos) ·
- *          css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito y el icono de los títulos) · dome { glass[4], base[5] } (cúpulas) · image (+ fit) }
+ *          css (marcos y fondos) · svg:"svg/<id>.svg" (Nexito y el icono de los títulos) · dome { glass[4], base[5] } (cúpulas) · image (+ fit) ·
+ *          img / imgFront (Nexito: sha de su imagen en cosmetics/img/) }
  * Lo que tiene y lleva puesto cada jugador está en players/<id>/cosmetics.json (owned, equipped).
  * El Worker mira el listado de cosmetics/ (caché de 60 s) y sólo descarga los archivos que cambiaron.
  * Formatos anteriores que aún se leen: cosmetics/catalog.json (v2, todo junto: el panel lo divide al arrancar) y,
@@ -363,6 +355,10 @@ const KIND_FILES = { frame: 'frames', title: 'titles', banner: 'banners', avatar
 const RETIRED_NAME = 'retired.json';
 const CATALOG_NAMES = [...Object.values(KIND_FILES).map((n) => n + '.json'), RETIRED_NAME];
 const SVG_DIR = 'cosmetics/svg';
+const PET_IMG_DIR = 'cosmetics/img';
+const PET_IMG_RE = /^data:image\/webp;base64,([A-Za-z0-9+/]+=*)$/;
+const PET_IMG_MAX = 700000;          // caracteres del data: (unos 500 KB de WebP)
+const SHA_RE = /^[0-9a-f]{40}$/;
 const LEGACY_CATALOG = 'catalog.json';
 const CATALOG_TTL = 60000;
 const CATALOG_KINDS = { frame: 'fr-', title: 't-', banner: 'bn-', avatar: 'av:rw-', 'pet-hat': 'nx-', 'pet-glasses': 'nx-', 'pet-scarf': 'nx-', 'pet-dome': 'nx-' };
@@ -464,7 +460,9 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
             if (kind === 'banner' && BANNER_PATTERNS.includes(x.pattern)) o.pattern = x.pattern;
             if (!o.css && colors.length < (kind === 'frame' ? 3 : 2)) { bad('falta el estilo (CSS o colores)'); continue; }
         }
-        if (kind === 'pet-dome') {
+        if (/^pet-/.test(kind) && typeof x.img === 'string' && SHA_RE.test(x.img)) o.img = x.img;
+        if (kind === 'pet-dome' && o.img && typeof x.imgFront === 'string' && SHA_RE.test(x.imgFront)) o.imgFront = x.imgFront;
+        if (kind === 'pet-dome' && !o.img) {
             const d = isObj(x.dome) ? x.dome : {};
             const glass = Array.isArray(d.glass) ? d.glass.filter((c) => HEX_RE.test(c)) : [], base = Array.isArray(d.base) ? d.base.filter((c) => HEX_RE.test(c)) : [];
             if (glass.length === 4 && base.length === 5) o.dome = { glass, base };
@@ -477,7 +475,7 @@ function sanitizeCatalog(j, { prev = null, svgIds = null } = {}) {
         }
         if (/^pet-/.test(kind)) {
             if (hasSvg) o.svg = `svg/${id}.svg`;
-            if (kind !== 'pet-dome' && !o.svg && !o.image) { bad('falta el dibujo (SVG o imagen)'); continue; }
+            if (kind !== 'pet-dome' && !o.svg && !o.image && !o.img) { bad('falta el dibujo (imagen o SVG)'); continue; }
             if (isObj(x.fit) && o.image) o.fit = { x: Math.max(-60, Math.min(60, Number(x.fit.x) || 0)), y: Math.max(-60, Math.min(60, Number(x.fit.y) || 0)), s: Math.max(.3, Math.min(3, Number(x.fit.s) || 1)) };
         }
         // Sin imagen sólo los que ya existían (su PNG está en la web): uno nuevo tiene que traerla
@@ -1266,7 +1264,7 @@ function rewardsView(rw) {
         owned: (Array.isArray(c.owned) ? c.owned : []).filter((id) => cosmeticInfo(id)).map((id) => ({ id, kind: cosmeticInfo(id)[0], price: cosmeticInfo(id)[1], at: (acq[id] || {}).at || null, via: (acq[id] || {}).via || '' })),
         equipped: isObj(c.equipped) ? c.equipped : {}, revoked: Array.isArray(c.revoked) ? c.revoked : [], roulettes: rouletteSpins(r),
         streak: { name: typeof pet.name === 'string' ? pet.name : 'Nexito', count: clampInt(s.count, 4000), best: clampInt(s.best, 4000), last: day(s.last),
-            shields: clampInt(s.shields, 3), caredDays: clampInt(pet.caredDays, 4000), danger: day(s.danger) },
+            caredDays: clampInt(pet.caredDays, 4000) },
         catalog: Object.keys(CAT.info).length
     };
 }
@@ -1310,12 +1308,11 @@ function adminRewardsOp(rw, body, by, now = clockNow()) {
         const parts = [];
         if (body.count !== undefined && body.count !== '') {
             const n = Math.min(4000, clampInt(body.count, 4000));
-            s.count = n; s.best = Math.max(clampInt(s.best, 4000), n); s.danger = ''; if (n) s.last = utcDay(now);
+            s.count = n; s.best = Math.max(clampInt(s.best, 4000), n); if (n) s.last = utcDay(now);
             pet.caredDays = Math.max(clampInt(pet.caredDays, 4000), n);
             parts.push(`racha ${n}`);
         }
-        if (body.shields !== undefined && body.shields !== '') { s.shields = Math.min(3, clampInt(body.shields, 3)); parts.push(`escudos ${s.shields}`); }
-        if (!parts.length) throw new HttpError(400, 'Indica la racha o los escudos.');
+        if (!parts.length) throw new HttpError(400, 'Indica la racha.');
         what = parts.join(', ');
     } else throw new HttpError(400, 'Acción desconocida.');
     r.audit = [{ at: now, by, what: what + (note ? ' · ' + note : '') }].concat(Array.isArray(r.audit) ? r.audit : []).slice(0, AUDIT_MAX);
@@ -1595,6 +1592,24 @@ async function adminOps(env, by, pathname, method, body, url) {
                 svgIds.add(x.id); writes.set(x.id, v.trim() + '\n');
             } else if (v !== null && files.has(x.id)) svgIds.add(x.id);
         }
+        // Imágenes de Nexito (WebP convertidas en el panel): body.images { '<id>' | '<id>-front': data:image/webp… | null }
+        const imgIn = isObj(body.images) ? body.images : {};
+        const imgFiles = new Map(((await listDir(env, PET_IMG_DIR)) || []).filter((f) => f.name.endsWith('.webp')).map((f) => [f.name.slice(0, -5), f.sha]));
+        const imgWrites = new Map();
+        for (const x of incoming) {
+            if (!isObj(x) || !/^pet-/.test(x.kind) || typeof x.id !== 'string') continue;
+            for (const [suffix, field] of [['', 'img'], ['-front', 'imgFront']]) {
+                if (field === 'imgFront' && x.kind !== 'pet-dome') { delete x[field]; continue; }
+                const name = x.id + suffix, v = imgIn[name];
+                if (typeof v === 'string') {
+                    const m = v.length <= PET_IMG_MAX && PET_IMG_RE.exec(v);
+                    if (!m) throw new HttpError(400, `Imagen de ${name} no válida (WebP de menos de 500 KB).`);
+                    x[field] = await storeBlobSha(fromB64(m[1]));
+                    imgWrites.set(name, [m[1], x[field]]);
+                } else if (v === null) delete x[field];
+                else if (x[field] && imgFiles.get(name) !== x[field]) delete x[field];      // sin archivo, sin imagen
+            }
+        }
         const { catalog, errors } = sanitizeCatalog({ ...(isObj(body.catalog) ? body.catalog : {}), items: incoming }, { prev: st.cat || CAT.info, svgIds });
         if (errors.length) throw new HttpError(400, 'Catálogo no válido: ' + errors.slice(0, 6).join(' · '));
         for (const x of catalog.items) delete x.roulette;
@@ -1608,6 +1623,14 @@ async function adminOps(env, by, pathname, method, body, url) {
             catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
         }
         for (const [id, sha] of files) if (!svgIds.has(id)) await deleteFile(env, `${SVG_DIR}/${id}.svg`, sha, `cosmético ${id}: sin dibujo (${by})`);
+        const imgUsed = new Set();
+        for (const x of catalog.items) { if (x.img) imgUsed.add(x.id); if (x.imgFront) imgUsed.add(x.id + '-front'); }
+        for (const [name, [b64, sha]] of imgWrites) {
+            if (!imgUsed.has(name) || imgFiles.get(name) === sha) continue;
+            try { await putB64(env, `${PET_IMG_DIR}/${name}.webp`, b64, imgFiles.get(name) || null, `cosmético ${name}: imagen (${by})`); }
+            catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        }
+        for (const [name, sha] of imgFiles) if (!imgUsed.has(name)) await deleteFile(env, `${PET_IMG_DIR}/${name}.webp`, sha, `cosmético ${name}: sin imagen (${by})`);
         const written = await writeCatalogFiles(env, catalog, by, note);
         if (seed) {
             const old = await getFile(env, LEGACY_CATALOG);
@@ -1641,6 +1664,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         await writeCatalogFiles(env, { ...st.cat, items: st.cat.items.filter((x) => x.id !== id), retired: { ...st.cat.retired, [id]: 0 } }, by, `elimina ${id}`);
         const svgFile = ((await listDir(env, SVG_DIR)) || []).find((f) => f.name === `${id}.svg`);
         if (svgFile) await deleteFile(env, `${SVG_DIR}/${id}.svg`, svgFile.sha, `cosmético ${id}: eliminado (${by})`);
+        for (const f of ((await listDir(env, PET_IMG_DIR)) || []).filter((f) => f.name === `${id}.webp` || f.name === `${id}-front.webp`)) await deleteFile(env, `${PET_IMG_DIR}/${f.name}`, f.sha, `cosmético ${id}: eliminado (${by})`);
         await pruneRoulettes(env, by);
         await writeBundle(env, by);
         const text = price ? `Hemos retirado «${it.name}» de la tienda y de tu colección. Te devolvemos su precio: ${price} Rombos.` : `Hemos retirado «${it.name}» de la tienda y de tu colección.`;
@@ -1798,7 +1822,7 @@ function applyState(u, st) {
 function stateReply(ctl, st, u) {
     if (!ctl || !isObj(st)) return {};
     const key = (r) => { r = isObj(r) ? r : {}; const c = isObj(r.cosmetics) ? r.cosmetics : {}, s = isObj(r.pet) && isObj(r.pet.streak) ? r.pet.streak : {};
-        return JSON.stringify([r.rombos | 0, r.earned | 0, (c.owned || []).length, c.equipped || {}, s.count | 0, s.best | 0, s.shields | 0, isObj(r.pet) ? r.pet.caredDays | 0 : 0]); };
+        return JSON.stringify([r.rombos | 0, r.earned | 0, (c.owned || []).length, c.equipped || {}, s.count | 0, s.best | 0, isObj(r.pet) ? r.pet.caredDays | 0 : 0]); };
     const differs = isObj(st.rewards) && key(u.data.rewards) !== key(st.rewards);
     return ctl.notes.length || differs ? { rewards: u.data.rewards, control: ctl.notes } : {};
 }
@@ -2225,6 +2249,23 @@ export default {
             if (!env.RELAY) return new Response('Retransmisor no configurado (falta el Durable Object RELAY en wrangler.toml)', { status: 404 });
             if (!relayOrigin(env, origin)) return new Response('Origen no permitido', { status: 403 });
             return env.RELAY.get(env.RELAY.idFromName('global')).fetch(request);
+        }
+        // Imágenes de Nexito (prendas y cúpulas) subidas desde el panel (versionadas por sha: caché de un año)
+        const nxm = new URL(request.url).pathname.match(/^\/api\/nximg\/(nx-[a-z0-9-]{1,60})\.webp$/);
+        if (nxm && request.method === 'GET') {
+            try {
+                const cache = typeof caches !== 'undefined' ? caches.default : null;
+                const hit = cache ? await cache.match(request) : null;
+                if (hit) return hit;
+                const st = await loadCatalog(env), items = st.cat ? st.cat.items : [], name = nxm[1];
+                const it = items.find((x) => x.id === name), front = !it && name.endsWith('-front') ? items.find((x) => x.id === name.slice(0, -6)) : null;
+                const sha = it ? it.img : front ? front.imgFront : '';
+                const img = sha ? await avatarImage(env, sha) : null;
+                if (!img) return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+                const res = new Response(img.bytes, { headers: { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' } });
+                if (cache) await cache.put(request, res.clone());
+                return res;
+            } catch (e) { return new Response('Error', { status: 502 }); }
         }
         // PNG de los iconos de perfil subidos desde el panel (versionados por sha: caché de un año)
         const avm = new URL(request.url).pathname.match(/^\/api\/avatars\/([a-z]{2}-[a-z0-9-]{2,24})\.png$/);

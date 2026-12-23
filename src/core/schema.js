@@ -94,18 +94,16 @@ import { Nexus } from './namespace.js';
         pet: petData()                              // Nexito, la mascota de racha (services/pet.js)
     });
 
-    /** Nexito: necesidades, racha, comida, vacaciones y ajustes. */
+    /** Nexito: racha (cuenta con sólo entrar), hitos y ajustes. */
     const petData = () => ({
         name: 'Nexito', born: '', caredDays: 0,
-        needs: { food: 80, fun: 80, rest: 100 },
-        tick: 0, lastPlay: 0, lastGame: '', sessionStart: 0, tiredAt: 0, restedUntil: 0, happyUntil: 0, wokeUntil: 0,
-        today: { day: '', played: false, fed: false, cared: false, snack: true },
-        streak: { count: 0, best: 0, last: '', shields: 1, shieldWeek: '', shieldLog: [], danger: '', rescueUsed: '', milestones: [] },
-        food: { galleta: 0, bocadillo: 0, tarta: 0, banquete: 0, helado: 0, pizza: 0 },
-        vacation: { from: '', to: '', year: '', used: 0 },
-        stats: { fed: 0, nightFeeds: 0, wakes: 0, pokes: 0 },
-        hidden: false, noAlerts: false, stageSeen: '', migrated: false
+        streak: { count: 0, best: 0, last: '', milestones: [] },
+        stats: { pokes: 0, nightVisits: 0 },
+        hidden: false, noAlerts: false, migrated: false
     });
+    // Lo que tenía Nexito antes (estados, necesidades, comida, escudos, rescate y vacaciones): se borra al cargar
+    const PET_OLD = ['needs', 'tick', 'lastPlay', 'lastGame', 'sessionStart', 'tiredAt', 'restedUntil', 'happyUntil', 'wokeUntil', 'today', 'food', 'vacation', 'stageSeen'];
+    const STREAK_OLD = ['shields', 'shieldWeek', 'shieldLog', 'danger', 'rescueUsed'];
 
     /** Las dos rachas diarias anteriores (días seguidos y misiones) pasan a la de Nexito, quedándose con la mejor. */
     function migratePet(d) {
@@ -119,7 +117,6 @@ import { Nexus } from './namespace.js';
         p.streak.best = Math.max(p.streak.best, p.streak.count);
         // Los premios de 3, 7 y 30 días ya cobrados con la racha de misiones no se pagan dos veces
         p.streak.milestones = [3, 7, 30].filter(n => (ms.best | 0) >= n);
-        if (m.lastDay === today) p.today = { day: today, played: true, fed: false, cared: false, snack: true };
     }
 
     /** Rellena campos que falten y corrige tipos. Seguro de llamar siempre. */
@@ -148,9 +145,10 @@ import { Nexus } from './namespace.js';
         if (!r.cosmetics.via || typeof r.cosmetics.via !== 'object') r.cosmetics.via = {};
         const p = r.pet;
         if (!hadPet) { if (isNew) { p.migrated = true; p.born = Nexus.util.dayKey(); } else migratePet(d); }
-        for (const k of ['shieldLog', 'milestones']) if (!Array.isArray(p.streak[k])) p.streak[k] = [];
-        for (const k of ['food', 'fun', 'rest']) p.needs[k] = Math.max(0, Math.min(100, +p.needs[k] || 0));
-        p.streak.shields = Math.max(0, Math.min(3, p.streak.shields | 0));
+        for (const k of PET_OLD) delete p[k];
+        for (const k of STREAK_OLD) delete p.streak[k];
+        for (const k of ['fed', 'nightFeeds', 'wakes']) delete p.stats[k];
+        if (!Array.isArray(p.streak.milestones)) p.streak.milestones = [];
         return d;
     }
 

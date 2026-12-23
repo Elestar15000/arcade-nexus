@@ -77,7 +77,7 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 - **Maestría**: todos los logros de un juego dan una corona en la biblioteca, 500 Rombos y el
   marco de maestría.
 - **Misiones**: 3 diarias (fácil, media, difícil; 20 / 40 / 70 Rombos) y 1 semanal (250), iguales para todos el mismo día. Se
-  puede cambiar una al día. Cada misión da además una comida a Nexito, y las tres diarias rescatan su racha si está en peligro.
+  puede cambiar una al día.
 - **Rombos**: la moneda, sólo cosmética. Se ganan con logros, misiones y rachas (×2 el fin de semana en logros y
   misiones; tope de 3.000 al día). El saldo está en la barra superior.
 - **Ruletas** (`shop/roulettes.json`, se configuran en el panel): premios de cualquier tipo con su peso, coste por giro (o
@@ -96,7 +96,7 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
   (`rewards.banners()`); sin servidor, `assets/home/banners.js`. `src/ui/banners.js` rellena los marcadores `{{…}}` (reto de hoy,
   último juego, ruleta…), oculta el banner si faltan sus datos y limita su CSS a `.nh-bn-<id>`.
 - **Cosméticos en la base de datos**: todos los cosméticos están en el repo de datos (un archivo por tipo en `cosmetics/`
-  —`frames.json`, `titles.json`, `pet-hats.json`…— y `cosmetics/svg/<id>.svg` con los dibujos de Nexito; `cosmetics/bundle.json` los junta); el Worker los sirve en
+  —`frames.json`, `titles.json`, `pet-hats.json`…— `cosmetics/img/<id>.webp` con las imágenes de Nexito (y `cosmetics/svg/` con los SVG antiguos); `cosmetics/bundle.json` los junta); el Worker los sirve en
   `/api/cosmetics` y la web los guarda con su versión y sólo vuelve a preguntar una vez por sesión (o al abrir la tienda); los aplica
   (`rewards.applyBundle`; CSS de marcos y fondos, avatares y dibujos de Nexito en `celebrate.js`, `avatars.add`,
   `art.nexito.register`). Sin servidor usa la copia de respaldo `assets/cosmetics/catalog.js`. Lo que tiene y lleva puesto cada
@@ -125,32 +125,29 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 ## Nexito, la mascota de racha
 
 `src/services/pet.js` (reglas), `src/ui/pages/pet.js` (página `#/pet`, con su entrada en el menú), `src/ui/nexito.js`
-(tarjeta de Inicio, línea del resultado y avisos), el dibujo en `src/ui/art.js` y los estilos en `assets/css/pet.css`.
+(tarjeta de Inicio y avisos), el dibujo en `src/ui/art.js` y los estilos en `assets/css/pet.css`.
 Es la única racha diaria: sustituye a «Días seguidos» y a la racha de misiones, y las cuentas antiguas se migran solas
 quedándose con la mejor de las dos.
 
-- **Un día cuenta** con 1 partida y 1 comida. Cada día hay una merienda gratis; las misiones dan galleta (fácil),
-  bocadillo (media), tarta (difícil) y banquete (semanal, lo pone feliz 24 h). Helado y pizza se compran con Rombos.
-- **Escudos**: un día sin cuidar gasta uno y la racha sigue. Se empieza con 1, cada lunes se regala otro y se guardan 2
-  como máximo (también se compran: 300 Rombos). **Rescate**: sin escudos, la racha queda en peligro un día y las 3 misiones
-  diarias la recuperan (una vez cada 30 días). Si se rompe vuelve a 0, sin perder la mejor racha, la fase ni lo ganado.
-- **Vacaciones**: hasta 14 días al año con la racha congelada (Ajustes de Nexito).
-- **Necesidades**: Comida (−4 por hora), Diversión (+15 por partida, +5 si cambias de juego, −3 por hora) y Descanso (+20 por
-  hora sin jugar, baja jugando seguido). Se calculan con el tiempo real al volver, sin temporizadores. El ánimo sale de las
-  tres (Feliz, Contento, Hambriento, Aburrido, Cansado, Dormido de 1:00 a 7:00, Descansado tras una pausa). Nunca muere ni
-  enferma: lo peor es «un poco triste». Tras 45 min seguidos sugiere una pausa, sin bloquear nada.
-- **Evolución** por días cuidados en total (nunca retrocede): Huevo, Cría (3), Nexito (7), Nexito Pro (30), Nexito Dorado
-  (100) y Leyenda (365). **Hitos de racha**: 60 Rombos (3 días), 200 + bufanda (7), un escudo (14), 1.000 + cúpula (30), marco
-  (100), avatar exclusivo y Cúpula Leyenda (365). Cada hito se cobra una sola vez.
+- **Un día cuenta con sólo entrar** en la web con tu cuenta (al iniciar sesión, al volver a la pestaña o al cambiar de día
+  con la pestaña abierta). Si pasa un día entero sin entrar, la racha vuelve a empezar en 1, sin perder la mejor racha ni lo
+  ganado. No hay escudos, rescate ni vacaciones.
+- **Siempre el mismo Nexito**: sin estados de ánimo, necesidades ni comida (las misiones sólo dan Rombos). Al cargar una
+  cuenta antigua se borran esos datos.
+- **Hitos de racha**: 60 Rombos (3 días), 200 + bufanda (7), 400 Rombos (14), 1.000 + cúpula (30), marco (100), avatar
+  exclusivo y Cúpula Leyenda (365). Cada hito se cobra una sola vez.
 - **Vestir**: sombrero, accesorio, ropa y cúpula. En «Vestir» solo aparece lo que ya tienes; el resto está en la Tienda.
-- **Dibujo**: Nexito y su cúpula por defecto son **imágenes** (`assets/nexito/`: `nexito-default.webp`, `cupula-default.webp`
-  y `cupula-default-front.webp`, los reflejos del cristal que van delante de Nexito). La cara se anima y cambia de ánimo con
-  párpados y gestos dibujados encima (`ui/art.js`); si un ánimo tiene imagen propia (`PET_IMG`), se usa esa. La ropa y las
-  cúpulas de la Tienda siguen siendo SVG de la base de datos (en esas cúpulas Nexito va al 90 % para caber con sombrero).
-- **Logros**: escalera «Inseparables» (3, 7, 30, 100 y 365 días) y 3 secretos.
-- **Rankings**: pestaña «Rachas de Nexito»; al comparar con otro jugador se ve su Nexito. El perfil muestra el tuyo.
-- **Ajustes de Nexito** (en su página): ocultarlo (la racha sigue contando), avisos de racha, nombre propio y vacaciones.
-- **Servidor**: el Worker acota `pet` (días cuidados ≤ días desde que nació, sin fechas futuras, necesidades 0–100, escudos ≤ 3)
+- **Dibujo**: todo son **imágenes** del mismo lienzo cuadrado que Nexito (`assets/nexito/nexito-default.webp`, con su
+  parpadeo dibujado encima). La **ropa** es Nexito entero vestido y **sustituye** a la imagen base; el **sombrero** y el
+  **accesorio** son capas transparentes que van **encima**; la **cúpula** es la cúpula entera (detrás de Nexito) más sus
+  reflejos (`-front`, delante). Las de la Tienda se suben como PNG desde el panel, que las convierte a WebP; se guardan en
+  `cosmetics/img/` de la base de datos y la web las pide a `/app/nximg/<id>.webp?v=<sha>`. Por defecto, la cúpula de
+  `assets/nexito/cupula-default.webp` (+ `-front`). Las que aún son SVG se siguen dibujando como antes.
+- **Logros**: escalera «Inseparables» (3, 7, 30, 100 y 365 días) y 3 secretos: «De punta en blanco» (las 4 prendas),
+  «Visita de medianoche» (entrar entre las 0:00 y las 5:00) y «Mimos» (tocar a Nexito 25 veces).
+- **Rankings**: pestaña «Rachas de Nexito» (con su ropa); al comparar con otro jugador se ve su Nexito. El perfil muestra el tuyo.
+- **Ajustes de Nexito** (en su página): ocultarlo (la racha sigue contando), avisos de racha y nombre propio.
+- **Servidor**: el Worker acota `pet` (días con Nexito ≤ días desde que nació, racha ≤ días, sin fechas futuras; descarta lo antiguo)
   y expone la cabecera `Date`: con servidor, Nexito usa su hora y adelantar el reloj del dispositivo no sirve.
 
 ## Activar cuentas y rankings globales
@@ -817,7 +814,7 @@ node tests/model_test.mjs         # fase 5b: almacenes del modelo y contrato de 
 python3 tests/e2e_accounts.py     # registro/login, sesión, partidas persistentes, ranking, borrar cuenta
 python3 tests/e2e_legal.py        # privacidad y términos (registro, páginas, aviso único), Ajustes y menús
 python3 tests/e2e_rewards.py      # Rombos, misiones, temporada, tienda, cosméticos, escaleras, secretos, rareza real, celebraciones
-python3 tests/e2e_pet.py          # Nexito: regla del día, necesidades, escudos, rescate, rotura, vacaciones, hitos, evolución, migración, interfaz
+python3 tests/e2e_pet.py          # Nexito: la racha cuenta al entrar, rotura, hitos, logros secretos, limpieza de datos antiguos, migración, interfaz
 python3 tests/e2e_minesweeper.py
 python3 tests/e2e_pasapalabra.py  # rosco diario, dificultades, marca de tiempo, persistencia y migración
 python3 tests/e2e_wordle_phrase.py  # Frase del día: frase oculta, letras reveladas, 6 intentos, logros

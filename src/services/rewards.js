@@ -295,7 +295,6 @@ import { Nexus } from '../core/namespace.js';
             if (DM.progressMission(m, e, T)) {
                 const M = this.data().missions; M.completed++;
                 this.earn(MISSION_ROMBOS[m.tier], `Misión: ${m.text}`, { double: true });
-                m.food = Nexus.services.pet ? Nexus.services.pet.giveFood(m.tier) : null;   // cada misión da una comida a Nexito
                 done.push(m);
             }
         },
@@ -338,10 +337,8 @@ import { Nexus } from '../core/namespace.js';
             r.missions.list.forEach(m => this._progress(m, e, done, T));
             if (r.missions.weekly) this._progress(r.missions.weekly, e, done, T);
             this._streakUpdate();
-            // Las 3 misiones diarias rescatan la racha de Nexito si está en peligro
-            const rescued = r.missions.list.length && r.missions.list.every(m => m.done) && Nexus.services.pet ? Nexus.services.pet.onAllMissions(e.at) : false;
-            if (done.length) Nexus.bus.emit('rewards:missions', { done, rescued });
-            return { done, rescued };
+            if (done.length) Nexus.bus.emit('rewards:missions', { done });
+            return { done };
         },
 
         // ── Seguir un logro y escaparate ────────────────────
@@ -408,6 +405,9 @@ import { Nexus } from '../core/namespace.js';
             if (x.dome && Array.isArray(x.dome.glass) && Array.isArray(x.dome.base)) o.dome = { glass: x.dome.glass.filter(c => HEX.test(c)).slice(0, 4), base: x.dome.base.filter(c => HEX.test(c)).slice(0, 5) };
             if (typeof x.image === 'string' && IMG.test(x.image)) o.image = x.image;
             if (x.fit && typeof x.fit === 'object') o.fit = { x: +x.fit.x || 0, y: +x.fit.y || 0, s: +x.fit.s || 1 };
+            // Imagen de Nexito subida desde el panel (WebP en la base de datos, por su sha): la sirve /app/nximg
+            if (/^[0-9a-f]{40}$/.test(x.img || '')) o.img = x.img;
+            if (/^[0-9a-f]{40}$/.test(x.imgFront || '')) o.imgFront = x.imgFront;
             if (x.custom) o.custom = true;
             list.push(o);
         }

@@ -148,6 +148,14 @@ export async function handleApp(request, env, opts = {}) {
             h.delete('Cookie'); h.delete('Origin');
             return await core('/rt', { method: 'GET', headers: h });
         }
+        // Imágenes de Nexito (prendas y cúpulas) subidas desde el panel
+        const nx = sub.match(/^\/nximg\/(nx-[a-z0-9-]{1,60})\.webp$/);
+        if (nx && method === 'GET') {
+            if (crossSite && fetchSite !== 'same-site') return fail(publicError(403, 'origin'));
+            const r = await core(`/api/nximg/${nx[1]}.webp` + url.search, { method: 'GET', headers: { 'CF-Connecting-IP': ip } });
+            const h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': r.headers.get('Cache-Control') || 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            return new Response(r.body, { status: r.ok ? 200 : 404, headers: h });
+        }
         const av = sub.match(/^\/avatars\/([a-z]{2}-[a-z0-9-]{2,24})\.png$/);
         if (av && method === 'GET') {
             if (crossSite && fetchSite !== 'same-site') return fail(publicError(403, 'origin'));

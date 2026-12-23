@@ -32,8 +32,8 @@ import { Nexus } from '../core/namespace.js';
         overlay.innerHTML = `<div class="modal-dialog">
             <div class="modal-content nx-modal ${esc(o.className || '')}" role="dialog" aria-modal="true" ${o.title ? 'aria-labelledby="modal-title-x"' : ''}>
                 ${o.dismissable === false ? '' : '<button class="modal-x btn-close" aria-label="Cerrar" type="button"></button>'}
-                ${o.icon ? `<div class="modal-emoji">${esc(o.icon)}</div>` : ''}
-                ${o.title ? `<h2 class="modal-title ${esc(o.titleClass || '')}" id="modal-title-x">${esc(o.title)}</h2>` : ''}
+                ${o.icon ? `<div class="modal-emoji mb-2">${esc(o.icon)}</div>` : ''}
+                ${o.title ? `<h2 class="modal-title mb-2 ${esc(o.titleClass || '')}" id="modal-title-x">${esc(o.title)}</h2>` : ''}
                 <div class="modal-body"></div>
                 <div class="modal-buttons"></div>
             </div></div>`;
@@ -169,10 +169,10 @@ import { Nexus } from '../core/namespace.js';
     function resultModal(o) {
         const r = o.result || {};
         const parts = [];
-        if (o.subtitle) parts.push(`<p class="modal-subtitle">${esc(o.subtitle)}</p>`);
+        if (o.subtitle) parts.push(`<p class="modal-subtitle text-body-secondary">${esc(o.subtitle)}</p>`);
 
         if (o.stats && o.stats.length) {
-            parts.push('<div class="modal-stats-grid">' + o.stats.map(s => `
+            parts.push('<div class="modal-stats-grid d-grid">' + o.stats.map(s => `
                 <div class="modal-stat-item"><span class="label">${esc(s.label)}</span><span class="value">${esc(s.value)}</span></div>`
             ).join('') + '</div>');
         }
@@ -181,7 +181,7 @@ import { Nexus } from '../core/namespace.js';
         const badges = [];
         if (r.records && r.records.score) badges.push('<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-2 border-warning-subtle chip">🏆 ¡Nueva mejor puntuación!</span>');
         if (r.records && r.records.time) badges.push('<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-2 border-warning-subtle chip">⚡ ¡Nuevo mejor tiempo!</span>');
-        if (badges.length) parts.push(`<div class="modal-badges">${badges.join('')}</div>`);
+        if (badges.length) parts.push(`<div class="modal-badges d-flex flex-wrap justify-content-center gap-2">${badges.join('')}</div>`);
 
         if (r.xp > 0) {
             let line = `+${formatNumber(r.xp)} XP`;
@@ -191,27 +191,23 @@ import { Nexus } from '../core/namespace.js';
         const CEL = Nexus.ui.celebrate, RW = Nexus.services.rewards, ACH = Nexus.services.achievements;
         if (r.unlocked && r.unlocked.length) {
             // Insignias que aparecen una a una, con el color de su rareza y lo que dan
-            parts.push('<div class="modal-unlocks"><span class="modal-unlocks-title">Logros desbloqueados</span>' +
+            parts.push('<div class="modal-unlocks text-start mb-3 d-flex flex-column"><span class="modal-unlocks-title fw-bold text-body-secondary">Logros desbloqueados</span>' +
                 r.unlocked.map((a, i) => `
-                <div class="unlock-row rarity-${esc(a.rarity)}" style="animation-delay:${0.25 + i * 0.35}s">${CEL ? CEL.badge(a, 'sm') : `<span class="unlock-icon">${esc(a.icon)}</span>`}
-                    <span><strong>${esc(a.name)}</strong><small>${esc(a.desc)}</small>${CEL ? `<em class="unlock-reward">${CEL.rewardLine(a)}</em>` : ''}</span></div>`).join('') + '</div>');
+                <div class="unlock-row d-flex align-items-center rarity-${esc(a.rarity)}" style="animation-delay:${0.25 + i * 0.35}s">${CEL ? CEL.badge(a, 'sm') : `<span class="unlock-icon">${esc(a.icon)}</span>`}
+                    <span><strong>${esc(a.name)}</strong><small>${esc(a.desc)}</small>${CEL ? `<em class="unlock-reward d-inline-flex flex-wrap gap-1 align-items-center fw-bold">${CEL.rewardLine(a)}</em>` : ''}</span></div>`).join('') + '</div>');
         }
         // Misiones completadas en esta partida
         const md = r.missions && r.missions.done;
         if (md && md.length && RW) {
-            const PF = Nexus.services.pet ? Nexus.services.pet.FOOD : {};
-            parts.push('<div class="modal-missions">' + md.map(m => `<span class="rw-mchip">${CEL ? CEL.diamond(14) : ''} Misión: ${esc(m.text)} <b>+${RW.MISSION_ROMBOS[m.tier]}</b>${m.food && PF[m.food] ? ` · ${PF[m.food].icon}` : ''}</span>`).join('') +
-                (r.missions.rescued ? '<span class="rw-mchip streak">🔥 ¡Racha de Nexito rescatada!</span>' : '') + '</div>');
+            parts.push('<div class="modal-missions d-flex flex-wrap justify-content-center">' + md.map(m => `<span class="rw-mchip d-inline-flex align-items-center fw-bold">${CEL ? CEL.diamond(14) : ''} Misión: ${esc(m.text)} <b>+${RW.MISSION_ROMBOS[m.tier]}</b></span>`).join('') + '</div>');
         }
-        // Nexito: diversión, y si falta, la comida del día (con botón de merienda)
-        if (Nexus.ui.nexito) parts.push(Nexus.ui.nexito.resultLine(r));
         // «Casi lo tienes»: los logros más cercanos de este juego (o generales)
         if (ACH && o.game !== false) {
             const g = o.game || (r.game) || null;
             const near = ACH.near(2, g).concat(g ? ACH.near(1) : []).filter((x, i, arr) => arr.findIndex(y => y.def.id === x.def.id) === i).slice(0, 2);
-            if (near.length) parts.push(`<div class="modal-near"><span class="modal-unlocks-title">Casi lo tienes</span>${near.map(x => {
+            if (near.length) parts.push(`<div class="modal-near d-flex flex-column text-start"><span class="modal-unlocks-title fw-bold text-body-secondary">Casi lo tienes</span>${near.map(x => {
                 const p = x.prog; const pc = Math.round(x.ratio * 100);
-                return `<div class="near-row"><span class="near-ic">${esc(x.def.icon)}</span><span class="near-txt"><b>${esc(x.def.name)}</b>
+                return `<div class="near-row d-grid align-items-center"><span class="near-ic">${esc(x.def.icon)}</span><span class="near-txt d-flex flex-column"><b>${esc(x.def.name)}</b>
                     <small>${p ? `${p.best ? esc(p.label || 'Mejor') + ': ' : ''}${Nexus.util.formatNumber(p.value)} / ${Nexus.util.formatNumber(p.target)}` : esc(x.def.desc)}</small></span>
                     <span class="near-bar"><i style="width:${pc}%"></i></span></div>`; }).join('')}</div>`);
         }

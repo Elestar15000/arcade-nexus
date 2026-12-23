@@ -1,5 +1,6 @@
-"""Nexito, la mascota de racha: regla del día, necesidades, escudos, rescate, rotura, vacaciones,
-hitos, forma única (sin evolución), comida de misiones, migración de las rachas antiguas, Worker y la interfaz.
+"""Nexito, la mascota de racha: la racha cuenta con sólo entrar en la web, se rompe si pasa un día sin entrar,
+hitos (14 días = 400 Rombos), sin estados/necesidades/comida/escudos, logros secretos nuevos, limpieza de los datos
+antiguos, migración de las rachas antiguas, Worker y la interfaz.
 python3 tests/e2e_pet.py"""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -11,14 +12,12 @@ OUT = pathlib.Path('/tmp/shots'); OUT.mkdir(exist_ok=True)
 bad = []
 def check(c, m): print(('PASS ' if c else 'FAIL ') + m); (not c) and bad.append(m)
 
-# Reloj simulado: T(d, h) = día d a la hora h, contado desde hoy a mediodía. Los escudos semanales se
-# desactivan fijando shieldWeek a la semana de cada momento, salvo en la prueba de los escudos.
+# Reloj simulado: T(d, h) = día d a la hora h, contado desde hoy.
 JS = """
 window.T = (d, h = 12) => { const x = new Date(); x.setHours(h, 0, 0, 0); x.setDate(x.getDate() + d); return x.getTime(); };
 window.P = Nexus.services.pet;
-window.noWeekly = (t) => { const x = new Date(t); x.setDate(x.getDate() - (x.getDay() + 6) % 7); P.data().streak.shieldWeek = Nexus.util.dayKey(x); };
-window.care = (d, game = 'snake') => { const t = T(d); noWeekly(t); P.tick(t); noWeekly(t); P.onGame({ game, at: t, time: 60 }); return P.feed('merienda', t + 60e3); };
 window.st = () => JSON.parse(JSON.stringify(P.data().streak));
+window.evs = []; ['pet:cared', 'pet:broken', 'pet:milestone'].forEach((n) => Nexus.bus.on(n, (e) => evs.push([n, e])));
 """
 
 with sync_playwright() as p:
@@ -28,93 +27,57 @@ with sync_playwright() as p:
     toasts_passthrough(page)
     page.goto(URL); register(page, 'Cuidador')
     page.evaluate(JS)
+    page.wait_for_timeout(300)
 
-    # ── Estado inicial ──
+    # ── Entrar cuenta: el día de hoy ya suma ──
     s = page.evaluate("st()")
-    check(s['count'] == 0 and s['shields'] == 1, 'cuenta nueva: racha 0 y 1 escudo')
-    check(page.evaluate("P.STAGES.length") == 1 and page.evaluate("P.stage().id") == 'nexito', 'Nexito tiene una sola forma (sin crecimiento)')
-    check(page.evaluate("P.data().today.snack") is True, 'merienda gratis disponible')
-
-    # ── Regla del día: 1 partida + 1 comida ──
-    page.evaluate("noWeekly(T(0)); P.onGame({ game: 'snake', at: T(0), time: 60 })")
-    check(page.evaluate("st().count") == 0 and page.evaluate("P.todo().played"), 'sólo jugar no suma el día')
-    r = page.evaluate("P.feed('merienda', T(0) + 6e4)")
-    check(r['ok'] and r['credited']['count'] == 1, 'jugar + comer = día cuidado (racha 1)')
-    check(not page.evaluate("P.feed('merienda', T(0) + 7e4).ok"), 'una sola merienda al día')
-    check(page.evaluate("P.data().caredDays") == 1, 'días cuidados: 1')
+    check(s['count'] == 1 and s['last'] == page.evaluate("Nexus.util.dayKey()") and page.evaluate("P.data().caredDays") == 1, 'cuenta nueva: al entrar, la racha ya es 1')
+    check(page.evaluate("P.visitedToday()"), 'hoy ya cuenta')
+    check(page.evaluate("P.visit()") is None and page.evaluate("st().count") == 1, 'volver a entrar el mismo día no suma otra vez')
+    check(page.evaluate("['feed', 'tick', 'mood', 'todo', 'buyShield', 'buyTreat', 'giveFood', 'onAllMissions', 'startVacation', 'onGame'].every((k) => typeof P[k] === 'undefined')"), 'sin comida, estados, escudos, rescate ni vacaciones')
+    d = page.evaluate("P.data()")
+    check(all(k not in d for k in ['needs', 'food', 'today', 'vacation', 'tick']) and 'shields' not in d['streak'] and 'danger' not in d['streak'], 'los datos de Nexito sólo guardan racha, hitos y ajustes')
 
     # ── Días seguidos e hito de 3 días ──
     bal = page.evaluate("Nexus.services.rewards.balance()")
-    page.evaluate("care(1); care(2)")
+    page.evaluate("P.visit(T(1)); P.visit(T(2))")
     s = page.evaluate("st()")
-    check(s['count'] == 3 and s['best'] == 3, 'tres días seguidos: racha 3')
+    check(s['count'] == 3 and s['best'] == 3, 'entrar tres días seguidos: racha 3')
     check(3 in s['milestones'] and page.evaluate("Nexus.services.rewards.balance()") >= bal + 60, 'hito de 3 días: 60 Rombos')
-    check(page.evaluate("P.stage().id") == 'nexito' and page.evaluate("P.data().caredDays") == 3, '3 días cuidados: sigue siendo el mismo Nexito')
     check(page.evaluate("Nexus.services.achievements.isUnlocked('days_3')"), 'logro «Constancia» con la racha de Nexito')
+    check(page.evaluate("P.data().caredDays") == 3, '3 días con Nexito')
 
-    # ── Necesidades con el tiempo real ──
-    page.evaluate("P.data().needs.food = 80")
-    f0 = page.evaluate("P.data().needs.food")
-    page.evaluate("noWeekly(T(2, 22)); P.tick(T(2, 22))")
-    f1 = page.evaluate("P.data().needs.food")
-    check(abs((f0 - f1) - 40) <= 1, f'la comida baja 4 por hora ({f0} → {f1} en 10 h)')
-    check(page.evaluate("P.mood(T(3, 3)).id") == 'sleepy', 'de madrugada está dormido')
-    check(page.evaluate("P.data().needs.fun >= 0 && P.data().needs.rest <= 100"), 'necesidades entre 0 y 100')
-
-    # ── Escudo: un día sin cuidar gasta un escudo y la racha sigue ──
-    page.evaluate("noWeekly(T(4)); P.tick(T(4))")           # el día 3 pasa sin cuidar
+    # ── Un día sin entrar: la racha se rompe (sin escudos ni rescate) ──
+    page.evaluate("evs.length = 0; P.visit(T(4))")
     s = page.evaluate("st()")
-    check(s['count'] == 3 and s['shields'] == 0 and s['danger'] == '', 'día perdido con escudo: la racha sigue y se gasta el escudo')
-    page.evaluate("care(4)")
-    check(page.evaluate("st().count") == 4, 'tras el escudo la racha continúa (4)')
+    check(s['count'] == 1 and s['best'] == 3, 'un día sin entrar: la racha vuelve a 1 y se guarda la mejor')
+    check(page.evaluate("evs.some(([n, e]) => n === 'pet:broken' && e.lost === 3)"), 'aviso de racha terminada')
 
-    # ── Peligro y rescate con las 3 misiones ──
-    page.evaluate("noWeekly(T(6)); P.tick(T(6))")           # el día 5 pasa sin cuidar y sin escudos
-    s = page.evaluate("st()")
-    check(s['danger'] != '' and s['count'] == 4, 'sin escudos: racha en peligro (no se rompe aún)')
-    page.evaluate("care(6)")
-    check(page.evaluate("st().count") == 4, 'cuidar en peligro no suma hasta rescatar')
-    check(page.evaluate("P.onAllMissions(T(6) + 1e5)"), 'las 3 misiones diarias rescatan la racha')
-    s = page.evaluate("st()")
-    check(s['danger'] == '' and s['count'] == 5 and s['rescueUsed'] != '', 'rescatada: el día cuidado ya cuenta (5)')
+    # ── Logros secretos nuevos ──
+    page.evaluate("P.visit(T(5, 2))")
+    check(page.evaluate("P.data().stats.nightVisits") == 1 and page.evaluate("Nexus.services.achievements.isUnlocked('sx_pet_night')"), 'logro secreto «Visita de medianoche» (entrar entre las 0:00 y las 5:00)')
+    page.evaluate("for (let i = 0; i < 25; i++) P.poke()")
+    check(page.evaluate("Nexus.services.achievements.isUnlocked('sx_pet_wake')"), 'logro secreto «Mimos» (tocar a Nexito 25 veces)')
 
-    # ── Rotura: otra vez sin escudos y con el rescate gastado ──
-    page.evaluate("noWeekly(T(8)); P.tick(T(8))")
-    s = page.evaluate("st()")
-    check(s['count'] == 0 and s['best'] == 5, 'sin escudo ni rescate: la racha vuelve a 0 y se guarda la mejor')
-    page.evaluate("care(8)")
-    check(page.evaluate("st().count") == 1, 'empieza una racha nueva')
-
-    # ── Escudo semanal (cada lunes, máx. 2) ──
-    page.evaluate("P.data().streak.shields = 0; P.data().streak.shieldWeek = '2000-01-03'; P.tick(T(8) + 1e5)")
-    check(page.evaluate("st().shields") == 1, 'cada lunes se regala un escudo')
-    page.evaluate("Nexus.services.rewards.data().rombos = 1000")
-    check(page.evaluate("P.buyShield().ok") and page.evaluate("st().shields") == 2, 'comprar escudo con Rombos')
-    check(not page.evaluate("P.buyShield().ok"), 'máximo 2 escudos')
-
-    # ── Vacaciones: la racha se congela sin gastar escudos ──
-    v = page.evaluate("P.startVacation(2, T(8))")
-    check(v['ok'], 'empezar 2 días de vacaciones')
-    page.evaluate("noWeekly(T(11)); P.tick(T(11))")           # días 9 y 10 de vacaciones
-    s = page.evaluate("st()")
-    check(s['count'] == 1 and s['shields'] == 2 and s['danger'] == '', 'en vacaciones no se gasta escudo ni se rompe')
-    # (si T(11) ya cae en el año siguiente, el cupo vuelve a estar entero: la prueba no depende del día en que se ejecuta)
-    left, full, same = page.evaluate("[P.vacationLeft(T(11)), P.vacationLeft(T(8)) + 2, new Date(T(8)).getFullYear() === new Date(T(11)).getFullYear()]")
-    check(left == (full - 2 if same else full), f'quedan {left} días de vacaciones este año')
-
-    # ── Comida de misiones ──
-    page.evaluate("P.giveFood('easy'); P.giveFood('hard'); P.giveFood('weekly')")
-    fd = page.evaluate("P.data().food")
-    check(fd['galleta'] >= 1 and fd['tarta'] >= 1 and fd['banquete'] >= 1, 'misiones: galleta, tarta y banquete')
-    check(page.evaluate("P.feed('banquete', T(11) + 1e5).ok") and page.evaluate("P.mood(T(11) + 2e5).id") == 'happy', 'el banquete lo pone feliz')
-    check(not page.evaluate("P.feed('pizza', T(11)).ok"), 'no se puede dar comida que no tienes')
-    check(page.evaluate("P.buyTreat('pizza').ok") and page.evaluate("P.data().food.pizza") == 1, 'comprar un capricho con Rombos')
-
-    # ── Hitos sin repetirse y avatar/logros ──
-    page.evaluate("P.data().streak.milestones = []; P._milestone(7)")
+    # ── Hitos: 14 días = 400 Rombos, sin repetirse ──
+    page.evaluate("P.data().streak.milestones = []; Nexus.services.rewards.data().rombos = 0")
+    page.evaluate("P._milestone(14)")
+    check(page.evaluate("Nexus.services.rewards.balance()") == 400, 'hito de 14 días: 400 Rombos')
+    page.evaluate("P._milestone(7)")
     check(page.evaluate("Nexus.services.rewards.owns('nx-bufanda')"), 'hito de 7 días: bufanda')
-    page.evaluate("Nexus.services.rewards.data().rombos = 0; P._milestone(7)")
+    page.evaluate("Nexus.services.rewards.data().rombos = 0; P._milestone(7); P._milestone(14)")
     check(page.evaluate("Nexus.services.rewards.balance()") == 0, 'un hito no se cobra dos veces')
+    check(page.evaluate("P.MILESTONES.map((m) => m.days).join()") == '3,7,14,30,100,365' and page.evaluate("P.MILESTONES.every((m) => !m.shield)"), 'hitos: 3, 7, 14, 30, 100 y 365 días (ninguno da escudos)')
+
+    # ── Limpieza de los datos de antes ──
+    old = page.evaluate("""(() => { const raw = JSON.parse(JSON.stringify(Nexus.services.users.data()));
+        Object.assign(raw.rewards.pet, { needs: { food: 3, fun: 4, rest: 5 }, food: { tarta: 2 }, today: { day: 'x' }, vacation: { from: '', to: '', year: '', used: 0 }, tick: 5 });
+        Object.assign(raw.rewards.pet.streak, { shields: 2, danger: '2026-01-01', shieldLog: [] }); raw.rewards.pet.stats.fed = 9;
+        return Nexus.schema.normalize(raw).rewards.pet; })()""")
+    check(all(k not in old for k in ['needs', 'food', 'today', 'vacation', 'tick']) and 'shields' not in old['streak'] and 'danger' not in old['streak'] and 'fed' not in old['stats'], 'al cargar una cuenta antigua se borran necesidades, comida, escudos y rescate')
+
+    # Vuelta a hoy (el servidor controla la racha: no se guarda un futuro simulado)
+    page.evaluate("Object.assign(P.data().streak, { count: 1, best: 3, last: Nexus.util.dayKey() }); P.data().caredDays = 1")
 
     # ── Vestir y logro secreto ──
     # Se dan como lo haría el panel (en el servidor): uno dado sólo en el navegador lo descarta el servidor en el siguiente
@@ -162,7 +125,8 @@ with sync_playwright() as p:
             except Exception: continue
             if page.locator(sel).count(): return
     page.screenshot(path=str(OUT / 'pet_1.png'))
-    check(page.locator('.nxt-need').count() == 3, 'página: 3 necesidades')
+    check(page.locator('.nxt-need').count() == 0 and page.locator('.nxt-act[data-panel=food]').count() == 0 and 'Escudo' not in page.inner_text('.nxt-page'), 'página: sin necesidades, comida ni escudos')
+    check('Entrar en Nexus Arcade' in page.inner_text('.nxt-today') and page.locator('.nxt-today.done').count() == 1, 'página: hoy ya cuenta (con sólo entrar)')
     check('12' in page.inner_text('.nxt-streak'), 'página: racha actual visible')
     check(page.locator('.nav-item[data-route="pet"]').count() == 1, 'entrada «Nexito» en el menú')
     open_panel('dress', '.nxt-slot')
@@ -171,9 +135,9 @@ with sync_playwright() as p:
     check(page.locator('.nxt-scene .nxp-snow').count() > 10, 'cúpula de Navidad con nieve')
     page.screenshot(path=str(OUT / 'pet_dress.png'), full_page=True)
     check(page.locator('.nxt-act[data-panel=evo]').count() == 0 and page.locator('.nxt-act[data-panel=rules]').count() == 1, 'sin panel de evolución')
-    check(page.locator('.nxt-scene svg.nx-scene .nxp-face').count() == 1 and page.locator('.nxt-scene .nxp-egg').count() == 0, 'nuevo diseño en la cúpula')
-    open_panel('food', '.nxt-food')
-    check(page.locator('.nxt-food').count() == 7, 'despensa: 7 comidas')
+    check(page.locator('.nxt-scene svg.nx-scene .nxp-face').count() == 0, 'sin caras de estado de ánimo')
+    open_panel('rules', '.nxt-rules')
+    check('sólo entrar' in page.inner_text('.nxt-rules'), 'cómo funciona: la racha cuenta con sólo entrar')
     page.click('.nxt-gear'); page.wait_for_selector('[data-hidden]'); page.wait_for_timeout(200)
     page.screenshot(path=str(OUT / 'pet_settings.png'), full_page=True)
     page.check('[data-hidden]'); page.wait_for_timeout(300)
@@ -184,14 +148,11 @@ with sync_playwright() as p:
     check(page.locator('.nh-pet').count() == 1, 'tarjeta de Nexito en Inicio')
     page.screenshot(path=str(OUT / 'pet_home.png'))
 
-    # Merienda desde el modal de resultados
-    page.evaluate("""(() => { const P = Nexus.services.pet, d = P.data(); d.today = { day: Nexus.util.dayKey(), played: false, fed: false, cared: false, snack: true };
-        const r = Nexus.services.progress.recordGame({ game: 'snake', mode: 'classic', won: false, endless: true, score: 50, time: 30, xp: 10 });
+    # Modal de resultados: ya no hay línea de Nexito (ni merienda)
+    page.evaluate("""(() => { const r = Nexus.services.progress.recordGame({ game: 'snake', mode: 'classic', won: false, endless: true, score: 50, time: 30, xp: 10 });
         Nexus.ui.modal.resultModal({ title: 'Fin', result: r, game: 'snake' }); })()""")
-    page.wait_for_selector('.modal-pet')
-    page.screenshot(path=str(OUT / 'pet_modal.png'))
-    page.click('.modal-pet [data-pet-snack]'); page.wait_for_timeout(300)
-    check(page.evaluate("P.todo().cared"), 'la merienda del modal cuida el día')
+    page.wait_for_selector('.modal-overlay.active'); page.wait_for_timeout(300)
+    check(page.locator('.modal-pet').count() == 0 and page.locator('[data-pet-snack]').count() == 0, 'resultados: sin merienda ni línea de Nexito')
     page.keyboard.press('Escape'); page.wait_for_timeout(300)
 
     # Ajustes generales

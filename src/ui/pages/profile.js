@@ -129,60 +129,60 @@ import { Nexus } from '../../core/namespace.js';
 
             root.innerHTML = `
                 <div class="page-body">
-                    <section class="profile-hero card-surface${RW && RW.equipped('banner') ? ' banner b-' + esc(RW.equipped('banner')) : ''}" style="--user-color:${esc(Nexus.ui.avatar.accent(user.avatar))}">
+                    <section class="profile-hero card card-body${RW && RW.equipped('banner') ? ' banner b-' + esc(RW.equipped('banner')) : ''}" style="--user-color:${esc(Nexus.ui.avatar.accent(user.avatar))}">
                         ${RW && RW.equipped('banner') ? '' : Nexus.ui.brand.decor('hero')}
                         ${C.avatar(user, 'xl')}
-                        <div class="profile-hero-info">
+                        <div class="profile-hero-info d-flex gap-2 flex-column">
                             <h2>${esc(user.name)}</h2>
                             ${RW && RW.equipped('title') ? Nexus.ui.titleChip(RW.equipped('title'), 'lg') : ''}
                             <p class="text-body-tertiary">${esc(lv.rank.icon)} ${esc(lv.rank.name)} · Nivel ${lv.level} · Miembro desde ${esc(formatDate(user.createdAt))}</p>
                             ${C.progressBar(lv.pct)}
                             <small class="text-body-tertiary">${formatNumber(lv.xp)} / ${formatNumber(lv.next)} XP · ${formatNumber(lv.total)} XP totales · ${esc(formatDuration(data.meta.playTime))} jugados</small>
                         </div>
-                        <div class="pf-hero-side">
+                        <div class="pf-hero-side d-flex flex-column align-items-stretch gap-2">
                             <a class="rw-wallet" href="#/cosmetics" data-cos-tab="tienda" title="Rombos">${Nexus.ui.celebrate.diamond(18)}<b>${formatNumber(RW ? RW.balance() : 0)}</b><small>Rombos</small></a>
                             <button class="btn btn-ghost" id="pf-edit" type="button">✏️ Cambiar avatar</button>
                             <a class="btn btn-ghost" href="#/cosmetics" data-cos-tab="coleccion">🎨 Personalizar</a>
                         </div>
                     </section>
 
-                    <section class="section card-surface pf-showcase">
-                        <div class="section-head"><h2 class="section-title"><span>⭐</span> Escaparate</h2>
+                    <section class="section card card-body pf-showcase">
+                        <div class="section-head mb-3 d-flex align-items-center justify-content-between"><h2 class="section-title"><span>⭐</span> Escaparate</h2>
                             <span class="text-body-tertiary small">${formatNumber(A.points())} puntos de logro</span></div>
-                        ${showcase.length ? `<div class="pf-show">${showcase.map(id => { const d = A.get(id); return `<div class="pf-show-item rarity-${esc(d.rarity)}">${Nexus.ui.celebrate.badge(d, 'lg')}<b>${esc(d.name)}</b><small>${esc(A.RARITY[d.rarity].label)}</small></div>`; }).join('')}</div>`
+                        ${showcase.length ? `<div class="pf-show d-grid">${showcase.map(id => { const d = A.get(id); return `<div class="pf-show-item d-flex flex-column align-items-center text-center rarity-${esc(d.rarity)}">${Nexus.ui.celebrate.badge(d, 'lg')}<b>${esc(d.name)}</b><small>${esc(A.RARITY[d.rarity].label)}</small></div>`; }).join('')}</div>`
                             : C.empty('⭐', 'Tu escaparate está vacío', 'En Logros, pulsa ☆ en hasta 3 logros conseguidos para enseñarlos aquí, en el ranking y en las salas online.')}
                     </section>
 
                     ${(() => { const PT = Nexus.services.pet; if (!PT || !PT.data() || PT.isHidden()) return ''; const st = PT.streak();
-                        return `<section class="section card-surface pf-pet">
-                        <div class="section-head"><h2 class="section-title"><span>💛</span> ${esc(PT.name())}</h2><a class="link" href="#/pet">Ver a ${esc(PT.name())}</a></div>
-                        <div class="pf-pet-row"><span class="pf-pet-art">${Nexus.ui.nexito.mini()}</span>
-                            <div class="pf-pet-stats"><span><b>${formatNumber(st.count)}</b><small>Racha actual</small></span><span><b>${formatNumber(st.best)}</b><small>Mejor racha</small></span>
-                            <span><b>${formatNumber(PT.data().caredDays)}</b><small>Días cuidados</small></span></div></div></section>`; })()}
+                        return `<section class="section card card-body pf-pet">
+                        <div class="section-head mb-3 d-flex align-items-center justify-content-between"><h2 class="section-title"><span>💛</span> ${esc(PT.name())}</h2><a class="link" href="#/pet">Ver a ${esc(PT.name())}</a></div>
+                        <div class="pf-pet-row d-flex align-items-center flex-wrap"><span class="pf-pet-art">${Nexus.ui.nexito.mini()}</span>
+                            <div class="pf-pet-stats d-grid"><span><b>${formatNumber(st.count)}</b><small>Racha actual</small></span><span><b>${formatNumber(st.best)}</b><small>Mejor racha</small></span>
+                            <span><b>${formatNumber(PT.data().caredDays)}</b><small>Días con Nexito</small></span></div></div></section>`; })()}
 
-                    <section class="section card-surface">
-                        <div class="section-head"><h2 class="section-title"><span>🏅</span> Logros destacados</h2>
+                    <section class="section card card-body">
+                        <div class="section-head mb-3 d-flex align-items-center justify-content-between"><h2 class="section-title"><span>🏅</span> Logros destacados</h2>
                             <a class="link" href="#/achievements">${A.countUnlocked()}/${A.visible().length} · Ver todos</a></div>
-                        ${recent.length ? `<div class="ach-list">${recent.map(([id, at]) => C.achievementCard(A.get(id), at, true)).join('')}</div>`
+                        ${recent.length ? `<div class="ach-list flex-column">${recent.map(([id, at]) => C.achievementCard(A.get(id), at, true)).join('')}</div>`
                             : C.empty('🏅', 'Sin logros aún', 'Juega para empezar tu colección.')}
                     </section>
 
-                    <section class="section card-surface">
+                    <section class="section card card-body">
                         <h2 class="section-title"><span>🔐</span> Cuenta y seguridad</h2>
                         <p class="text-body-tertiary" id="pf-sync">${esc(SYNC_TEXT[U.sync] || '')}</p>
                         <div class="pf-rc${user.recovery ? '' : ' is-missing'}"><span>${user.recovery
                             ? '🔑 Tienes un <b>código de recuperación</b>. Si lo has perdido, crea otro (el anterior dejará de valer).'
                             : '⚠️ No tienes <b>código de recuperación</b>: si olvidas la contraseña no podrás entrar. Créalo y guárdalo.'}</span>
                             <button class="btn ${user.recovery ? 'btn-ghost' : 'btn-primary'} btn-sm" id="pf-rc" type="button">${user.recovery ? 'Nuevo código' : 'Crear código'}</button></div>
-                        <div class="btn-row">
+                        <div class="btn-row d-flex flex-wrap">
                             <button class="btn btn-ghost" id="pf-pass" type="button">Cambiar contraseña</button>
                             <button class="btn btn-ghost" id="pf-logout" type="button">Cerrar sesión</button>
                         </div>
                     </section>
 
-                    <section class="section card-surface danger-zone">
+                    <section class="section card card-body danger-zone">
                         <h2 class="section-title"><span>⚠️</span> Zona de peligro</h2>
-                        <div class="btn-row">
+                        <div class="btn-row d-flex flex-wrap">
                             <button class="btn btn-outline-danger" id="pf-reset" type="button">Reiniciar progreso</button>
                             <button class="btn btn-outline-danger" id="pf-delete" type="button">Eliminar cuenta</button>
                         </div>

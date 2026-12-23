@@ -110,8 +110,8 @@ ok(!JSON.stringify(r.json).includes('hash') && !JSON.stringify(r.json).includes(
     await call('PUT', '/api/state', { rewards: { rombos: 10, points: 99999, pet, cosmetics: { owned: ['nx-gorra'], equipped: { 'pet-hat': 'nx-gorra' } } } }, ana);
     r = await call('GET', '/api/session', null, ana);
     const sp = r.json.data.rewards.pet;
-    ok(sp.caredDays <= 2 && sp.streak.count <= sp.caredDays && sp.streak.shields <= 3, 'Nexito: días y racha acotados por la edad, escudos ≤ 3');
-    ok(sp.tick <= Date.now() + 10 * 60e3 && sp.needs.food === 100 && sp.needs.fun === 0 && sp.food.tarta === 99, 'Nexito: sin fechas futuras, necesidades 0–100, comida ≤ 99');
+    ok(sp.caredDays <= 2 && sp.streak.count <= sp.caredDays && sp.streak.best >= sp.streak.count, 'Nexito: días y racha acotados por la edad');
+    ok(sp.tick === undefined && sp.needs === undefined && sp.food === undefined && sp.streak.shields === undefined && sp.streak.milestones.join() === '3,7', 'Nexito: sin estados, necesidades, comida ni escudos (sólo racha e hitos)');
     r = await call('GET', '/api/leaderboard');
     const pp = r.json.players.find(p => p.name === 'Ana_01').pet;
     ok(pp && pp.name === 'Rombito' && pp.hat === 'nx-gorra' && pp.stage === 'egg', 'Nexito en el resumen público (nombre, fase, sombrero)');
@@ -314,8 +314,8 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'grant', id: 'nx-nada' }); ok(r.status === 400, 'admin: cosmético inexistente → 400');
     r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'revoke', id: 'nx-gorra' });
     ok(r.status === 200 && !r.json.rewards.owned.some(o => o.id === 'nx-gorra') && r.json.rewards.equipped['pet-hat'] === '', 'admin: retira un cosmético (y lo desequipa)');
-    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'streak', count: 1, shields: 2 });
-    ok(r.status === 200 && r.json.rewards.streak.count === 1 && r.json.rewards.streak.shields === 2, 'admin: fija la racha y los escudos de Nexito');
+    r = await acall('POST', '/api/admin/rewards', { name: 'ana_01', op: 'streak', count: 1 });
+    ok(r.status === 200 && r.json.rewards.streak.count === 1 && r.json.rewards.streak.shields === undefined, 'admin: fija la racha de Nexito');
     r = await acall('POST', '/api/admin/rewards', { name: 'jefe2', op: 'rombos', amount: 5 }); ok(r.status === 404, 'admin: cuenta inexistente → 404');
     // El jugador vuelve a mandar sus datos viejos: el servidor mantiene el ajuste del administrador
     {

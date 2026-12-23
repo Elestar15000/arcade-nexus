@@ -29,9 +29,6 @@
 .nxt-streak > span:nth-child(2) { display: flex; flex-direction: column; }
 .nxt-streak small { color: #dfe2ff; font-weight: 600; }
 .nxt-streak b { font-family: var(--font-title); font-size: 1.8em; font-weight: 900; color: var(--primary); line-height: 1; }
-.nxt-shields { gap: 3px; font-size: 1.05em; }
-.nxt-shields i { font-style: normal; color: rgba(255, 255, 255, .25); }
-.nxt-shields i.on { color: #3DE0F5; filter: drop-shadow(0 0 6px rgba(61, 224, 245, .6)); }
 .nxt-info, .nxt-help { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-weight: 800; color: #dfe2ff; background: transparent; border: 1.5px solid rgba(255, 255, 255, .35); }
 .nxt-info:hover, .nxt-help:hover { color: var(--primary); border-color: var(--primary); }
 .nxt-alert { padding: 12px 16px; border-radius: 14px; color: #ffe0a8; background: rgba(255, 138, 42, .14); border: 1px solid rgba(255, 138, 42, .45); }
@@ -57,21 +54,9 @@
 .nxt-card h3 { margin-bottom: 10px; }
 .nxt-sub { color: #b9bde8; font-size: .86em; line-height: 1.45; }
 .nxt-sub b { color: #fff; }
-.nxt-mood { padding: 6px 14px; border-radius: 99px; font-family: var(--font-body); font-size: .8em; font-weight: 800; }
-.nxt-mood i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
-.nxt-mood.t-good { color: #4fe3c8; background: rgba(0, 201, 167, .14); border: 1px solid rgba(0, 201, 167, .4); }
-.nxt-mood.t-warn { color: #ffb86b; background: rgba(255, 138, 42, .14); border: 1px solid rgba(255, 138, 42, .4); }
-.nxt-mood.t-calm { color: #b49bff; background: rgba(168, 121, 255, .14); border: 1px solid rgba(168, 121, 255, .4); }
 .nxt-help { width: 26px; height: 26px; font-size: .8em; }
-.nxt-need { grid-template-columns: 30px 84px minmax(0, 1fr) 46px; gap: 10px; padding: 7px 0; }
-.nxt-need-ic { font-size: 1.15em; }
-.nxt-need-l { color: #dfe2ff; font-size: .92em; }
-.nxt-need b { text-align: right; font-family: var(--font-title); color: #fff; }
 .nxt-bar { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .08); }
 .nxt-bar i { display: block; height: 100%; border-radius: inherit; transition: width .6s ease; }
-.c-food { color: #00C9A7; } .nxt-bar.c-food i { background: linear-gradient(90deg, #00a88a, #4fe3c8); }
-.c-fun { color: #4B8DFF; } .nxt-bar.c-fun i { background: linear-gradient(90deg, #2f6bff, #6aa8ff); }
-.c-rest { color: #A879FF; } .nxt-bar.c-rest i { background: linear-gradient(90deg, #7c4dff, #b49bff); }
 .nxt-bar.c-gold i { background: linear-gradient(90deg, #F2A900, #FFE680); }
 .nxt-checks { list-style: none; }
 .nxt-checks li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; color: #dfe2ff; }
@@ -84,20 +69,10 @@
 .nxt-prizes > span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; text-align: center; font-size: .8em; font-weight: 700; color: #dfe2ff; background: rgba(29, 32, 114, .6); border: 1px solid rgba(152, 160, 255, .2); }
 .nxt-prizes > span > b { color: #fff; font-size: 1.05em; }
 .nxt-prizes > span.on { border-color: #00C9A7; }
-.nxt-shop .btn { margin-top: 10px; }
 
 /* ── Paneles inferiores ───────────────────────────────────── */
 .nxt-panel { padding: 20px; border-radius: 24px; background: var(--bg-surface); border: 1px solid rgba(152, 160, 255, .22); }
 .nxt-panel h3 small { flex-basis: 100%; font-family: var(--font-body); font-weight: 500; font-size: .74em; color: var(--text-muted); }
-.nxt-foods { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-.nxt-food { display: flex; align-items: center; padding: 16px 12px 12px; border-radius: 18px; background: var(--bg-dark); border: 1px solid var(--panel-border); }
-.nxt-food.empty { opacity: .62; }
-.nxt-food-ic { width: 56px; height: 56px; place-items: center; font-size: 1.7em; color: var(--primary); background: rgba(var(--primary-rgb), .1); }
-.nxt-food b { font-family: var(--font-title); }
-.nxt-food small { color: var(--text-muted); font-size: .76em; line-height: 1.3; min-height: 2.6em; }
-.nxt-food-fx { color: #4fe3c8; font-size: .74em; }
-.nxt-food-foot { margin-top: 6px; }
-.nxt-food-n { font-family: var(--font-title); font-weight: 800; }
 .nxt-slot > b { display: block; margin-bottom: 8px; font-family: var(--font-title); }
 .nxt-wear { gap: 10px; padding: 2px 2px 8px; scrollbar-width: thin; }
 .nxt-wear-it { flex: none; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; border-radius: 16px; cursor: pointer; font: inherit; color: var(--text); background: var(--bg-dark); border: 1.5px solid var(--panel-border); }
@@ -157,17 +132,13 @@
 
 /* ── Animaciones de Nexito ────────────────────────────────── */
 .nxp-float { animation: nxp-bob 3.4s ease-in-out infinite; transform-origin: 118px 216px; }
-.m-sleepy .nxp-float { animation: nxp-snooze 4.5s ease-in-out infinite; }
 .nxp-blink { animation: nxp-lid 5s infinite; transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); }
 .nxp-blink + .nxp-blink { animation-delay: .04s; }
 .nxp-antenna { animation: nxp-sway 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-.nxp-zzz text { animation: nxp-z 2.6s ease-in-out infinite; }
-.nxp-zzz text:nth-child(2) { animation-delay: .4s; } .nxp-zzz text:nth-child(3) { animation-delay: .8s; }
 .nxp-glow { animation: nxp-glow 1.8s ease-in-out infinite; }
 .nxp-aura { animation: nxp-glow 2.4s ease-in-out infinite; }
 .nxp-light { animation: nxp-glow 1.2s ease-in-out infinite; }
 @keyframes nxp-bob { 50% { transform: translateY(-6px); } }
-@keyframes nxp-snooze { 50% { transform: scale(1.02, .98); } }
 @keyframes nxp-lid { 0%, 93%, 100% { transform: scaleY(0); } 96.5% { transform: scaleY(1); } }
 @keyframes nxp-sway { 50% { transform: rotate(6deg); } }
 /* Cúpulas: nieve, burbujas, peces, algas, mariposas y planetas (unidades del dibujo a escala 1620) */
@@ -181,11 +152,10 @@
 @keyframes nxp-bubble { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(-820px); opacity: 0; } }
 @keyframes nxp-swim { 50% { transform: translate(-120px, 20px); } }
 @keyframes nxp-flutter { 50% { transform: translate(14px, -30px); } }
-@keyframes nxp-z { 0%, 100% { opacity: .2; transform: translateY(4px); } 50% { opacity: 1; transform: none; } }
 @keyframes nxp-glow { 50% { opacity: .45; } }
 @keyframes nxp-jump { 30% { transform: translateY(-22px) scale(1.05, .95); } 60% { transform: translateY(0) scale(.96, 1.04); } }
 @keyframes nxp-pop { from { opacity: 0; transform: scale(.8); } }
-:root[data-motion="reduced"] .nxp-float, :root[data-motion="reduced"] .nxp-blink, :root[data-motion="reduced"] .nxp-antenna, :root[data-motion="reduced"] .nxp-snow, :root[data-motion="reduced"] .nxp-bubble, :root[data-motion="reduced"] .nxp-swim, :root[data-motion="reduced"] .nxp-flutter, :root[data-motion="reduced"] .nxp-orbit, :root[data-motion="reduced"] .nxp-sway, :root[data-motion="reduced"] .nxp-zzz text, :root[data-motion="reduced"] .nxp-glow,
+:root[data-motion="reduced"] .nxp-float, :root[data-motion="reduced"] .nxp-blink, :root[data-motion="reduced"] .nxp-antenna, :root[data-motion="reduced"] .nxp-snow, :root[data-motion="reduced"] .nxp-bubble, :root[data-motion="reduced"] .nxp-swim, :root[data-motion="reduced"] .nxp-flutter, :root[data-motion="reduced"] .nxp-orbit, :root[data-motion="reduced"] .nxp-sway, :root[data-motion="reduced"] .nxp-glow,
 :root[data-motion="reduced"] .nxp-aura, :root[data-motion="reduced"] .nxp-light, :root[data-motion="reduced"] .nh-pet-art .nxp-body, :root[data-motion="reduced"] .nxt-bubble { animation: none; }
 
 /* Perfil y rankings */
@@ -216,7 +186,5 @@ html[data-pet-hidden] .nav-item[data-route="pet"] { display: none; }
     .nxt-streak { gap: 10px; padding: 10px 12px 10px 14px; }
     .nxt-streak b { font-size: 1.4em; }
     .nxt-acts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .nxt-need { grid-template-columns: 26px 74px minmax(0, 1fr) 42px; gap: 8px; }
-    .nxt-foods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .nxt-form .form-control { width: 100%; }
 }

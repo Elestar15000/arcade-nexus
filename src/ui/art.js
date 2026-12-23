@@ -100,105 +100,82 @@ import { Nexus } from '../core/namespace.js';
     }
 
     // ── Nexito ──────────────────────────────────────────────
-    // Bolita amarilla de ojos grandes con bracitos y piececitos, dentro de una cúpula de cristal sobre un
-    // pedestal índigo. El cuerpo y la cúpula por defecto son IMÁGENES (assets/nexito/*.webp); la cara
-    // pintada se anima y cambia de humor con párpados y gestos dibujados encima (en píxeles de la imagen, 1254).
-    // La ropa y los zzz van en la escala de 240 de siempre (el «espacio de Nexito»).
-    // opts: { mood, outfit: { 'pet-hat', 'pet-glasses', 'pet-scarf', 'pet-dome' }, scene }
+    // Bolita amarilla de ojos grandes con bracitos y piececitos, dentro de una cúpula de cristal sobre un pedestal.
+    // Siempre el mismo diseño (sin estados de ánimo). Todo son IMÁGENES de 1254 px alineadas con la de Nexito:
+    //   · base: assets/nexito/nexito-default.webp (con su parpadeo dibujado encima)
+    //   · ropa (pet-scarf): Nexito entero vestido: SUSTITUYE a la base
+    //   · sombrero y accesorio (pet-hat, pet-glasses): capa transparente del mismo tamaño, ENCIMA de la base
+    //   · cúpula (pet-dome): la cúpula entera (detrás de Nexito) + sus reflejos (delante); por defecto la de assets/
+    // Las prendas y cúpulas que aún son SVG (cosmetics/svg/) se siguen dibujando como antes, en la escala de 240.
+    // opts: { outfit: { 'pet-hat', 'pet-glasses', 'pet-scarf', 'pet-dome' }, scene }
     const K = .15;
-    const ART = 'assets/nexito/';
-    // Imagen de Nexito por estado de ánimo (si no hay una propia, la de por defecto + gestos)
-    const PET_IMG = { default: ART + 'nexito-default.webp' };
-    const PET_AT = { x: 43.9, y: 77.6, s: 149.6 / 1254 };       // dónde cae la imagen (1254 px) en el espacio de Nexito
+    const ART = ((Nexus.ui && Nexus.ui.artBase) || '') + 'assets/nexito/';    // (el panel la carga desde /web/)
+    const BASE = ART + 'nexito-default.webp';
+    const DOME_IMG = { back: ART + 'cupula-default.webp', front: ART + 'cupula-default-front.webp' };
+    const PET_AT = { x: 43.9, y: 77.6, s: 149.6 / 1254 };       // dónde cae la imagen de Nexito en el espacio de 240
+    const PET_S = PET_AT.s * 1254;
+    // Nexito dentro de la cúpula (imagen de 1254): sus pies (118.5, 211) en el centro del suelo (627, 945)
+    const IN_SCALE = 4.6, IN_DOME = `translate(${627 - 118.5 * IN_SCALE} ${945 - 211 * IN_SCALE}) scale(${IN_SCALE})`;
+    // Parpadeo de la imagen por defecto: párpados sobre los ojos pintados (en píxeles de la imagen)
     const LID = '#fddf02', BR = '#6b2a00';
-    const EYES = [[450, 488, 150], [832, 488, 158]];             // ojos pintados (x, y, radio) en píxeles de la imagen
-    function face(mood) {
-        const w = (d, sw = 22) => `<path d="${d}" fill="none" stroke="${BR}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
-        const lid = (x, y, r, extra = '') => `<ellipse cx="${x}" cy="${y}" rx="${r + 12}" ry="${r + 10}" fill="${LID}"${extra}/>`;
-        const shut = (up) => EYES.map(([x, y, r]) => lid(x, y, r) + w(`M${x - r * .62} ${y + (up ? 20 : -10)}Q${x} ${y + (up ? -70 : 60)} ${x + r * .62} ${y + (up ? 20 : -10)}`, 26)).join('');
-        const drop = (x, y, sc = 1) => `<path transform="translate(${x} ${y}) scale(${sc})" d="M0 0q46 64 0 100a50 50 0 0 1-40-50q0-23 40-50z" fill="#7FD8FF" stroke="#fff" stroke-width="8"/>`;
-        const mouthOff = `<ellipse cx="632" cy="642" rx="86" ry="70" fill="${LID}"/>`;
-        const blink = EYES.map(([x, y, r]) => `<g class="nxp-blink" transform="scale(1 0)">${lid(x, y, r)}${w(`M${x - r * .7} ${y + 6}Q${x} ${y + 46} ${x + r * .7} ${y + 6}`, 22)}</g>`).join('');
-        switch (mood) {
-            case 'happy': case 'rested':
-                return shut(true) + (mood === 'rested' ? sparkle(1080, 180, 60, '#fff') + sparkle(170, 260, 40, '#fff') : '');
-            case 'sleepy':
-                return shut(false);
-            case 'tired':
-                return shut(false) + mouthOff + w('M580 640q26-22 52 0t52 0', 18) + drop(1010, 250);
-            case 'bored':
-                return EYES.map(([x, y, r]) => `<path d="M${x - r - 12} ${y + 8}A${r + 12} ${r + 10} 0 0 1 ${x + r + 12} ${y + 8}Z" fill="${LID}"/>` + w(`M${x - r} ${y + 8}H${x + r}`, 22)).join('') + mouthOff + w('M590 646H676', 18);
-            case 'sad':
-                return blink + w('M330 330L540 290M932 330L722 290', 24) + mouthOff + w('M584 670Q632 618 680 670', 20) + drop(330, 640, .8);
-            case 'hungry':
-                return blink + `<path d="M668 690q14 40 4 76" fill="none" stroke="#7FD8FF" stroke-width="18" stroke-linecap="round"/>`;
-            default:
-                return blink;
-        }
-    }
-    // ── Ropa y cúpulas de Nexito: vienen de la BASE DE DATOS ──
-    // Cada prenda o cúpula es un archivo SVG del repo de datos (cosmetics/svg/<id>.svg) que llega con el
-    // catálogo (Nexus.services.rewards) y se registra con nexito.register(item, svg). Formato:
-    //   · sombrero, accesorio, ropa: <svg viewBox="0 0 240 240" data-kind="pet-hat|pet-glasses|pet-scarf"
-    //       [data-transform="…"] [data-layer="back"]> dibujo a escala 240 (la cabeza de Nexito) </svg>
-    //   · cúpula: <svg viewBox="0 0 1620 1900" data-kind="pet-dome"> con <g data-part="back|floor|front|knob|base">
-    //       (dentro del cristal · suelo · delante · pomo · adornos del pedestal); los colores van en el catálogo (dome).
-    //   «{i}» en los id/url() se cambia por un prefijo único; hay degradados comunes: {i}cap, {i}ski, {i}rb y el
-    //   recorte del cristal {i}in.
-    const HATS = {}, GLASSES = {}, SCARF = {}, XF = {}, BACK_WEAR = new Set();
+    const EYES = [[450, 488, 150], [832, 488, 158]];
+    const BLINK = `<g transform="translate(${PET_AT.x} ${PET_AT.y}) scale(${PET_AT.s})">` + EYES.map(([x, y, r]) => `<g class="nxp-blink" transform="scale(1 0)"><ellipse cx="${x}" cy="${y}" rx="${r + 12}" ry="${r + 10}" fill="${LID}"/><path d="M${x - r * .7} ${y + 6}Q${x} ${y + 46} ${x + r * .7} ${y + 6}" fill="none" stroke="${BR}" stroke-width="22" stroke-linecap="round"/></g>`).join('') + '</g>';
+    const layer = (href) => `<image href="${href}" x="${PET_AT.x}" y="${PET_AT.y}" width="${PET_S}" height="${PET_S}"/>`;
+
+    // Prendas y cúpulas registradas desde la base de datos
+    const IMG = {};                                              // id → URL de su imagen (ropa, sombrero, accesorio)
+    const DOME_PNG = {};                                         // id → { back, front }
+    const HATS = {}, GLASSES = {}, SCARF = {}, XF = {}, BACK_WEAR = new Set();   // las que aún son SVG
     const HAT_AT = {};
     const SLOT_XF = { 'pet-hat': 'translate(-1.5 33)', 'pet-glasses': 'translate(117.5 146.5) scale(1.02) translate(-120 -128)', 'pet-scarf': 'translate(118.5 175) scale(.92 1) translate(-120 -164)', back: 'translate(0 12)' };
+    // La imagen de Nexito tiene la cabeza más alta que el dibujo antiguo: las prendas SVG se suben para que caigan en su sitio
+    const LIFT = { 'pet-hat': -15, 'pet-glasses': -11, 'pet-scarf': -6, back: -6 };
+    const lift = (slot, tf, body) => `<g transform="translate(0 ${LIFT[slot]})"><g transform="${tf}">${body}</g></g>`;
 
-    // ── Cúpulas (escala 1620) ──────────────────────────────
+    // ── Cúpulas antiguas en SVG (escala 1620) ───────────────
     // G: cristal [borde, sombra del borde, interior, sombra interior] · B: pedestal [oscuro, claro, aro claro, aro, disco]
     const DOME_IN = 'M252 1396L262 798C268 594 440 500 806 500C1172 500 1312 594 1318 798L1328 1396Z';
     const DOME_DEFAULT = { G: ['#d6e0f6', '#c4d2f2', '#eef3fc', '#e3ebfa'], B: ['#3c429e', '#5e69fc', '#b3c0f8', '#8494f5', '#58627c'] };
-    const DOMES = { '': DOME_DEFAULT };
-
-    // La imagen de Nexito tiene la cabeza más alta que el dibujo antiguo: la ropa se sube para que caiga en su sitio
-    const LIFT = { 'pet-hat': -15, 'pet-glasses': -11, 'pet-scarf': -6, back: -6 };
-    const lift = (slot, tf, body) => `<g transform="translate(0 ${LIFT[slot]})"><g transform="${tf}">${body}</g></g>`;
-    // Cúpula por defecto (imagen de 1254 px): detrás de Nexito va entera y delante sólo los reflejos del cristal.
-    // Nexito se coloca con sus pies (118.5, 211) en el centro del suelo (627, 952).
-    const DOME_IMG = { back: ART + 'cupula-default.webp', front: ART + 'cupula-default-front.webp' };
-    const IN_DOME = 'translate(-24.75 -208.5) scale(5.5)';
+    const DOMES = {};
 
     function nexito(opts = {}) {
-        const i = uid(), mood = opts.mood || 'content', o = opts.outfit || {};
-        const hatId = HATS[o['pet-hat']] ? o['pet-hat'] : '';
-        const hat = hatId ? lift('pet-hat', HAT_AT[hatId] || SLOT_XF['pet-hat'], HATS[hatId].split('{i}').join(i)) : '';
-        const wear = SCARF[o['pet-scarf']] ? o['pet-scarf'] : '';
-        const cape = BACK_WEAR.has(wear) ? lift('back', XF[wear] || SLOT_XF.back, SCARF[wear].split('{i}').join(i)) : '';
-        const scarf = wear && !BACK_WEAR.has(wear) ? lift('pet-scarf', XF[wear] || SLOT_XF['pet-scarf'], SCARF[wear].split('{i}').join(i)) : '';
-        const gl = GLASSES[o['pet-glasses']] ? o['pet-glasses'] : '';
-        const glasses = gl ? lift('pet-glasses', XF[gl] || SLOT_XF['pet-glasses'], GLASSES[gl].split('{i}').join(i)) : '';
-        const own = PET_IMG[mood], img = own || PET_IMG.default, P = PET_AT, S = P.s * 1254;
+        const i = uid(), o = opts.outfit || {};
+        const fillI = (t) => t.split('{i}').join(i);
+        // Ropa: con imagen sustituye a Nexito entero; en SVG va encima como antes
+        const wear = o['pet-scarf'] || '';
+        const base = IMG[wear] || BASE;
+        const cape = !IMG[wear] && BACK_WEAR.has(wear) && SCARF[wear] ? lift('back', XF[wear] || SLOT_XF.back, fillI(SCARF[wear])) : '';
+        const scarf = !IMG[wear] && SCARF[wear] && !BACK_WEAR.has(wear) ? lift('pet-scarf', XF[wear] || SLOT_XF['pet-scarf'], fillI(SCARF[wear])) : '';
+        const gl = o['pet-glasses'] || '';
+        const glasses = IMG[gl] ? layer(IMG[gl]) : GLASSES[gl] ? lift('pet-glasses', XF[gl] || SLOT_XF['pet-glasses'], fillI(GLASSES[gl])) : '';
+        const hatId = o['pet-hat'] || '';
+        const hat = IMG[hatId] ? layer(IMG[hatId]) : HATS[hatId] ? lift('pet-hat', HAT_AT[hatId] || SLOT_XF['pet-hat'], fillI(HATS[hatId])) : '';
         const pet = `<g class="nxp-body">
             <ellipse cx="118.5" cy="211" rx="40" ry="5" fill="#000" opacity=".18"/>
-            <image href="${img}" x="${P.x}" y="${P.y}" width="${S}" height="${S}"/>
-            ${own ? '' : `<g class="nxp-face" transform="translate(${P.x} ${P.y}) scale(${P.s})">${face(mood)}</g>`}
+            ${layer(base)}${base === BASE ? BLINK : ''}
         </g>${scarf}${glasses}${hat}`;
-        const zzz = mood === 'sleepy' ? '<g class="nxp-zzz" fill="#dfe2ff" font-family="var(--font-title), sans-serif" font-weight="800"><text x="160" y="104" font-size="18">z</text><text x="174" y="86" font-size="14">z</text><text x="186" y="72" font-size="11">z</text></g>' : '';
         const defs = `<defs><linearGradient id="${i}cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D67F8"/><stop offset="1" stop-color="#2a2f9a"/></linearGradient>
             <linearGradient id="${i}ski" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset=".5" stop-color="#ff7a59"/><stop offset="1" stop-color="#c2185b"/></linearGradient>
             <linearGradient id="${i}rb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD43B"/><stop offset=".33" stop-color="#FF6584"/><stop offset=".66" stop-color="#A879FF"/><stop offset="1" stop-color="#3DE0F5"/></linearGradient>
             <clipPath id="${i}in"><path d="${DOME_IN}"/></clipPath></defs>`;
         if (!opts.scene) {
-            return `<svg class="nx-art nx-pet m-${mood}" viewBox="44 32 152 190" aria-hidden="true" focusable="false">${defs}${cape}${pet}${zzz}</svg>`;
+            return `<svg class="nx-art nx-pet" viewBox="44 32 152 190" aria-hidden="true" focusable="false">${defs}${cape}${pet}</svg>`;
         }
-        const T = o['pet-dome'] ? DOMES[o['pet-dome']] : null;
+        const domeId = o['pet-dome'] || '';
+        const T = DOMES[domeId];
         if (!T) {
-            // Cúpula por defecto: imágenes
-            return `<svg class="nx-art nx-scene m-${mood}" viewBox="100 0 1054 1254" aria-hidden="true" focusable="false">${defs}
-                <image href="${DOME_IMG.back}" width="1254" height="1254"/>
-                <g transform="${IN_DOME}">${cape}<g class="nxp-float">${pet}</g></g>${zzz ? `<g transform="${IN_DOME}">${zzz}</g>` : ''}
-                <image href="${DOME_IMG.front}" width="1254" height="1254" pointer-events="none"/>
+            // Cúpula en imagen (la de la base de datos o la de por defecto)
+            const D = DOME_PNG[domeId] || DOME_IMG;
+            return `<svg class="nx-art nx-scene" viewBox="100 0 1054 1254" aria-hidden="true" focusable="false">${defs}
+                <image href="${D.back}" width="1254" height="1254"/>
+                <g transform="${IN_DOME}">${cape}<g class="nxp-float">${pet}</g></g>
+                ${D.front ? `<image href="${D.front}" width="1254" height="1254"/>` : ''}
             </svg>`;
         }
         const G = T.G, B = T.B;
         const knob = `<rect x="771" y="398" width="70" height="70" rx="14" fill="${G[1]}"/><ellipse cx="806" cy="462" rx="70" ry="16" fill="${G[1]}"/>
                 <circle cx="806" cy="380" r="46" fill="${G[0]}"/><path fill="${G[1]}" d="M852 380A46 46 0 0 1 772 411A46 38 0 0 0 852 380Z"/><circle cx="790" cy="364" r="12" fill="#fff"/>`;
-        return `<svg class="nx-art nx-scene m-${mood}" viewBox="4 40 236 244" aria-hidden="true" focusable="false">${defs}
+        return `<svg class="nx-art nx-scene" viewBox="4 40 236 244" aria-hidden="true" focusable="false">${defs}
             <g transform="scale(${K})">
                 <ellipse cx="810" cy="1848" rx="760" ry="28" fill="#000" opacity=".22"/>
                 <path fill="${B[0]}" d="M110 1570H1510L1580 1790H40Z"/>
@@ -218,7 +195,7 @@ import { Nexus } from '../core/namespace.js';
                 <ellipse cx="806" cy="1388" rx="415" ry="96" fill="${B[4]}"/>
                 ${T.floor ? T.floor(i) : ''}
             </g>
-            <g transform="translate(118.5 211) scale(.9) translate(-118.5 -211)">${cape}<g class="nxp-float">${pet}</g>${zzz}</g>
+            <g transform="translate(118.5 211) scale(.9) translate(-118.5 -211)">${cape}<g class="nxp-float">${pet}</g></g>
             <g transform="scale(${K})">
                 <path fill="#fff" d="M300 1120L306 800C310 660 380 586 500 548C410 600 352 690 348 800L342 1120A21 21 0 0 1 300 1120Z" opacity=".9"/>
                 <circle cx="322" cy="1180" r="21" fill="#fff" opacity=".9"/>
@@ -233,7 +210,9 @@ import { Nexus } from '../core/namespace.js';
     }
 
     /** Cúpulas y prendas registradas (desde la base de datos). */
-    nexito.list = () => ({ HATS: Object.keys(HATS), GLASSES: Object.keys(GLASSES), WEAR: Object.keys(SCARF), DOMES: Object.keys(DOMES).filter(Boolean) });
+    nexito.list = () => ({ HATS: [...new Set([...Object.keys(HATS), ...Object.keys(IMG).filter(k => KIND[k] === 'pet-hat')])], GLASSES: [...new Set([...Object.keys(GLASSES), ...Object.keys(IMG).filter(k => KIND[k] === 'pet-glasses')])],
+        WEAR: [...new Set([...Object.keys(SCARF), ...Object.keys(IMG).filter(k => KIND[k] === 'pet-scarf')])], DOMES: [...Object.keys(DOMES), ...Object.keys(DOME_PNG)] });
+    const KIND = {};
 
     // ── Registro desde el catálogo de la base de datos ─────
     const SLOT = { 'pet-hat': [70, 6, 100, 84], 'pet-glasses': [62, 100, 116, 56], 'pet-scarf': [74, 148, 92, 60] };
@@ -261,13 +240,22 @@ import { Nexus } from '../core/namespace.js';
     const fill = (s) => (i) => s.split('{i}').join(i);
     /** Olvida todo lo registrado (al recibir un catálogo nuevo). */
     nexito.clear = () => {
-        for (const o of [HATS, GLASSES, SCARF, XF, HAT_AT]) for (const k of Object.keys(o)) delete o[k];
+        for (const o of [HATS, GLASSES, SCARF, XF, HAT_AT, IMG, DOME_PNG, KIND, DOMES]) for (const k of Object.keys(o)) delete o[k];
         BACK_WEAR.clear();
-        for (const k of Object.keys(DOMES)) if (k) delete DOMES[k];
     };
-    /** Registra una prenda o cúpula: con su SVG de la base de datos o, si se creó con imagen, con la imagen. */
+    /** Registra una prenda o cúpula: con su imagen (WebP) o su SVG de la base de datos. */
     nexito.register = (it, svgText = '') => {
         if (!it || !it.id) return;
+        // Imagen subida desde el panel (WebP en la base de datos): manda sobre el SVG
+        const url = (name, sha) => /^[0-9a-f]{40}$/.test(sha || '') && Nexus.backend && Nexus.backend.url ? Nexus.backend.url(`/nximg/${name}.webp?v=${sha}`) : '';
+        // (imgUrl / imgFrontUrl: vista previa del panel, con la imagen aún sin guardar)
+        const own = it.imgUrl || url(it.id, it.img);
+        if (own) {
+            KIND[it.id] = it.kind;
+            if (it.kind === 'pet-dome') DOME_PNG[it.id] = { back: own, front: it.imgFrontUrl || url(it.id + '-front', it.imgFront) };
+            else IMG[it.id] = own;
+            return;
+        }
         const p = svgText ? svgParts(svgText) : null;
         if (SLOT[it.kind]) {
             let body = '';

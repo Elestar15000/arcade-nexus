@@ -21,7 +21,7 @@ import { Nexus } from '../core/namespace.js';
 
     /** Insignia de un logro (icono dentro de un rombo con el color de su rareza). */
     function badge(def, cls = '') {
-        return `<span class="rw-badge rarity-${esc(def.rarity)} ${cls}" style="--rc:${RCOLOR[def.rarity]}"><span class="rw-badge-ic">${esc(def.icon)}</span></span>`;
+        return `<span class="rw-badge d-grid rarity-${esc(def.rarity)} ${cls}" style="--rc:${RCOLOR[def.rarity]}"><span class="rw-badge-ic position-relative lh-1">${esc(def.icon)}</span></span>`;
     }
     const rewardLine = (def) => {
         const bits = [`+${def.xp} XP`, `${diamond(13)} +${def.rombos}`];
@@ -96,7 +96,7 @@ import { Nexus } from '../core/namespace.js';
             <div class="toast-body">
                 <span class="toast-kicker">Logro desbloqueado · ${esc(R.label)}</span>
                 <strong>${esc(def.name)}</strong>
-                <span class="toast-sub">${esc(def.desc)} · ${rewardLine(def)}</span>
+                <span class="toast-sub text-body-secondary fw-medium">${esc(def.desc)} · ${rewardLine(def)}</span>
             </div>`, { duration: def.rarity === 'rare' ? 5500 : 4500, className: 'toast-achievement rarity-' + def.rarity });
     }
 
@@ -106,13 +106,13 @@ import { Nexus } from '../core/namespace.js';
         el.className = 'rw-celebrate ' + (full ? 'is-legendary' : 'is-epic');
         el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Logro desbloqueado: ' + def.name);
         el.innerHTML = `
-            <div class="rw-cel-card" style="--rc:${RCOLOR[def.rarity]}">
-                <span class="rw-cel-kicker">${full ? '¡Logro legendario!' : 'Logro épico'}</span>
+            <div class="rw-cel-card position-relative z-1 d-flex flex-column align-items-center text-center" style="--rc:${RCOLOR[def.rarity]}">
+                <span class="rw-cel-kicker text-uppercase">${full ? '¡Logro legendario!' : 'Logro épico'}</span>
                 ${badge(def, 'xl spin')}
                 <h2>${esc(def.name)}</h2>
                 <p>${esc(def.desc)}</p>
-                <p class="rw-cel-reward">${rewardLine(def)}</p>
-                <div class="rw-cel-actions">
+                <p class="rw-cel-reward d-inline-flex flex-wrap justify-content-center align-items-center fw-bold">${rewardLine(def)}</p>
+                <div class="rw-cel-actions d-flex mt-2">
                     ${full ? '<button type="button" class="btn btn-ghost" data-share>Compartir</button>' : ''}
                     <button type="button" class="btn btn-primary" data-close>¡Genial!</button>
                 </div>
@@ -146,11 +146,11 @@ import { Nexus } from '../core/namespace.js';
     Nexus.bus.on('achievement:unlock', achievement);
     Nexus.bus.on('rewards:missions', ({ done }) => {
         if (inGame() && document.querySelector('.modal-result')) return;   // ya se ven en el modal de resultados
-        done.forEach((m, i) => setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon">${diamond(22)}</span><div class="toast-body"><span class="toast-kicker">Misión ${esc(RW().TIER_LABEL[m.tier].toLowerCase())} completada</span><strong>${esc(m.text)}</strong><span class="toast-sub">+${RW().MISSION_ROMBOS[m.tier]} Rombos${m.food && Nexus.services.pet ? ` · +1 ${esc(Nexus.services.pet.FOOD[m.food].name.toLowerCase())} para ${esc(Nexus.services.pet.name())}` : ''}</span></div>`, { duration: 4000, className: 'toast-mission' }), i * 900));
+        done.forEach((m, i) => setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon">${diamond(22)}</span><div class="toast-body"><span class="toast-kicker">Misión ${esc(RW().TIER_LABEL[m.tier].toLowerCase())} completada</span><strong>${esc(m.text)}</strong><span class="toast-sub text-body-secondary fw-medium">+${RW().MISSION_ROMBOS[m.tier]} Rombos</span></div>`, { duration: 4000, className: 'toast-mission' }), i * 900));
     });
     Nexus.bus.on('rewards:mastery', ({ game }) => {
         const g = Nexus.games.registry.get(game);
-        setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon big">${g ? esc(g.emoji) : '👑'}</span><div class="toast-body"><span class="toast-kicker">¡Maestría!</span><strong>${g ? esc(g.name) : ''}</strong><span class="toast-sub">Título «Maestro de ${g ? esc(g.name) : ''}», marco Maestría y 500 Rombos</span></div>`, { duration: 6000, className: 'toast-achievement rarity-legendary' }), 1800);
+        setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon big">${g ? esc(g.emoji) : '👑'}</span><div class="toast-body"><span class="toast-kicker">¡Maestría!</span><strong>${g ? esc(g.name) : ''}</strong><span class="toast-sub text-body-secondary fw-medium">Título «Maestro de ${g ? esc(g.name) : ''}», marco Maestría y 500 Rombos</span></div>`, { duration: 6000, className: 'toast-achievement rarity-legendary' }), 1800);
     });
 
     // ── Títulos (insignia común: barra lateral, perfil, clasificaciones, tienda y ruleta) ──
@@ -160,7 +160,7 @@ import { Nexus } from '../core/namespace.js';
         if (!it || it.kind !== 'title') return '';
         const cc = Array.isArray(it.colors) && it.colors.length >= 2 && it.colors.every(c => /^#[0-9a-fA-F]{6}$/.test(c)) ? it.colors : null;
         const style = cc ? ` style="--ta:${cc[0]};--tb:${cc[1]};--tx:${lum(cc[0], cc[1]) > .6 ? '#1b1640' : '#fff'}"` : '';
-        return `<span class="nx-title tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}${it.exclusive ? ' nx-title-excl' : ''}"${style} title="${it.exclusive ? 'Título exclusivo' : 'Título'}: ${esc(it.name)}"><span class="nx-title-ic" aria-hidden="true">${titleIcon(it)}</span><span class="nx-title-tx">${esc(it.name)}</span></span>`;
+        return `<span class="nx-title d-inline-flex align-items-center overflow-hidden align-middle tone-${esc(cc ? 'custom' : it.tone || 'oro')} nx-title-${esc(size)}${it.exclusive ? ' nx-title-excl' : ''}"${style} title="${it.exclusive ? 'Título exclusivo' : 'Título'}: ${esc(it.name)}"><span class="nx-title-ic rounded-circle" aria-hidden="true">${titleIcon(it)}</span><span class="nx-title-tx text-nowrap overflow-hidden">${esc(it.name)}</span></span>`;
     }
     let tSeq = 0;
     /** Icono de un título: su SVG propio (cosmetics/svg/<id>.svg) o, en los antiguos, el icono de serie. */
