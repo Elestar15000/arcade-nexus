@@ -1,13 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:80c08bc7a28d5a93b086ea1c8c9db145b5f5dec8",
+    "cat": "v3:d81f475ed215e94b7eec4e9b04d0724bb5e93d79",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
     "pk": "96651cd50adeb0c0b0bb8d1a90a42d56b7cd59a5"
   },
-  "updatedAt": 1798056414828,
+  "updatedAt": 1798057129166,
   "items": [
     {
       "id": "fr-silver",
@@ -610,7 +610,7 @@
       "kind": "pet-glasses",
       "name": "Gafas de sol",
       "desc": "Estilo de verano.",
-      "price": 400,
+      "price": 300,
       "svg": "svg/nx-gafas-sol.svg"
     },
     {
@@ -618,7 +618,7 @@
       "kind": "pet-glasses",
       "name": "Gafas pixeladas",
       "desc": "Deal with it.",
-      "price": 600,
+      "price": 300,
       "img": "4adc02c1902bbe9c640fe301a3af7e29f5c8783e",
       "svg": "svg/nx-gafas-pixel.svg"
     },
@@ -627,7 +627,7 @@
       "kind": "pet-glasses",
       "name": "Gafas redondas",
       "desc": "Montura dorada fina.",
-      "price": 350,
+      "price": 300,
       "svg": "svg/nx-gafas-redondas.svg"
     },
     {
@@ -635,7 +635,7 @@
       "kind": "pet-glasses",
       "name": "Gafas de corazón",
       "desc": "Enamorado del arcade.",
-      "price": 400,
+      "price": 300,
       "svg": "svg/nx-gafas-corazon.svg"
     },
     {
@@ -643,7 +643,7 @@
       "kind": "pet-glasses",
       "name": "Gafas 3D",
       "desc": "Rojo y cian, como en el cine.",
-      "price": 350,
+      "price": 300,
       "svg": "svg/nx-gafas-3d.svg"
     },
     {
@@ -651,7 +651,7 @@
       "kind": "pet-glasses",
       "name": "Gafas de esquí",
       "desc": "Para la cúpula nevada.",
-      "price": 450,
+      "price": 300,
       "svg": "svg/nx-gafas-esqui.svg"
     },
     {
@@ -659,7 +659,7 @@
       "kind": "pet-glasses",
       "name": "Monóculo",
       "desc": "Con cadenita dorada.",
-      "price": 500,
+      "price": 300,
       "svg": "svg/nx-monoculo.svg"
     },
     {
@@ -675,7 +675,8 @@
       "kind": "pet-glasses",
       "name": "Bigote",
       "desc": "Muy distinguido.",
-      "price": 250,
+      "price": 300,
+      "img": "3ca7191f7fc8c477dbf5be69404d0d7a7ae865e3",
       "svg": "svg/nx-bigote.svg"
     },
     {
@@ -757,7 +758,7 @@
       "name": "Mago",
       "desc": "Violeta y llena de estrellas.",
       "price": 1000,
-      "img": "c19569b65f261e42e634ab23f1770314bc10f135"
+      "img": "a3d3746dcdd2c70f198475348327a966fcf737f8"
     },
     {
       "id": "nx-astronauta",
@@ -1067,15 +1068,15 @@
     "nx-pirata": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M66 88Q76 54 120 56Q164 54 174 88Q150 76 120 82Q90 76 66 88Z\" fill=\"#1b1b2a\" stroke=\"#FFD43B\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>\n            <circle cx=\"120\" cy=\"68\" r=\"7\" fill=\"#fff\"/><rect x=\"116\" y=\"72\" width=\"8\" height=\"5\" rx=\"1.5\" fill=\"#fff\"/><circle cx=\"117.4\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/><circle cx=\"122.6\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/>\n            <path d=\"M108 72l24 10M132 72l-24 10\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>\n</svg>\n",
     "nx-boina": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M80 84Q76 60 116 58Q162 56 164 78Q160 90 120 90Q88 92 80 84Z\" fill=\"#c0392b\"/><path d=\"M84 84Q120 92 160 80\" fill=\"none\" stroke=\"#8e2a1f\" stroke-width=\"3\"/><path d=\"M118 58l2-6 3 6\" fill=\"#8e2a1f\"/><path d=\"M94 68q10-6 22-7\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"3\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
     "nx-aureola": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1.5 36)\">\r\n<g class=\"nxp-glow\"><ellipse cx=\"120\" cy=\"56\" rx=\"32\" ry=\"8.5\" fill=\"none\" stroke=\"#FFF2A8\" stroke-width=\"9\" opacity=\".45\"/><ellipse cx=\"120\" cy=\"56\" rx=\"32\" ry=\"8.5\" fill=\"none\" stroke=\"#FFE066\" stroke-width=\"5\"/></g>\r\n</svg>\r\n",
-    "nx-gafas-sol": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<g><path d=\"M80 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M122 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M118 122h4\" stroke=\"#FFD43B\" stroke-width=\"3\"/><path d=\"M86 120l9 9M128 120l9 9\" stroke=\"#fff\" stroke-width=\"2.5\" opacity=\".45\" stroke-linecap=\"round\"/></g>\r\n</svg>\r\n",
+    "nx-gafas-sol": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<g><path d=\"M80 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M122 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M118 122h4\" stroke=\"#FFD43B\" stroke-width=\"3\"/><path d=\"M86 120l9 9M128 120l9 9\" stroke=\"#fff\" stroke-width=\"2.5\" opacity=\".45\" stroke-linecap=\"round\"/></g>\n</svg>\n",
     "nx-gafas-pixel": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<g fill=\"#0b0c2a\"><rect x=\"78\" y=\"118\" width=\"84\" height=\"6\"/><rect x=\"82\" y=\"124\" width=\"34\" height=\"6\"/><rect x=\"124\" y=\"124\" width=\"34\" height=\"6\"/><rect x=\"86\" y=\"130\" width=\"26\" height=\"6\"/><rect x=\"128\" y=\"130\" width=\"26\" height=\"6\"/><rect x=\"86\" y=\"124\" width=\"6\" height=\"6\" fill=\"#fff\"/><rect x=\"128\" y=\"124\" width=\"6\" height=\"6\" fill=\"#fff\"/></g>\n</svg>\n",
-    "nx-gafas-redondas": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<g fill=\"#cfe8ff\" fill-opacity=\".22\" stroke=\"#c99a1e\" stroke-width=\"2.6\"><circle cx=\"100\" cy=\"128\" r=\"17\"/><circle cx=\"140\" cy=\"128\" r=\"17\"/></g><path d=\"M117 125q3-4 6 0M83 124l-8-3M157 124l8-3\" fill=\"none\" stroke=\"#c99a1e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M90 120q4-4 9-5M130 120q4-4 9-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".7\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
-    "nx-gafas-corazon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<path d=\"M100 143C74 128 80 108 100 118C120 108 126 128 100 143Z\" fill=\"#ff4f8b\" fill-opacity=\".72\" stroke=\"#c2185b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M88 120q4-3 8-1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".8\" stroke-linecap=\"round\"/><path d=\"M140 143C114 128 120 108 140 118C160 108 166 128 140 143Z\" fill=\"#ff4f8b\" fill-opacity=\".72\" stroke=\"#c2185b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M128 120q4-3 8-1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".8\" stroke-linecap=\"round\"/><path d=\"M118 124h4\" stroke=\"#c2185b\" stroke-width=\"3\"/>\r\n</svg>\r\n",
-    "nx-gafas-3d": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<rect x=\"78\" y=\"114\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#f5f5f5\" stroke=\"#cfcfcf\" stroke-width=\"1.5\"/><rect x=\"84\" y=\"118\" width=\"31\" height=\"20\" rx=\"3\" fill=\"#ff2d55\" fill-opacity=\".8\"/><rect x=\"125\" y=\"118\" width=\"31\" height=\"20\" rx=\"3\" fill=\"#18d8ff\" fill-opacity=\".8\"/><path d=\"M114 142q6-6 12 0\" fill=\"#e0e0e0\"/>\r\n</svg>\r\n",
-    "nx-gafas-esqui": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<path d=\"M64 124H176\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><rect x=\"76\" y=\"110\" width=\"88\" height=\"36\" rx=\"18\" fill=\"#1d1d2b\"/><rect x=\"81\" y=\"114\" width=\"78\" height=\"28\" rx=\"14\" fill=\"url(#{i}ski)\"/><path d=\"M90 122q14-6 30-4\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".6\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
-    "nx-monoculo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<circle cx=\"140\" cy=\"128\" r=\"18\" fill=\"#cfe8ff\" fill-opacity=\".25\" stroke=\"#d4a017\" stroke-width=\"3\"/><path d=\"M130 118q5-5 12-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\" stroke-linecap=\"round\"/><path d=\"M155 137Q166 152 160 176\" fill=\"none\" stroke=\"#d4a017\" stroke-width=\"1.8\" stroke-dasharray=\"2 2.5\"/>\r\n</svg>\r\n",
+    "nx-gafas-redondas": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<g fill=\"#cfe8ff\" fill-opacity=\".22\" stroke=\"#c99a1e\" stroke-width=\"2.6\"><circle cx=\"100\" cy=\"128\" r=\"17\"/><circle cx=\"140\" cy=\"128\" r=\"17\"/></g><path d=\"M117 125q3-4 6 0M83 124l-8-3M157 124l8-3\" fill=\"none\" stroke=\"#c99a1e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M90 120q4-4 9-5M130 120q4-4 9-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".7\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-gafas-corazon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M100 143C74 128 80 108 100 118C120 108 126 128 100 143Z\" fill=\"#ff4f8b\" fill-opacity=\".72\" stroke=\"#c2185b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M88 120q4-3 8-1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".8\" stroke-linecap=\"round\"/><path d=\"M140 143C114 128 120 108 140 118C160 108 166 128 140 143Z\" fill=\"#ff4f8b\" fill-opacity=\".72\" stroke=\"#c2185b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M128 120q4-3 8-1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".8\" stroke-linecap=\"round\"/><path d=\"M118 124h4\" stroke=\"#c2185b\" stroke-width=\"3\"/>\n</svg>\n",
+    "nx-gafas-3d": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<rect x=\"78\" y=\"114\" width=\"84\" height=\"28\" rx=\"5\" fill=\"#f5f5f5\" stroke=\"#cfcfcf\" stroke-width=\"1.5\"/><rect x=\"84\" y=\"118\" width=\"31\" height=\"20\" rx=\"3\" fill=\"#ff2d55\" fill-opacity=\".8\"/><rect x=\"125\" y=\"118\" width=\"31\" height=\"20\" rx=\"3\" fill=\"#18d8ff\" fill-opacity=\".8\"/><path d=\"M114 142q6-6 12 0\" fill=\"#e0e0e0\"/>\n</svg>\n",
+    "nx-gafas-esqui": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M64 124H176\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><rect x=\"76\" y=\"110\" width=\"88\" height=\"36\" rx=\"18\" fill=\"#1d1d2b\"/><rect x=\"81\" y=\"114\" width=\"78\" height=\"28\" rx=\"14\" fill=\"url(#{i}ski)\"/><path d=\"M90 122q14-6 30-4\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".6\" stroke-linecap=\"round\"/>\n</svg>\n",
+    "nx-monoculo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<circle cx=\"140\" cy=\"128\" r=\"18\" fill=\"#cfe8ff\" fill-opacity=\".25\" stroke=\"#d4a017\" stroke-width=\"3\"/><path d=\"M130 118q5-5 12-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\" stroke-linecap=\"round\"/><path d=\"M155 137Q166 152 160 176\" fill=\"none\" stroke=\"#d4a017\" stroke-width=\"1.8\" stroke-dasharray=\"2 2.5\"/>\n</svg>\n",
     "nx-parche": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<path d=\"M84 122L64 108M116 122L176 104\" stroke=\"#1b1b2a\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"100\" cy=\"128\" rx=\"18\" ry=\"16\" fill=\"#1b1b2a\"/><path d=\"M90 120q6-4 12-3\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".25\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
-    "nx-bigote": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<path d=\"M121 139C112 133 101 135 96 144C102 141 109 144 121 144C133 144 140 141 146 144C141 135 130 133 121 139Z\" fill=\"#4a2508\"/><path d=\"M96 144q-4-1-5-5M146 144q4-1 5-5\" fill=\"none\" stroke=\"#4a2508\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
+    "nx-bigote": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\n<path d=\"M121 139C112 133 101 135 96 144C102 141 109 144 121 144C133 144 140 141 146 144C141 135 130 133 121 139Z\" fill=\"#4a2508\"/><path d=\"M96 144q-4-1-5-5M146 144q4-1 5-5\" fill=\"none\" stroke=\"#4a2508\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n</svg>\n",
     "nx-bufanda": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\r\n<path d=\"M76 160q44 24 88 0l4 12q-48 28-96 0z\" fill=\"#FF6584\" stroke=\"#B8284A\" stroke-width=\"2\"/><path d=\"M90 170l-3 9M105 175l-2 9M120 177v9M135 175l2 9M150 170l3 9\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".55\"/><path d=\"M140 171l12 26-13 3-7-26z\" fill=\"#FF6584\" stroke=\"#B8284A\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\r\n</svg>\r\n",
     "nx-pajarita": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\">\r\n<path d=\"M120 168l-17-10q-4 10 0 20zM120 168l17-10q4 10 0 20z\" fill=\"#FF6584\" stroke=\"#a01c44\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><circle cx=\"120\" cy=\"168\" r=\"4.5\" fill=\"#a01c44\"/>\r\n</svg>\r\n",
     "nx-capa": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-scarf\" data-layer=\"back\">\r\n<path d=\"M84 112q-34 56-24 90 60 10 120 0 10-34-24-90z\" fill=\"#d8304f\"/><path d=\"M84 112q-34 56-24 90 12 2 24 3-10-40 12-90z\" fill=\"#000\" opacity=\".15\"/>\r\n</svg>\r\n",
