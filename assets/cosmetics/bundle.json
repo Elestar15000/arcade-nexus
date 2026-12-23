@@ -5,7 +5,7 @@
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
-    "pk": "98c8f041134e15bfdf52070e54fe2ac81dbf9d24"
+    "pk": "9ee7c29abe06dbba51a149781e5c039ac4766daa"
   },
   "updatedAt": 1798058425379,
   "items": [
@@ -1289,6 +1289,7 @@
       ],
       "items": [
         "av:rw-hada-amorosa",
+        "av:rw-abrazos-de-fantasia",
         "av:rw-duende-burlon"
       ]
     }
