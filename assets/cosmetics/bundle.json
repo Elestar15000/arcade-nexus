@@ -1,12 +1,12 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:4d68710b4a5f87ba148b7e00e618b2f9a7cfbced",
+    "cat": "v3:6be158066b12921db5568b3d94f38edc7a826e35",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221"
   },
-  "updatedAt": 1798035517527,
+  "updatedAt": 1798041078276,
   "items": [
     {
       "id": "fr-silver",
@@ -476,8 +476,9 @@
       "id": "nx-gorra",
       "kind": "pet-hat",
       "name": "Gorra Nexus",
-      "desc": "Gorra índigo con el rombo.",
-      "price": 400,
+      "desc": "Gorra con el rombo.",
+      "price": 500,
+      "img": "9b8b4af6a0fa3dc6feacc2a4434cb1db80e3c32c",
       "svg": "svg/nx-gorra.svg"
     },
     {
@@ -486,6 +487,7 @@
       "name": "Auriculares gamer",
       "desc": "Para concentrarse en la partida.",
       "price": 500,
+      "img": "eefbdd6256d3a4efb7416b0703ff8cb608db8bcd",
       "svg": "svg/nx-auriculares.svg"
     },
     {
@@ -493,7 +495,7 @@
       "kind": "pet-hat",
       "name": "Sombrero de copa",
       "desc": "Elegancia de casino.",
-      "price": 600,
+      "price": 500,
       "svg": "svg/nx-copa.svg"
     },
     {
@@ -510,6 +512,7 @@
       "name": "Gorro de Papá Noel",
       "desc": "Rojo, blanco y con borla.",
       "price": 500,
+      "img": "59f0bf974ad638c8f133614db3812d3f91317237",
       "svg": "svg/nx-gorro-navidad.svg"
     },
     {
@@ -517,7 +520,7 @@
       "kind": "pet-hat",
       "name": "Gorro de lana",
       "desc": "Calentito, a rayas y con pompón.",
-      "price": 350,
+      "price": 500,
       "svg": "svg/nx-gorro-lana.svg"
     },
     {
@@ -527,6 +530,7 @@
       "desc": "Evento de Navidad: gana 3 partidas de Cartas.",
       "price": 0,
       "earn": true,
+      "img": "63c2582697e5c2c9241ddd3c9eedd102d0d6e306",
       "svg": "svg/nx-reno.svg"
     },
     {
@@ -542,7 +546,7 @@
       "kind": "pet-hat",
       "name": "Sombrero vaquero",
       "desc": "¡Yiijaa!",
-      "price": 450,
+      "price": 500,
       "svg": "svg/nx-vaquero.svg"
     },
     {
@@ -575,6 +579,7 @@
       "name": "Sombrero pirata",
       "desc": "Tricornio con calavera.",
       "price": 600,
+      "img": "bb0ed2056345d394177e571c1b210b2496ea4145",
       "svg": "svg/nx-pirata.svg"
     },
     {
@@ -1054,19 +1059,19 @@
     "t-domao": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\r\n  <path d=\"M6.5 7h11a4.5 4.5 0 0 1 4.4 5.4l-.9 4.3a2.5 2.5 0 0 1-4.3 1.2L14.5 15.5h-5L7.3 17.9A2.5 2.5 0 0 1 3 16.7l-.9-4.3A4.5 4.5 0 0 1 6.5 7z\"/>\r\n  <path d=\"M7.5 10v3.5M5.8 11.8h3.5\"/>\r\n  <circle cx=\"15.5\" cy=\"11\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>\r\n  <circle cx=\"17.8\" cy=\"13\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>\r\n</svg>\r\n",
     "t-criminal": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\r\n  <path d=\"M12 22c4 0 7-2.8 7-7 0-4.5-3.5-7-4.5-11-2 1.5-3 3.5-3 6-1.5-1-2-2.5-2-4C6.5 8 5 11 5 15c0 4.2 3 7 7 7z\"/>\r\n  <path d=\"M12 22a3 3 0 0 1-3-3c0-2 1.5-2.8 3-5 1.5 2.2 3 3 3 5a3 3 0 0 1-3 3z\"/>\r\n</svg>\r\n",
     "t-este-tio": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\r\n  <path d=\"M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z\"/>\r\n  <path d=\"m12 15-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z\"/>\r\n  <path d=\"M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5\"/>\r\n</svg>\r\n",
-    "nx-gorra": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M82 86q4-34 38-36t38 36q-38-10-76 0z\" fill=\"url(#{i}cap)\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M152 84q26-6 34 4q-14 6-36 2z\" fill=\"#2a2f9a\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M120 54l8 9-8 9-8-9z\" fill=\"#FFD43B\" stroke=\"#11134a\" stroke-width=\"1.5\"/><circle cx=\"120\" cy=\"50\" r=\"3\" fill=\"#FF6584\"/>\r\n</svg>\r\n",
-    "nx-auriculares": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1 26) scale(.86 .92) translate(19 4)\">\r\n<path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#5D67F8\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"56\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#FF6584\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><rect x=\"164\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#3DE0F5\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><circle cx=\"66\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"174\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/>\r\n</svg>\r\n",
-    "nx-copa": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M96 40h48l-3 42H99z\" fill=\"#15163f\"/><path d=\"M97 64h46l-1 10H98z\" fill=\"#FF6584\"/><ellipse cx=\"120\" cy=\"84\" rx=\"40\" ry=\"8\" fill=\"#15163f\"/><path d=\"M104 46v28\" stroke=\"#fff\" stroke-opacity=\".18\" stroke-width=\"5\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
+    "nx-gorra": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M82 86q4-34 38-36t38 36q-38-10-76 0z\" fill=\"url(#{i}cap)\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M152 84q26-6 34 4q-14 6-36 2z\" fill=\"#2a2f9a\" stroke=\"#11134a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M120 54l8 9-8 9-8-9z\" fill=\"#FFD43B\" stroke=\"#11134a\" stroke-width=\"1.5\"/><circle cx=\"120\" cy=\"50\" r=\"3\" fill=\"#FF6584\"/>\n</svg>\n",
+    "nx-auriculares": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1 26) scale(.86 .92) translate(19 4)\">\n<path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#2a2f9a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M70 124q0-66 50-66t50 66\" fill=\"none\" stroke=\"#5D67F8\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"56\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#FF6584\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><rect x=\"164\" y=\"110\" width=\"20\" height=\"34\" rx=\"9\" fill=\"#3DE0F5\" stroke=\"#2a2f9a\" stroke-width=\"3.5\"/><circle cx=\"66\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/><circle cx=\"174\" cy=\"127\" r=\"3\" fill=\"#fff\" opacity=\".7\"/>\n</svg>\n",
+    "nx-copa": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M96 40h48l-3 42H99z\" fill=\"#15163f\"/><path d=\"M97 64h46l-1 10H98z\" fill=\"#FF6584\"/><ellipse cx=\"120\" cy=\"84\" rx=\"40\" ry=\"8\" fill=\"#15163f\"/><path d=\"M104 46v28\" stroke=\"#fff\" stroke-opacity=\".18\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n</svg>\n",
     "nx-corona": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M90 88l3-36 15 16 12-26 12 26 15-16 3 36q-30-8-60 0z\" fill=\"#FFD43B\" stroke=\"#B87A00\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M93 80q27-6 54 0\" fill=\"none\" stroke=\"#B87A00\" stroke-width=\"2\"/><circle cx=\"120\" cy=\"72\" r=\"5\" fill=\"#FF6584\" stroke=\"#fff\" stroke-width=\"1.2\"/><circle cx=\"103\" cy=\"77\" r=\"3.8\" fill=\"#3DE0F5\"/><circle cx=\"137\" cy=\"77\" r=\"3.8\" fill=\"#A879FF\"/>\r\n</svg>\r\n",
-    "nx-gorro-navidad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M86 86Q90 48 122 42Q152 38 170 66L164 74Q154 60 142 62Q152 74 154 86Z\" fill=\"#d62839\"/><path d=\"M96 80Q100 54 122 48\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M142 62Q152 74 154 86L146 86Q146 72 142 62Z\" fill=\"#a51d2c\"/>\r\n            <rect x=\"80\" y=\"78\" width=\"80\" height=\"15\" rx=\"7.5\" fill=\"#fff\" stroke=\"#d9e2ee\" stroke-width=\"1.5\"/><path d=\"M88 82q3 3 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0\" fill=\"none\" stroke=\"#dfe6f2\" stroke-width=\"2\"/><circle cx=\"167\" cy=\"74\" r=\"9\" fill=\"#fff\" stroke=\"#d9e2ee\" stroke-width=\"1.5\"/><circle cx=\"164\" cy=\"71\" r=\"3\" fill=\"#fff\"/>\r\n</svg>\r\n",
-    "nx-gorro-lana": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M82 88Q80 46 120 46Q160 46 158 88Z\" fill=\"#3DA5F5\"/><path d=\"M84 70H156M82 60H158\" stroke=\"#fff\" stroke-width=\"5\" opacity=\".85\"/><path d=\"M98 52Q110 48 120 48\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"4\" stroke-linecap=\"round\"/>\r\n            <rect x=\"78\" y=\"78\" width=\"84\" height=\"15\" rx=\"6\" fill=\"#2a6fd1\"/><path d=\"M86 80v11M94 80v11M102 80v11M110 80v11M118 80v11M126 80v11M134 80v11M142 80v11M150 80v11\" stroke=\"#1f58ad\" stroke-width=\"2.5\"/>\r\n            <circle cx=\"120\" cy=\"44\" r=\"10\" fill=\"#fff4d6\"/><circle cx=\"116\" cy=\"40\" r=\"3.5\" fill=\"#fff\"/>\r\n</svg>\r\n",
-    "nx-reno": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M80 94Q120 70 160 94\" fill=\"none\" stroke=\"#6b3d1a\" stroke-width=\"5\" stroke-linecap=\"round\"/>\r\n            <g fill=\"none\" stroke=\"#9b6a3c\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M92 84L84 56M86 64L72 58M85 60L92 46M88 72L76 72\"/><path d=\"M148 84L156 56M154 64L168 58M155 60L148 46M152 72L164 72\"/></g>\r\n            <path d=\"M112 80q-10-8-18-2q8 8 18 2zM128 80q10-8 18-2q-8 8-18 2z\" fill=\"#2e8b3e\" stroke=\"#1d6a2c\" stroke-width=\"1.2\"/><circle cx=\"116\" cy=\"79\" r=\"3.6\" fill=\"#d62839\"/><circle cx=\"124\" cy=\"79\" r=\"3.6\" fill=\"#d62839\"/><circle cx=\"120\" cy=\"74\" r=\"3.6\" fill=\"#e8394a\"/>\r\n            <circle cx=\"120\" cy=\"88\" r=\"5\" fill=\"#FFD43B\" stroke=\"#b98a00\" stroke-width=\"1.5\"/><path d=\"M117 89h6\" stroke=\"#b98a00\" stroke-width=\"1.5\"/>\r\n</svg>\r\n",
+    "nx-gorro-navidad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M86 86Q90 48 122 42Q152 38 170 66L164 74Q154 60 142 62Q152 74 154 86Z\" fill=\"#d62839\"/><path d=\"M96 80Q100 54 122 48\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M142 62Q152 74 154 86L146 86Q146 72 142 62Z\" fill=\"#a51d2c\"/>\n            <rect x=\"80\" y=\"78\" width=\"80\" height=\"15\" rx=\"7.5\" fill=\"#fff\" stroke=\"#d9e2ee\" stroke-width=\"1.5\"/><path d=\"M88 82q3 3 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0\" fill=\"none\" stroke=\"#dfe6f2\" stroke-width=\"2\"/><circle cx=\"167\" cy=\"74\" r=\"9\" fill=\"#fff\" stroke=\"#d9e2ee\" stroke-width=\"1.5\"/><circle cx=\"164\" cy=\"71\" r=\"3\" fill=\"#fff\"/>\n</svg>\n",
+    "nx-gorro-lana": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M82 88Q80 46 120 46Q160 46 158 88Z\" fill=\"#3DA5F5\"/><path d=\"M84 70H156M82 60H158\" stroke=\"#fff\" stroke-width=\"5\" opacity=\".85\"/><path d=\"M98 52Q110 48 120 48\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n            <rect x=\"78\" y=\"78\" width=\"84\" height=\"15\" rx=\"6\" fill=\"#2a6fd1\"/><path d=\"M86 80v11M94 80v11M102 80v11M110 80v11M118 80v11M126 80v11M134 80v11M142 80v11M150 80v11\" stroke=\"#1f58ad\" stroke-width=\"2.5\"/>\n            <circle cx=\"120\" cy=\"44\" r=\"10\" fill=\"#fff4d6\"/><circle cx=\"116\" cy=\"40\" r=\"3.5\" fill=\"#fff\"/>\n</svg>\n",
+    "nx-reno": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M80 94Q120 70 160 94\" fill=\"none\" stroke=\"#6b3d1a\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n            <g fill=\"none\" stroke=\"#9b6a3c\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M92 84L84 56M86 64L72 58M85 60L92 46M88 72L76 72\"/><path d=\"M148 84L156 56M154 64L168 58M155 60L148 46M152 72L164 72\"/></g>\n            <path d=\"M112 80q-10-8-18-2q8 8 18 2zM128 80q10-8 18-2q-8 8-18 2z\" fill=\"#2e8b3e\" stroke=\"#1d6a2c\" stroke-width=\"1.2\"/><circle cx=\"116\" cy=\"79\" r=\"3.6\" fill=\"#d62839\"/><circle cx=\"124\" cy=\"79\" r=\"3.6\" fill=\"#d62839\"/><circle cx=\"120\" cy=\"74\" r=\"3.6\" fill=\"#e8394a\"/>\n            <circle cx=\"120\" cy=\"88\" r=\"5\" fill=\"#FFD43B\" stroke=\"#b98a00\" stroke-width=\"1.5\"/><path d=\"M117 89h6\" stroke=\"#b98a00\" stroke-width=\"1.5\"/>\n</svg>\n",
     "nx-bruja": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<ellipse cx=\"120\" cy=\"86\" rx=\"52\" ry=\"9\" fill=\"#2f1850\"/><path d=\"M92 84Q110 62 116 26Q120 16 128 24Q132 40 150 84Z\" fill=\"#4b2a7a\"/><path d=\"M116 26Q120 16 128 24Q124 22 120 34Z\" fill=\"#5d3a92\"/>\r\n            <path d=\"M95 74Q120 82 147 74L150 84Q120 92 92 84Z\" fill=\"#ff8c1a\"/><rect x=\"113\" y=\"74\" width=\"14\" height=\"12\" rx=\"2\" fill=\"none\" stroke=\"#FFD43B\" stroke-width=\"2.5\"/><path d=\"M104 46q4-10 10-16\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".2\" stroke-width=\"4\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
-    "nx-vaquero": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M64 82Q72 96 120 94Q168 96 176 82Q168 78 158 84Q120 92 82 84Q72 78 64 82Z\" fill=\"#8b5a2b\" stroke=\"#5c3a17\" stroke-width=\"2\"/><path d=\"M88 84Q84 56 104 50Q120 60 136 50Q156 56 152 84Q120 90 88 84Z\" fill=\"#a8703a\" stroke=\"#5c3a17\" stroke-width=\"2\"/>\r\n            <path d=\"M89 76Q120 82 151 76L152 84Q120 90 88 84Z\" fill=\"#4a2a10\"/><path d=\"M98 60Q102 54 108 54\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M118 79l3-3 3 3-3 3z\" fill=\"#FFD43B\"/>\r\n</svg>\r\n",
+    "nx-vaquero": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M64 82Q72 96 120 94Q168 96 176 82Q168 78 158 84Q120 92 82 84Q72 78 64 82Z\" fill=\"#8b5a2b\" stroke=\"#5c3a17\" stroke-width=\"2\"/><path d=\"M88 84Q84 56 104 50Q120 60 136 50Q156 56 152 84Q120 90 88 84Z\" fill=\"#a8703a\" stroke=\"#5c3a17\" stroke-width=\"2\"/>\n            <path d=\"M89 76Q120 82 151 76L152 84Q120 90 88 84Z\" fill=\"#4a2a10\"/><path d=\"M98 60Q102 54 108 54\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M118 79l3-3 3 3-3 3z\" fill=\"#FFD43B\"/>\n</svg>\n",
     "nx-chef": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<g fill=\"#fff\" stroke=\"#d8dde8\" stroke-width=\"2\"><circle cx=\"98\" cy=\"54\" r=\"16\"/><circle cx=\"142\" cy=\"54\" r=\"16\"/><circle cx=\"120\" cy=\"44\" r=\"19\"/></g><rect x=\"90\" y=\"54\" width=\"60\" height=\"34\" rx=\"4\" fill=\"#fff\" stroke=\"#d8dde8\" stroke-width=\"2\"/>\r\n            <path d=\"M104 62v22M120 60v24M136 62v22\" stroke=\"#e3e8f0\" stroke-width=\"2.5\"/><rect x=\"90\" y=\"80\" width=\"60\" height=\"8\" rx=\"3\" fill=\"#eef2f8\"/>\r\n</svg>\r\n",
     "nx-fiesta": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<g transform=\"rotate(-12 120 88)\"><path d=\"M98 88L120 30L142 88Z\" fill=\"#FF6584\"/><path d=\"M106 68L134 68M101 80L139 80M112 54L128 54\" stroke=\"#FFD43B\" stroke-width=\"5\"/><circle cx=\"112\" cy=\"74\" r=\"2.4\" fill=\"#3DE0F5\"/><circle cx=\"128\" cy=\"62\" r=\"2.4\" fill=\"#3DE0F5\"/>\r\n            <circle cx=\"120\" cy=\"28\" r=\"7\" fill=\"#FFD43B\"/><path d=\"M114 24l12 8M126 24l-12 8M120 20v16\" stroke=\"#ff9f1c\" stroke-width=\"2\"/></g>\r\n</svg>\r\n",
     "nx-flores": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M78 90Q120 74 162 90\" fill=\"none\" stroke=\"#3a9d3a\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M90 84q-6-6-12-2q6 6 12 2zM150 84q6-6 12-2q-6 6-12 2z\" fill=\"#4cb84c\"/>\r\n            <g><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(0 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(72 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(144 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(216 84 88)\"/><ellipse cx=\"84\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(288 84 88)\"/><circle cx=\"84\" cy=\"88\" r=\"3.6\" fill=\"#FFD43B\"/></g><g><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(0 101 82)\"/><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(90 101 82)\"/><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(180 101 82)\"/><circle cx=\"101\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(270 101 82)\"/><circle cx=\"101\" cy=\"82\" r=\"3\" fill=\"#2a1a1a\"/></g><g><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(0 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(72 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(144 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(216 120 79)\"/><ellipse cx=\"120\" cy=\"73\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(288 120 79)\"/><circle cx=\"120\" cy=\"79\" r=\"3.6\" fill=\"#FFD43B\"/></g><g><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(0 139 82)\"/><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(90 139 82)\"/><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(180 139 82)\"/><circle cx=\"139\" cy=\"77\" r=\"5.2\" fill=\"#e8394a\" transform=\"rotate(270 139 82)\"/><circle cx=\"139\" cy=\"82\" r=\"3\" fill=\"#2a1a1a\"/></g><g><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(0 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(72 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(144 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(216 156 88)\"/><ellipse cx=\"156\" cy=\"82\" rx=\"3.4\" ry=\"6\" fill=\"#fff\" transform=\"rotate(288 156 88)\"/><circle cx=\"156\" cy=\"88\" r=\"3.6\" fill=\"#FFD43B\"/></g>\r\n</svg>\r\n",
-    "nx-pirata": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M66 88Q76 54 120 56Q164 54 174 88Q150 76 120 82Q90 76 66 88Z\" fill=\"#1b1b2a\" stroke=\"#FFD43B\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>\r\n            <circle cx=\"120\" cy=\"68\" r=\"7\" fill=\"#fff\"/><rect x=\"116\" y=\"72\" width=\"8\" height=\"5\" rx=\"1.5\" fill=\"#fff\"/><circle cx=\"117.4\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/><circle cx=\"122.6\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/>\r\n            <path d=\"M108 72l24 10M132 72l-24 10\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
+    "nx-pirata": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\n<path d=\"M66 88Q76 54 120 56Q164 54 174 88Q150 76 120 82Q90 76 66 88Z\" fill=\"#1b1b2a\" stroke=\"#FFD43B\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>\n            <circle cx=\"120\" cy=\"68\" r=\"7\" fill=\"#fff\"/><rect x=\"116\" y=\"72\" width=\"8\" height=\"5\" rx=\"1.5\" fill=\"#fff\"/><circle cx=\"117.4\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/><circle cx=\"122.6\" cy=\"67\" r=\"1.8\" fill=\"#1b1b2a\"/>\n            <path d=\"M108 72l24 10M132 72l-24 10\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>\n</svg>\n",
     "nx-boina": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\">\r\n<path d=\"M80 84Q76 60 116 58Q162 56 164 78Q160 90 120 90Q88 92 80 84Z\" fill=\"#c0392b\"/><path d=\"M84 84Q120 92 160 80\" fill=\"none\" stroke=\"#8e2a1f\" stroke-width=\"3\"/><path d=\"M118 58l2-6 3 6\" fill=\"#8e2a1f\"/><path d=\"M94 68q10-6 22-7\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".25\" stroke-width=\"3\" stroke-linecap=\"round\"/>\r\n</svg>\r\n",
     "nx-aureola": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-hat\" data-transform=\"translate(-1.5 36)\">\r\n<g class=\"nxp-glow\"><ellipse cx=\"120\" cy=\"56\" rx=\"32\" ry=\"8.5\" fill=\"none\" stroke=\"#FFF2A8\" stroke-width=\"9\" opacity=\".45\"/><ellipse cx=\"120\" cy=\"56\" rx=\"32\" ry=\"8.5\" fill=\"none\" stroke=\"#FFE066\" stroke-width=\"5\"/></g>\r\n</svg>\r\n",
     "nx-gafas-sol": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 240\" data-kind=\"pet-glasses\">\r\n<g><path d=\"M80 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M122 122q0-8 9-8h20q9 0 9 8v4q0 15-19 15t-19-15z\" fill=\"#0b0c2a\" stroke=\"#FFD43B\" stroke-width=\"2.4\"/><path d=\"M118 122h4\" stroke=\"#FFD43B\" stroke-width=\"3\"/><path d=\"M86 120l9 9M128 120l9 9\" stroke=\"#fff\" stroke-width=\"2.5\" opacity=\".45\" stroke-linecap=\"round\"/></g>\r\n</svg>\r\n",
