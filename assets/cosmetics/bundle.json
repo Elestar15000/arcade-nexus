@@ -1,13 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:cb257ff24cc6c75db5e23d43e3dbd0d365dfd763",
+    "cat": "v3:df91077f187f92a9d2392e7876a038e3fa537663",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
     "pk": "96651cd50adeb0c0b0bb8d1a90a42d56b7cd59a5"
   },
-  "updatedAt": 1798057234540,
+  "updatedAt": 1798057292673,
   "items": [
     {
       "id": "fr-silver",
@@ -680,6 +680,14 @@
       "svg": "svg/nx-bigote.svg"
     },
     {
+      "id": "nx-casco-de-astronauta",
+      "kind": "pet-glasses",
+      "name": "Casco de Astronauta",
+      "desc": "",
+      "price": 1,
+      "img": "75602aa54ed84f551668df66be31642bf027e1e1"
+    },
+    {
       "id": "nx-bufanda",
       "kind": "pet-scarf",
       "name": "Bufanda",
@@ -765,7 +773,7 @@
       "kind": "pet-scarf",
       "name": "Astronauta",
       "desc": "",
-      "price": 1000,
+      "price": 1,
       "img": "ac8233fbf23ca32adbbf5749011c7fc277c8af7b"
     },
     {
