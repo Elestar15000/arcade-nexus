@@ -5,7 +5,7 @@
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
-    "pk": "9ee7c29abe06dbba51a149781e5c039ac4766daa"
+    "pk": "3aebad80cb6893ff31c3a0fd9f9f2ce25636671c"
   },
   "updatedAt": 1798058425379,
   "items": [
@@ -1259,39 +1259,51 @@
     {
       "id": "gamer",
       "name": "Arcade Gamer",
+      "bg": "image",
       "colors": [
         "#008a81",
         "#8000a3"
       ],
+      "img": "8589be87787393aca3b7516c06000cf0f4a691fe",
       "items": [
         "fr-gamer",
         "bn-arcade"
-      ]
+      ],
+      "startsAt": 0,
+      "endsAt": 0
     },
     {
       "id": "templo-de-hoja",
       "name": "Templo de Hoja",
+      "bg": "image",
       "colors": [
         "#008031",
         "#32a800"
       ],
+      "img": "ae5f163ed88cf279f3f03c437c02895f42496800",
       "items": [
         "av:rw-ronin-hoja",
         "bn-bambu"
-      ]
+      ],
+      "startsAt": 0,
+      "endsAt": 0
     },
     {
       "id": "bosque-magico",
       "name": "Bosque Mágico",
+      "bg": "image",
       "colors": [
         "#2e763a",
         "#8041be"
       ],
+      "img": "a6303e69d363eb595db2565deec37663831ba5e2",
       "items": [
         "av:rw-hada-amorosa",
         "av:rw-abrazos-de-fantasia",
         "av:rw-duende-burlon"
-      ]
+      ],
+      "startsAt": 0,
+      "endsAt": 0
     }
   ],
   "banners": [
