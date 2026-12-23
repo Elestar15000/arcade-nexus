@@ -2,7 +2,8 @@
    Agregados Wallet y Collection: Rombos, cosméticos propios y equipados, ruletas y control de lo que manda el cliente.
    El catálogo llega por parámetro (puerto de lectura), nunca como estado global:
      catalog = { info(id) → [tipo, precio] | null, retired: { id: sustituto | Rombos }, earn: Set (se ganan jugando),
-                 nosale: Set (no se venden), roulette: [ids de la ruleta de títulos antigua], prizes: Set (premios de ruletas) } */
+                 nosale: Set (no se venden), roulette: [ids de la ruleta de títulos antigua], prizes: Set (premios de ruletas),
+                 packs: Map (id → { items }: paquetes de la tienda) } */
 import { DomainError } from './errors.mjs';
 import { isObj, clampInt, utcDay, dayNum, isWeekend, KEY_RE, COSMETIC_RE } from './util.mjs';
 
@@ -35,6 +36,38 @@ function normalizeCollection(rw) {
     c.owned = Array.isArray(c.owned) ? c.owned : []; c.equipped = isObj(c.equipped) ? c.equipped : {};
     c.acquired = isObj(c.acquired) ? c.acquired : {}; c.revoked = Array.isArray(c.revoked) ? c.revoked : [];
     return c;
+}
+
+// ── Paquetes de cosméticos (shop/packs.json) ──
+// Varios cosméticos juntos con descuento: un 5 % por cada cosmético del paquete (4 cosméticos → 20 %), hasta 10.
+export const PACK_MIN = 2, PACK_MAX = 10, PACK_OFF = 5;
+/** Descuento (en %) de un paquete de n cosméticos. */
+export const packDiscount = (n) => Math.min(PACK_MAX, Math.max(0, n | 0)) * PACK_OFF;
+/**
+ * Precio de un paquete. priceOf(id) → Rombos del cosmético · owns(id) → si ya lo tiene.
+ * → { off (%), total (suma sin descuento), price (con descuento), pay (lo que paga por lo que le falta), missing: [ids] }
+ * Quien ya tiene alguno paga sólo los que le faltan, con el mismo descuento del paquete.
+ */
+export function packQuote(pack, priceOf, owns = () => false) {
+    const ids = Array.isArray(pack && pack.items) ? pack.items : [], off = packDiscount(ids.length), k = (100 - off) / 100;
+    let total = 0, rest = 0;
+    const missing = [];
+    for (const id of ids) {
+        const p = Math.max(0, Math.floor(+priceOf(id) || 0));
+        total += p;
+        if (!owns(id)) { rest += p; missing.push(id); }
+    }
+    return { off, total, price: Math.round(total * k), pay: Math.round(rest * k), missing };
+}
+/** Paquetes comprados por una cuenta: [{ id, at }]. */
+export function packsOf(rw) {
+    const out = [], seen = new Set();
+    for (const x of Array.isArray(rw && rw.packs) ? rw.packs.slice(-200) : []) {
+        const id = isObj(x) ? x.id : x;
+        if (typeof id !== 'string' || !RID_RE.test(id) || seen.has(id)) continue;
+        seen.add(id); out.push({ id, at: clampInt(isObj(x) ? x.at : 0, 1e13) });
+    }
+    return out;
 }
 
 // ── Ruletas ──
@@ -157,6 +190,21 @@ export function controlRewards(prev, next, { now, catalog }) {
     // Ruletas: los giros los hace y los apunta el servidor; el cliente no los decide
     out.roulette = rouletteOf(p.roulette);
     out.roulettes = rouletteSpins(p);
+    // Paquetes nuevos: se cobran juntos con su descuento (antes que los cosméticos sueltos)
+    const packsOut = packsOf(p), bought = new Set(packsOut.map((x) => x.id));
+    const claimed = new Set(Array.isArray(nc.owned) ? nc.owned : []);
+    const defs = catalog.packs instanceof Map ? catalog.packs : new Map();
+    for (const pk of packsOf(n).filter((x) => !bought.has(x.id)).slice(0, 5)) {
+        const def = defs.get(pk.id);
+        if (!def) { notes.push(`Paquete desconocido: ${pk.id}`); continue; }
+        const q = packQuote(def, (id) => { const it = info(id); return it ? it[1] : 0; }, (id) => have.has(id));
+        if (!q.missing.every((id) => claimed.has(id) && info(id))) { notes.push(`Paquete incompleto: ${pk.id}`); continue; }
+        if (paid < q.pay) { notes.push(`Paquete sin pagar: ${pk.id}`); continue; }
+        paid -= q.pay;
+        for (const id of q.missing) { revoked.delete(id); keep(id, 'pack'); }
+        bought.add(pk.id); packsOut.push({ id: pk.id, at: pk.at || now });
+    }
+    out.packs = packsOut.slice(-200);
     const prizes = catalog.prizes;
     for (const id of Array.isArray(nc.owned) ? nc.owned : []) {
         if (have.has(id) || typeof id !== 'string') continue;

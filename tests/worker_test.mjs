@@ -495,6 +495,30 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     const tc = pub.items.find((x) => x.id === 't-crack');
     ok(tc.svg === 'svg/t-crack.svg' && !tc.icon && pub.svg['t-crack'].trim() === TSVG && files.has('cosmetics/svg/t-crack.svg') && pub.items.find((x) => x.id === 't-estratega').icon, 'títulos: icono SVG propio en cosmetics/svg/ (sin icono de serie); los antiguos conservan el suyo');
 
+    // ── Paquetes de la Tienda (shop/packs.json): 5 % de descuento por cosmético, precio calculado ──
+    threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: [{ id: 'pk-malo', name: 'Malo', colors: ['#ff0000', '#0000ff'], items: ['fr-rubi', 't-domao'] }] }); } catch (e) { threw = e.message; }
+    ok(/t-domao no se puede vender/.test(threw), 'paquetes: un exclusivo no puede ir en un paquete');
+    threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: [{ id: 'pk-uno', name: 'Uno', colors: ['#ff0000', '#0000ff'], items: ['fr-rubi'] }] }); } catch (e) { threw = e.message; }
+    ok(/de 2 a 10/.test(threw), 'paquetes: de 2 a 10 cosméticos');
+    await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { note: 'pack', packs: [{ id: 'pk-rojo', name: 'Pack rojo', colors: ['#ff0044', '#7b4dff'], items: ['fr-rubi', 't-crack', 'nx-gorra'] }] });
+    pub = (await call('GET', '/api/cosmetics')).json;
+    ok(readJson('shop/packs.json').packs[0].items.length === 3 && pub.packs && pub.packs[0].id === 'pk-rojo' && pub.packs[0].colors[0] === '#ff0044', 'paquetes: en shop/packs.json y en el catálogo de la web');
+    const gk = (await acall('GET', '/api/admin/packs')).json;
+    ok(gk.db && gk.packs.length === 1, 'paquetes: GET /api/admin/packs');
+    {
+        const dani = (await call('POST', '/api/register', { name: 'Dani', password: 'secreta4' })).json.token;
+        const dsave = (rw) => call('PUT', '/api/state', { rewards: rw }, dani);
+        await dsave({ rombos: 2000, earned: 2000, cosmetics: { owned: [], equipped: {} } });
+        const pr = { 'fr-rubi': 300, 't-crack': 120, 'nx-gorra': 5 }, pay = Math.round(425 * 0.85);
+        const cl = (ids) => ({ owned: ids, equipped: {}, via: Object.fromEntries(ids.map((id) => [id, 'pack'])) });
+        r = await dsave({ earned: 2000, spent: pay - 1, rombos: 2000 - pay + 1, packs: [{ id: 'pk-rojo', at: Date.now() }], cosmetics: cl(Object.keys(pr)) });
+        const c1 = udoc('dani', 'cosmetics'), w1 = udoc('dani', 'wallet');
+        ok(!Object.keys(pr).every((id) => c1.owned.includes(id)) && !(udoc('dani', 'rewards').packs || []).length, `paquetes: pagando un Rombo menos (◆ ${pay - 1} de ${pay}) no se da el paquete`);
+        const left = Object.keys(pr).filter((id) => !c1.owned.includes(id)), pay2 = Math.round(left.reduce((n, id) => n + pr[id], 0) * 0.85);
+        r = await dsave({ earned: w1.earned, spent: w1.spent + pay2, rombos: w1.earned - w1.spent - pay2, packs: [{ id: 'pk-rojo', at: Date.now() }], cosmetics: cl(c1.owned.concat(left)) });
+        const c2 = udoc('dani', 'cosmetics'), w2 = udoc('dani', 'wallet');
+        ok(Object.keys(pr).every((id) => c2.owned.includes(id)) && udoc('dani', 'rewards').packs.some((x) => x.id === 'pk-rojo') && w2.spent === w1.spent + pay2 && c2.acquired['nx-gorra'].via, `paquetes: lo que falta con el 15 % de descuento (◆ ${pay2}) da todo y queda apuntado`);
+    }
     // ── Iconos de perfil de serie en la base de datos (avatars/) ──
     let av = await acall('GET', '/api/admin/avatars');
     ok(av.status === 200 && av.json.source === 'web', 'iconos: antes del volcado salen de la web');

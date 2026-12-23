@@ -218,7 +218,7 @@ async function deleteFile(env, path, sha, message) {
 const backoff = (attempt) => sleep(150 * 2 ** attempt + Math.random() * 120);
 /** Si una transacción no llega a guardarse, las cachés que leyeron sus escrituras se descartan. */
 function dropCaches() {
-    catalogState = null; bundleState = null; avatarsState = null; roulettesState = null; bannersState = null; adminCache = null; lbPublic = null;
+    catalogState = null; bundleState = null; avatarsState = null; roulettesState = null; packsState = null; bannersState = null; adminCache = null; lbPublic = null;
 }
 /**
  * Ejecuta fn(tx) leyendo en una única versión y guarda TODO lo que escriba en UN commit. Si otro escribió a la vez
@@ -510,7 +510,7 @@ function legacyOverlay(j) {
 
 /** Tablas del control. v2: catálogo de la base de datos · si no hay, respaldo + cambios antiguos. */
 function buildCat(cat, legacy) {
-    const info = {}, earn = new Set(), avatars = new Set(), roulette = [], nosale = new Set();
+    const info = {}, earn = new Set(), avatars = new Set(), roulette = [], nosale = new Set(), exclusive = new Set();
     let retired;
     if (cat) {
         for (const x of cat.items) {
@@ -518,6 +518,7 @@ function buildCat(cat, legacy) {
             if (x.earn || x.roulette) earn.add(x.id);
             if (x.roulette) roulette.push(x.id);
             if (x.exclusive || x.shop === false) nosale.add(x.id);
+            if (x.exclusive) exclusive.add(x.id);
             if (x.kind === 'avatar' && x.image) avatars.add(x.id.slice(3));
         }
         retired = { ...RETIRED_COSMETICS, ...cat.retired };
@@ -531,7 +532,7 @@ function buildCat(cat, legacy) {
         Object.assign(retired, (legacy && legacy.retired) || {});
     }
     for (const id of Object.keys(retired)) { delete info[id]; earn.delete(id); nosale.delete(id); }
-    return { info, earn, retired, avatars, roulette, nosale, source: cat ? 'db' : 'legacy' };
+    return { info, earn, retired, avatars, roulette, nosale, exclusive, source: cat ? 'db' : 'legacy' };
 }
 let CAT = buildCat(null, null);
 let catalogState = null;       // { at, sha (firma), cat, fmt: 'v3'|'v2'|'legacy', parts: { archivo: { sha, json } } }
@@ -738,6 +739,56 @@ const secureRandom = () => SYS.random();
 /** Un giro (lo hace el servidor con las reglas del dominio). Cobra, da el premio y lo apunta. Devuelve { id }. */
 const spinRoulette = (rw, ro) => Economy.spinRoulette(rw, ro, { now: clockNow(), rand: secureRandom, exists: (id) => !!cosmeticInfo(id) });
 
+// ── Paquetes de la Tienda (base de datos: shop/packs.json) ──
+/*
+ *   shop/packs.json  { v: 1, updatedAt, by, packs: [{ id, name, colors: [#inicio, #fin], items: [ids] }] }
+ * Varios cosméticos a la venta (con precio y no exclusivos) juntos, con un 5 % de descuento por cosmético
+ * (4 → 20 %; de 2 a 10 cosméticos). El precio no se guarda: sale siempre de los precios actuales
+ * (packages/domain/economy.mjs → packQuote). Quien ya tiene alguno paga sólo los que le faltan.
+ * Lo comprado se apunta en rewards.json → packs: [{ id, at }] y lo controla controlRewards.
+ */
+const PACKS_FILE = 'shop/packs.json';
+const { PACK_MIN, PACK_MAX } = Economy;
+/** Se puede meter en un paquete: existe, tiene precio y no es exclusivo. */
+const packable = (id) => { const it = cosmeticInfo(id); return !!it && it[1] > 0 && !CAT.exclusive.has(id); };
+/** Paquetes saneados. check: exige que los cosméticos se puedan vender (al guardar desde el panel). */
+function sanitizePacks(j, { check = false } = {}) {
+    j = isObj(j) ? j : {};
+    const errors = [], packs = [], seen = new Set();
+    for (const p0 of Array.isArray(j.packs) ? j.packs.slice(0, 60) : []) {
+        const p = isObj(p0) ? p0 : {}, id = String(p.id || '');
+        const bad = (m) => errors.push(`${id || '(sin id)'}: ${m}`);
+        if (!RID_RE.test(id) || seen.has(id)) { bad('id no válido o repetido'); continue; }
+        const name = cleanText(p.name, 40);
+        if (!name) { bad('falta el nombre'); continue; }
+        const colors = (Array.isArray(p.colors) ? p.colors : []).filter((c) => typeof c === 'string' && HEX_RE.test(c)).slice(0, 2);
+        while (colors.length < 2) colors.push(colors[0] || '#7B4DFF');
+        const items = [];
+        for (const x of Array.isArray(p.items) ? p.items.slice(0, PACK_MAX + 5) : []) {
+            const iid = String(isObj(x) ? x.id || '' : x || '');
+            if (!COSMETIC_RE.test(iid) || items.includes(iid)) continue;
+            if (check && !packable(iid)) { bad(`${iid} no se puede vender (no existe, no tiene precio o es exclusivo)`); continue; }
+            items.push(iid);
+        }
+        if (items.length < PACK_MIN || items.length > PACK_MAX) { bad(`un paquete lleva de ${PACK_MIN} a ${PACK_MAX} cosméticos`); continue; }
+        seen.add(id);
+        packs.push({ id, name, colors, items });
+    }
+    return { file: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), packs }, errors };
+}
+let packsState = null;         // { at, sha, list, map, db }
+/** Paquetes vigentes (caché de 60 s): sólo con cosméticos que se pueden vender y al menos 2. */
+async function loadPacks(env, fresh = false) {
+    if (!fresh && packsState && clockNow() - packsState.at < CATALOG_TTL && packsState.cat === CAT) return packsState;
+    try {
+        const f = await getFile(env, PACKS_FILE);
+        const all = f ? sanitizePacks(f.json).file.packs : [];
+        const list = all.map((p) => ({ ...p, items: p.items.filter(packable) })).filter((p) => p.items.length >= PACK_MIN);
+        packsState = { at: clockNow(), sha: f ? f.sha : null, all, list, map: new Map(list.map((p) => [p.id, p])), db: !!f, cat: CAT };
+    } catch (e) { if (!packsState) throw e; packsState.at = clockNow() - CATALOG_TTL / 2; }
+    return packsState;
+}
+
 /** Títulos con roulette:true (catálogos v2): pasan a la Ruleta de títulos de shop/roulettes.json como exclusivos. */
 function legacyRouletteItems(items) {
     const ids = [];
@@ -868,15 +919,15 @@ async function cosmeticsBundle(env, fresh = false) {
     for (const [id, text] of Object.entries(isObj(b.svg) ? b.svg : {})) if (wanted.has(id) && typeof text === 'string' && !svgProblem(text)) svg[id] = text;
     const version = `${st.sha.replace(/^v3:/, '').slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
     const json = { v: 3, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
-        ...(isObj(b.avatars) ? { avatars: b.avatars } : {}), ...(Array.isArray(b.roulettes) ? { roulettes: b.roulettes } : {}), ...(Array.isArray(b.banners) ? { banners: b.banners } : {}) };
+        ...(isObj(b.avatars) ? { avatars: b.avatars } : {}), ...(Array.isArray(b.roulettes) ? { roulettes: b.roulettes } : {}), ...(Array.isArray(b.packs) ? { packs: b.packs } : {}), ...(Array.isArray(b.banners) ? { banners: b.banners } : {}) };
     bundleState = { at: clockNow(), cat: st.sha, json };
     return json;
 }
 /** Firmas de lo que entra en bundle.json (para saber si está al día). */
 async function bundleSources(env) {
     const [cat, av, ro] = await Promise.all([loadCatalog(env, true), loadAvatars(env, true), loadRoulettes(env, true)]);
-    const bn = await loadBanners(env);
-    return { cat: cat.sha, av: av.sha || '', ro: ro.sha || '', bn: bn ? bn.sig : '' };
+    const bn = await loadBanners(env), pk = await loadPacks(env, true);
+    return { cat: cat.sha, av: av.sha || '', ro: ro.sha || '', bn: bn ? bn.sig : '', ...(pk.sha ? { pk: pk.sha } : {}) };
 }
 /** Rehace bundle.json con el catálogo, sus dibujos, los iconos de serie, las ruletas y los banners. */
 async function writeBundle(env, by) {
@@ -889,10 +940,11 @@ async function writeBundle(env, by) {
     const avatars = avatarsState && avatarsState.cat;
     const ro = roulettesState && roulettesState.all;
     const bn = bannersState ? bannersState.list : null;
+    const pk = packsState && packsState.db ? packsState.list : null;
     const text = serialize({ v: 3, src, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
         ...(avatars ? { avatars: { default: avatars.default, collections: avatars.collections, avatars: avatars.avatars } } : {}),
         ...(ro ? { roulettes: ro.roulettes.map((r) => ({ ...r, items: r.items.filter((x) => cosmeticInfo(x.id)) })).filter((r) => r.items.length) } : (roulettesState && roulettesState.list.length ? { roulettes: roulettesState.list } : {})),
-        ...(bn ? { banners: bn } : {}) });
+        ...(pk ? { packs: pk } : {}), ...(bn ? { banners: bn } : {}) });
     for (let attempt = 0; attempt < 5; attempt++) {
         const cur = ((await listDir(env, CATALOG_DIR)) || []).find((x) => x.name === 'bundle.json');
         try { await putText(env, BUNDLE_FILE, text, cur ? cur.sha : null, `catálogo para la web (${by})`); break; }
@@ -918,7 +970,7 @@ const { AUDIT_MAX } = Economy;
 
 /** Catálogo vigente como puerto de lectura para las reglas del dominio. */
 const catalogPort = () => ({ info: cosmeticInfo, retired: CAT.retired, earn: CAT.earn, nosale: CAT.nosale, roulette: CAT.roulette,
-    prizes: roulettesState ? roulettesState.prizes : new Set(CAT.roulette) });
+    prizes: roulettesState ? roulettesState.prizes : new Set(CAT.roulette), packs: packsState ? packsState.map : new Map() });
 /** Control de lo que manda el cliente en PUT /api/data (reglas en packages/domain/economy.mjs). */
 const controlRewards = (prev, next, now = clockNow()) => Economy.controlRewards(prev, next, { now, catalog: catalogPort() });
 
@@ -1639,6 +1691,7 @@ async function adminOps(env, by, pathname, method, body, url) {
             catalogState = null; await loadCatalog(env, true);
         }
         await pruneRoulettes(env, by);
+        packsState = null; await loadPacks(env, true);
         await writeBundle(env, by);
         await mutateAdmin(env, (j) => logAction(j, by, 'catalog', '', note), 'catálogo');
         return [200, { ok: true, source: CAT.source, items: catalog.items.length, svg: svgIds.size, files: written }];
@@ -1666,6 +1719,7 @@ async function adminOps(env, by, pathname, method, body, url) {
         if (svgFile) await deleteFile(env, `${SVG_DIR}/${id}.svg`, svgFile.sha, `cosmético ${id}: eliminado (${by})`);
         for (const f of ((await listDir(env, PET_IMG_DIR)) || []).filter((f) => f.name === `${id}.webp` || f.name === `${id}-front.webp`)) await deleteFile(env, `${PET_IMG_DIR}/${f.name}`, f.sha, `cosmético ${id}: eliminado (${by})`);
         await pruneRoulettes(env, by);
+        packsState = null; await loadPacks(env, true);
         await writeBundle(env, by);
         const text = price ? `Hemos retirado «${it.name}» de la tienda y de tu colección. Te devolvemos su precio: ${price} Rombos.` : `Hemos retirado «${it.name}» de la tienda y de tu colección.`;
         await mutateAdmin(env, (j) => {
@@ -1693,6 +1747,28 @@ async function adminOps(env, by, pathname, method, body, url) {
         await writeBundle(env, by);
         await mutateAdmin(env, (j) => logAction(j, by, 'roulettes', '', cleanText(body.note, 120) || `${file.roulettes.length} ruleta(s)`), 'ruletas');
         return [200, { ok: true, roulettes: file.roulettes.length }];
+    }
+
+    // ── Paquetes de la Tienda (shop/packs.json) ──
+    if (pathname === '/api/admin/packs' && method === 'GET') {
+        await loadCatalog(env, true);
+        const ps = await loadPacks(env, true);
+        return [200, { db: ps.db, packs: ps.all }];
+    }
+    if (pathname === '/api/admin/packs' && method === 'POST') {
+        const st = await loadCatalog(env, true);
+        if (!st.cat) throw new HttpError(409, 'Vuelca antes el catálogo de cosméticos a la base de datos.');
+        const { file, errors } = sanitizePacks({ packs: body.packs }, { check: true });
+        if (errors.length) throw new HttpError(400, 'Paquetes no válidos: ' + errors.slice(0, 6).join(' · '));
+        file.updatedAt = clockNow(); file.by = by;
+        const cur = await getFile(env, PACKS_FILE);
+        try { await putFile(env, PACKS_FILE, file, cur ? cur.sha : null, `paquetes: ${cleanText(body.note, 120) || 'cambios'} (${by})`); }
+        catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        packsState = null;
+        await loadPacks(env, true);
+        await writeBundle(env, by);
+        await mutateAdmin(env, (j) => logAction(j, by, 'packs', '', cleanText(body.note, 120) || `${file.packs.length} paquete(s)`), 'paquetes');
+        return [200, { ok: true, packs: file.packs.length }];
     }
 
     // ── Banners de la página de Inicio (banners/) ──
@@ -1992,7 +2068,7 @@ async function route(request, env, url, body) {
         const v = Results.validateResult({ game: tk.g, mode, result: body.result, elapsedMs: clockNow() - tk.t, games: Catalog.GAMES, enforce: env.RESULTS === 'enforce' });
         if (!v.ok) throw new HttpError(400, 'Resultado de partida no válido.', { code: 'bad_result' });
         const tz = Math.max(-840, Math.min(840, Math.round(Number(body.tz) || 0)));
-        if (isObj(body.state)) { if (JSON.stringify(body.state).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).'); await loadRoulettes(env); }
+        if (isObj(body.state)) { if (JSON.stringify(body.state).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).'); await loadRoulettes(env); await loadPacks(env); }
         let out = null, ctl = null;
         const { u } = await mutateUser(env, tok, (x) => {
             // El estado del jugador (misiones, Nexito, Rombos…) viaja con la partida: un solo commit
@@ -2029,7 +2105,7 @@ async function route(request, env, url, body) {
     // controlRewards). XP, estadísticas, historial y logros NO se aceptan aquí: sólo los cambia game.finish.
     if (pathname === '/api/state' && method === 'PUT') {
         if (JSON.stringify(body).length > MAX_DATA_BYTES) throw new HttpError(413, 'Los datos superan el tamaño máximo (256 KB).');
-        await loadRoulettes(env);
+        await Promise.all([loadRoulettes(env), loadPacks(env)]);
         let ctl = null;
         const { u } = await mutateUser(env, tok, (x) => { ctl = applyState(x, body); }, 'estado', { board: true });
         return [200, { updatedAt: u.updatedAt, ...stateReply(ctl, body, u) }];

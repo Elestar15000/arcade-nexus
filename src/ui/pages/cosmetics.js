@@ -2,7 +2,8 @@
    NEXUS ARCADE · ui/pages/cosmetics.js — Cosméticos
    Pestañas:
      · Tienda: las ruletas activas (las configura el panel: premios
-       de cualquier tipo, coste, giros y fechas; gira el servidor) y
+       de cualquier tipo, coste, giros y fechas; gira el servidor), los
+       paquetes (varios cosméticos con un 5 % menos por cada uno) y
        lo que está a la venta (sin lo oculto ni lo exclusivo)
      · Colección: solo los cosméticos que ya tienes, para equipar
    Los Rombos se ganan en Logros (logros, misiones y rachas).
@@ -159,6 +160,26 @@ import { Nexus } from '../../core/namespace.js';
                 ${[['all', 'Todo', '✨']].concat(RW().GROUPS.map(g => [g.id, g.name, g.icon])).map(([id, label, ic]) => `<button type="button" data-family="${id}" class="btn ${family === id ? 'active' : ''}">${ic} ${label}</button>`).join('')}</div>`;
             const groups = () => RW().GROUPS.filter(g => family === 'all' || g.id === family);
 
+            // ── Paquetes: varios cosméticos juntos con descuento (lo configura el panel) ──
+            const drawPacks = () => {
+                const list = RW().packs(); if (!list.length) return '';
+                const bal = RW().balance();
+                const card = (p) => {
+                    const partial = !p.done && p.missing.length < p.list.length;
+                    return `<article class="rw-pack${p.done ? ' done' : ''}" style="--pk1:${esc(p.colors[0])};--pk2:${esc(p.colors[1])}" data-pack-card="${esc(p.id)}">
+                        <header class="rw-pack-head d-flex align-items-center gap-2"><span class="rw-pack-kicker text-uppercase">📦 Paquete · ${p.list.length} cosméticos</span><span class="rw-pack-off ms-auto">−${p.off} %</span></header>
+                        <h4 class="rw-pack-name">${esc(p.name)}</h4>
+                        <ul class="rw-pack-items p-0 m-0">${p.list.map(it => { const own = RW().owns(it.id) && !p.missing.includes(it.id);
+                            return `<li class="${own ? 'owned' : ''}" title="${esc(it.name)}">${preview(it)}<b>${esc(it.name)}</b><small>${esc(RW().KINDS[it.kind] || '')}${own ? ' · ✓ ya es tuyo' : ''}</small></li>`; }).join('')}</ul>
+                        <footer class="rw-pack-foot d-flex flex-wrap align-items-center gap-2">
+                            ${p.done ? '<span class="rw-ok">✓ Lo tienes todo</span>' : `<span class="rw-pack-price"><s>${formatNumber(partial ? p.missing.reduce((n, id) => n + ((RW().item(id) || {}).price || 0), 0) : p.total)}</s> ${rombos(p.pay)}</span>
+                                ${partial ? `<small class="rw-pack-note">Sólo pagas los ${p.missing.length} que te faltan</small>` : ''}
+                                <button type="button" class="btn ${bal >= p.pay ? 'btn-primary' : 'btn-ghost'} btn-sm ms-auto" data-buy-pack="${esc(p.id)}">Comprar paquete</button>`}
+                        </footer></article>`;
+                };
+                return `<section class="section"><h3 class="section-title"><span>📦</span> Paquetes <small class="text-body-tertiary">un 5 % menos por cada cosmético del paquete</small></h3><div class="rw-packs">${list.map(card).join('')}</div></section>`;
+            };
+
             // ── Tienda: todo el catálogo, siempre ──
             const drawTienda = () => {
                 const bal = RW().balance(), all = RW().shopItems();
@@ -172,7 +193,7 @@ import { Nexus } from '../../core/namespace.js';
                             : '<span class="rw-earn rounded-pill">🎁 Lo entrega el equipo</span>'}</div>`;
                 };
                 const rl = RW().roulettes();
-                return `${rl.map(drawRuleta).join('')}
+                return `${rl.map(drawRuleta).join('')}${drawPacks()}
                     <section class="section">
                         <div class="rw-shop-head d-flex flex-wrap align-items-center justify-content-between"><h3 class="section-title"><span>🛍</span> Tienda <small class="text-body-tertiary">${all.length} cosméticos</small></h3>${familyBar()}</div>
                         <p class="text-body-tertiary small">Todo es cosmético. Lo comprado se equipa en Colección. Lo que no tiene precio se gana con logros, rachas de Nexito, rangos, eventos o las ruletas. Tienes ${rombos(bal)}.</p>
@@ -218,6 +239,19 @@ import { Nexus } from '../../core/namespace.js';
                     if (r.ok) { Nexus.audio.play('orbCollect'); Nexus.ui.toast(`¡${r.item.name} es tuyo! Equípalo en Colección`, { type: 'success' }); }
                     else Nexus.ui.toast(r.error, { type: 'warn' });
                     draw();
+                }));
+                $$('[data-buy-pack]', root).forEach(b => b.addEventListener('click', () => {
+                    const p = RW().packs().find(x => x.id === b.dataset.buyPack); if (!p) return draw();
+                    if (RW().balance() < p.pay) { Nexus.ui.toast(`Te faltan ${formatNumber(p.pay - RW().balance())} Rombos.`, { type: 'warn' }); return; }
+                    Nexus.ui.modal.confirm({ title: `Comprar «${p.name}»`, icon: '📦', confirmLabel: `Comprar por ${formatNumber(p.pay)} Rombos`,
+                        message: `Te llevas ${p.missing.length} cosmético${p.missing.length === 1 ? '' : 's'} con un ${p.off} % de descuento: ${p.missing.map(id => (RW().item(id) || {}).name).join(', ')}.` }).then(ok => {
+                        if (!ok || !root.isConnected) return;
+                        const r = RW().buyPack(p.id);
+                        if (r.ok) {
+                            Nexus.audio.play('orbCollect'); Nexus.ui.toast(`¡Paquete «${p.name}» comprado! Equípalo en Colección`, { type: 'success' });
+                            draw(); const sec = root.querySelector(`[data-pack-card="${CSS.escape(p.id)}"]`); if (sec) CEL().burst(sec);
+                        } else { Nexus.ui.toast(r.error, { type: 'warn' }); draw(); }
+                    });
                 }));
                 $$('[data-equip]', root).forEach(b => b.addEventListener('click', () => {
                     if (RW().equip(b.dataset.equip, b.dataset.id)) { Nexus.ui.toast('Equipado', { type: 'success' }); draw(); }

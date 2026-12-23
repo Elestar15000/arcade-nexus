@@ -116,6 +116,29 @@ ok(economy.forSale({ price: 250 }) && !economy.forSale({ price: 250, exclusive: 
     ok(big.rewards.audit.length === 1 && big.rewards.audit[0].by === 'control', 'control: las correcciones quedan en el registro');
 }
 {
+    // Paquetes: 5 % de descuento por cosmético; quien ya tiene alguno paga sólo lo que le falta
+    const price = { 'fr-a': 400, 'bn-b': 300, 't-c': 200, 'nx-d': 100 };
+    const pk = { id: 'pk-uno', items: ['fr-a', 'bn-b', 't-c', 'nx-d'] };
+    const q = economy.packQuote(pk, (id) => price[id]);
+    ok(economy.packDiscount(4) === 20 && q.total === 1000 && q.price === 800 && q.pay === 800 && q.missing.length === 4, 'paquete de 4: 20 % de descuento (1000 → 800)');
+    const q2 = economy.packQuote(pk, (id) => price[id], (id) => id === 'fr-a');
+    ok(q2.price === 800 && q2.pay === 480 && q2.missing.length === 3, 'paquete con uno ya comprado: paga sólo lo que falta con el mismo descuento');
+    ok(economy.packQuote({ items: ['fr-a', 'bn-b'] }, (id) => price[id]).price === 630 && economy.packDiscount(30) === 50, 'paquete de 2: 10 % · el descuento no pasa del 50 %');
+    const catalog = { info: (id) => (price[id] ? [{ fr: 'frame', bn: 'banner', t: 'title', nx: 'pet-hat' }[id.split('-')[0]], price[id]] : null), retired: {}, earn: new Set(), nosale: new Set(), roulette: [], prizes: new Set(), packs: new Map([['pk-uno', pk]]) };
+    const prev = { earned: 1000, spent: 0, rombos: 1000, cosmetics: { owned: [], equipped: {} } };
+    const buy = (spent, packs, owned = pk.items) => economy.controlRewards(prev, { earned: 1000, spent, rombos: 1000 - spent, packs, cosmetics: { owned, equipped: {}, via: Object.fromEntries(owned.map((id) => [id, 'pack'])) } }, { now: T0, catalog });
+    let r = buy(800, [{ id: 'pk-uno', at: T0 }]);
+    ok(r.rewards.cosmetics.owned.length === 4 && r.rewards.packs.length === 1 && r.rewards.cosmetics.via['fr-a'] === 'pack' && !r.notes.length, 'control: el paquete pagado con descuento da sus 4 cosméticos');
+    r = buy(50, [{ id: 'pk-uno', at: T0 }]);
+    ok(!r.rewards.cosmetics.owned.length && !r.rewards.packs.length && r.notes.some((n) => /Paquete sin pagar/.test(n)), 'control: un paquete sin pagar entero no da nada');
+    r = buy(700, [{ id: 'pk-uno', at: T0 }]);
+    ok(!r.rewards.packs.length && r.rewards.cosmetics.owned.length === 2, 'control: pagando menos que el paquete sólo vale lo que cubre a precio normal');
+    r = buy(800, [{ id: 'pk-falso', at: T0 }]);
+    ok(r.notes.some((n) => /desconocido/.test(n)) && r.rewards.cosmetics.owned.length === 3, 'control: un paquete que no existe no cuenta (lo pagado vale para cosméticos sueltos)');
+    const again = economy.controlRewards({ ...r.rewards, packs: [{ id: 'pk-uno', at: T0 }] }, { ...r.rewards, packs: [{ id: 'pk-uno', at: T0 }] }, { now: T0, catalog });
+    ok(again.rewards.packs.length === 1, 'control: un paquete ya comprado no se vuelve a cobrar');
+}
+{
     const r = { earned: 500, spent: 400, rombos: 100, cosmetics: { owned: ['fr-x'], equipped: { frame: 'fr-x' } } };
     economy.removeCosmetic(r, { id: 'fr-x', name: 'Marco', price: 400 }, 'Jefe', T0);
     ok(!r.cosmetics.owned.length && r.cosmetics.equipped.frame === '' && r.rombos === 500 && r.log[0].n === 400, 'cosmético eliminado: se quita, se desequipa y se reembolsa su precio');

@@ -59,6 +59,8 @@ import { Nexus } from '../core/namespace.js';
     const { LEGACY_RID } = DE;
     /** Ids de los premios de la Ruleta de títulos (compatibilidad con la versión anterior). */
     const ROULETTE = [];
+    /** Paquetes de la Tienda (base de datos: shop/packs.json): { id, name, colors: [inicio, fin], items: [ids] }. */
+    const PACKS = [];
     /** Banners del carrusel de Inicio de la base de datos (null = los de la web: assets/home/banners.js). */
     let BANNERS = null;
     /** Dibujos SVG de las prendas y cúpulas de Nexito (id → texto del .svg). */
@@ -79,7 +81,7 @@ import { Nexus } from '../core/namespace.js';
     const { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES } = DM;
 
     const Rewards = {
-        CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
+        CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, PACKS, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
         item, seasonOf, weekKey, isWeekend,
 
         data() { const d = U().data(); return d ? d.rewards : null; },
@@ -265,6 +267,38 @@ import { Nexus } from '../core/namespace.js';
             return { ok: true, item: it };
         },
 
+        // ── Paquetes (varios cosméticos con un 5 % de descuento por cada uno; regla en packages/domain/economy.mjs) ──
+        /** Paquetes de la tienda con su precio para esta cuenta: { ...pack, list (cosméticos), off, total, price, pay, missing, bought, done }. */
+        packs() {
+            const r = this.data(), bought = new Set(DE.packsOf(r).map(x => x.id));
+            return PACKS.map(p => {
+                const list = p.items.map(item).filter(Boolean);
+                const q = DE.packQuote({ items: list.map(it => it.id) }, (id) => (item(id) || {}).price || 0, (id) => this.owns(id));
+                return Object.assign({}, p, q, { list, bought: bought.has(p.id), done: !q.missing.length });
+            }).filter(p => p.list.length >= DE.PACK_MIN);
+        },
+        /** Compra un paquete: paga lo que falta con el descuento y da todos sus cosméticos. */
+        buyPack(id) {
+            const r = this.data(), p = this.packs().find(x => x.id === id);
+            if (!r || !p) return { ok: false, error: 'Ese paquete ya no está en la tienda.' };
+            if (p.done) return { ok: false, error: 'Ya tienes todo lo del paquete.' };
+            if (r.rombos < p.pay) return { ok: false, error: `Te faltan ${p.pay - r.rombos} Rombos.` };
+            if (p.pay) this.spend(p.pay, `Paquete: ${p.name}`);
+            const got = [];
+            for (const iid of p.missing) {
+                const it = item(iid); if (!it || r.cosmetics.owned.includes(iid)) continue;
+                r.cosmetics.owned.push(iid);
+                if (!r.cosmetics.via) r.cosmetics.via = {};
+                r.cosmetics.via[iid] = 'pack';
+                got.push(it);
+            }
+            r.packs = DE.packsOf(r).filter(x => x.id !== p.id).concat({ id: p.id, at: Nexus.clock.now() });
+            got.forEach(it => Nexus.bus.emit('rewards:grant', { item: it, why: p.name }));
+            U().saveData();
+            Nexus.bus.emit('rewards:change', { kind: 'pack' });
+            return { ok: true, pack: p, items: got };
+        },
+
         // ── Misiones ────────────────────────────────────────
         _daily(day) { return DM.dailyMissions(day, templates()); },
         _weekly(week) { return DM.weeklyMission(week, templates()); },
@@ -432,6 +466,13 @@ import { Nexus } from '../core/namespace.js';
             if (old.length) ROULETTES.push({ id: LEGACY_RID, name: 'Ruleta de títulos', desc: 'Un giro gratis por cuenta: te tocará uno de estos títulos exclusivos.', items: old.map(c => ({ id: c.id, weight: 1 })), cost: 0, spins: 1, startsAt: 0, endsAt: 0 });
         }
         ROULETTE.length = 0; const legacy = ROULETTES.find(r => r.id === LEGACY_RID); if (legacy) ROULETTE.push(...legacy.items.map(x => x.id));
+        PACKS.length = 0;
+        for (const p of Array.isArray(b.packs) ? b.packs : []) {
+            if (!p || typeof p !== 'object' || !/^[a-z0-9-]{2,40}$/.test(p.id || '')) continue;
+            const items = (Array.isArray(p.items) ? p.items : []).filter(x => typeof x === 'string' && BY_ID.has(x) && (BY_ID.get(x).price || 0) > 0 && !BY_ID.get(x).exclusive).slice(0, DE.PACK_MAX);
+            const colors = (Array.isArray(p.colors) ? p.colors : []).filter(c => HEX.test(c)).slice(0, 2);
+            if (items.length >= DE.PACK_MIN) PACKS.push({ id: p.id, name: String(p.name || 'Paquete').slice(0, 40), colors: colors.length === 2 ? colors : ['#7B4DFF', '#3DE0F5'], items });
+        }
         BANNERS = Array.isArray(b.banners) ? b.banners.filter(x => x && /^[a-z0-9-]{2,24}$/.test(x.id || '') && typeof x.html === 'string') : null;
         SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);
         // Iconos de perfil de serie (también en la base de datos: avatars/catalog.json)

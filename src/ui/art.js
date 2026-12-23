@@ -246,6 +246,8 @@ import { Nexus } from '../core/namespace.js';
     }
     const fill = (s) => (i) => s.split('{i}').join(i);
     /** Olvida todo lo registrado (al recibir un catálogo nuevo). */
+    /** Alto extra del lienzo de sombreros y accesorios (640 × 960): el panel lo mira para saber si esta web ya lo entiende. */
+    nexito.overTop = OVER_TOP;
     nexito.clear = () => {
         for (const o of [HATS, GLASSES, SCARF, XF, HAT_AT, IMG, DOME_PNG, KIND, DOMES]) for (const k of Object.keys(o)) delete o[k];
         BACK_WEAR.clear();
