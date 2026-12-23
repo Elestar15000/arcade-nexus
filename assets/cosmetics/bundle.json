@@ -5,7 +5,7 @@
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
-    "pk": "78f44146b6578f671aad92f477027f02eb9e710b"
+    "pk": "8137aa0761f0b19c72f0f21a1744678eed6e604d"
   },
   "updatedAt": 1798058425379,
   "items": [
@@ -1268,6 +1268,7 @@
       "items": [
         "fr-gamer",
         "nx-auriculares",
+        "nx-cupula-arcade",
         "bn-arcade"
       ],
       "startsAt": 0,
