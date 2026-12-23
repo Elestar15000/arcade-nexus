@@ -100,39 +100,40 @@ import { Nexus } from '../core/namespace.js';
     }
 
     // ── Nexito ──────────────────────────────────────────────
-    // Bolita amarilla de ojos grandes con bracitos y piececitos, dentro de una cúpula de cristal
-    // sobre un pedestal índigo. Forma única (sin evolución). Se dibuja a escala 1620 (K) y
-    // los complementos (ropa, zzz) en la escala antigua de 240.
+    // Bolita amarilla de ojos grandes con bracitos y piececitos, dentro de una cúpula de cristal sobre un
+    // pedestal índigo. El cuerpo y la cúpula por defecto son IMÁGENES (assets/nexito/*.webp); la cara
+    // pintada se anima y cambia de humor con párpados y gestos dibujados encima (en píxeles de la imagen, 1254).
+    // La ropa y los zzz van en la escala de 240 de siempre (el «espacio de Nexito»).
     // opts: { mood, outfit: { 'pet-hat', 'pet-glasses', 'pet-scarf', 'pet-dome' }, scene }
-    const K = .15, Y = '#ffd400', YD = '#e2ab01', BR = '#a94701';
+    const K = .15;
+    const ART = 'assets/nexito/';
+    // Imagen de Nexito por estado de ánimo (si no hay una propia, la de por defecto + gestos)
+    const PET_IMG = { default: ART + 'nexito-default.webp' };
+    const PET_AT = { x: 43.9, y: 77.6, s: 149.6 / 1254 };       // dónde cae la imagen (1254 px) en el espacio de Nexito
+    const LID = '#fddf02', BR = '#6b2a00';
+    const EYES = [[450, 488, 150], [832, 488, 158]];             // ojos pintados (x, y, radio) en píxeles de la imagen
     function face(mood) {
-        const w = (d, sw = 20) => `<path d="${d}" fill="none" stroke="${BR}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
-        const eyes = `<g class="nxp-eyes">
-            <circle cx="645" cy="978" r="106" fill="#fff"/><circle cx="922" cy="978" r="106" fill="#fff"/>
-            <ellipse cx="672" cy="982" rx="60" ry="67" fill="#000"/><ellipse cx="906" cy="982" rx="60" ry="67" fill="#000"/>
-            <path fill="${BR}" d="M630 1012A42 30 0 0 0 714 1012A42 18 0 0 1 630 1012Z"/><path fill="${BR}" d="M864 1012A42 30 0 0 0 948 1012A42 18 0 0 1 864 1012Z"/>
-            <circle cx="690" cy="966" r="34" fill="#fff"/><circle cx="636" cy="958" r="11" fill="#fff"/>
-            <circle cx="892" cy="969" r="32" fill="#fff"/><circle cx="944" cy="955" r="11" fill="#fff"/></g>`;
-        const mouth = `<path fill="${BR}" d="M766 1058A26 22 0 0 0 818 1058Z"/>`;
-        const drop = (x, y) => `<path d="M${x} ${y}q34 48 0 74a37 37 0 0 1-30-37q0-17 30-37z" fill="#7FD8FF" stroke="#fff" stroke-width="6"/>`;
-        const closed = (up, dy = 0) => [645, 922].map(x => w(`M${x - 80} ${978 + dy}Q${x} ${978 + dy + (up ? -90 : 50)} ${x + 80} ${978 + dy}`, 22)).join('');
+        const w = (d, sw = 22) => `<path d="${d}" fill="none" stroke="${BR}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const lid = (x, y, r, extra = '') => `<ellipse cx="${x}" cy="${y}" rx="${r + 12}" ry="${r + 10}" fill="${LID}"${extra}/>`;
+        const shut = (up) => EYES.map(([x, y, r]) => lid(x, y, r) + w(`M${x - r * .62} ${y + (up ? 20 : -10)}Q${x} ${y + (up ? -70 : 60)} ${x + r * .62} ${y + (up ? 20 : -10)}`, 26)).join('');
+        const drop = (x, y, sc = 1) => `<path transform="translate(${x} ${y}) scale(${sc})" d="M0 0q46 64 0 100a50 50 0 0 1-40-50q0-23 40-50z" fill="#7FD8FF" stroke="#fff" stroke-width="8"/>`;
+        const mouthOff = `<ellipse cx="632" cy="642" rx="86" ry="70" fill="${LID}"/>`;
+        const blink = EYES.map(([x, y, r]) => `<g class="nxp-blink" transform="scale(1 0)">${lid(x, y, r)}${w(`M${x - r * .7} ${y + 6}Q${x} ${y + 46} ${x + r * .7} ${y + 6}`, 22)}</g>`).join('');
         switch (mood) {
             case 'happy': case 'rested':
-                return closed(true, 20) + `<path d="M746 1050Q790 1124 834 1050Z" fill="${BR}"/><path d="M768 1086Q790 1068 812 1086Q790 1102 768 1086Z" fill="#ff8a7a"/>`
-                    + (mood === 'rested' ? sparkle(1140, 730, 46, '#fff') + sparkle(430, 760, 30, '#fff') : '');
-            case 'hungry':
-                return eyes + `<ellipse cx="792" cy="1076" rx="26" ry="32" fill="${BR}"/><path d="M816 1094q10 30 2 56" fill="none" stroke="#7FD8FF" stroke-width="14" stroke-linecap="round"/>`;
-            case 'bored':
-                return eyes + [645, 922].map(x => `<path d="M${x - 110} 980A110 110 0 0 1 ${x + 110} 980Z" fill="${Y}"/>`).join('')
-                    + w('M535 980H755M812 980H1032', 18) + w('M762 1070H822', 16);
-            case 'tired':
-                return closed(false) + w('M756 1072q16-14 32 0t32 0', 14) + drop(1120, 790);
+                return shut(true) + (mood === 'rested' ? sparkle(1080, 180, 60, '#fff') + sparkle(170, 260, 40, '#fff') : '');
             case 'sleepy':
-                return closed(false, 8) + `<ellipse cx="792" cy="1072" rx="15" ry="18" fill="${BR}"/>`;
+                return shut(false);
+            case 'tired':
+                return shut(false) + mouthOff + w('M580 640q26-22 52 0t52 0', 18) + drop(1010, 250);
+            case 'bored':
+                return EYES.map(([x, y, r]) => `<path d="M${x - r - 12} ${y + 8}A${r + 12} ${r + 10} 0 0 1 ${x + r + 12} ${y + 8}Z" fill="${LID}"/>` + w(`M${x - r} ${y + 8}H${x + r}`, 22)).join('') + mouthOff + w('M590 646H676', 18);
             case 'sad':
-                return eyes + w('M548 852L700 814M1019 852L867 814', 18) + w('M756 1088Q790 1052 824 1088', 14) + drop(580, 1062);
+                return blink + w('M330 330L540 290M932 330L722 290', 24) + mouthOff + w('M584 670Q632 618 680 670', 20) + drop(330, 640, .8);
+            case 'hungry':
+                return blink + `<path d="M668 690q14 40 4 76" fill="none" stroke="#7FD8FF" stroke-width="18" stroke-linecap="round"/>`;
             default:
-                return eyes + mouth;
+                return blink;
         }
     }
     // ── Ropa y cúpulas de Nexito: vienen de la BASE DE DATOS ──
@@ -154,41 +155,47 @@ import { Nexus } from '../core/namespace.js';
     const DOME_DEFAULT = { G: ['#d6e0f6', '#c4d2f2', '#eef3fc', '#e3ebfa'], B: ['#3c429e', '#5e69fc', '#b3c0f8', '#8494f5', '#58627c'] };
     const DOMES = { '': DOME_DEFAULT };
 
+    // La imagen de Nexito tiene la cabeza más alta que el dibujo antiguo: la ropa se sube para que caiga en su sitio
+    const LIFT = { 'pet-hat': -15, 'pet-glasses': -11, 'pet-scarf': -6, back: -6 };
+    const lift = (slot, tf, body) => `<g transform="translate(0 ${LIFT[slot]})"><g transform="${tf}">${body}</g></g>`;
+    // Cúpula por defecto (imagen de 1254 px): detrás de Nexito va entera y delante sólo los reflejos del cristal.
+    // Nexito se coloca con sus pies (118.5, 211) en el centro del suelo (627, 952).
+    const DOME_IMG = { back: ART + 'cupula-default.webp', front: ART + 'cupula-default-front.webp' };
+    const IN_DOME = 'translate(-24.75 -208.5) scale(5.5)';
+
     function nexito(opts = {}) {
         const i = uid(), mood = opts.mood || 'content', o = opts.outfit || {};
         const hatId = HATS[o['pet-hat']] ? o['pet-hat'] : '';
-        const hat = hatId ? `<g transform="${HAT_AT[hatId] || SLOT_XF['pet-hat']}">${HATS[hatId].split('{i}').join(i)}</g>` : '';
+        const hat = hatId ? lift('pet-hat', HAT_AT[hatId] || SLOT_XF['pet-hat'], HATS[hatId].split('{i}').join(i)) : '';
         const wear = SCARF[o['pet-scarf']] ? o['pet-scarf'] : '';
-        const cape = BACK_WEAR.has(wear) ? `<g transform="${XF[wear] || SLOT_XF.back}">${SCARF[wear].split('{i}').join(i)}</g>` : '';
-        const scarf = wear && !BACK_WEAR.has(wear) ? `<g transform="${XF[wear] || SLOT_XF['pet-scarf']}">${SCARF[wear].split('{i}').join(i)}</g>` : '';
+        const cape = BACK_WEAR.has(wear) ? lift('back', XF[wear] || SLOT_XF.back, SCARF[wear].split('{i}').join(i)) : '';
+        const scarf = wear && !BACK_WEAR.has(wear) ? lift('pet-scarf', XF[wear] || SLOT_XF['pet-scarf'], SCARF[wear].split('{i}').join(i)) : '';
         const gl = GLASSES[o['pet-glasses']] ? o['pet-glasses'] : '';
-        const glasses = gl ? `<g transform="${XF[gl] || SLOT_XF['pet-glasses']}">${GLASSES[gl].split('{i}').join(i)}</g>` : '';
-        const blush = ['sad', 'bored'].includes(mood) ? .45 : 1;
-        const pet = `<g class="nxp-body"><g transform="scale(${K})">
-            <ellipse cx="790" cy="1418" rx="270" ry="34" fill="#000" opacity=".16"/>
-            <ellipse cx="626" cy="1382" rx="98" ry="44" fill="${YD}"/><ellipse cx="958" cy="1382" rx="98" ry="44" fill="${YD}"/>
-            <ellipse cx="619" cy="1400" rx="96" ry="38" fill="${Y}"/><ellipse cx="959" cy="1400" rx="96" ry="38" fill="${Y}"/>
-            <ellipse cx="790" cy="1190" rx="300" ry="185" fill="${YD}"/>
-            <ellipse cx="790" cy="1000" rx="330" ry="257" fill="${Y}"/>
-            <ellipse cx="790" cy="1140" rx="300" ry="146" fill="${Y}"/>
-            <ellipse cx="610" cy="830" rx="120" ry="52" transform="rotate(-24 610 830)" fill="#fff" opacity=".32"/><circle cx="500" cy="900" r="16" fill="#fff" opacity=".4"/>
-            <g class="nxp-face">${face(mood)}
-            <g opacity="${blush}"><rect x="533" y="1056" width="92" height="50" rx="25" fill="#e15c3b" transform="rotate(25 579 1081)"/>
-            <rect x="955" y="1058" width="92" height="50" rx="25" fill="#e15c3b" transform="rotate(-25 1001 1083)"/></g></g>
-        </g>${scarf}<g transform="scale(${K})">
-            <ellipse cx="478" cy="1190" rx="62" ry="95" fill="${YD}" transform="rotate(-20 478 1190)"/><ellipse cx="1102" cy="1190" rx="62" ry="95" fill="${YD}" transform="rotate(20 1102 1190)"/>
-            <ellipse cx="458" cy="1135" rx="70" ry="100" fill="${Y}" transform="rotate(-25 458 1135)"/><ellipse cx="1122" cy="1135" rx="70" ry="100" fill="${Y}" transform="rotate(25 1122 1135)"/>
-            <ellipse cx="438" cy="1080" rx="22" ry="34" transform="rotate(-25 438 1080)" fill="#fff" opacity=".35"/>
-        </g>${glasses}${hat}</g>`;
-        const zzz = mood === 'sleepy' ? '<g class="nxp-zzz" fill="#dfe2ff" font-family="var(--font-title), sans-serif" font-weight="800"><text x="160" y="112" font-size="18">z</text><text x="174" y="94" font-size="14">z</text><text x="186" y="80" font-size="11">z</text></g>' : '';
+        const glasses = gl ? lift('pet-glasses', XF[gl] || SLOT_XF['pet-glasses'], GLASSES[gl].split('{i}').join(i)) : '';
+        const own = PET_IMG[mood], img = own || PET_IMG.default, P = PET_AT, S = P.s * 1254;
+        const pet = `<g class="nxp-body">
+            <ellipse cx="118.5" cy="211" rx="40" ry="5" fill="#000" opacity=".18"/>
+            <image href="${img}" x="${P.x}" y="${P.y}" width="${S}" height="${S}"/>
+            ${own ? '' : `<g class="nxp-face" transform="translate(${P.x} ${P.y}) scale(${P.s})">${face(mood)}</g>`}
+        </g>${scarf}${glasses}${hat}`;
+        const zzz = mood === 'sleepy' ? '<g class="nxp-zzz" fill="#dfe2ff" font-family="var(--font-title), sans-serif" font-weight="800"><text x="160" y="104" font-size="18">z</text><text x="174" y="86" font-size="14">z</text><text x="186" y="72" font-size="11">z</text></g>' : '';
         const defs = `<defs><linearGradient id="${i}cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D67F8"/><stop offset="1" stop-color="#2a2f9a"/></linearGradient>
             <linearGradient id="${i}ski" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset=".5" stop-color="#ff7a59"/><stop offset="1" stop-color="#c2185b"/></linearGradient>
             <linearGradient id="${i}rb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD43B"/><stop offset=".33" stop-color="#FF6584"/><stop offset=".66" stop-color="#A879FF"/><stop offset="1" stop-color="#3DE0F5"/></linearGradient>
             <clipPath id="${i}in"><path d="${DOME_IN}"/></clipPath></defs>`;
         if (!opts.scene) {
-            return `<svg class="nx-art nx-pet m-${mood}" viewBox="46 44 148 180" aria-hidden="true" focusable="false">${defs}${cape}${pet}${zzz}</svg>`;
+            return `<svg class="nx-art nx-pet m-${mood}" viewBox="44 32 152 190" aria-hidden="true" focusable="false">${defs}${cape}${pet}${zzz}</svg>`;
         }
-        const T = DOMES[o['pet-dome']] || DOMES[''], G = T.G, B = T.B;
+        const T = o['pet-dome'] ? DOMES[o['pet-dome']] : null;
+        if (!T) {
+            // Cúpula por defecto: imágenes
+            return `<svg class="nx-art nx-scene m-${mood}" viewBox="100 0 1054 1254" aria-hidden="true" focusable="false">${defs}
+                <image href="${DOME_IMG.back}" width="1254" height="1254"/>
+                <g transform="${IN_DOME}">${cape}<g class="nxp-float">${pet}</g></g>${zzz ? `<g transform="${IN_DOME}">${zzz}</g>` : ''}
+                <image href="${DOME_IMG.front}" width="1254" height="1254" pointer-events="none"/>
+            </svg>`;
+        }
+        const G = T.G, B = T.B;
         const knob = `<rect x="771" y="398" width="70" height="70" rx="14" fill="${G[1]}"/><ellipse cx="806" cy="462" rx="70" ry="16" fill="${G[1]}"/>
                 <circle cx="806" cy="380" r="46" fill="${G[0]}"/><path fill="${G[1]}" d="M852 380A46 46 0 0 1 772 411A46 38 0 0 0 852 380Z"/><circle cx="790" cy="364" r="12" fill="#fff"/>`;
         return `<svg class="nx-art nx-scene m-${mood}" viewBox="4 40 236 244" aria-hidden="true" focusable="false">${defs}
@@ -211,7 +218,7 @@ import { Nexus } from '../core/namespace.js';
                 <ellipse cx="806" cy="1388" rx="415" ry="96" fill="${B[4]}"/>
                 ${T.floor ? T.floor(i) : ''}
             </g>
-            ${cape}<g class="nxp-float">${pet}</g>${zzz}
+            <g transform="translate(118.5 211) scale(.9) translate(-118.5 -211)">${cape}<g class="nxp-float">${pet}</g>${zzz}</g>
             <g transform="scale(${K})">
                 <path fill="#fff" d="M300 1120L306 800C310 660 380 586 500 548C410 600 352 690 348 800L342 1120A21 21 0 0 1 300 1120Z" opacity=".9"/>
                 <circle cx="322" cy="1180" r="21" fill="#fff" opacity=".9"/>

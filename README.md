@@ -143,6 +143,10 @@ quedándose con la mejor de las dos.
   (100) y Leyenda (365). **Hitos de racha**: 60 Rombos (3 días), 200 + bufanda (7), un escudo (14), 1.000 + cúpula (30), marco
   (100), avatar exclusivo y Cúpula Leyenda (365). Cada hito se cobra una sola vez.
 - **Vestir**: sombrero, accesorio, ropa y cúpula. En «Vestir» solo aparece lo que ya tienes; el resto está en la Tienda.
+- **Dibujo**: Nexito y su cúpula por defecto son **imágenes** (`assets/nexito/`: `nexito-default.webp`, `cupula-default.webp`
+  y `cupula-default-front.webp`, los reflejos del cristal que van delante de Nexito). La cara se anima y cambia de ánimo con
+  párpados y gestos dibujados encima (`ui/art.js`); si un ánimo tiene imagen propia (`PET_IMG`), se usa esa. La ropa y las
+  cúpulas de la Tienda siguen siendo SVG de la base de datos (en esas cúpulas Nexito va al 90 % para caber con sombrero).
 - **Logros**: escalera «Inseparables» (3, 7, 30, 100 y 365 días) y 3 secretos.
 - **Rankings**: pestaña «Rachas de Nexito»; al comparar con otro jugador se ve su Nexito. El perfil muestra el tuyo.
 - **Ajustes de Nexito** (en su página): ocultarlo (la racha sigue contando), avisos de racha, nombre propio y vacaciones.
