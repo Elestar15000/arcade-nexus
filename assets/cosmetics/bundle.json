@@ -1,12 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:0359ea86a4fae673526618307aecd20bad4b7927",
+    "cat": "v3:9debd791f1f1d8a29f6e9b1648f95fe02784fc39",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
-    "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221"
+    "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
+    "pk": "2d9cdd7c90e2a82ae1a08c1a9c47fb758196686c"
   },
-  "updatedAt": 1798045525817,
+  "updatedAt": 1798046243658,
   "items": [
     {
       "id": "fr-silver",
@@ -505,7 +506,7 @@
       "name": "Corona",
       "desc": "El rey del arcade.",
       "price": 900,
-      "img": "6902e18a28b83060670e643447c0c027ad1ce8e6",
+      "img": "9ea5958a8b952e9e102236c090510de541e803d4",
       "svg": "svg/nx-corona.svg"
     },
     {
@@ -1221,6 +1222,20 @@
     ]
   },
   "roulettes": [],
+  "packs": [
+    {
+      "id": "gamer",
+      "name": "Gamer",
+      "colors": [
+        "#00ffee",
+        "#c800ff"
+      ],
+      "items": [
+        "fr-gamer",
+        "bn-arcade"
+      ]
+    }
+  ],
   "banners": [
     {
       "id": "nuevos-cosmeticos",
