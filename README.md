@@ -32,7 +32,7 @@ los módulos ES necesitan un servidor.
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Fútbol chapas**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Fútbol chapas**, los **Bolos**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -60,9 +60,16 @@ web y en el Worker. Si una imagen todavía no existe se ve el rombo de Nexus sob
 con su acceso en el menú: **Logros** (`src/ui/pages/achievements.js`, estilos en `assets/css/achievements.css`: vista de
 logros en `#/achievements` y de misiones en `#/achievements/misiones`) y **Cosméticos**
 (`src/ui/pages/cosmetics.js`: Tienda —con las ruletas activas y los paquetes— y Colección; también desde el saldo de Rombos de la barra superior).
-**Paquetes** (`shop/packs.json`, se configuran en el panel): de 2 a 10 cosméticos a la venta con nombre y fondo degradado de dos
-colores; el precio sale solo, la suma con un **5 % de descuento por cosmético** (4 → 20 %), y quien ya tiene alguno paga sólo lo
-que le falta (regla en `packages/domain/economy.mjs` → `packQuote`, la misma en la web, el panel y el control del servidor).
+**Paquetes** (`shop/packs.json`, se configuran en el panel): de 2 a 10 cosméticos a la venta, en el orden que elige el panel,
+con nombre y fondo degradado de dos colores **o una foto** (`shop/img/<id>.webp`, servida en `/app/packimg/<id>.webp?v=<sha>`);
+el precio sale solo, la suma con un **5 % de descuento por cosmético** (4 → 20 %), y quien ya tiene alguno paga sólo lo que le
+falta (regla en `packages/domain/economy.mjs` → `packQuote`, la misma en la web, el panel y el control del servidor). Cada
+paquete puede tener un **tiempo en la tienda** (`startsAt` / `endsAt`): la tarjeta enseña la cuenta atrás hasta que se agota
+(en rojo y con segundos el último día) y al agotarse sale de la tienda; el servidor ya no lo cobra (`packOpen`, con 30 min de
+margen). Los paquetes nuevos salen **tapados** («¡Paquete sorpresa!», con aviso en el menú y en la pestaña Tienda): al
+revelarlos se ve lo que traen y dan **25 Rombos**, una vez por paquete y cuenta y fuera del tope diario (`rewards.packsSeen`;
+lo controla `controlRewards`). La tarjeta (`src/ui/pack-card.js`, estilos `.rw-pack*` en `assets/css/rewards.css`) es la misma
+que pinta el panel: los cosméticos grandes con su tipo (sin el nombre) y los fondos de perfil enteros, a lo ancho.
 Las celebraciones están en `src/ui/celebrate.js` y las ilustraciones de cabecera (trofeo, diana y cofre) en `src/ui/art.js`.
 La vista de logros filtra por Todos, Por categoría, Por rareza o Secretos y por estado; la de misiones tiene las pestañas
 Diarias (con la misión semanal y la recompensa destacada de la racha), Semanales y Especiales (meta de comunidad, fin de
@@ -525,6 +532,29 @@ equipos inventados (Rayo Neón, Fénix Rojo, Marea Azul, Robles CF, Luna Negra y
 - **Logros** (11): ganar en cada nivel, **portería a cero**, **gol desde tu campo**, **gol al rebote**, **remontada** (tras ir 2
   abajo), jugar y ganar online y 10 victorias.
 
+## Bolos
+
+Bolos de 10 cuadros en 3D (`src/games/bowling/logic.js` + `game.js`), en la colección **«Deportes»**.
+
+- **Física** en metros con la pista reglamentaria (1,054 m de ancho, 18,29 m hasta el bolo 1, canales, tablas laterales y foso),
+  bola de 6,5 kg y bolos en triángulo, con paso fijo de 1/400 s (determinista). La bola derrapa en el aceite y **engancha** en los
+  últimos metros según su efecto; los bolos que salen despedidos caen y tumban a otros, rebotan en las tablas y se van al foso.
+  Una bola en el canal ya no toca nada.
+- **Puntuación oficial**: pleno (X), semipleno (/), cuadros abiertos y décimo cuadro con tercera bola; hoja de puntuación con el
+  acumulado de cada cuadro y detección de **splits** (bolo 1 caído y bolos separados).
+- **Control**: arrastra la bola a los lados para elegir el sitio, toca la pista para apuntar y elige el **efecto** con la barra;
+  lanza **deslizando la bola hacia arriba** (la velocidad del gesto es la fuerza) o manteniendo **«Lanzar»** (o la barra
+  espaciadora) y soltando con la fuerza de la barra. Teclado: ← → sitio, ↑ ↓ puntería, Q E efecto. La cámara sigue a la bola
+  hasta los bolos; mantener pulsado acelera. Guía del recorrido (ajuste: hasta el aceite, hasta los bolos o sin guía).
+- **Modos**: **solo** (cuenta como victoria a partir de 120), contra la máquina (Fácil, Normal, Difícil y Maestro: la CPU prueba
+  tiradas a la bolsa o a los bolos que quedan y tira con más o menos error), **de 2 a 4 jugadores** en el mismo dispositivo y
+  **online 1 contra 1** (40 s por tirada; quien tira manda el lanzamiento, los dos lo simulan y luego se fija el resultado).
+  La partida (menos la online) se guarda al salir.
+- **Puntuación del juego**: los puntos de la partida (0–300). Medido con `node tests/bowling_test.mjs`: Fácil hace unos 130 de
+  media y Maestro más de 200.
+- **Logros** (13): pleno, turkey (3 seguidos), 150, 200, partida perfecta (300), sin cuadros abiertos, split convertido, ganar a
+  la máquina, en Difícil y en Maestro, jugar y ganar online y 10 victorias.
+
 ## Parchís
 
 Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.js`), en la colección «Tablero y estrategia».
@@ -862,7 +892,7 @@ python3 tests/e2e_plugins.py      # fase 5b: cada juego se descarga al abrirlo y
 node tests/model_test.mjs         # fase 5b: almacenes del modelo y contrato de los juegos (sdk)
 python3 tests/e2e_accounts.py     # registro/login, sesión, partidas persistentes, ranking, borrar cuenta
 python3 tests/e2e_legal.py        # privacidad y términos (registro, páginas, aviso único), Ajustes y menús
-python3 tests/e2e_packs.py        # paquetes: tarjeta con degradado, precio con descuento, compra, pagar sólo lo que falta y móvil
+python3 tests/e2e_packs.py        # paquetes: tapados hasta revelarlos (+25), foto o degradado, orden, cuenta atrás, compra, pagar sólo lo que falta, móvil y servidor
 python3 tests/e2e_rewards.py      # Rombos, misiones, temporada, tienda, cosméticos, escaleras, secretos, rareza real, celebraciones
 python3 tests/e2e_pet.py          # Nexito: la racha cuenta al entrar, rotura, hitos, logros secretos, limpieza de datos antiguos, migración, interfaz
 python3 tests/e2e_minesweeper.py
@@ -895,6 +925,8 @@ node tests/checkers_test.mjs      # damas: movimientos, captura obligatoria, ley
 python3 tests/e2e_checkers.py     # damas: CPU, captura obligatoria, coronar, victoria, rendirse, 2 jugadores, online y móvil
 node tests/chapas_test.mjs        # chapas: alineación, goles, postes, paredes, saque, fin, determinismo y CPU contra CPU por niveles
 python3 tests/e2e_chapas.py       # chapas: equipos, CPU arrastrando con el ratón, gol, victoria y logros, teclado, 2 jugadores, online y móvil
+node tests/bowling_test.mjs       # bolos: puntuación, décimo cuadro, turnos, splits, física (canal, bolsa, determinismo) y CPU por niveles
+python3 tests/e2e_bowling.py      # bolos: lanzar (botón, deslizar, teclado), hoja, final con récord y logros, CPU, 3 jugadores, online y móvil
 node tests/parchis_test.mjs       # parchís: casillas, salida con 5, comer, seguros, barreras, 6 que vale 7, tres 6, meta y bots
 python3 tests/e2e_parchis.py      # parchís: CPU en tablero de 6, guardado, victoria, sala online con colores y bots (3 navegadores) y móvil
 python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil

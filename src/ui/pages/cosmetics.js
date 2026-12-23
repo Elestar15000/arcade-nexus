@@ -78,18 +78,20 @@ import { Nexus } from '../../core/namespace.js';
             Nexus.ui.cosmeticsTab = null; Nexus.ui.cosmeticsFocus = null; Nexus.ui.cosmeticsRoulette = null;
             let spinning = false;
             const landed = {};
+            const revealed = new Set();      // paquetes recién revelados (entran con animación)
 
             const head = () => {
                 const owned = RW().data().cosmetics.owned.length, rl = RW().roulettes();
                 const open = rl.filter(r => !r.done).length;
                 const titles = RW().data().cosmetics.owned.filter(id => (RW().item(id) || {}).kind === 'title').length;
+                const news = RW().packsToReveal();
                 return `
                     ${Nexus.ui.brand.hero({ kicker: 'Cosméticos', title: 'Tu estilo,', accent: 'tu universo', sub: 'Viste a Nexito, cambia marcos, fondos y títulos, y prueba suerte en las ruletas de la Tienda.',
                         meta: `<b>${owned}</b> cosmético${owned === 1 ? '' : 's'} en tu colección${rl.length ? ` · Ruletas: <b>${open ? `${open} por girar` : 'todas giradas'}</b>` : ''}`, art: 'palette',
                         side: `<a class="rw-wallet nx-kpi" style="--k:var(--primary)" href="#/achievements" title="Gana Rombos con logros, misiones y rachas">${rombos(RW().balance())}<small>Rombos</small></a>
                             <div class="nx-kpi" style="--k:#A879FF">${Nexus.ui.brand.icon('crown', 26)}<b>${titles}</b><small>Título${titles === 1 ? '' : 's'}</small></div>` })}
                     <nav class="rw-tabs gap-2 overflow-x-auto" role="tablist" aria-label="Secciones de cosméticos">
-                        ${TABS.map(([id, label, ic]) => `<button type="button" role="tab" class="rw-tab${id === tab ? ' active' : ''}" data-tab="${id}" aria-selected="${id === tab}"><span aria-hidden="true">${ic}</span>${label}</button>`).join('')}
+                        ${TABS.map(([id, label, ic]) => `<button type="button" role="tab" class="rw-tab${id === tab ? ' active' : ''}" data-tab="${id}" aria-selected="${id === tab}"><span aria-hidden="true">${ic}</span>${label}${id === 'tienda' && news ? `<span class="rw-tab-new" title="Paquetes nuevos por descubrir">${news}</span>` : ''}</button>`).join('')}
                     </nav>`;
             };
 
@@ -160,24 +162,45 @@ import { Nexus } from '../../core/namespace.js';
                 ${[['all', 'Todo', '✨']].concat(RW().GROUPS.map(g => [g.id, g.name, g.icon])).map(([id, label, ic]) => `<button type="button" data-family="${id}" class="btn ${family === id ? 'active' : ''}">${ic} ${label}</button>`).join('')}</div>`;
             const groups = () => RW().GROUPS.filter(g => family === 'all' || g.id === family);
 
-            // ── Paquetes: varios cosméticos juntos con descuento (lo configura el panel) ──
+            // ── Paquetes: varios cosméticos juntos con descuento (los configura el panel: fondo, orden y tiempo en la
+            //    tienda). Los nuevos salen tapados: al revelarlos se ve lo que traen y dan 25 Rombos ──
+            const PC = () => Nexus.ui.packCard;
+            /** Vista previa dentro de un paquete: como en la tienda, con los títulos en grande. */
+            const packPreview = (it) => it.kind === 'title' ? `<span class="rw-prev title">${Nexus.ui.titleChip(it, 'lg')}</span>` : preview(it);
+            const drawPack = (p, bal) => {
+                if (!p.seen) return PC().secret(p, { now: Nexus.clock.now(), reward: `<b>${rombos(Nexus.domain.economy.PACK_REVEAL)}</b>`,
+                    button: `<button type="button" class="rw-pack-btn rw-pack-reveal" data-reveal-pack="${esc(p.id)}"><span>Revelar</span><span class="rw-pack-btn-plus">+${Nexus.domain.economy.PACK_REVEAL} ${CEL().diamond(15)}</span></button>` });
+                const partial = !p.done && p.missing.length < p.list.length;
+                const orig = p.missing.reduce((n, id) => n + ((RW().item(id) || {}).price || 0), 0);
+                const foot = p.done ? '<div class="rw-pack-done"><span aria-hidden="true">✓</span> Ya es todo tuyo · equípalo en Colección</div>'
+                    : `${PC().price(p, rombos, orig)}<button type="button" class="rw-pack-btn rw-pack-buy${bal >= p.pay ? '' : ' short'}" data-buy-pack="${esc(p.id)}">Comprar</button>
+                        ${partial || bal < p.pay ? `<small class="rw-pack-note">${partial ? (p.missing.length === 1 ? 'Sólo pagas el que te falta' : `Sólo pagas los ${p.missing.length} que te faltan`) : ''}${partial && bal < p.pay ? ' · ' : ''}${bal < p.pay ? `Te faltan ${formatNumber(p.pay - bal)} Rombos` : ''}</small>` : ''}`;
+                return PC().card(p, { preview: packPreview, owned: (id) => RW().owns(id) && !p.missing.includes(id), foot, now: Nexus.clock.now(), cls: revealed.has(p.id) ? 'just-revealed' : '' });
+            };
             const drawPacks = () => {
-                const list = RW().packs(); if (!list.length) return '';
-                const bal = RW().balance();
-                const card = (p) => {
-                    const partial = !p.done && p.missing.length < p.list.length;
-                    return `<article class="rw-pack${p.done ? ' done' : ''}" style="--pk1:${esc(p.colors[0])};--pk2:${esc(p.colors[1])}" data-pack-card="${esc(p.id)}">
-                        <header class="rw-pack-head d-flex align-items-center gap-2"><span class="rw-pack-kicker text-uppercase">📦 Paquete · ${p.list.length} cosméticos</span><span class="rw-pack-off ms-auto">−${p.off} %</span></header>
-                        <h4 class="rw-pack-name">${esc(p.name)}</h4>
-                        <ul class="rw-pack-items p-0 m-0">${p.list.map(it => { const own = RW().owns(it.id) && !p.missing.includes(it.id);
-                            return `<li class="${own ? 'owned' : ''}" title="${esc(it.name)}">${preview(it)}<b>${esc(it.name)}</b><small>${esc(RW().KINDS[it.kind] || '')}${own ? ' · ✓ ya es tuyo' : ''}</small></li>`; }).join('')}</ul>
-                        <footer class="rw-pack-foot d-flex flex-wrap align-items-center gap-2">
-                            ${p.done ? '<span class="rw-ok">✓ Lo tienes todo</span>' : `<span class="rw-pack-price"><s>${formatNumber(partial ? p.missing.reduce((n, id) => n + ((RW().item(id) || {}).price || 0), 0) : p.total)}</s> ${rombos(p.pay)}</span>
-                                ${partial ? `<small class="rw-pack-note">Sólo pagas los ${p.missing.length} que te faltan</small>` : ''}
-                                <button type="button" class="btn ${bal >= p.pay ? 'btn-primary' : 'btn-ghost'} btn-sm ms-auto" data-buy-pack="${esc(p.id)}">Comprar paquete</button>`}
-                        </footer></article>`;
-                };
-                return `<section class="section"><h3 class="section-title"><span>📦</span> Paquetes <small class="text-body-tertiary">un 5 % menos por cada cosmético del paquete</small></h3><div class="rw-packs">${list.map(card).join('')}</div></section>`;
+                const list = RW().packs(); if (!list.length || !PC()) return '';
+                const bal = RW().balance(), hidden = list.filter(p => !p.seen).length;
+                return `<section class="section rw-packs-sec"><h3 class="section-title"><span>📦</span> Paquetes <small class="text-body-tertiary">un 5 % menos por cada cosmético del paquete</small>${hidden ? `<span class="rw-packs-new">🎁 ${hidden} por descubrir</span>` : ''}</h3>
+                    <div class="rw-packs">${list.map(p => drawPack(p, bal)).join('')}</div></section>`;
+            };
+            /** Revela un paquete nuevo: la tapa salta, se ve lo que trae y suma 25 Rombos. */
+            const openPack = (btn) => {
+                const id = btn.dataset.revealPack, card = btn.closest('[data-pack-card]');
+                if (!card || card.classList.contains('opening')) return;
+                card.classList.add('opening'); btn.disabled = true;
+                Nexus.audio.play('click');
+                const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                setTimeout(() => {
+                    const r = RW().revealPack(id);
+                    if (!r.ok) { Nexus.ui.toast(r.error, { type: 'warn' }); return draw(); }
+                    revealed.add(id);
+                    Nexus.audio.play('orbCollect');
+                    draw();
+                    const sec = root.querySelector(`[data-pack-card="${CSS.escape(id)}"]`);
+                    if (sec) CEL().burst(sec);
+                    if (r.n) Nexus.ui.toast(`¡Paquete descubierto! +${r.n} Rombos`, { type: 'success' });
+                    setTimeout(() => revealed.delete(id), 1500);
+                }, reduced ? 60 : 720);
             };
 
             // ── Tienda: todo el catálogo, siempre ──
@@ -240,11 +263,13 @@ import { Nexus } from '../../core/namespace.js';
                     else Nexus.ui.toast(r.error, { type: 'warn' });
                     draw();
                 }));
+                $$('[data-reveal-pack]', root).forEach(b => b.addEventListener('click', () => openPack(b)));
                 $$('[data-buy-pack]', root).forEach(b => b.addEventListener('click', () => {
                     const p = RW().packs().find(x => x.id === b.dataset.buyPack); if (!p) return draw();
                     if (RW().balance() < p.pay) { Nexus.ui.toast(`Te faltan ${formatNumber(p.pay - RW().balance())} Rombos.`, { type: 'warn' }); return; }
+                    const kinds = p.missing.map(id => RW().KIND_ONE[(RW().item(id) || {}).kind] || '').filter(Boolean);
                     Nexus.ui.modal.confirm({ title: `Comprar «${p.name}»`, icon: '📦', confirmLabel: `Comprar por ${formatNumber(p.pay)} Rombos`,
-                        message: `Te llevas ${p.missing.length} cosmético${p.missing.length === 1 ? '' : 's'} con un ${p.off} % de descuento: ${p.missing.map(id => (RW().item(id) || {}).name).join(', ')}.` }).then(ok => {
+                        message: `Te llevas ${p.missing.length} cosmético${p.missing.length === 1 ? '' : 's'} con un ${p.off} % de descuento: ${kinds.join(', ').toLowerCase()}.` }).then(ok => {
                         if (!ok || !root.isConnected) return;
                         const r = RW().buyPack(p.id);
                         if (r.ok) {
@@ -263,12 +288,17 @@ import { Nexus } from '../../core/namespace.js';
                 $$('[data-to-roulette]', root).forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); const s = root.querySelector(`[data-roulette-card="${CSS.escape(a.dataset.toRoulette)}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
             };
 
-            const onChange = () => { if (root.isConnected && !spinning) draw(); };
+            const onChange = () => { if (root.isConnected && !spinning && !root.querySelector('.rw-pack.opening')) draw(); };
             Nexus.bus.on('rewards:change', onChange);
+            // Cuentas atrás de los paquetes: cada segundo (al agotarse uno, sale de la tienda)
+            const clock = setInterval(() => {
+                if (!root.isConnected) return clearInterval(clock);
+                if (tab === 'tienda' && Nexus.ui.packCard && Nexus.ui.packCard.tick(root, Nexus.clock.now()) && !spinning) draw();
+            }, 1000);
             draw();
             RW().loadCatalog(true);       // al abrir la tienda: ¿hay novedades en la base de datos?
             if (focusRoulette) setTimeout(() => { const s = root.querySelector(typeof focusRoulette === 'string' ? `[data-roulette-card="${CSS.escape(focusRoulette)}"]` : '[data-roulette-card]'); if (s) s.scrollIntoView({ block: 'center' }); }, 60);
-            return () => { Nexus.bus.off && Nexus.bus.off('rewards:change', onChange); };
+            return () => { clearInterval(clock); Nexus.bus.off && Nexus.bus.off('rewards:change', onChange); };
         }
     };
 

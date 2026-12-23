@@ -42,6 +42,7 @@ import './services/notices.js';
 import './ui/toast.js';
 import './ui/celebrate.js';
 import './ui/art.js';
+import './ui/pack-card.js';
 import './ui/nexito.js';
 import './ui/modal.js';
 import './ui/fx.js';

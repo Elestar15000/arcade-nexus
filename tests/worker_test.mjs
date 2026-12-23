@@ -518,6 +518,43 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
         r = await dsave({ earned: w1.earned, spent: w1.spent + pay2, rombos: w1.earned - w1.spent - pay2, packs: [{ id: 'pk-rojo', at: Date.now() }], cosmetics: cl(c1.owned.concat(left)) });
         const c2 = udoc('dani', 'cosmetics'), w2 = udoc('dani', 'wallet');
         ok(Object.keys(pr).every((id) => c2.owned.includes(id)) && udoc('dani', 'rewards').packs.some((x) => x.id === 'pk-rojo') && w2.spent === w1.spent + pay2 && c2.acquired['nx-gorra'].via, `paquetes: lo que falta con el 15 % de descuento (◆ ${pay2}) da todo y queda apuntado`);
+        // Revelar el paquete nuevo: +25 Rombos una vez
+        const w3 = udoc('dani', 'wallet');
+        await dsave({ earned: w3.earned + 25, spent: w3.spent, rombos: w3.earned + 25 - w3.spent, packsSeen: ['pk-rojo'], packs: [{ id: 'pk-rojo', at: Date.now() }], cosmetics: cl(c2.owned) });
+        ok(udoc('dani', 'wallet').earned === w3.earned + 25 && udoc('dani', 'rewards').packsSeen.join() === 'pk-rojo', 'paquetes: revelar uno nuevo da 25 Rombos y queda apuntado');
+    }
+    // Foto de fondo (WebP en shop/img/) y tiempo en la tienda
+    {
+        const WEBP = 'data:image/webp;base64,' + Buffer.from('RIFF\x1a\x00\x00\x00WEBPVP8 prueba-de-foto').toString('base64');
+        const base = { id: 'pk-foto', name: 'Con foto', colors: ['#112233', '#445566'], items: ['fr-rubi', 'nx-gorra', 't-crack'] };
+        threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: [{ ...base, bg: 'image' }] }); } catch (e) { threw = e.message; }
+        ok(/falta la foto/.test(threw), 'paquetes: fondo con foto pero sin foto → error');
+        threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: [{ ...base, startsAt: 2000, endsAt: 1000 }] }); } catch (e) { threw = e.message; }
+        ok(/posterior/.test(threw), 'paquetes: la fecha en que se agota va después de la de inicio');
+        threw = 0; try { await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: [{ ...base, bg: 'image' }], images: { 'pk-foto': 'data:image/png;base64,AAAA' } }); } catch (e) { threw = e.message; }
+        ok(/no válida/.test(threw), 'paquetes: la foto tiene que ser WebP');
+        const ends = Date.now() + 3 * 864e5;
+        await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: [readJson('shop/packs.json').packs[0], { ...base, bg: 'image', items: ['nx-gorra', 'fr-rubi', 't-crack'], endsAt: ends }], images: { 'pk-foto': WEBP } });
+        const sp = readJson('shop/packs.json').packs.find((p) => p.id === 'pk-foto');
+        ok(sp.bg === 'image' && /^[0-9a-f]{40}$/.test(sp.img) && files.has('shop/img/pk-foto.webp') && sp.endsAt === ends && sp.items.join() === 'nx-gorra,fr-rubi,t-crack', 'paquetes: foto en shop/img/<id>.webp (img = sha), fecha de fin y orden de los cosméticos');
+        pub = (await call('GET', '/api/cosmetics')).json;
+        const pp = pub.packs.find((p) => p.id === 'pk-foto');
+        ok(pp && pp.img === sp.img && pp.endsAt === ends && pp.bg === 'image', 'paquetes: la web recibe la foto (sha), el fondo y la fecha');
+        const img = await worker.fetch(new Request(`https://api.test/api/packimg/pk-foto.webp?v=${sp.img}`), env);
+        ok(img.status === 200 && img.headers.get('Content-Type') === 'image/webp' && /immutable/.test(img.headers.get('Cache-Control')), 'paquetes: GET /api/packimg/<id>.webp sirve la foto (caché larga)');
+        ok((await worker.fetch(new Request('https://api.test/api/packimg/pk-rojo.webp'), env)).status === 404, 'paquetes: sin foto → 404');
+        // Se guarda otra vez sin mandar la foto: se queda; con fondo de colores: se borra
+        await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: readJson('shop/packs.json').packs.map((p) => (p.id === 'pk-foto' ? { ...p, name: 'Con foto 2' } : p)) });
+        ok(readJson('shop/packs.json').packs.find((p) => p.id === 'pk-foto').img === sp.img && files.has('shop/img/pk-foto.webp'), 'paquetes: guardar sin tocar la foto la conserva');
+        await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: readJson('shop/packs.json').packs.map((p) => (p.id === 'pk-foto' ? { ...p, bg: 'colors' } : p)) });
+        ok(!readJson('shop/packs.json').packs.find((p) => p.id === 'pk-foto').img && !files.has('shop/img/pk-foto.webp'), 'paquetes: con fondo de colores la foto se borra');
+        // Agotado: ya no se puede comprar
+        await localAdmin(env, 'Jefe', '/api/admin/packs', 'POST', { packs: readJson('shop/packs.json').packs.map((p) => (p.id === 'pk-foto' ? { ...p, startsAt: Date.now() - 864e5 * 3, endsAt: Date.now() - 864e5 } : p)) });
+        const eva = (await call('POST', '/api/register', { name: 'Eva', password: 'secreta4' })).json.token;
+        await call('PUT', '/api/state', { rewards: { rombos: 2000, earned: 2000, cosmetics: { owned: [], equipped: {} } } }, eva);
+        const ids = ['nx-gorra', 'fr-rubi', 't-crack'], pay = Math.round(425 * 0.85);
+        await call('PUT', '/api/state', { rewards: { earned: 2000, spent: pay, rombos: 2000 - pay, packs: [{ id: 'pk-foto', at: Date.now() }], cosmetics: { owned: ids, equipped: {}, via: Object.fromEntries(ids.map((id) => [id, 'pack'])) } } }, eva);
+        ok(!(udoc('eva', 'rewards').packs || []).length && /fuera de la tienda/.test(JSON.stringify(udoc('eva', 'wallet').audit || [])), 'paquetes: uno agotado no se puede comprar (queda en el registro)');
     }
     // ── Iconos de perfil de serie en la base de datos (avatars/) ──
     let av = await acall('GET', '/api/admin/avatars');

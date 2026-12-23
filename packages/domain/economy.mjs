@@ -40,7 +40,26 @@ function normalizeCollection(rw) {
 
 // ── Paquetes de cosméticos (shop/packs.json) ──
 // Varios cosméticos juntos con descuento: un 5 % por cada cosmético del paquete (4 cosméticos → 20 %), hasta 10.
-export const PACK_MIN = 2, PACK_MAX = 10, PACK_OFF = 5;
+// Cada paquete puede tener un tiempo en la tienda (startsAt / endsAt) y sale oculto hasta que el jugador lo
+// revela: al revelarlo gana PACK_REVEAL Rombos (una vez por paquete y cuenta, fuera del tope diario).
+export const PACK_MIN = 2;
+export const PACK_MAX = 10;
+export const PACK_OFF = 5;
+export const PACK_REVEAL = 25;
+/** Margen del servidor con las fechas de un paquete (relojes y guardados que llegan un poco tarde). */
+export const PACK_EARLY = 10 * 60000;
+export const PACK_LATE = 30 * 60000;
+/** ¿Está el paquete en la tienda en el instante t? grace: margen (ms) a ambos lados (el servidor usa los suyos). */
+export function packOpen(pack, t, { early = 0, late = 0 } = {}) {
+    const s = clampInt(pack && pack.startsAt, 1e13), e = clampInt(pack && pack.endsAt, 1e13);
+    return (!s || t >= s - early) && (!e || t < e + late);
+}
+/** Paquetes ya revelados por una cuenta: [ids]. */
+export function packsSeenOf(rw) {
+    const out = [];
+    for (const id of Array.isArray(rw && rw.packsSeen) ? rw.packsSeen.slice(-200) : []) if (typeof id === 'string' && RID_RE.test(id) && !out.includes(id)) out.push(id);
+    return out;
+}
 /** Descuento (en %) de un paquete de n cosméticos. */
 export const packDiscount = (n) => Math.min(PACK_MAX, Math.max(0, n | 0)) * PACK_OFF;
 /**
@@ -157,6 +176,19 @@ export function controlRewards(prev, next, { now, catalog }) {
         if (typeof to === 'number') refund += to; else if (typeof to === 'string') converted.push(to);
     }
 
+    // ── Paquetes revelados: PACK_REVEAL Rombos por cada uno nuevo que esté en la tienda (fuera del tope diario) ──
+    // (los que el servidor no conoce se apuntan sin Rombos y al final, para que nunca echen de la lista a los de verdad)
+    const defs = catalog.packs instanceof Map ? catalog.packs : new Map();
+    const seen = packsSeenOf(p);
+    let bonus = 0;
+    for (const id of packsSeenOf(n)) {
+        if (seen.includes(id)) continue;
+        seen.push(id);
+        const def = defs.get(id);
+        if (def && !fresh && packOpen(def, now, { early: PACK_EARLY, late: PACK_LATE })) bonus += PACK_REVEAL;
+    }
+    out.packsSeen = seen.filter((id) => defs.has(id)).slice(-150).concat(seen.filter((id) => !defs.has(id)).slice(-20));
+
     // ── Rombos ──
     const pEarned = clampInt(p.earned, 1e9), pRombos = clampInt(p.rombos, 1e9);
     const pSpent = p.spent !== undefined ? clampInt(p.spent, 1e9) : Math.max(0, pEarned - pRombos);
@@ -167,9 +199,10 @@ export function controlRewards(prev, next, { now, catalog }) {
     if (fresh) { earned = nEarned; spent = Math.min(nSpent, nEarned); }
     else {
         let gain = Math.max(0, nEarned - pEarned);
-        const allow = Math.max(0, 2 * DAILY_ROMBOS - srv.earned) + refund;
+        const extra = refund + bonus;                         // reembolsos y paquetes revelados: no cuentan para el tope
+        const allow = Math.max(0, 2 * DAILY_ROMBOS - srv.earned) + extra;
         if (gain > allow) { notes.push(`Rombos ganados recortados: +${gain} → +${allow}`); gain = allow; }
-        srv.earned += gain;
+        srv.earned += Math.max(0, gain - extra);
         earned = pEarned + gain;
         if (nSpent < pSpent) nSpent = pSpent;      // lo gastado nunca baja (p. ej. datos de otro dispositivo)
         spent = nSpent;
@@ -193,10 +226,10 @@ export function controlRewards(prev, next, { now, catalog }) {
     // Paquetes nuevos: se cobran juntos con su descuento (antes que los cosméticos sueltos)
     const packsOut = packsOf(p), bought = new Set(packsOut.map((x) => x.id));
     const claimed = new Set(Array.isArray(nc.owned) ? nc.owned : []);
-    const defs = catalog.packs instanceof Map ? catalog.packs : new Map();
     for (const pk of packsOf(n).filter((x) => !bought.has(x.id)).slice(0, 5)) {
         const def = defs.get(pk.id);
         if (!def) { notes.push(`Paquete desconocido: ${pk.id}`); continue; }
+        if (!fresh && !packOpen(def, now, { early: PACK_EARLY, late: PACK_LATE })) { notes.push(`Paquete fuera de la tienda: ${pk.id}`); continue; }
         const q = packQuote(def, (id) => { const it = info(id); return it ? it[1] : 0; }, (id) => have.has(id));
         if (!q.missing.every((id) => claimed.has(id) && info(id))) { notes.push(`Paquete incompleto: ${pk.id}`); continue; }
         if (paid < q.pay) { notes.push(`Paquete sin pagar: ${pk.id}`); continue; }

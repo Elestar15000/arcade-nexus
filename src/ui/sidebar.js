@@ -37,14 +37,14 @@ import { Nexus } from '../core/namespace.js';
         settings: `<path ${D} d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.4 1l.9-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.9a1.8 1.8 0 0 0 1 2.4l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.4l.4.9a1.8 1.8 0 0 1-2.4 2.4l-.9-.4a1.8 1.8 0 0 0-2.4 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.4-1l-.9.4a1.8 1.8 0 0 1-2.4-2.4l.4-.9a1.8 1.8 0 0 0-1-2.4l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.4l-.4-.9a1.8 1.8 0 0 1 2.4-2.4l.9.4a1.8 1.8 0 0 0 2.4-1z"/>
             <path d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.4 1l.9-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.9a1.8 1.8 0 0 0 1 2.4l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.4l.4.9a1.8 1.8 0 0 1-2.4 2.4l-.9-.4a1.8 1.8 0 0 0-2.4 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.4-1l-.9.4a1.8 1.8 0 0 1-2.4-2.4l.4-.9a1.8 1.8 0 0 0-1-2.4l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.4l-.4-.9a1.8 1.8 0 0 1 2.4-2.4l.9.4a1.8 1.8 0 0 0 2.4-1z"/><circle cx="12" cy="12" r="3"/>`
     };
-    const navSvg = (k) => `<svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_SVG[k]}</svg>`;
+    const navSvg = (k) => `<svg class="nav-svg d-block overflow-visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_SVG[k]}</svg>`;
 
     const NAV_MAIN = [
         { route: 'home', icon: '🏠', svg: 'home', tone: '#8b9bff', label: 'Inicio' },
         { route: 'library', icon: '🎮', svg: 'library', tone: '#38d9f5', label: 'Biblioteca' },
         { route: 'achievements', icon: '🏅', svg: 'achievements', tone: '#ffc93c', label: 'Logros' },
         { route: 'pet', icon: '💛', svg: 'pet', tone: '#ff7ac6', label: 'Nexito' },
-        { route: 'cosmetics', icon: '💎', svg: 'cosmetics', tone: '#b18cff', label: 'Cosméticos' },
+        { route: 'cosmetics', icon: '💎', svg: 'cosmetics', tone: '#b18cff', label: 'Cosméticos', badge: true },
         { route: 'rankings', icon: '🏆', svg: 'rankings', tone: '#ff9f43', label: 'Rankings' }
     ];
     const NAV_BOTTOM = [
@@ -91,6 +91,8 @@ import { Nexus } from '../core/namespace.js';
             Nexus.bus.on('favs:change', () => this.buildNav());
             Nexus.bus.on('user:login', () => this.buildNav());
             Nexus.bus.on('user:update', () => this.buildNav());
+            Nexus.bus.on('rewards:change', () => this.paintBadges());
+            Nexus.bus.on('rewards:catalog', () => this.paintBadges());
             Nexus.ui.launcher.topbar.init();
 
             this.buildNav();
@@ -103,8 +105,8 @@ import { Nexus } from '../core/namespace.js';
         buildNav() {
             const link = (n) => `
                 <a class="nav-item${n.svg ? ' nav-main' : ''}" href="#/${esc(n.route)}" data-route="${esc(n.route)}" data-tooltip="${esc(n.label)}"${n.tone ? ` style="--tone:${esc(n.tone)}"` : ''}>
-                    <span class="nav-icon" aria-hidden="true">${n.svg ? navSvg(n.svg) : esc(n.icon)}</span>
-                    <span class="nav-label">${esc(n.label)}</span>
+                    <span class="nav-icon text-center flex-shrink-0" aria-hidden="true">${n.svg ? navSvg(n.svg) : esc(n.icon)}</span>
+                    <span class="nav-label overflow-hidden">${esc(n.label)}</span>${n.badge ? `<span class="nav-badge rounded-pill" data-nav-badge="${esc(n.route)}" hidden></span>` : ''}
                 </a>`;
             const CO = Nexus.games.collections;
             const gameLink = (g) => link({ route: 'game/' + g.id, icon: g.emoji, label: g.name });
@@ -112,22 +114,33 @@ import { Nexus } from '../core/namespace.js';
             const open = Nexus.services.settings.getUI('navOpen', null) || {};
             const groups = CO.withGames().map(c => `
                 <details class="nav-col" data-col="${esc(c.id)}" style="--col:${esc(c.color)}" ${open[c.id] === true ? 'open' : ''}>
-                    <summary class="nav-col-head" data-tooltip="${esc(c.name)}"><span class="nav-col-emo" aria-hidden="true">${esc(c.emoji)}</span><span class="nav-label">${esc(c.name)}</span><small>${c.list.length}</small></summary>
+                    <summary class="nav-col-head fw-medium position-relative align-items-center user-select-none text-nowrap" data-tooltip="${esc(c.name)}"><span class="nav-col-emo" aria-hidden="true">${esc(c.emoji)}</span><span class="nav-label overflow-hidden">${esc(c.name)}</span><small>${c.list.length}</small></summary>
                     ${c.list.map(gameLink).join('')}
                 </details>`).join('');
 
             $('#sidebar-nav').innerHTML = `
-                <div class="nav-group">${NAV_MAIN.map(link).join('')}</div>
-                ${favs.length ? `<div class="nav-group nav-favs"><span class="nav-heading"><span class="nav-col-emo">★</span><span class="nav-label">Favoritos</span></span>${favs.map(gameLink).join('')}</div>` : ''}
-                <div class="nav-group nav-games"><span class="nav-heading nav-heading-main"><span class="nav-label">Categorías</span></span>${groups}</div>
-                <div class="nav-group nav-group-bottom">${NAV_BOTTOM.map(link).join('')}</div>`;
+                <div class="d-flex flex-column gap-1">${NAV_MAIN.map(link).join('')}</div>
+                ${favs.length ? `<div class="d-flex flex-column gap-1 nav-favs"><span class="nav-heading d-flex align-items-center gap-2 fw-bold text-uppercase text-nowrap"><span class="nav-col-emo">★</span><span class="nav-label overflow-hidden">Favoritos</span></span>${favs.map(gameLink).join('')}</div>` : ''}
+                <div class="d-flex flex-column gap-1 nav-games"><span class="nav-heading d-flex align-items-center gap-2 fw-bold text-uppercase text-nowrap nav-heading-main"><span class="nav-label overflow-hidden">Categorías</span></span>${groups}</div>
+                <div class="d-flex flex-column gap-1 nav-group-bottom mt-auto">${NAV_BOTTOM.map(link).join('')}</div>`;
 
+            this.paintBadges();
             $$('#sidebar-nav .nav-item').forEach(a => a.addEventListener('click', () => this.closeMobile()));
             $$('#sidebar-nav .nav-col').forEach(d => d.addEventListener('toggle', () => {
                 const st = Nexus.services.settings.getUI('navOpen', null) || {};
                 st[d.dataset.col] = d.open; Nexus.services.settings.setUI('navOpen', st);
             }));
             if (this.current) this.setActive(this.current);
+        },
+
+        /** Avisos del menú: paquetes nuevos de la Tienda por descubrir (en Cosméticos). */
+        paintBadges() {
+            const b = $('[data-nav-badge="cosmetics"]');
+            if (!b) return;
+            let n = 0;
+            try { n = Nexus.services.rewards && Nexus.services.users.current() ? Nexus.services.rewards.packsToReveal() : 0; } catch (e) { n = 0; }
+            b.hidden = !n; b.textContent = n ? String(n) : '';
+            b.title = n ? `${n} paquete${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'} por descubrir` : '';
         },
 
         setActive(routeKey) {

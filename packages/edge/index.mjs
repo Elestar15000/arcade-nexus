@@ -156,6 +156,14 @@ export async function handleApp(request, env, opts = {}) {
             const h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': r.headers.get('Cache-Control') || 'no-store', 'X-Content-Type-Options': 'nosniff' });
             return new Response(r.body, { status: r.ok ? 200 : 404, headers: h });
         }
+        // Fotos de fondo de los paquetes de la Tienda
+        const pk = sub.match(/^\/packimg\/([a-z0-9-]{2,40})\.webp$/);
+        if (pk && method === 'GET') {
+            if (crossSite && fetchSite !== 'same-site') return fail(publicError(403, 'origin'));
+            const r = await core(`/api/packimg/${pk[1]}.webp` + url.search, { method: 'GET', headers: { 'CF-Connecting-IP': ip } });
+            const h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': r.headers.get('Cache-Control') || 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            return new Response(r.body, { status: r.ok ? 200 : 404, headers: h });
+        }
         const av = sub.match(/^\/avatars\/([a-z]{2}-[a-z0-9-]{2,24})\.png$/);
         if (av && method === 'GET') {
             if (crossSite && fetchSite !== 'same-site') return fail(publicError(403, 'origin'));

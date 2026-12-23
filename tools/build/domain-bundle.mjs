@@ -29,6 +29,8 @@ function convert(file) {
         if ((m = line.match(/^import \{ ([\w, ]+) \} from '\.\/(\w+)\.mjs';\s*$/))) { deps.push(m[2]); return `const { ${m[1]} } = __m.${m[2]};`; }
         if (/^import /.test(line)) throw new Error(`${file}.mjs: import no admitido: ${line}`);
         if ((m = line.match(/^export (async function|function|class) (\w+)/))) { names.push(m[2]); return line.replace(/^export /, ''); }
+        // Una sola constante por línea: «export const A = 1, B = 2» sólo exportaría A
+        if (/^export const \w+ = [^;(\[{]*, *\w+ = /.test(line)) throw new Error(`${file}.mjs: una constante por «export const»: ${line}`);
         if ((m = line.match(/^export const (\w+) =/))) { names.push(m[1]); return line.replace(/^export /, ''); }
         if (/^export /.test(line)) throw new Error(`${file}.mjs: export no admitido: ${line}`);
         return line;   // sin reindentar: no se toca el contenido de las plantillas `…` de varias líneas

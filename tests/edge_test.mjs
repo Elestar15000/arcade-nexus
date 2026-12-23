@@ -198,6 +198,8 @@ ok(r.status === 403, 'logout desde otro origen → 403 (nadie puede cerrarte la 
 // ── Recursos fuera del contrato JSON ──
 r = await A.call('GET', '/app/avatars/nx-nexo.png', undefined, { origin: null });
 ok(r.status === 404, 'PNG de icono: el Edge lo pide al Core (404 si no hay imagen subida)');
+r = await A.call('GET', '/app/packimg/pk-nada.webp', undefined, { origin: null });
+ok(r.status === 404, 'foto de paquete: el Edge la pide al Core (404 si no hay foto)');
 r = await A.call('GET', '/app/rt', undefined, { origin: SITE });
 ok(r.status === 400 && r.json.code === 'bad_command', '/app/rt sin WebSocket → 400');
 r = await A.call('GET', '/app/rt', undefined, { origin: 'https://malo.example', headers: { Upgrade: 'websocket' } });

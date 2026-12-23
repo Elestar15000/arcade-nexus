@@ -48,6 +48,9 @@ import { Nexus } from '../core/namespace.js';
     const BY_ID = new Map();
     const KINDS = { frame: 'Marcos', title: 'Títulos', banner: 'Fondos de perfil', avatar: 'Iconos de perfil',
         'pet-hat': 'Sombreros', 'pet-glasses': 'Accesorios', 'pet-scarf': 'Ropa', 'pet-dome': 'Cúpulas' };
+    /** Tipo de cada cosmético en singular (paquetes: se enseña el tipo, no el nombre). */
+    const KIND_ONE = { frame: 'Marco', title: 'Título', banner: 'Fondo de perfil', avatar: 'Icono de perfil',
+        'pet-hat': 'Sombrero', 'pet-glasses': 'Accesorio', 'pet-scarf': 'Ropa', 'pet-dome': 'Cúpula' };
     const GROUPS = [
         { id: 'player', name: 'Jugador', icon: '👤', kinds: ['frame', 'title', 'banner', 'avatar'] },
         { id: 'pet', name: 'Nexito', icon: '💛', kinds: ['pet-hat', 'pet-glasses', 'pet-scarf', 'pet-dome'] }
@@ -59,7 +62,8 @@ import { Nexus } from '../core/namespace.js';
     const { LEGACY_RID } = DE;
     /** Ids de los premios de la Ruleta de títulos (compatibilidad con la versión anterior). */
     const ROULETTE = [];
-    /** Paquetes de la Tienda (base de datos: shop/packs.json): { id, name, colors: [inicio, fin], items: [ids] }. */
+    /** Paquetes de la Tienda (base de datos: shop/packs.json): { id, name, bg: 'colors' | 'image', colors: [inicio, fin],
+     *  img (sha de la foto de fondo), items: [ids, en orden], startsAt, endsAt }. */
     const PACKS = [];
     /** Banners del carrusel de Inicio de la base de datos (null = los de la web: assets/home/banners.js). */
     let BANNERS = null;
@@ -81,21 +85,21 @@ import { Nexus } from '../core/namespace.js';
     const { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES } = DM;
 
     const Rewards = {
-        CATALOG, KINDS, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, PACKS, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
+        CATALOG, KINDS, KIND_ONE, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, PACKS, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
         item, seasonOf, weekKey, isWeekend,
 
         data() { const d = U().data(); return d ? d.rewards : null; },
         balance() { const r = this.data(); return r ? r.rombos : 0; },
 
         // ── Rombos ──────────────────────────────────────────
-        /** Suma Rombos. opts: { double } (fin de semana ×2), { silent } */
+        /** Suma Rombos. opts: { double } (fin de semana ×2), { bonus } (fuera del tope diario: paquetes revelados) */
         earn(n, why, opts = {}) {
             const r = this.data(); if (!r || !(n > 0)) return 0;
             const today = keyOf();
             if (r.day.key !== today) r.day = { key: today, earned: 0 };
-            n = DE.earnAmount(n, { double: !!opts.double, at: Nexus.clock.now(), earnedToday: r.day.earned });
+            if (!opts.bonus) n = DE.earnAmount(n, { double: !!opts.double, at: Nexus.clock.now(), earnedToday: r.day.earned });
             if (!n) return 0;
-            r.rombos += n; r.earned += n; r.day.earned += n;
+            r.rombos += n; r.earned += n; if (!opts.bonus) r.day.earned += n;
             r.log.unshift({ at: Nexus.clock.now(), n, why: String(why || '').slice(0, 60) });
             if (r.log.length > 30) r.log.length = 30;
             Nexus.bus.emit('rewards:change', { kind: 'rombos', n, why });
@@ -268,19 +272,40 @@ import { Nexus } from '../core/namespace.js';
         },
 
         // ── Paquetes (varios cosméticos con un 5 % de descuento por cada uno; regla en packages/domain/economy.mjs) ──
-        /** Paquetes de la tienda con su precio para esta cuenta: { ...pack, list (cosméticos), off, total, price, pay, missing, bought, done }. */
-        packs() {
-            const r = this.data(), bought = new Set(DE.packsOf(r).map(x => x.id));
-            return PACKS.map(p => {
+        /**
+         * Paquetes que están ahora en la tienda, con su precio para esta cuenta:
+         * { ...pack, list (cosméticos), off, total, price, pay, missing, bought, done, seen (ya revelado), imgUrl }
+         */
+        packs(now = Nexus.clock.now()) {
+            const r = this.data(), bought = new Set(DE.packsOf(r).map(x => x.id)), seen = new Set(DE.packsSeenOf(r));
+            return PACKS.filter(p => DE.packOpen(p, now)).map(p => {
                 const list = p.items.map(item).filter(Boolean);
                 const q = DE.packQuote({ items: list.map(it => it.id) }, (id) => (item(id) || {}).price || 0, (id) => this.owns(id));
-                return Object.assign({}, p, q, { list, bought: bought.has(p.id), done: !q.missing.length });
+                return Object.assign({}, p, q, { list, bought: bought.has(p.id), done: !q.missing.length, seen: seen.has(p.id) || bought.has(p.id), imgUrl: this.packImage(p) });
             }).filter(p => p.list.length >= DE.PACK_MIN);
+        },
+        /** Foto de fondo de un paquete (la sirve /app/packimg, por su sha) o '' (fondo de colores). */
+        packImage(p) {
+            return p && p.bg === 'image' && /^[0-9a-f]{40}$/.test(p.img || '') && Nexus.backend && Nexus.backend.url ? Nexus.backend.url(`/packimg/${p.id}.webp?v=${p.img}`) : '';
+        },
+        /** Paquetes nuevos que esta cuenta aún no ha revelado. */
+        packsToReveal() { return this.data() ? this.packs().filter(p => !p.seen).length : 0; },
+        /** Revela un paquete nuevo: se ve lo que trae y da PACK_REVEAL Rombos (una vez por paquete). */
+        revealPack(id) {
+            const r = this.data(), p = r && this.packs().find(x => x.id === id);
+            if (!p) return { ok: false, error: 'Ese paquete ya no está en la tienda.' };
+            if (p.seen) return { ok: true, n: 0 };
+            r.packsSeen = DE.packsSeenOf(r).concat(p.id).slice(-200);
+            const n = this.earn(DE.PACK_REVEAL, `Paquete descubierto: ${p.name}`, { bonus: true });
+            U().saveData();
+            Nexus.bus.emit('rewards:change', { kind: 'pack-reveal', id: p.id });
+            return { ok: true, n, pack: p };
         },
         /** Compra un paquete: paga lo que falta con el descuento y da todos sus cosméticos. */
         buyPack(id) {
             const r = this.data(), p = this.packs().find(x => x.id === id);
             if (!r || !p) return { ok: false, error: 'Ese paquete ya no está en la tienda.' };
+            if (!p.seen) return { ok: false, error: 'Descubre antes el paquete.' };
             if (p.done) return { ok: false, error: 'Ya tienes todo lo del paquete.' };
             if (r.rombos < p.pay) return { ok: false, error: `Te faltan ${p.pay - r.rombos} Rombos.` };
             if (p.pay) this.spend(p.pay, `Paquete: ${p.name}`);
@@ -472,7 +497,9 @@ import { Nexus } from '../core/namespace.js';
             if (!p || typeof p !== 'object' || !/^[a-z0-9-]{2,40}$/.test(p.id || '')) continue;
             const items = (Array.isArray(p.items) ? p.items : []).filter(x => typeof x === 'string' && BY_ID.has(x) && (BY_ID.get(x).price || 0) > 0 && !BY_ID.get(x).exclusive).slice(0, DE.PACK_MAX);
             const colors = (Array.isArray(p.colors) ? p.colors : []).filter(c => HEX.test(c)).slice(0, 2);
-            if (items.length >= DE.PACK_MIN) PACKS.push({ id: p.id, name: String(p.name || 'Paquete').slice(0, 40), colors: colors.length === 2 ? colors : ['#7B4DFF', '#3DE0F5'], items });
+            const img = typeof p.img === 'string' && /^[0-9a-f]{40}$/.test(p.img) ? p.img : '';
+            if (items.length >= DE.PACK_MIN) PACKS.push({ id: p.id, name: String(p.name || 'Paquete').slice(0, 40), bg: p.bg === 'image' && img ? 'image' : 'colors', colors: colors.length === 2 ? colors : ['#7B4DFF', '#3DE0F5'], img, items,
+                startsAt: Math.max(0, Math.floor(+p.startsAt || 0)), endsAt: Math.max(0, Math.floor(+p.endsAt || 0)) });
         }
         BANNERS = Array.isArray(b.banners) ? b.banners.filter(x => x && /^[a-z0-9-]{2,24}$/.test(x.id || '') && typeof x.html === 'string') : null;
         SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);

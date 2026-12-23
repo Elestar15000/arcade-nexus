@@ -137,6 +137,24 @@ ok(economy.forSale({ price: 250 }) && !economy.forSale({ price: 250, exclusive: 
     ok(r.notes.some((n) => /desconocido/.test(n)) && r.rewards.cosmetics.owned.length === 3, 'control: un paquete que no existe no cuenta (lo pagado vale para cosméticos sueltos)');
     const again = economy.controlRewards({ ...r.rewards, packs: [{ id: 'pk-uno', at: T0 }] }, { ...r.rewards, packs: [{ id: 'pk-uno', at: T0 }] }, { now: T0, catalog });
     ok(again.rewards.packs.length === 1, 'control: un paquete ya comprado no se vuelve a cobrar');
+    // Tiempo en la tienda: fuera de plazo no se compra (con un margen para guardados que llegan tarde)
+    ok(economy.packOpen({ startsAt: T0 - 1000, endsAt: T0 + 1000 }, T0) && !economy.packOpen({ endsAt: T0 - 1 }, T0) && !economy.packOpen({ startsAt: T0 + 1 }, T0) && economy.packOpen({}, T0), 'paquetes: packOpen mira inicio y fin (0 = sin límite)');
+    ok(economy.packOpen({ endsAt: T0 - 60000 }, T0, { late: economy.PACK_LATE }) && !economy.packOpen({ endsAt: T0 - economy.PACK_LATE - 1 }, T0, { late: economy.PACK_LATE }), 'paquetes: margen de 30 min tras agotarse');
+    const ended = { ...catalog, packs: new Map([['pk-uno', { ...pk, endsAt: T0 - 3600000 }]]) };
+    r = economy.controlRewards(prev, { earned: 1000, spent: 800, rombos: 200, packs: [{ id: 'pk-uno', at: T0 }], cosmetics: { owned: pk.items, equipped: {}, via: Object.fromEntries(pk.items.map((id) => [id, 'pack'])) } }, { now: T0, catalog: ended });
+    ok(!r.rewards.packs.length && r.notes.some((n) => /fuera de la tienda/.test(n)), 'control: un paquete agotado hace una hora no se da');
+    // Revelar un paquete nuevo: +25 Rombos una vez, fuera del tope diario; sólo paquetes que existen y están en la tienda
+    const two = { ...catalog, packs: new Map([['pk-uno', pk], ['pk-dos', { id: 'pk-dos', items: ['fr-a', 'bn-b'] }], ['pk-viejo', { id: 'pk-viejo', items: ['fr-a', 'bn-b'], endsAt: T0 - 86400000 }]]) };
+    const capped = { earned: 9000, spent: 0, rombos: 9000, srv: { day: util.utcDay(T0), earned: 2 * economy.DAILY_ROMBOS }, cosmetics: { owned: [], equipped: {} } };
+    r = economy.controlRewards(capped, { earned: 9050, spent: 0, rombos: 9050, packsSeen: ['pk-uno', 'pk-dos'], cosmetics: { owned: [], equipped: {} } }, { now: T0, catalog: two });
+    ok(r.rewards.earned === 9050 && r.rewards.packsSeen.length === 2 && !r.notes.length, 'revelar: 2 paquetes nuevos = +50 Rombos aunque el día ya esté al tope');
+    r = economy.controlRewards(r.rewards, { ...r.rewards, earned: 9100, rombos: 9100 }, { now: T0, catalog: two });
+    ok(r.rewards.earned === 9050 && r.notes.some((n) => /recortados/.test(n)), 'revelar: un paquete ya revelado no vuelve a dar Rombos');
+    r = economy.controlRewards(capped, { earned: 9075, spent: 0, rombos: 9075, packsSeen: ['pk-viejo', 'pk-falso', 'pk-uno'], cosmetics: { owned: [], equipped: {} } }, { now: T0, catalog: two });
+    ok(r.rewards.earned === 9025 && r.rewards.packsSeen.join() === 'pk-viejo,pk-uno,pk-falso', 'revelar: ni los agotados ni los que no existen dan Rombos (sólo pk-uno: +25); los desconocidos, al final');
+    const junk = Array.from({ length: 300 }, (_, i) => 'pk-basura-' + i);
+    r = economy.controlRewards(r.rewards, { ...r.rewards, packsSeen: r.rewards.packsSeen.concat(junk) }, { now: T0, catalog: two });
+    ok(r.rewards.packsSeen.slice(0, 2).join() === 'pk-viejo,pk-uno' && r.rewards.packsSeen.length === 22, 'revelar: los ids desconocidos no echan de la lista a los revelados (no se pueden volver a revelar)');
 }
 {
     const r = { earned: 500, spent: 400, rombos: 100, cosmetics: { owned: ['fr-x'], equipped: { frame: 'fr-x' } } };

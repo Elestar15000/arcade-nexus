@@ -745,17 +745,24 @@ const spinRoulette = (rw, ro) => Economy.spinRoulette(rw, ro, { now: clockNow(),
 
 // ── Paquetes de la Tienda (base de datos: shop/packs.json) ──
 /*
- *   shop/packs.json  { v: 1, updatedAt, by, packs: [{ id, name, colors: [#inicio, #fin], items: [ids] }] }
+ *   shop/packs.json  { v: 1, updatedAt, by, packs: [{ id, name, bg: 'colors' | 'image', colors: [#inicio, #fin],
+ *                      img?: sha, items: [ids, en el orden en que se ven], startsAt, endsAt }] }
+ *   shop/img/<id>.webp  foto de fondo de un paquete (bg: 'image'; img = su sha), subida y convertida a WebP en el
+ *                       panel. Se sirve en GET /api/packimg/<id>.webp?v=<sha> (caché larga).
  * Varios cosméticos a la venta (con precio y no exclusivos) juntos, con un 5 % de descuento por cosmético
  * (4 → 20 %; de 2 a 10 cosméticos). El precio no se guarda: sale siempre de los precios actuales
  * (packages/domain/economy.mjs → packQuote). Quien ya tiene alguno paga sólo los que le faltan.
- * Lo comprado se apunta en rewards.json → packs: [{ id, at }] y lo controla controlRewards.
+ * startsAt / endsAt: cuándo aparece y cuándo se agota (0 = sin límite); la web enseña la cuenta atrás.
+ * Lo comprado se apunta en rewards.json → packs: [{ id, at }] y lo revelado en packsSeen: [ids] (cada paquete
+ * nuevo sale oculto y revelarlo da 25 Rombos); los dos los controla controlRewards.
  */
 const PACKS_FILE = 'shop/packs.json';
+const PACK_IMG_DIR = 'shop/img';
+const PACK_IMG_MAX = 900000;         // caracteres del data: (unos 650 KB de WebP)
 const { PACK_MIN, PACK_MAX } = Economy;
 /** Se puede meter en un paquete: existe, tiene precio y no es exclusivo. */
 const packable = (id) => { const it = cosmeticInfo(id); return !!it && it[1] > 0 && !CAT.exclusive.has(id); };
-/** Paquetes saneados. check: exige que los cosméticos se puedan vender (al guardar desde el panel). */
+/** Paquetes saneados. check: exige que los cosméticos se puedan vender y que el fondo con foto tenga foto (al guardar). */
 function sanitizePacks(j, { check = false } = {}) {
     j = isObj(j) ? j : {};
     const errors = [], packs = [], seen = new Set();
@@ -775,13 +782,19 @@ function sanitizePacks(j, { check = false } = {}) {
             items.push(iid);
         }
         if (items.length < PACK_MIN || items.length > PACK_MAX) { bad(`un paquete lleva de ${PACK_MIN} a ${PACK_MAX} cosméticos`); continue; }
+        const img = typeof p.img === 'string' && SHA_RE.test(p.img) ? p.img : '';
+        let bg = p.bg === 'image' ? 'image' : 'colors';
+        if (bg === 'image' && !img) { if (check) { bad('el fondo es una foto, pero falta la foto'); continue; } bg = 'colors'; }
+        const startsAt = clampInt(p.startsAt, 1e13), endsAt = clampInt(p.endsAt, 1e13);
+        if (endsAt && endsAt <= startsAt) { bad('la fecha en que se agota tiene que ser posterior a la de inicio'); continue; }
         seen.add(id);
-        packs.push({ id, name, colors, items });
+        packs.push({ id, name, bg, colors, ...(img ? { img } : {}), items, startsAt, endsAt });
     }
     return { file: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), packs }, errors };
 }
 let packsState = null;         // { at, sha, list, map, db }
-/** Paquetes vigentes (caché de 60 s): sólo con cosméticos que se pueden vender y al menos 2. */
+/** Paquetes vigentes (caché de 60 s): sólo con cosméticos que se pueden vender y al menos 2 (también los programados
+ *  y los agotados: la web enseña los que tocan y el control de compras mira las fechas). */
 async function loadPacks(env, fresh = false) {
     if (!fresh && packsState && clockNow() - packsState.at < CATALOG_TTL && packsState.cat === CAT) return packsState;
     try {
@@ -1762,9 +1775,33 @@ async function adminOps(env, by, pathname, method, body, url) {
     if (pathname === '/api/admin/packs' && method === 'POST') {
         const st = await loadCatalog(env, true);
         if (!st.cat) throw new HttpError(409, 'Vuelca antes el catálogo de cosméticos a la base de datos.');
-        const { file, errors } = sanitizePacks({ packs: body.packs }, { check: true });
+        // Fotos de fondo (WebP convertidas en el panel): body.images { '<id>': data:image/webp… (nueva) | null (quitarla) }
+        const imgIn = isObj(body.images) ? body.images : {};
+        const imgFiles = new Map(((await listDir(env, PACK_IMG_DIR)) || []).filter((f) => f.name.endsWith('.webp')).map((f) => [f.name.slice(0, -5), f.sha]));
+        const imgWrites = new Map();
+        const incoming = (Array.isArray(body.packs) ? body.packs.slice(0, 60) : []).map((p) => (isObj(p) ? { ...p } : p));
+        for (const p of incoming) {
+            if (!isObj(p) || typeof p.id !== 'string' || !RID_RE.test(p.id)) continue;
+            const v = imgIn[p.id];
+            if (typeof v === 'string') {
+                const m = v.length <= PACK_IMG_MAX && PET_IMG_RE.exec(v);
+                if (!m) throw new HttpError(400, `Foto del paquete ${p.id} no válida (WebP de menos de 650 KB).`);
+                p.img = await storeBlobSha(fromB64(m[1]));
+                imgWrites.set(p.id, [m[1], p.img]);
+            } else if (v === null) delete p.img;
+            else if (p.img && imgFiles.get(p.id) !== p.img) delete p.img;          // sin archivo, sin foto
+            if (p.bg !== 'image') delete p.img;
+        }
+        const { file, errors } = sanitizePacks({ packs: incoming }, { check: true });
         if (errors.length) throw new HttpError(400, 'Paquetes no válidos: ' + errors.slice(0, 6).join(' · '));
         file.updatedAt = clockNow(); file.by = by;
+        const imgUsed = new Map(file.packs.filter((p) => p.img).map((p) => [p.id, p.img]));
+        for (const [pid, [b64, sha]] of imgWrites) {
+            if (imgUsed.get(pid) !== sha || imgFiles.get(pid) === sha) continue;
+            try { await putB64(env, `${PACK_IMG_DIR}/${pid}.webp`, b64, imgFiles.get(pid) || null, `paquete ${pid}: foto de fondo (${by})`); }
+            catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        }
+        for (const [pid, sha] of imgFiles) if (!imgUsed.has(pid)) await deleteFile(env, `${PACK_IMG_DIR}/${pid}.webp`, sha, `paquete ${pid}: sin foto (${by})`);
         const cur = await getFile(env, PACKS_FILE);
         try { await putFile(env, PACKS_FILE, file, cur ? cur.sha : null, `paquetes: ${cleanText(body.note, 120) || 'cambios'} (${by})`); }
         catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
@@ -2319,7 +2356,7 @@ export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('
     ? adminOps(env, by, pathname, method, body, url)
     // Cada acción del panel que escribe es UNA transacción: todo lo que cambia va en un solo commit
     : transaction(env, `panel (${by}): ${pathname.replace('/api/admin/', '')}`, (tx) => adminOps(tx, by, pathname, method, body, url)));
-export { sanitizeCatalog, sanitizeAvatars, sanitizeRoulettes, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, spinRoulette, summarize, CATALOG_KINDS, KIND_FILES, TITLE_TONES, BANNER_PATTERNS, BANNER_KEYS, BANNER_FLAGS };
+export { sanitizeCatalog, sanitizeAvatars, sanitizeRoulettes, sanitizePacks, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, spinRoulette, summarize, CATALOG_KINDS, KIND_FILES, TITLE_TONES, BANNER_PATTERNS, BANNER_KEYS, BANNER_FLAGS };
 
 export default {
     async fetch(request, env) {
@@ -2341,6 +2378,22 @@ export default {
                 const it = items.find((x) => x.id === name), front = !it && name.endsWith('-front') ? items.find((x) => x.id === name.slice(0, -6)) : null;
                 const sha = it ? it.img : front ? front.imgFront : '';
                 const img = sha ? await avatarImage(env, sha) : null;
+                if (!img) return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+                const res = new Response(img.bytes, { headers: { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' } });
+                if (cache) await cache.put(request, res.clone());
+                return res;
+            } catch (e) { return new Response('Error', { status: 502 }); }
+        }
+        // Fotos de fondo de los paquetes de la Tienda (versionadas por sha: caché de un año)
+        const pkm = new URL(request.url).pathname.match(/^\/api\/packimg\/([a-z0-9-]{2,40})\.webp$/);
+        if (pkm && request.method === 'GET') {
+            try {
+                const cache = typeof caches !== 'undefined' ? caches.default : null;
+                const hit = cache ? await cache.match(request) : null;
+                if (hit) return hit;
+                await loadCatalog(env);
+                const ps = await loadPacks(env), pk = ps.all.find((p) => p.id === pkm[1]);
+                const img = pk && pk.img ? await avatarImage(env, pk.img) : null;
                 if (!img) return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } });
                 const res = new Response(img.bytes, { headers: { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' } });
                 if (cache) await cache.put(request, res.clone());
