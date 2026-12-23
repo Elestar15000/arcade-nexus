@@ -104,7 +104,8 @@ import { Nexus } from '../core/namespace.js';
     // Siempre el mismo diseño (sin estados de ánimo). Todo son IMÁGENES de 1254 px alineadas con la de Nexito:
     //   · base: assets/nexito/nexito-default.webp (con su parpadeo dibujado encima)
     //   · ropa (pet-scarf): Nexito entero vestido: SUSTITUYE a la base
-    //   · sombrero y accesorio (pet-hat, pet-glasses): capa transparente del mismo tamaño, ENCIMA de la base
+    //   · sombrero y accesorio (pet-hat, pet-glasses): capa transparente ENCIMA de la base, en un lienzo de 640 × 960
+    //     (el de Nexito abajo y 320 px libres arriba para prendas altas; las de 640 × 640 siguen valiendo)
     //   · cúpula (pet-dome): la cúpula entera (detrás de Nexito) + sus reflejos (delante); por defecto la de assets/
     // Las prendas y cúpulas que aún son SVG (cosmetics/svg/) se siguen dibujando como antes, en la escala de 240.
     // opts: { outfit: { 'pet-hat', 'pet-glasses', 'pet-scarf', 'pet-dome' }, scene }
@@ -121,6 +122,10 @@ import { Nexus } from '../core/namespace.js';
     const EYES = [[450, 488, 150], [832, 488, 158]];
     const BLINK = `<g transform="translate(${PET_AT.x} ${PET_AT.y}) scale(${PET_AT.s})">` + EYES.map(([x, y, r]) => `<g class="nxp-blink" transform="scale(1 0)"><ellipse cx="${x}" cy="${y}" rx="${r + 12}" ry="${r + 10}" fill="${LID}"/><path d="M${x - r * .7} ${y + 6}Q${x} ${y + 46} ${x + r * .7} ${y + 6}" fill="none" stroke="${BR}" stroke-width="22" stroke-linecap="round"/></g>`).join('') + '</g>';
     const layer = (href) => `<image href="${href}" x="${PET_AT.x}" y="${PET_AT.y}" width="${PET_S}" height="${PET_S}"/>`;
+    // Sombreros y accesorios: lienzo de 640 × 960 (el de Nexito con media altura más por arriba, para prendas altas).
+    // Las imágenes antiguas de 640 × 640 caen igual que antes: se ajustan por el ancho y se pegan abajo.
+    const OVER_TOP = .5;
+    const over = (href) => `<image href="${href}" x="${PET_AT.x}" y="${PET_AT.y - PET_S * OVER_TOP}" width="${PET_S}" height="${PET_S * (1 + OVER_TOP)}" preserveAspectRatio="xMidYMax meet"/>`;
 
     // Prendas y cúpulas registradas desde la base de datos
     const IMG = {};                                              // id → URL de su imagen (ropa, sombrero, accesorio)
@@ -147,9 +152,9 @@ import { Nexus } from '../core/namespace.js';
         const cape = !IMG[wear] && BACK_WEAR.has(wear) && SCARF[wear] ? lift('back', XF[wear] || SLOT_XF.back, fillI(SCARF[wear])) : '';
         const scarf = !IMG[wear] && SCARF[wear] && !BACK_WEAR.has(wear) ? lift('pet-scarf', XF[wear] || SLOT_XF['pet-scarf'], fillI(SCARF[wear])) : '';
         const gl = o['pet-glasses'] || '';
-        const glasses = IMG[gl] ? layer(IMG[gl]) : GLASSES[gl] ? lift('pet-glasses', XF[gl] || SLOT_XF['pet-glasses'], fillI(GLASSES[gl])) : '';
+        const glasses = IMG[gl] ? over(IMG[gl]) : GLASSES[gl] ? lift('pet-glasses', XF[gl] || SLOT_XF['pet-glasses'], fillI(GLASSES[gl])) : '';
         const hatId = o['pet-hat'] || '';
-        const hat = IMG[hatId] ? layer(IMG[hatId]) : HATS[hatId] ? lift('pet-hat', HAT_AT[hatId] || SLOT_XF['pet-hat'], fillI(HATS[hatId])) : '';
+        const hat = IMG[hatId] ? over(IMG[hatId]) : HATS[hatId] ? lift('pet-hat', HAT_AT[hatId] || SLOT_XF['pet-hat'], fillI(HATS[hatId])) : '';
         const pet = `<g class="nxp-body">
             <ellipse cx="118.5" cy="211" rx="40" ry="5" fill="#000" opacity=".18"/>
             ${layer(base)}${base === BASE ? BLINK : ''}
@@ -159,7 +164,9 @@ import { Nexus } from '../core/namespace.js';
             <linearGradient id="${i}rb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD43B"/><stop offset=".33" stop-color="#FF6584"/><stop offset=".66" stop-color="#A879FF"/><stop offset="1" stop-color="#3DE0F5"/></linearGradient>
             <clipPath id="${i}in"><path d="${DOME_IN}"/></clipPath></defs>`;
         if (!opts.scene) {
-            return `<svg class="nx-art nx-pet" viewBox="44 32 152 190" aria-hidden="true" focusable="false">${defs}${cape}${pet}</svg>`;
+            // Con un sombrero o accesorio en imagen se abre el encuadre hacia arriba (misma proporción) para que no se corte
+            const tall = IMG[hatId] || IMG[gl];
+            return `<svg class="nx-art nx-pet" viewBox="${tall ? '32 2 176 220' : '44 32 152 190'}" aria-hidden="true" focusable="false">${defs}${cape}${pet}</svg>`;
         }
         const domeId = o['pet-dome'] || '';
         const T = DOMES[domeId];
