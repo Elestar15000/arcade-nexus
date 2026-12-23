@@ -1,13 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:9debd791f1f1d8a29f6e9b1648f95fe02784fc39",
+    "cat": "v3:1ce11c77e2607b6471687eb4e084305f2401a886",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
     "pk": "2d9cdd7c90e2a82ae1a08c1a9c47fb758196686c"
   },
-  "updatedAt": 1798046243658,
+  "updatedAt": 1798047660495,
   "items": [
     {
       "id": "fr-silver",
@@ -772,7 +772,11 @@
       "desc": "Nieve que cae, abeto con luces, muñeco de nieve y pedestal envuelto como un regalo.",
       "price": 1500,
       "img": "76b096701ceedde85d3c245bd3a43b27b33d81bf",
-      "imgFront": "7eb436e485c7eb2034af5ab39a3a8f5e566d1af6"
+      "nest": {
+        "x": 627,
+        "y": 992,
+        "s": 4.6
+      }
     },
     {
       "id": "nx-cupula-estrellas",
@@ -898,7 +902,11 @@
       "price": 1000,
       "earn": true,
       "img": "ec41a90363bba0c88f485cfa3321671e7fb81ad5",
-      "imgFront": "bf7efc99c4625182eccfec9d4c715584c7203571",
+      "nest": {
+        "x": 620.7,
+        "y": 957.5,
+        "s": 4.6
+      },
       "svg": "svg/nx-cupula-espacio.svg"
     },
     {
@@ -931,7 +939,11 @@
       "desc": "Sol, arena y una palmera.",
       "price": 800,
       "img": "2d5668a8c0d6e5b27698d7d17f42dafeb295bcc9",
-      "imgFront": "2ee7b2c455da7930e622eba4d40865128451da26",
+      "nest": {
+        "x": 623.9,
+        "y": 1017.1,
+        "s": 4.6
+      },
       "svg": "svg/nx-cupula-playa.svg"
     },
     {
