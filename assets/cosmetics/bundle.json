@@ -5,7 +5,7 @@
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
-    "pk": "2d9cdd7c90e2a82ae1a08c1a9c47fb758196686c"
+    "pk": "742a8019aa98c45fb2e67619e4eea689adc6fcd8"
   },
   "updatedAt": 1798047660495,
   "items": [
@@ -1237,14 +1237,26 @@
   "packs": [
     {
       "id": "gamer",
-      "name": "Gamer",
+      "name": "Arcade Gamer",
       "colors": [
-        "#00ffee",
-        "#c800ff"
+        "#008a81",
+        "#8000a3"
       ],
       "items": [
         "fr-gamer",
         "bn-arcade"
+      ]
+    },
+    {
+      "id": "templo-de-hoja",
+      "name": "Templo de Hoja",
+      "colors": [
+        "#008031",
+        "#32a800"
+      ],
+      "items": [
+        "av:rw-ronin-hoja",
+        "bn-bambu"
       ]
     }
   ],
