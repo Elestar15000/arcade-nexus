@@ -16,7 +16,7 @@ import { Nexus } from '../core/namespace.js';
         { id: 'mentales', name: 'Retos mentales', emoji: '🧠', color: '#A879FF', desc: 'Palabras, lógica y acertijos. Muchos con reto diario.',
             games: ['wordle', 'pasapalabra', 'crossword', 'wordsearch', 'connections', 'sudoku'] },
         { id: 'estrategia', name: 'Tablero y estrategia', emoji: '♟️', color: '#4B8DFF', desc: 'Piensa cada movimiento: contra la IA o contra otra persona.',
-            games: ['chess', 'battleship', 'parchis'] },
+            games: ['chess', 'checkers', 'battleship', 'parchis'] },
         { id: 'deportes', name: 'Deportes', emoji: '🏅', color: '#22c55e', desc: 'Mesa, bola y reflejos: ping pong, futbolín y billar.',
             games: ['pingpong', 'foosball', 'billiards'] }
     ];
@@ -32,7 +32,7 @@ import { Nexus } from '../core/namespace.js';
         chess: 'violet', solitaire: 'blue', snake: 'green', minesweeper: 'orange', g2048: 'royal', tetris: 'purple',
         poker: 'teal', wordle: 'green', pacman: 'yellow', battleship: 'blue', sudoku: 'royal', pong: 'cyan',
         crossword: 'violet', wordsearch: 'teal', connections: 'purple', pasapalabra: 'orange', escape: 'yellow',
-        brisca: 'yellow', guinote: 'red', chinchon: 'green', mentiroso: 'pink', billiards: 'teal', foosball: 'red', parchis: 'orange', pingpong: 'red'
+        brisca: 'yellow', guinote: 'red', chinchon: 'green', mentiroso: 'pink', billiards: 'teal', foosball: 'red', parchis: 'orange', pingpong: 'red', checkers: 'orange'
     };
     const ORDER = Object.keys(PALETTE);
     /** [claro, oscuro] de la ficha de un juego (los que no están en la tabla reciben uno fijo según su id). */

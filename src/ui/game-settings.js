@@ -45,6 +45,8 @@ import { Nexus } from '../core/namespace.js';
         battleship: [PUBLIC_ROOMS],
         parchis: [sw('parchis.autoMove', 'Mover solo si no hay elección', 'Si sólo una ficha puede mover, se mueve sola'), sw('parchis.fast', 'Partida rápida (×2)', 'Bots, pausas y movimientos más deprisa (también con el botón ⏩ de la partida)'), PUBLIC_ROOMS],
         foosball: [{ type: 'choice', key: 'foosball.goals', title: 'Goles para ganar', desc: 'Contra la máquina y a dos jugadores (online lo elige el anfitrión)', options: [{ value: '3', label: '3' }, { value: '5', label: '5' }, { value: '7', label: '7' }] }, PUBLIC_ROOMS],
+        checkers: [sw('checkers.showLegal', 'Marcar jugadas legales', 'Al elegir una pieza se señalan sus destinos (y cada salto de las capturas)'),
+            sw('checkers.numbers', 'Números de casilla', 'Muestra la numeración 1–32 de la notación de las jugadas')],
         pingpong: [
             { type: 'choice', key: 'pingpong.games', title: 'Partido', desc: 'Un juego o al mejor de 3 o 5', options: [{ value: '1', label: '1 juego' }, { value: '3', label: 'Al mejor de 3' }, { value: '5', label: 'Al mejor de 5' }] },
             { type: 'choice', key: 'pingpong.points', title: 'Puntos por juego', desc: 'Siempre con 2 de ventaja', options: [{ value: '11', label: '11' }, { value: '21', label: '21' }] }

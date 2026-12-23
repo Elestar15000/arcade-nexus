@@ -18,6 +18,7 @@ import * as pacman from './pacman/meta.js';
 import * as snake from './snake/meta.js';
 import * as pong from './pong/meta.js';
 import * as chess from './chess/meta.js';
+import * as checkers from './checkers/meta.js';
 import * as battleship from './battleship/meta.js';
 import * as billiards from './billiards/meta.js';
 import * as foosball from './foosball/meta.js';
@@ -42,6 +43,7 @@ export const ENTRIES = [
     [snake, () => import('./snake/game.js')],
     [pong, () => import('./pong/game.js')],
     [chess, () => import('./chess/game.js')],
+    [checkers, () => import('./checkers/game.js')],
     [battleship, () => import('./battleship/game.js')],
     [billiards, () => import('./billiards/game.js')],
     [foosball, () => import('./foosball/game.js')],

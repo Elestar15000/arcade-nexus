@@ -32,7 +32,7 @@ los módulos ES necesitan un servidor.
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -476,6 +476,29 @@ al futbolín y el billar).
 - **Logros** (10): primera victoria, ganar en Normal, Difícil y Maestro, **ace**, **peloteo de 15**, **5 remates**, juego
   **en blanco**, **remontada** (desde 5 abajo) y 10 victorias.
 
+## Damas
+
+Damas españolas (`src/games/checkers/engine.js` + `game.js`) en la colección «Tablero y estrategia», junto al ajedrez.
+
+- **Reglas**: tablero 8×8 con 12 fichas por bando; empiezan las blancas. Las fichas avanzan en diagonal y sólo capturan hacia
+  delante; al llegar al fondo **coronan**. Las **damas vuelan** (varias casillas, también al capturar). **Captura obligatoria**
+  con la **ley de cantidad** (la jugada que más piezas come) y la **de calidad** (a igualdad, con dama y comiendo más damas). Las
+  piezas comidas se retiran al acabar la jugada y no se pueden saltar dos veces.
+- **Fin**: gana quien deja al rival sin piezas o sin jugadas. Tablas por acuerdo, por triple repetición o tras 50 jugadas sólo
+  de damas sin capturas.
+- **Modos**: contra la máquina (Fácil, Normal, Difícil y Maestro; eliges blancas, negras o al azar), **online 1 contra 1** con
+  el mismo vestíbulo que el ajedrez y **2 jugadores** en el mismo dispositivo (no cuenta para estadísticas).
+- **IA** en un Web Worker: búsqueda alfa-beta con profundización iterativa, extensión de capturas, ordenación por historia y
+  límite de tiempo (250 ms a 2 s). Medido con `node tests/checkers_test.mjs`: cada nivel gana al anterior.
+- **Interfaz**: toca la pieza y el destino (en capturas múltiples, el destino final o cada salto). Se marcan las piezas obligadas
+  a capturar, los destinos, los saltos y las piezas que se van a comer; animación salto a salto; deshacer, girar el tablero,
+  ofrecer tablas y rendirse; anotación de jugadas («22-18», «22x15x8»). Ajustes: mostrar jugadas legales y numerar las casillas.
+  La partida contra la CPU o a dos se guarda al salir.
+- **Puntuación**: ganar = (1000 + 12 × jugadas por debajo de 50 + 40 × piezas propias) × nivel (×1 / ×1,6 / ×2,5 / ×4, online ×2);
+  tablas = 300; perder = 40 + 10 × piezas comidas.
+- **Logros** (11): primera victoria, ganar en Normal, Difícil y Maestro, **coronar**, **captura triple**, **3 damas a la vez**,
+  **ganar sin perder ni una pieza**, jugar y ganar online y 10 victorias.
+
 ## Parchís
 
 Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.js`), en la colección «Tablero y estrategia».
@@ -841,6 +864,8 @@ node tests/foosball_test.mjs      # futbolín: alineación Tsunami, barras, chut
 python3 tests/e2e_foosball.py     # futbolín: CPU, ratón, pausa y guardado, victoria, 2 jugadores, online en tiempo real y móvil
 node tests/pingpong_test.mjs      # ping pong: saque, red, fuera, turnos de saque, juegos y CPU contra CPU por niveles
 python3 tests/e2e_pingpong.py     # ping pong: colección Deportes, menú, peloteo con el ratón, pausa y guardado, victoria, rendirse y móvil
+node tests/checkers_test.mjs      # damas: movimientos, captura obligatoria, leyes de cantidad y calidad, damas voladoras, tablas e IA
+python3 tests/e2e_checkers.py     # damas: CPU, captura obligatoria, coronar, victoria, rendirse, 2 jugadores, online y móvil
 node tests/parchis_test.mjs       # parchís: casillas, salida con 5, comer, seguros, barreras, 6 que vale 7, tres 6, meta y bots
 python3 tests/e2e_parchis.py      # parchís: CPU en tablero de 6, guardado, victoria, sala online con colores y bots (3 navegadores) y móvil
 python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil
