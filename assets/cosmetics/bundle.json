@@ -1,13 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:df91077f187f92a9d2392e7876a038e3fa537663",
+    "cat": "v3:ff683ff147c50f847ff74dfd4ac1df7c13fb3a04",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
     "pk": "96651cd50adeb0c0b0bb8d1a90a42d56b7cd59a5"
   },
-  "updatedAt": 1798057292673,
+  "updatedAt": 1798057477641,
   "items": [
     {
       "id": "fr-silver",
@@ -680,14 +680,6 @@
       "svg": "svg/nx-bigote.svg"
     },
     {
-      "id": "nx-casco-de-astronauta",
-      "kind": "pet-glasses",
-      "name": "Casco de Astronauta",
-      "desc": "",
-      "price": 1,
-      "img": "75602aa54ed84f551668df66be31642bf027e1e1"
-    },
-    {
       "id": "nx-bufanda",
       "kind": "pet-scarf",
       "name": "Bufanda",
@@ -1053,7 +1045,8 @@
     "av:rw-nexito": 0,
     "fr-nexito": 0,
     "bn-geoda": 0,
-    "fr-diamond": 0
+    "fr-diamond": 0,
+    "nx-casco-de-astronauta": 0
   },
   "svg": {
     "t-estratega": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\r\n  <path d=\"M7 21h11l-.8-5.5c-.4-3 .3-6.4-1.2-9.2C14.4 3.5 11.5 2.5 9 3l1 2-4.5 4.5L6 12l3-.5 2-1.5c-.3 2.5-2.5 4-3.5 6.5z\"/>\r\n  <path d=\"M5.5 21.5h13\"/>\r\n</svg>\r\n",
