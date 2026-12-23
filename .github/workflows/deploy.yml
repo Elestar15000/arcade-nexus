@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
       - run: bash tools/ci/node-tests.sh
 
@@ -72,7 +72,7 @@ jobs:
       TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: 22 }
       - name: Construir el sitio (_site)
         run: |
