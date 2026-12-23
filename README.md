@@ -32,7 +32,7 @@ los módulos ES necesitan un servidor.
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Fútbol chapas**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -499,6 +499,29 @@ Damas españolas (`src/games/checkers/engine.js` + `game.js`) en la colección �
 - **Logros** (11): primera victoria, ganar en Normal, Difícil y Maestro, **coronar**, **captura triple**, **3 damas a la vez**,
   **ganar sin perder ni una pieza**, jugar y ganar online y 10 victorias.
 
+## Fútbol chapas
+
+Fútbol de chapas por turnos (`src/games/chapas/logic.js` + `game.js`), en la colección **«Deportes»**. Diseño propio: seis
+equipos inventados (Rayo Neón, Fénix Rojo, Marea Azul, Robles CF, Luna Negra y Sol Naciente) con su escudo dibujado en la chapa.
+
+- **Reglas**: cada equipo tiene 5 chapas (portero, dos defensas, medio y delantero). En tu turno lanzas **una**; cuando todo se
+  para, juega el rival (marcar no da otro tiro). Es gol cuando el balón cruza entero la línea; tras el gol se recoloca todo y saca
+  quien lo ha recibido. Las chapas no pueden entrar en las porterías. Gana quien llega antes a 2, 3 o 5 goles (ajuste del juego).
+- **Física** en un campo de 1000 × 600 con paso fijo de 1/300 s (determinista): choques elásticos con masas (el balón pesa menos
+  y sale más rápido), rozamiento distinto para chapas y balón, vallas y postes como segmentos y una red que amortigua.
+- **Control**: arrastra una de tus chapas hacia atrás, como un tirachinas, y suelta (la flecha cambia de verde a rojo con la
+  fuerza). Guía hasta el primer choque y salida del balón (ajuste). Teclado: 1–5 o Tab eligen chapa, ← → apuntan (Mayús: fino),
+  ↑ ↓ fuerza, espacio lanza. Mientras ruedan, mantener pulsado acelera. En el móvil en vertical el campo se gira.
+- **Modos**: contra la máquina (Fácil, Normal, Difícil y Maestro), **online 1 contra 1** (20 s por tiro; quien lanza manda el tiro,
+  los dos lo simulan y luego se fijan las posiciones redondeadas) y **2 jugadores** en el mismo dispositivo. La partida contra la CPU
+  o a dos se guarda al salir.
+- **CPU**: prueba tiros a puerta, despejes, empujones y coberturas simulando cada uno; Difícil descarta los que fallan con un poco
+  de error y Maestro mira además la mejor respuesta del rival. Medido con `node tests/chapas_test.mjs`: cada nivel gana al anterior.
+- **Puntuación**: ganar = (800 + 200 × goles + 150 × goles que le faltaron al rival + 10 × tiros por debajo de 40) × nivel
+  (×1 / ×1,6 / ×2,5 / ×4, online ×2); perder = (40 + 120 × goles) × nivel.
+- **Logros** (11): ganar en cada nivel, **portería a cero**, **gol desde tu campo**, **gol al rebote**, **remontada** (tras ir 2
+  abajo), jugar y ganar online y 10 victorias.
+
 ## Parchís
 
 Parchís de reglamento clásico español (`src/games/parchis/logic.js` + `game.js`), en la colección «Tablero y estrategia».
@@ -866,6 +889,8 @@ node tests/pingpong_test.mjs      # ping pong: saque, red, fuera, turnos de saqu
 python3 tests/e2e_pingpong.py     # ping pong: colección Deportes, menú, peloteo con el ratón, pausa y guardado, victoria, rendirse y móvil
 node tests/checkers_test.mjs      # damas: movimientos, captura obligatoria, leyes de cantidad y calidad, damas voladoras, tablas e IA
 python3 tests/e2e_checkers.py     # damas: CPU, captura obligatoria, coronar, victoria, rendirse, 2 jugadores, online y móvil
+node tests/chapas_test.mjs        # chapas: alineación, goles, postes, paredes, saque, fin, determinismo y CPU contra CPU por niveles
+python3 tests/e2e_chapas.py       # chapas: equipos, CPU arrastrando con el ratón, gol, victoria y logros, teclado, 2 jugadores, online y móvil
 node tests/parchis_test.mjs       # parchís: casillas, salida con 5, comer, seguros, barreras, 6 que vale 7, tres 6, meta y bots
 python3 tests/e2e_parchis.py      # parchís: CPU en tablero de 6, guardado, victoria, sala online con colores y bots (3 navegadores) y móvil
 python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil

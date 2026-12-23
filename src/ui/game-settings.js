@@ -51,6 +51,10 @@ import { Nexus } from '../core/namespace.js';
             { type: 'choice', key: 'pingpong.games', title: 'Partido', desc: 'Un juego o al mejor de 3 o 5', options: [{ value: '1', label: '1 juego' }, { value: '3', label: 'Al mejor de 3' }, { value: '5', label: 'Al mejor de 5' }] },
             { type: 'choice', key: 'pingpong.points', title: 'Puntos por juego', desc: 'Siempre con 2 de ventaja', options: [{ value: '11', label: '11' }, { value: '21', label: '21' }] }
         ],
+        chapas: [
+            { type: 'choice', key: 'chapas.goals', title: 'Goles para ganar', desc: 'Contra la máquina y a dos jugadores (online lo elige el anfitrión)', options: [{ value: '2', label: '2' }, { value: '3', label: '3' }, { value: '5', label: '5' }] },
+            { type: 'choice', key: 'chapas.team', title: 'Tu equipo', desc: 'Colores y escudo de tus chapas', options: [{ value: 'rayo', label: 'Rayo Neón' }, { value: 'fenix', label: 'Fénix Rojo' }, { value: 'marea', label: 'Marea Azul' }, { value: 'robles', label: 'Robles CF' }, { value: 'luna', label: 'Luna Negra' }, { value: 'sol', label: 'Sol Naciente' }] },
+            sw('chapas.guide', 'Guía de tiro', 'Línea hasta el primer choque y hacia dónde saldrá el balón'), PUBLIC_ROOMS],
         billiards: [sw('billiards.guide', 'Guía larga', 'Muestra hacia dónde saldrán la bola objetivo y la blanca, y el rebote en la banda'), PUBLIC_ROOMS]
     };
 

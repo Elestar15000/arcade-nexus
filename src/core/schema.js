@@ -43,6 +43,9 @@ import { Nexus } from './namespace.js';
         'foosball.goals': '5',         // futbolín: goles para ganar (3, 5 o 7)
         'checkers.showLegal': true,    // damas: marcar los destinos legales
         'checkers.numbers': false,     // damas: números de casilla (1–32)
+        'chapas.team': 'rayo',         // fútbol chapas: tu equipo
+        'chapas.goals': '3',           // fútbol chapas: goles para ganar (2, 3 o 5)
+        'chapas.guide': true,          // fútbol chapas: guía hasta el primer choque y salida del balón
         'pingpong.games': '1',         // ping pong: al mejor de 1, 3 o 5 juegos
         'pingpong.points': '11',       // ping pong: puntos por juego (11 o 21)
         'parchis.autoMove': true,      // parchís: si sólo hay un movimiento posible, se hace solo
