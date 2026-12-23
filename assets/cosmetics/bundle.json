@@ -1,13 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:d81f475ed215e94b7eec4e9b04d0724bb5e93d79",
+    "cat": "v3:cb257ff24cc6c75db5e23d43e3dbd0d365dfd763",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
     "pk": "96651cd50adeb0c0b0bb8d1a90a42d56b7cd59a5"
   },
-  "updatedAt": 1798057129166,
+  "updatedAt": 1798057234540,
   "items": [
     {
       "id": "fr-silver",
@@ -766,7 +766,7 @@
       "name": "Astronauta",
       "desc": "",
       "price": 1000,
-      "img": "47869c4c9c645619352f4cc70028bec7b835c61f"
+      "img": "ac8233fbf23ca32adbbf5749011c7fc277c8af7b"
     },
     {
       "id": "nx-cupula-navidad",
