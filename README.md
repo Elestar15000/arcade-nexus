@@ -60,16 +60,9 @@ web y en el Worker. Si una imagen todavía no existe se ve el rombo de Nexus sob
 con su acceso en el menú: **Logros** (`src/ui/pages/achievements.js`, estilos en `assets/css/achievements.css`: vista de
 logros en `#/achievements` y de misiones en `#/achievements/misiones`) y **Cosméticos**
 (`src/ui/pages/cosmetics.js`: Tienda —con las ruletas activas y los paquetes— y Colección; también desde el saldo de Rombos de la barra superior).
-**Paquetes** (`shop/packs.json`, se configuran en el panel): de 2 a 10 cosméticos a la venta, en el orden que elige el panel,
-con nombre y fondo degradado de dos colores **o una foto** (`shop/img/<id>.webp`, servida en `/app/packimg/<id>.webp?v=<sha>`);
-el precio sale solo, la suma con un **5 % de descuento por cosmético** (4 → 20 %), y quien ya tiene alguno paga sólo lo que le
-falta (regla en `packages/domain/economy.mjs` → `packQuote`, la misma en la web, el panel y el control del servidor). Cada
-paquete puede tener un **tiempo en la tienda** (`startsAt` / `endsAt`): la tarjeta enseña la cuenta atrás hasta que se agota
-(en rojo y con segundos el último día) y al agotarse sale de la tienda; el servidor ya no lo cobra (`packOpen`, con 30 min de
-margen). Los paquetes nuevos salen **tapados** («¡Paquete sorpresa!», con aviso en el menú y en la pestaña Tienda): al
-revelarlos se ve lo que traen y dan **25 Rombos**, una vez por paquete y cuenta y fuera del tope diario (`rewards.packsSeen`;
-lo controla `controlRewards`). La tarjeta (`src/ui/pack-card.js`, estilos `.rw-pack*` en `assets/css/rewards.css`) es la misma
-que pinta el panel: los cosméticos grandes con su tipo (sin el nombre) y los fondos de perfil enteros, a lo ancho.
+**Paquetes** (`shop/packs.json`, se configuran en el panel): de 2 a 10 cosméticos a la venta con nombre y fondo degradado de dos
+colores; el precio sale solo, la suma con un **5 % de descuento por cosmético** (4 → 20 %), y quien ya tiene alguno paga sólo lo
+que le falta (regla en `packages/domain/economy.mjs` → `packQuote`, la misma en la web, el panel y el control del servidor).
 Las celebraciones están en `src/ui/celebrate.js` y las ilustraciones de cabecera (trofeo, diana y cofre) en `src/ui/art.js`.
 La vista de logros filtra por Todos, Por categoría, Por rareza o Secretos y por estado; la de misiones tiene las pestañas
 Diarias (con la misión semanal y la recompensa destacada de la racha), Semanales y Especiales (meta de comunidad, fin de
@@ -892,7 +885,7 @@ python3 tests/e2e_plugins.py      # fase 5b: cada juego se descarga al abrirlo y
 node tests/model_test.mjs         # fase 5b: almacenes del modelo y contrato de los juegos (sdk)
 python3 tests/e2e_accounts.py     # registro/login, sesión, partidas persistentes, ranking, borrar cuenta
 python3 tests/e2e_legal.py        # privacidad y términos (registro, páginas, aviso único), Ajustes y menús
-python3 tests/e2e_packs.py        # paquetes: tapados hasta revelarlos (+25), foto o degradado, orden, cuenta atrás, compra, pagar sólo lo que falta, móvil y servidor
+python3 tests/e2e_packs.py        # paquetes: tarjeta con degradado, precio con descuento, compra, pagar sólo lo que falta y móvil
 python3 tests/e2e_rewards.py      # Rombos, misiones, temporada, tienda, cosméticos, escaleras, secretos, rareza real, celebraciones
 python3 tests/e2e_pet.py          # Nexito: la racha cuenta al entrar, rotura, hitos, logros secretos, limpieza de datos antiguos, migración, interfaz
 python3 tests/e2e_minesweeper.py

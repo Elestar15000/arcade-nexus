@@ -43,6 +43,7 @@ import { Nexus } from './namespace.js';
         'foosball.goals': '5',         // futbolín: goles para ganar (3, 5 o 7)
         'checkers.showLegal': true,    // damas: marcar los destinos legales
         'checkers.numbers': false,     // damas: números de casilla (1–32)
+        'bowling.guide': 'short',      // bolos: guía del recorrido de la bola ('short' hasta el aceite, 'full' o 'off')
         'chapas.team': 'rayo',         // fútbol chapas: tu equipo
         'chapas.goals': '3',           // fútbol chapas: goles para ganar (2, 3 o 5)
         'chapas.guide': true,          // fútbol chapas: guía hasta el primer choque y salida del balón

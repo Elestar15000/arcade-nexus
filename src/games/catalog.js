@@ -24,6 +24,7 @@ import * as billiards from './billiards/meta.js';
 import * as foosball from './foosball/meta.js';
 import * as pingpong from './pingpong/meta.js';
 import * as chapas from './chapas/meta.js';
+import * as bowling from './bowling/meta.js';
 import * as cards from './cardgames/meta.js';
 import * as cardsMore from './cardgames/meta-more.js';
 import * as parchis from './parchis/meta.js';
@@ -50,6 +51,7 @@ export const ENTRIES = [
     [foosball, () => import('./foosball/game.js')],
     [pingpong, () => import('./pingpong/game.js')],
     [chapas, () => import('./chapas/game.js')],
+    [bowling, () => import('./bowling/game.js')],
     [cards, () => import('./cardgames/games.js')],
     [cardsMore, () => import('./cardgames/games-more.js')],
     [parchis, () => import('./parchis/game.js')],
