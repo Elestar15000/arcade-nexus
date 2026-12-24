@@ -5,7 +5,7 @@
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
-    "pk": "e59bcf89c08817c1ac4d8f4e3a67f18cdf5f1d46"
+    "pk": "5551be1320b917181af58aaa80fbc29e4dbcdec0"
   },
   "updatedAt": 1798109762435,
   "items": [
@@ -1295,6 +1295,7 @@
       "img": "ae5f163ed88cf279f3f03c437c02895f42496800",
       "items": [
         "av:rw-ronin-hoja",
+        "t-ronin",
         "bn-bambu"
       ],
       "startsAt": 0,
