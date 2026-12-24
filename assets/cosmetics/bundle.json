@@ -1,13 +1,13 @@
 {
   "v": 3,
   "src": {
-    "cat": "v3:4eb918b1a96026d074b9e54e068942eeac2fd07e",
+    "cat": "v3:7dc47ab128f81dfed7a11e2a5a71965446280b7c",
     "av": "0ddf89b179a8064e1b81a30056a0d8ea7f6c1b20",
     "ro": "2c92876d769a859f8de67dbe0f6b21d05faa2619",
     "bn": "9391b0600cc82f8a295581ff2a7f0d5a247ce221",
     "pk": "0d0d7ae48f1eebdd85fefc53fb470bd61776c775"
   },
-  "updatedAt": 1798122733912,
+  "updatedAt": 1798122760465,
   "items": [
     {
       "id": "fr-silver",
@@ -1074,7 +1074,7 @@
       "kind": "pet-dome",
       "name": "Profundidades",
       "desc": "",
-      "price": 0,
+      "price": 1500,
       "img": "bc3c4fab00dcd61c4c90f174a709051d7f5bf0ab",
       "nest": {
         "x": 627,
