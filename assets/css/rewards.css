@@ -336,7 +336,9 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 /* ── Paquetes de la Tienda (ui/pack-card.js: la web y el panel) ──
    Fondo: los dos colores del panel (degradado con brillos) o una foto con velo para que se lea. Sello del descuento,
    cuenta atrás hasta que se agota y los cosméticos grandes con su tipo; los fondos de perfil, enteros y a lo ancho. */
-.rw-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 22px; align-items: start; }
+/* En columnas (tipo mosaico): cada tarjeta va justo debajo de la anterior, sin huecos aunque midan distinto */
+.rw-packs { columns: 2 460px; column-gap: 22px; }
+.rw-packs > .rw-pack { break-inside: avoid; margin-bottom: 22px; width: 100%; }
 .rw-packs-new { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; padding: 4px 12px; border-radius: 999px; font: 800 .72rem/1.2 var(--font-body); letter-spacing: .02em;
     color: #1b1640; background: linear-gradient(135deg, #FFF3B0, #FFD43B); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5), 0 4px 14px rgba(255, 212, 59, .35); animation: rw-pack-glow 2.2s ease-in-out infinite; }
 .rw-pack { --pk1: #7B4DFF; --pk2: #3DE0F5; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 28px; color: #fff;
