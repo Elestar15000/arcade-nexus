@@ -527,26 +527,10 @@ import { Nexus } from '../core/namespace.js';
      * servidor responde { unchanged } y no se descarga nada. force: comprobar ya (p. ej. al abrir la tienda).
      */
     const CHECK_KEY = 'nexus:cosmetics:checked', CHECK_EVERY = 5 * 60 * 1000;
-    /**
-     * Copia de respaldo del catálogo publicada junto a la web (GitHub Pages) por el panel de escritorio cada vez
-     * que se guarda. Se usa cuando el servidor (Cloudflare Workers) no responde: redes de universidades o
-     * empresas que bloquean *.workers.dev, cortes de Cloudflare en España durante el fútbol…
-     */
-    const MIRROR = 'assets/cosmetics/bundle.json';
-    async function loadMirror() {
-        if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return false;     // abierta como archivo: no hay copia
-        try {
-            const res = await fetch(MIRROR + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
-            if (!res.ok) return false;
-            const j = await res.json();
-            if (!j || !(+j.updatedAt > loadedAt)) return false;
-            return Rewards.applyBundle(j);
-        } catch (e) { return false; }
-    }
-    Rewards.loadMirror = loadMirror;
     let checking = null;
     Rewards.loadCatalog = (force = false) => {
-        // Comandos del servidor en el propio sitio (/app, ver core/backend.js); sin servidor, la copia de la web
+        // Comandos del servidor en el propio sitio (/app, ver core/backend.js). Sin respuesta se sigue con lo que ya hay:
+        // la última copia recibida (localStorage) o la de respaldo de la web (assets/cosmetics/catalog.js)
         const API = (typeof Nexus !== 'undefined' && Nexus.backend && Nexus.backend.base) || '';
         if (typeof fetch === 'undefined') return Promise.resolve(false);
         let last = 0;
@@ -557,18 +541,18 @@ import { Nexus } from '../core/namespace.js';
         const have = loadedSig && !loadedSig.includes(':') ? loadedSig : '';
         checking = (async () => {
             try {
-                if (!API) return await loadMirror();
-                // Si el servidor no contesta en 8 s (red que lo bloquea), se usa la copia de la web
+                if (!API) return false;
+                // Si el servidor no contesta en 8 s (red que lo bloquea), se sigue con la copia que ya hay
                 const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : 0;
                 let res;
                 try { res = await fetch(API + '/cosmetics' + (have ? '?v=' + encodeURIComponent(have) : ''), { cache: 'no-cache', signal: ctl ? ctl.signal : undefined }); }
                 finally { clearTimeout(timer); }
-                if (!res.ok) return await loadMirror();
+                if (!res.ok) return false;
                 const j = await res.json();
                 try { sessionStorage.setItem(CHECK_KEY, String(Date.now())); } catch (e) { /* sin sessionStorage */ }
                 return j.unchanged ? false : Rewards.applyBundle(j);
-            } catch (e) { return await loadMirror(); } finally { checking = null; }
+            } catch (e) { return false; } finally { checking = null; }
         })();
         return checking;
     };
