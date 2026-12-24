@@ -3,7 +3,8 @@
    Clasificaciones globales (descargadas del servidor): podio con los
    tres primeros (avatar grande, título, rango y su marca) y, debajo,
    la tabla con el resto. Las categorías van en una barra que se
-   desplaza (flechas, rueda del ratón y barra con los colores de Nexus).
+   desplaza (rueda del ratón y barra con los colores de Nexus). Al pulsar
+   un jugador se abre su ficha: perfil, marcas por juego, Nexito y vitrina.
    ============================================================ */
 import { Nexus } from '../../core/namespace.js';
 (function () {
@@ -29,11 +30,9 @@ import { Nexus } from '../../core/namespace.js';
                     ${Nexus.ui.brand.hero({ kicker: 'Rankings', title: 'Compite por', accent: 'el número 1', sub: 'Cargando clasificación…', subId: 'rk-sub', art: 'trophy',
                         side: '<button class="btn btn-ghost nx-hero-btn" id="rk-refresh" type="button">↻ Actualizar</button>' })}
                     <div class="rk-tabs-wrap" id="rk-tabs-wrap">
-                        <button type="button" class="rk-tabs-arrow prev" aria-label="Categorías anteriores" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
                         <div class="nav nav-pills tabs rk-tabs" role="tablist" id="rk-tabs">
                             ${tabs.map(t => `<button class="nav-link tab" role="tab" data-tab="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
                         </div>
-                        <button type="button" class="rk-tabs-arrow next" aria-label="Más categorías" tabindex="-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
                     </div>
                     <div id="rk-filters"></div>
                     <div id="rk-table" class="card card-body"></div>
@@ -46,7 +45,7 @@ import { Nexus } from '../../core/namespace.js';
             /** Rango: icono, nombre y nivel en una pastilla con el color de cada rango. */
             const rankPill = (rank, level) => rank ? `<span class="rk-rank r-${esc(slug(rank.name))}"><span class="rk-rank-ic" aria-hidden="true">${esc(rank.icon)}</span><b>${esc(rank.name)}</b><small>Nv. ${formatNumber(level || 1)}</small></span>` : '';
             const isMe = (u) => !!(me && u.id === me.id);
-            const who = (u, r) => `<button type="button" class="player rk-player p-0 text-start" data-player="${esc(u.id)}" title="Comparar logros">${C.avatar(u, 'md')}<span class="player-name"><span class="rk-name">${esc(u.name)}${isMe(u) ? ' <em class="rk-you">Tú</em>' : ''}</span>${r && r.title ? `<span class="rk-title d-block">${Nexus.ui.titleChip(r.title, 'md')}</span>` : ''}</span>${r && r.showcase && r.showcase.length ? `<span class="rk-shows d-inline-flex">${showIcons(r.showcase)}</span>` : ''}</button>`;
+            const who = (u, r) => `<button type="button" class="player rk-player p-0 text-start" data-player="${esc(u.id)}" title="Ver ficha">${C.avatar(u, 'md')}<span class="player-name"><span class="rk-name">${esc(u.name)}${isMe(u) ? ' <em class="rk-you">Tú</em>' : ''}</span>${r && r.title ? `<span class="rk-title d-block">${Nexus.ui.titleChip(r.title, 'md')}</span>` : ''}</span>${r && r.showcase && r.showcase.length ? `<span class="rk-shows d-inline-flex">${showIcons(r.showcase)}</span>` : ''}</button>`;
             const posCell = (pos) => `<td class="col-pos"><span class="rk-pos${pos <= 3 ? ' p' + pos : ''}">${pos}</span></td>`;
             const rowCls = (u) => (isMe(u) ? ' class="me"' : '');
             const CROWN = '<svg class="rk-crown" viewBox="0 0 64 40" aria-hidden="true"><path d="M6 34L2 8l16 12L32 2l14 18L62 8l-4 26z" fill="#FFD43B" stroke="#B98500" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="2" r="0"/><circle cx="18" cy="26" r="3" fill="#FF3D5A"/><circle cx="32" cy="24" r="3.4" fill="#3DE0F5"/><circle cx="46" cy="26" r="3" fill="#6EF0B0"/></svg>';
@@ -58,13 +57,13 @@ import { Nexus } from '../../core/namespace.js';
                 const top = rows.slice(0, 3);
                 if (!top.length) return '';
                 const order = [top[1], top[0], top[2]].filter(Boolean);
-                return `<div class="rk-podium n${top.length}">${order.map(r => { const m = val(r); return `<button type="button" class="rk-pod p${r.pos}${isMe(r.user) ? ' me' : ''}" data-player="${esc(r.user.id)}" title="Comparar logros">
-                    <span class="rk-pod-av">${r.pos === 1 ? CROWN : ''}${C.avatar(r.user, r.pos === 1 ? 'xl' : 'lg')}<span class="rk-pod-medal">${r.pos}</span></span>
+                return `<div class="rk-podium n${top.length}">${order.map(r => { const m = val(r); return `<button type="button" class="rk-pod p${r.pos}${isMe(r.user) ? ' me' : ''}" data-player="${esc(r.user.id)}" title="Ver ficha">
+                    <span class="rk-pod-av">${r.pos === 1 ? CROWN : ''}${C.avatar(r.user, r.pos === 1 ? 'xl' : 'lg')}</span>
                     <span class="rk-pod-name">${esc(r.user.name)}${isMe(r.user) ? ' <em class="rk-you">Tú</em>' : ''}</span>
                     ${r.title ? `<span class="rk-pod-title">${Nexus.ui.titleChip(r.title, 'md')}</span>` : ''}
                     ${rankPill(r.rank, r.level)}
                     <span class="rk-pod-val"><strong>${m.v}</strong><small>${esc(m.l)}</small></span>
-                    <span class="rk-pod-step" aria-hidden="true"></span>
+                    <span class="rk-pod-step"><span class="rk-pod-num" aria-label="Puesto ${r.pos}">${r.pos}<small>º</small></span></span>
                 </button>`; }).join('')}</div>`;
             };
             /** Tabla con el resto (con 3 o menos, el podio basta). */
@@ -123,7 +122,7 @@ import { Nexus } from '../../core/namespace.js';
                     '<th>#</th><th>Jugador</th><th class="num">Puntos</th><th class="num">Logros</th><th>Escaparate</th>',
                     r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, Object.assign({}, r, { showcase: [] }))}</td>
                         <td class="num strong">${formatNumber(r.points)}</td><td class="num">${r.achievements}</td><td><span class="rk-shows d-inline-flex">${showIcons(r.showcase)}</span></td></tr>`)
-                    + '<p class="text-body-tertiary small text-center mt-3 mb-0">10 / 25 / 50 / 100 puntos por logro común / raro / épico / legendario. Pulsa un jugador para comparar.</p>';
+                    + '<p class="text-body-tertiary small text-center mt-3 mb-0">10 / 25 / 50 / 100 puntos por logro común / raro / épico / legendario. Pulsa un jugador para ver su ficha.</p>';
             };
 
             const petArt = (pt) => pt && Nexus.ui.nexito ? `<span class="rk-pet d-inline-block align-middle">${Nexus.ui.art.nexito({ outfit: { 'pet-hat': pt.hat || '', 'pet-glasses': pt.glasses || '', 'pet-scarf': pt.wear || '' } })}</span>` : '';
@@ -135,32 +134,69 @@ import { Nexus } from '../../core/namespace.js';
                     '<th>#</th><th>Jugador</th><th></th><th class="num">Mejor racha</th><th class="num">Racha actual</th><th class="num">Días con Nexito</th>',
                     r => `<tr${rowCls(r.user)}>${posCell(r.pos)}<td>${who(r.user, r)}</td><td>${petArt(r.pet)}</td>
                         <td class="num strong">${formatNumber(r.pet.best)}</td><td class="num">${formatNumber(r.pet.count)}</td><td class="num">${formatNumber(r.pet.days || 0)}</td></tr>`)
-                    + '<p class="text-body-tertiary small text-center mt-3 mb-0">Un día cuenta con 1 partida y 1 comida para Nexito. Pulsa un jugador para ver su Nexito y comparar logros.</p>';
+                    + '<p class="text-body-tertiary small text-center mt-3 mb-0">Un día cuenta con 1 partida y 1 comida para Nexito. Pulsa un jugador para ver su ficha y su Nexito.</p>';
             };
 
-            /** Comparar mis logros con los de otro jugador, juego a juego. */
-            const compare = (id) => {
+            /**
+             * Ficha de un jugador (toda la pantalla, sin desplazarse): tarjeta de perfil con su fondo, marco, avatar,
+             * nombre, título y rango; sus marcas de cada juego en un carrusel; su Nexito en su cúpula y los tres logros
+             * de su vitrina con su descripción.
+             */
+            const STAT_ICON = { played: '🎮', wins: '🏆', score: '⭐', time: '⏱️' };
+            const profileView = (id) => {
                 const p = L.player(id); if (!p) return;
-                const mine = new Set(Object.keys(A.unlockedMap())), theirs = new Set(p.ach || []);
-                const groups = [{ id: 'general', name: 'General', emoji: '🌐' }].concat(games.map(g => ({ id: g.id, name: g.name, emoji: g.emoji })));
-                const rowsHtml = groups.map(g => {
-                    const list = A.all().filter(d => d.game === g.id && !d.window);
-                    if (!list.length) return '';
-                    const a = list.filter(d => mine.has(d.id)).length, b = list.filter(d => theirs.has(d.id)).length;
-                    return `<tr><td>${esc(g.emoji)} ${esc(g.name)}</td><td class="num${a > b ? ' strong hi' : ''}">${a}</td><td class="num${b > a ? ' strong hi' : ''}">${b}</td><td class="num text-body-tertiary">${list.length}</td></tr>`;
-                }).join('');
-                const onlyThem = A.all().filter(d => theirs.has(d.id) && !mine.has(d.id) && !d.hidden).slice(0, 6);
+                const rank = Nexus.services.progress.rankFor(p.level), mine = isMe(p);
+                const u = { id: p.id, name: p.name, avatar: p.avatar, color: p.color, frame: p.frame || '' };
+                const mineAch = new Set(Object.keys(A.unlockedMap()));
+                const common = mine ? 0 : (p.ach || []).filter(x => mineAch.has(x)).length;
+                const stat = (v, l) => `<span class="pv-stat"><b>${v}</b><small>${esc(l)}</small></span>`;
+                const hero = `<section class="pv-hero${p.banner ? ' b-' + esc(p.banner) : ''}" style="--user-color:${esc(Nexus.ui.avatar.accent(p.avatar))}">
+                    <span class="pv-hero-scrim" aria-hidden="true"></span>
+                    <div class="pv-id">${C.avatar(u, 'xl')}<div class="pv-who">
+                        <h2 class="pv-name">${esc(p.name)}${mine ? ' <em class="rk-you">Tú</em>' : ''}</h2>
+                        ${p.title ? `<span class="pv-title">${Nexus.ui.titleChip(p.title, 'lg')}</span>` : ''}
+                        ${rankPill(rank, p.level)}</div></div>
+                    <div class="pv-stats">${stat(formatNumber(p.totalXP || 0), 'XP total')}${stat(formatNumber(p.wins || 0), 'victorias')}${stat(formatNumber(p.played || 0), 'partidas')}${stat(formatNumber(p.achievements || 0), mine || !common ? 'logros' : `logros · ${common} en común`)}${stat(formatNumber(p.points || 0), 'puntos')}</div>
+                </section>`;
+                // Marcas por juego (los que ha jugado, del más jugado al menos)
+                const played = games.map(g => ({ g, s: p.stats && p.stats[g.id] })).filter(x => x.s && x.s.played > 0).sort((a, b) => b.s.played - a.s.played);
+                const gameCard = ({ g, s }) => {
+                    const hasTime = g.metrics.some(m => m.id === 'time'), hasScore = g.metrics.some(m => m.id === 'score');
+                    const rows = [[STAT_ICON.wins, 'Victorias', formatNumber(s.wins)], [STAT_ICON.played, 'Partidas', formatNumber(s.played)]];
+                    if (hasScore && s.bestScore) rows.unshift([STAT_ICON.score, 'Mejor puntuación', formatNumber(s.bestScore)]);
+                    if (hasTime && s.bestTime !== null && s.bestTime !== undefined) rows.unshift([STAT_ICON.time, 'Mejor tiempo', formatTime(s.bestTime)]);
+                    const rate = s.played ? Math.round(s.wins / s.played * 100) : 0;
+                    return `<article class="pv-game"><header><span class="pv-game-ic" aria-hidden="true">${esc(g.emoji)}</span><b>${esc(g.name)}</b></header>
+                        <ul>${rows.slice(0, 3).map(([ic, l, v]) => `<li><span aria-hidden="true">${ic}</span><small>${l}</small><b>${v}</b></li>`).join('')}</ul>
+                        <span class="pv-rate" style="--r:${rate}%"><i></i><small>${rate} % de victorias</small></span></article>`;
+                };
+                const gamesHtml = `<section class="pv-box pv-games"><header class="pv-h"><b>🎮 Marcas por juego</b><small>${played.length} juego${played.length === 1 ? '' : 's'}</small></header>
+                    ${played.length ? `<div class="pv-carousel" id="pv-car">${played.map(gameCard).join('')}</div>` : '<p class="pv-empty">Aún no ha jugado ninguna partida.</p>'}</section>`;
+                // Nexito en su cúpula
+                const pt = p.pet || null;
+                const petHtml = `<section class="pv-box pv-pet"><header class="pv-h"><b>🐣 ${esc(pt && !pt.hidden ? pt.name || 'Nexito' : 'Nexito')}</b></header>
+                    ${pt && !pt.hidden ? `<div class="pv-pet-art">${Nexus.ui.art.nexito({ outfit: { 'pet-hat': pt.hat || '', 'pet-glasses': pt.glasses || '', 'pet-scarf': pt.wear || '', 'pet-dome': pt.dome || '' }, scene: true })}</div>
+                        <div class="pv-pet-stats">${stat(formatNumber(pt.count || 0), 'racha')}${stat(formatNumber(pt.best || 0), 'mejor')}${stat(formatNumber(pt.days || 0), 'días')}</div>`
+                        : '<p class="pv-empty">Tiene a su Nexito en privado.</p>'}</section>`;
+                // Vitrina: sus tres logros con la descripción
+                const shows = (p.showcase || []).map(x => A.get(x)).filter(Boolean);
+                const showHtml = `<section class="pv-box pv-show"><header class="pv-h"><b>🏅 Vitrina</b><small>${shows.length ? 'sus logros favoritos' : ''}</small></header>
+                    ${shows.length ? `<ul class="pv-ach">${shows.map(d => `<li class="rarity-${esc(d.rarity)}"><span class="pv-ach-ic" aria-hidden="true">${esc(d.icon)}</span><span><b>${esc(d.name)}</b><small>${esc(d.desc || '')}</small></span><em>${esc(({ common: 'Común', rare: 'Raro', epic: 'Épico', legendary: 'Legendario' })[d.rarity] || '')}</em></li>`).join('')}</ul>`
+                        : '<p class="pv-empty">No ha puesto logros en su vitrina.</p>'}</section>`;
                 const body = document.createElement('div');
-                const pt = p.pet && !p.pet.hidden ? p.pet : null;
-                body.innerHTML = `${pt ? `<div class="rk-cmp-pet d-flex align-items-center">${petArt(pt)}<span><b>${esc(pt.name || 'Nexito')} de ${esc(p.name)}</b><small>Racha de ${formatNumber(pt.count)} días · mejor ${formatNumber(pt.best)} · ${formatNumber(pt.days || 0)} días con Nexito</small></span></div>` : ''}<div class="rk-cmp-head d-flex align-items-center">${C.avatar(p, 'lg')}<div><b>${esc(p.name)}</b>${p.title ? Nexus.ui.titleChip(p.title, 'md') : ''}
-                        <small class="text-body-tertiary">${formatNumber(p.points || 0)} puntos · ${p.achievements} logros</small><span class="rk-shows d-inline-flex">${showIcons(p.showcase)}</span></div></div>
-                    <div class="table-responsive"><table class="table"><thead><tr><th>Juego</th><th class="num">Tú</th><th class="num">${esc(p.name)}</th><th class="num">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
-                    ${onlyThem.length ? `<p class="small"><b>Tiene y tú no:</b> ${onlyThem.map(d => `${esc(d.icon)} ${esc(d.name)}`).join(' · ')}</p>` : ''}`;
-                Nexus.ui.modal.open({ title: 'Comparar logros', icon: '🏅', className: 'modal-wide', body, actions: [{ label: 'Cerrar', kind: 'primary' }] });
+                body.className = 'pv';
+                body.innerHTML = `${hero}<div class="pv-mid">${petHtml}${showHtml}</div>${gamesHtml}`;
+                Nexus.ui.modal.open({ className: 'pv-modal', body });
+                // El carrusel también con la rueda del ratón
+                const car = body.querySelector('#pv-car');
+                if (car) car.addEventListener('wheel', (e) => {
+                    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || car.scrollWidth <= car.clientWidth) return;
+                    e.preventDefault(); car.scrollBy({ left: e.deltaY });
+                }, { passive: false });
             };
-            root.addEventListener('click', (e) => { const b = e.target.closest('[data-player]'); if (b) compare(b.dataset.player); });
+            root.addEventListener('click', (e) => { const b = e.target.closest('[data-player]'); if (b) profileView(b.dataset.player); });
 
-            // Barra de categorías: flechas, rueda del ratón (vertical → horizontal) y bordes que se difuminan
+            // Barra de categorías: barra de desplazamiento propia, rueda del ratón (vertical → horizontal) y bordes que se difuminan
             const strip = $('#rk-tabs', root), wrap = $('#rk-tabs-wrap', root);
             const edges = () => {
                 const max = strip.scrollWidth - strip.clientWidth;
@@ -168,9 +204,6 @@ import { Nexus } from '../../core/namespace.js';
                 wrap.classList.toggle('can-next', strip.scrollLeft < max - 4);
                 wrap.classList.toggle('scrolls', max > 4);
             };
-            const page = (dir) => strip.scrollBy({ left: dir * Math.max(200, strip.clientWidth * .7), behavior: 'smooth' });
-            $('.rk-tabs-arrow.prev', root).addEventListener('click', () => page(-1));
-            $('.rk-tabs-arrow.next', root).addEventListener('click', () => page(1));
             strip.addEventListener('scroll', edges, { passive: true });
             strip.addEventListener('wheel', (e) => {
                 if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || strip.scrollWidth <= strip.clientWidth) return;

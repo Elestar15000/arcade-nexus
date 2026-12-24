@@ -209,7 +209,7 @@ with sync_playwright() as p:
     click('.tab[data-tab=points]'); page.wait_for_timeout(300)
     check(page.locator('#rk-table [data-player]').count() >= 1, 'ranking por puntos de logro')
     click('#rk-table [data-player]'); page.wait_for_selector('.modal-overlay.active')
-    check(page.locator('.rk-cmp-head').count() == 1, 'comparar logros con otro jugador')
+    check(page.locator('.pv-hero').count() == 1, 'ficha de un jugador del ranking')
     page.screenshot(path=str(OUT / 'rw_compare.png'))
     page.keyboard.press('Escape'); page.wait_for_timeout(300)
 
