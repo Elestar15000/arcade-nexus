@@ -98,7 +98,8 @@ import { Nexus } from '../core/namespace.js';
                 const ms = mode === 'all' ? gs : (gs.byMode || {})[mode];
                 if (!ms || ms.played === 0) continue;
                 rows.push({
-                    user: { id: p.id, name: p.name, avatar: p.avatar, color: p.color },
+                    user: { id: p.id, name: p.name, avatar: p.avatar, color: p.color, frame: p.frame || '' },
+                    title: p.title || '', level: p.level, rank: Nexus.services.progress.rankFor(p.level),
                     played: ms.played, wins: ms.wins,
                     winRate: pct(ms.wins, ms.played),
                     bestScore: ms.bestScore, bestTime: ms.bestTime,
