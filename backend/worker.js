@@ -31,7 +31,7 @@
    ============================================================ */
 
 // Reglas de negocio: paquete de dominio compartido con la web y el panel (sin dependencias; ver packages/domain)
-import { player as Player, economy as Economy, leaderboard as Board, util as DU, progress as Progress, achievements as Ach, results as Results, catalog as Catalog, documents as Docs, DomainError } from '../packages/domain/index.mjs';
+import { player as Player, economy as Economy, leaderboard as Board, util as DU, progress as Progress, achievements as Ach, achrules as AchRules, results as Results, catalog as Catalog, documents as Docs, DomainError } from '../packages/domain/index.mjs';
 // Persistencia: puerto DocumentStore + unidad de trabajo (packages/storage)
 import { GitHubDocumentStore, UnitOfWork, ConflictError, isStale, viewAt, toText, b64decode, blobSha as storeBlobSha } from '../packages/storage/index.mjs';
 
@@ -278,7 +278,7 @@ function sanitizeRewards(r) {
     const via = {};
     for (const [k, v] of Object.entries(isObj(cos.via) ? cos.via : {}).slice(0, 400)) if (owned.includes(k) && typeof v === 'string') via[k] = v.slice(0, 12);
     out.cosmetics = { owned: [...new Set(owned)], equipped: eq, via };
-    delete out.srv; delete out.audit;   // campos del servidor: el cliente no los decide
+    delete out.srv; delete out.audit; delete out.achPaid;   // campos del servidor: el cliente no los decide
     out.showcase = (Array.isArray(r.showcase) ? r.showcase : []).filter((x) => typeof x === 'string' && ACH_RE.test(x)).slice(0, 3);
     out.tracked = typeof r.tracked === 'string' && ACH_RE.test(r.tracked) ? r.tracked : '';
     const s = isObj(r.season) ? r.season : {};
@@ -806,6 +806,75 @@ async function loadPacks(env, fresh = false) {
     return packsState;
 }
 
+// ── Logros (base de datos: achievements/catalog.json, los edita el panel) ──
+/*
+ *   achievements/catalog.json  { v: 1, updatedAt, by, list: [{ id, game, name, desc, icon, rarity, hidden?, hint?,
+ *                                window?: { from:'MM-DD', to:'MM-DD', event }, disabled?, order, reward: { rombos?, items },
+ *                                rule?: (packages/domain/achrules.mjs) }] }
+ * Los logros de siempre vienen del código de la web (catalog.mjs → ACHIEVEMENTS, con su prueba en JavaScript); el panel
+ * los vuelca aquí (mismos ids: quien ya los tiene los conserva) y desde entonces se editan: texto, icono, rareza,
+ * secreto, ventana de evento, activado, recompensa (Rombos y cosméticos, también ocultos o exclusivos) y, si se quiere,
+ * una regla que sustituye a la del código. Los logros nuevos se crean con una regla.
+ * Sin archivo, valen los del código tal cual.
+ */
+const ACH_FILE = 'achievements/catalog.json';
+const ACH_ID_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/;
+const MMDD_RE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** Logros saneados. check: exige regla en los nuevos y cosméticos que existan (al guardar). */
+function sanitizeAchievements(j, { check = false } = {}) {
+    j = isObj(j) ? j : {};
+    const errors = [], list = [], seen = new Set();
+    for (const a0 of Array.isArray(j.list) ? j.list.slice(0, 2000) : []) {
+        const a = isObj(a0) ? a0 : {}, id = String(a.id || '');
+        const bad = (m) => errors.push(`${id || '(sin id)'}: ${m}`);
+        if (!ACH_ID_RE.test(id) || seen.has(id)) { bad('id no válido o repetido'); continue; }
+        const code = hasOwn(Catalog.ACHIEVEMENTS, id) ? Catalog.ACHIEVEMENTS[id] : null;
+        const name = cleanText(a.name, 60), desc = cleanText(a.desc, 200);
+        if (!name) { bad('falta el nombre'); continue; }
+        const game = a.game === 'general' || hasOwn(Catalog.GAMES, a.game) ? a.game : code ? code.game : 'general';
+        const rule = a.rule ? AchRules.sanitizeRule(a.rule) : null;
+        if (a.rule && !rule) { bad('la condición está incompleta'); continue; }
+        if (!code && !rule) { bad('un logro nuevo necesita una condición'); continue; }
+        let win = null;
+        if (isObj(a.window) && MMDD_RE.test(a.window.from || '') && MMDD_RE.test(a.window.to || '')) win = { from: a.window.from, to: a.window.to, event: String(a.window.event || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'evento' };
+        else if (a.window) { bad('fechas del evento no válidas (MM-DD)'); continue; }
+        const rw = isObj(a.reward) ? a.reward : {};
+        const items = [];
+        for (const x of Array.isArray(rw.items) ? rw.items.slice(0, 12) : []) {
+            if (typeof x !== 'string' || !COSMETIC_RE.test(x) || items.includes(x)) continue;
+            if (check && !cosmeticInfo(x)) { bad(`el cosmético ${x} no existe`); continue; }
+            items.push(x);
+        }
+        const rombos = rw.rombos === null || rw.rombos === undefined || rw.rombos === '' ? null : clampInt(rw.rombos, 100000);
+        seen.add(id);
+        list.push({ id, game, name, desc, icon: cleanText(a.icon, 16) || '🏅', rarity: Ach.RARITY[a.rarity] ? a.rarity : 'common',
+            ...(a.hidden ? { hidden: true, hint: cleanText(a.hint, 80) } : {}), ...(win ? { window: win } : {}), ...(a.disabled ? { disabled: true } : {}),
+            order: clampInt(a.order, 100000), reward: { ...(rombos !== null ? { rombos } : {}), items }, ...(rule ? { rule } : {}), ...(code ? {} : { custom: true }) });
+    }
+    return { file: { v: 1, updatedAt: clampInt(j.updatedAt, 1e13), by: cleanText(j.by, 24), list }, errors };
+}
+/** Volcado inicial: los logros del código tal cual (texto, rareza, ventana y su cosmético de premio). */
+function achievementsFromCode() {
+    return Object.entries(Catalog.ACHIEVEMENTS).map(([id, a], i) => ({ id, game: a.game, name: a.name, desc: a.desc, icon: a.icon, rarity: a.rarity,
+        ...(a.hidden ? { hidden: true, hint: a.hint || '' } : {}), ...(a.window ? { window: { from: a.window.from, to: a.window.to, event: a.window.event || 'evento' } } : {}),
+        order: i, reward: { items: a.reward ? [a.reward] : [] } }));
+}
+let achState = null;   // { at, sha, db, list, merged, items: Set de cosméticos que se ganan con logros }
+async function loadAchievements(env, fresh = false) {
+    if (!fresh && achState && clockNow() - achState.at < CATALOG_TTL) return achState;
+    try {
+        const f = await getFile(env, ACH_FILE);
+        const list = f ? sanitizeAchievements(f.json).file.list : [];
+        const merged = Ach.mergeCatalog(Catalog.ACHIEVEMENTS, list);
+        const items = new Set();
+        for (const a of Object.values(merged)) for (const x of ((a.reward || {}).items || [])) items.add(x);
+        achState = { at: clockNow(), sha: f ? f.sha : null, db: !!f, list, merged, items };
+    } catch (e) { if (!achState) throw e; achState.at = clockNow() - CATALOG_TTL / 2; }
+    return achState;
+}
+/** Catálogo de logros vigente para el control (código + base de datos). */
+const achCatalog = () => (achState ? achState.merged : Ach.mergeCatalog(Catalog.ACHIEVEMENTS, []));
+
 /** Títulos con roulette:true (catálogos v2): pasan a la Ruleta de títulos de shop/roulettes.json como exclusivos. */
 function legacyRouletteItems(items) {
     const ids = [];
@@ -936,15 +1005,16 @@ async function cosmeticsBundle(env, fresh = false) {
     for (const [id, text] of Object.entries(isObj(b.svg) ? b.svg : {})) if (wanted.has(id) && typeof text === 'string' && !svgProblem(text)) svg[id] = text;
     const version = `${st.sha.replace(/^v3:/, '').slice(0, 12)}.${f ? f.sha.slice(0, 12) : 'x'}`;
     const json = { v: 3, version, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
-        ...(isObj(b.avatars) ? { avatars: b.avatars } : {}), ...(Array.isArray(b.roulettes) ? { roulettes: b.roulettes } : {}), ...(Array.isArray(b.packs) ? { packs: b.packs } : {}), ...(Array.isArray(b.banners) ? { banners: b.banners } : {}) };
+        ...(isObj(b.avatars) ? { avatars: b.avatars } : {}), ...(Array.isArray(b.roulettes) ? { roulettes: b.roulettes } : {}), ...(Array.isArray(b.packs) ? { packs: b.packs } : {}), ...(Array.isArray(b.banners) ? { banners: b.banners } : {}),
+        ...(Array.isArray(b.achievements) ? { achievements: b.achievements } : {}) };
     bundleState = { at: clockNow(), cat: st.sha, json };
     return json;
 }
 /** Firmas de lo que entra en bundle.json (para saber si está al día). */
 async function bundleSources(env) {
     const [cat, av, ro] = await Promise.all([loadCatalog(env, true), loadAvatars(env, true), loadRoulettes(env, true)]);
-    const bn = await loadBanners(env), pk = await loadPacks(env, true);
-    return { cat: cat.sha, av: av.sha || '', ro: ro.sha || '', bn: bn ? bn.sig : '', ...(pk.sha ? { pk: pk.sha } : {}) };
+    const bn = await loadBanners(env), pk = await loadPacks(env, true), ac = await loadAchievements(env, true);
+    return { cat: cat.sha, av: av.sha || '', ro: ro.sha || '', bn: bn ? bn.sig : '', ...(pk.sha ? { pk: pk.sha } : {}), ...(ac.sha ? { ac: ac.sha } : {}) };
 }
 /** Rehace bundle.json con el catálogo, sus dibujos, los iconos de serie, las ruletas y los banners. */
 async function writeBundle(env, by) {
@@ -958,10 +1028,11 @@ async function writeBundle(env, by) {
     const ro = roulettesState && roulettesState.all;
     const bn = bannersState ? bannersState.list : null;
     const pk = packsState && packsState.db ? packsState.list : null;
+    const ac = achState && achState.db ? achState.list : null;
     const text = serialize({ v: 3, src, updatedAt: st.cat.updatedAt, items: st.cat.items, retired: st.cat.retired, svg,
         ...(avatars ? { avatars: { default: avatars.default, collections: avatars.collections, avatars: avatars.avatars } } : {}),
         ...(ro ? { roulettes: ro.roulettes.map((r) => ({ ...r, items: r.items.filter((x) => cosmeticInfo(x.id)) })).filter((r) => r.items.length) } : (roulettesState && roulettesState.list.length ? { roulettes: roulettesState.list } : {})),
-        ...(pk ? { packs: pk } : {}), ...(bn ? { banners: bn } : {}) });
+        ...(pk ? { packs: pk } : {}), ...(bn ? { banners: bn } : {}), ...(ac ? { achievements: ac } : {}) });
     for (let attempt = 0; attempt < 5; attempt++) {
         const cur = ((await listDir(env, CATALOG_DIR)) || []).find((x) => x.name === 'bundle.json');
         try { await putText(env, BUNDLE_FILE, text, cur ? cur.sha : null, `catálogo para la web (${by})`); break; }
@@ -986,10 +1057,21 @@ const utcDay = (t = clockNow()) => DU.utcDay(t);
 const { AUDIT_MAX } = Economy;
 
 /** Catálogo vigente como puerto de lectura para las reglas del dominio. */
-const catalogPort = () => ({ info: cosmeticInfo, retired: CAT.retired, earn: CAT.earn, nosale: CAT.nosale, roulette: CAT.roulette,
-    prizes: roulettesState ? roulettesState.prizes : new Set(CAT.roulette), packs: packsState ? packsState.map : new Map() });
-/** Control de lo que manda el cliente en PUT /api/data (reglas en packages/domain/economy.mjs). */
-const controlRewards = (prev, next, now = clockNow()) => Economy.controlRewards(prev, next, { now, catalog: catalogPort() });
+const catalogPort = (achieved = null) => {
+    const ach = achCatalog();
+    // Cosméticos de premio de los logros que tiene ESTE jugador (base de datos): se le dan gratis aunque sean
+    // ocultos, exclusivos o premios de ruleta. Los demás tienen que comprarlos (si están a la venta).
+    let achItems = null;
+    if (achieved) {
+        achItems = new Set();
+        for (const id of Object.keys(achieved)) for (const x of ((ach[id] && ach[id].reward && ach[id].reward.items) || [])) if (!CAT.retired[x]) achItems.add(x);
+    }
+    return { info: cosmeticInfo, retired: CAT.retired, earn: CAT.earn, nosale: CAT.nosale, roulette: CAT.roulette,
+        prizes: roulettesState ? roulettesState.prizes : new Set(CAT.roulette), packs: packsState ? packsState.map : new Map(),
+        ...(achieved ? { achieved, achItems, achRombos: (id) => (ach[id] ? Ach.rewardFor(ach[id]).rombos : 0) } : {}) };
+};
+/** Control de lo que manda el cliente en PUT /api/data (reglas en packages/domain/economy.mjs). achieved: sus logros. */
+const controlRewards = (prev, next, now = clockNow(), achieved = null) => Economy.controlRewards(prev, next, { now, catalog: catalogPort(isObj(achieved) ? achieved : null) });
 
 /** Resumen público de un jugador para el ranking (packages/domain/leaderboard.mjs). */
 const summarize = (rec) => Board.summarize(rec, { avatarId });
@@ -1396,7 +1478,7 @@ const cleanText = (v, max) => String(typeof v === 'string' ? v : '').replace(/[\
  * (export localAdmin). by = nombre del administrador.
  */
 async function adminOps(env, by, pathname, method, body, url) {
-    await Promise.all([loadCatalog(env), loadAvatars(env)]);
+    await Promise.all([loadCatalog(env), loadAvatars(env), loadAchievements(env)]);
 
     if (pathname === '/api/admin/overview' && method === 'GET') {
         const [dirs, lb, st] = await Promise.all([allNames(env), readBoard(env), readAdmin(env, true)]);
@@ -1812,6 +1894,40 @@ async function adminOps(env, by, pathname, method, body, url) {
         return [200, { ok: true, packs: file.packs.length }];
     }
 
+    // ── Logros (achievements/catalog.json) ──
+    if (pathname === '/api/admin/achievements' && method === 'GET') {
+        await loadCatalog(env, true);
+        const as = await loadAchievements(env, true);
+        // Logros nuevos en el código de la web que aún no están en la base de datos: se añaden al final (no se pueden borrar)
+        const fromCode = achievementsFromCode(), have = new Set(as.list.map((a) => a.id));
+        const list = as.db ? as.list.concat(fromCode.filter((a) => !have.has(a.id)).map((a, i) => ({ ...a, order: as.list.length + i }))) : fromCode;
+        return [200, { db: as.db, list, code: Catalog.ACHIEVEMENTS, games: Catalog.GAMES, collections: Catalog.COLLECTIONS || [],
+            rarity: Ach.RARITY, metrics: AchRules.METRICS, fields: AchRules.MATCH_FIELDS, ops: AchRules.OPS, earn: [...CAT.earn], achItems: [...as.items] }];
+    }
+    if (pathname === '/api/admin/achievements' && method === 'POST') {
+        const st = await loadCatalog(env, true);
+        if (!st.cat) throw new HttpError(409, 'Vuelca antes el catálogo de cosméticos a la base de datos.');
+        const cur = await loadAchievements(env, true);
+        const seed = body.seed === true;
+        if (seed && cur.db) throw new HttpError(409, 'Los logros ya están en la base de datos.');
+        const incoming = seed ? achievementsFromCode() : Array.isArray(body.list) ? body.list : [];
+        const { file, errors } = sanitizeAchievements({ list: incoming }, { check: !seed });
+        if (errors.length) throw new HttpError(400, 'Logros no válidos: ' + errors.slice(0, 6).join(' · '));
+        // Los logros del código no se pueden borrar (los tienen jugadores y su prueba está en la web): se desactivan
+        const ids = new Set(file.list.map((a) => a.id));
+        const missing = Object.keys(Catalog.ACHIEVEMENTS).filter((id) => !ids.has(id));
+        if (missing.length) throw new HttpError(400, `Faltan logros de la web (no se pueden borrar, sólo desactivar): ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '…' : ''}`);
+        file.updatedAt = clockNow(); file.by = by;
+        const f = await getFile(env, ACH_FILE);
+        try { await putFile(env, ACH_FILE, file, f ? f.sha : null, `logros: ${seed ? 'volcado desde la web' : cleanText(body.note, 120) || 'cambios'} (${by})`); }
+        catch (e) { if (e instanceof Conflict) throw new HttpError(409, 'Otro cambio llegó a la vez: vuelve a guardar.'); throw e; }
+        achState = null;
+        await loadAchievements(env, true);
+        await writeBundle(env, by);
+        await mutateAdmin(env, (j) => logAction(j, by, 'achievements', '', seed ? `volcado de ${file.list.length} logros` : cleanText(body.note, 120) || `${file.list.length} logro(s)`), 'logros');
+        return [200, { ok: true, achievements: file.list.length }];
+    }
+
     // ── Banners de la página de Inicio (banners/) ──
     if (pathname === '/api/admin/banners' && method === 'GET') {
         const bn = await loadBanners(env);
@@ -1919,10 +2035,10 @@ const cleanGuard = (g) => ({ recent: isObj(g) && Array.isArray(g.recent) ? g.rec
 function applyClaims(u, ids, at) {
     const d = u.data;
     if (!isObj(d.achievements)) d.achievements = {};
-    const { accepted, rejected } = Ach.claimAchievements(d.achievements, ids, { catalog: Catalog.ACHIEVEMENTS, at });
+    const { accepted, rejected } = Ach.claimAchievements(d.achievements, ids, { catalog: achCatalog(), at });
     let xp = 0;
     for (const a of accepted) { d.achievements[a.id] = at; Progress.addXp(d.xp, a.xp); xp += a.xp; }
-    if (isObj(d.rewards)) d.rewards.points = Ach.pointsOf(d.achievements, Catalog.ACHIEVEMENTS);
+    if (isObj(d.rewards)) d.rewards.points = Ach.pointsOf(d.achievements, achCatalog());
     return { accepted: accepted.map((a) => a.id), rejected, xp };
 }
 /** Aplica el estado que sigue siendo del jugador: ajustes, partidas a medias y recompensas (controladas). → control */
@@ -1930,8 +2046,8 @@ function applyState(u, st) {
     let ctl = { rewards: null, notes: [] };
     if (isObj(st.settings)) u.data.settings = plain(st.settings);
     if (isObj(st.saves)) u.data.saves = plain(st.saves);
-    if (isObj(st.rewards)) { ctl = controlRewards(u.data.rewards, sanitizeRewards(st.rewards)); u.data.rewards = ctl.rewards; }
-    if (isObj(u.data.rewards)) u.data.rewards.points = Ach.pointsOf(u.data.achievements, Catalog.ACHIEVEMENTS);
+    if (isObj(st.rewards)) { ctl = controlRewards(u.data.rewards, sanitizeRewards(st.rewards), clockNow(), u.data.achievements); u.data.rewards = ctl.rewards; }
+    if (isObj(u.data.rewards)) u.data.rewards.points = Ach.pointsOf(u.data.achievements, achCatalog());
     u.updatedAt = clockNow();
     return ctl;
 }
@@ -1952,7 +2068,7 @@ async function route(request, env, url, body) {
     if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) throw new HttpError(500, 'Servidor mal configurado.');
 
     if (pathname === '/api/health' && method === 'GET') return [200, { ok: true }];
-    await Promise.all([loadCatalog(env), loadAvatars(env)]);
+    await Promise.all([loadCatalog(env), loadAvatars(env), loadAchievements(env)]);
 
     // Catálogo de cosméticos de la base de datos (fichas + dibujos SVG)
     if ((pathname === '/api/cosmetics' || pathname === '/api/catalog') && method === 'GET') {
@@ -2356,7 +2472,7 @@ export const localAdmin = (env, by, pathname, method, body = {}, url = new URL('
     ? adminOps(env, by, pathname, method, body, url)
     // Cada acción del panel que escribe es UNA transacción: todo lo que cambia va en un solo commit
     : transaction(env, `panel (${by}): ${pathname.replace('/api/admin/', '')}`, (tx) => adminOps(tx, by, pathname, method, body, url)));
-export { sanitizeCatalog, sanitizeAvatars, sanitizeRoulettes, sanitizePacks, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, spinRoulette, summarize, CATALOG_KINDS, KIND_FILES, TITLE_TONES, BANNER_PATTERNS, BANNER_KEYS, BANNER_FLAGS };
+export { sanitizeCatalog, sanitizeAvatars, sanitizeRoulettes, sanitizePacks, sanitizeAchievements, svgProblem, cssProblem, bannerHtmlProblem, bannerCssProblem, spinRoulette, summarize, CATALOG_KINDS, KIND_FILES, TITLE_TONES, BANNER_PATTERNS, BANNER_KEYS, BANNER_FLAGS };
 
 export default {
     async fetch(request, env) {

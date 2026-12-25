@@ -71,12 +71,28 @@ revelarlos se ve lo que traen y dan **25 Rombos**, una vez por paquete y cuenta 
 lo controla `controlRewards`). La tarjeta (`src/ui/pack-card.js`, estilos `.rw-pack*` en `assets/css/rewards.css`) es la misma
 que pinta el panel: los cosméticos grandes con su tipo (sin el nombre) y los fondos de perfil enteros, a lo ancho.
 Las celebraciones están en `src/ui/celebrate.js` y las ilustraciones de cabecera (trofeo, diana y cofre) en `src/ui/art.js`.
-La vista de logros filtra por Todos, Por categoría, Por rareza o Secretos y por estado; la de misiones tiene las pestañas
-Diarias (con la misión semanal y la recompensa destacada de la racha), Semanales y Especiales (meta de comunidad, fin de
-semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugadores o más.
+Las dos vistas llevan el banner de la marca (`Nexus.ui.brand.hero`, como Cosméticos y Rankings) y las pestañas Logros ·
+Misiones (con el número de recompensas por reclamar, también en el menú lateral). **Logros**: progreso total en un anillo,
+resumen por rareza (pulsar una filtra), «Casi lo tienes» y el escaparate, buscador, vistas Todos · Por juego · Por rareza ·
+Secretos y filtro de estado. Cada tarjeta enseña lo que da (XP, Rombos y cosméticos) y al pulsarla se abre su **ficha** con la
+vista previa de los cosméticos de premio. **Misiones**: las 3 diarias (con los cambios que quedan), la semanal, las de días
+anteriores sin reclamar, la meta de comunidad por etapas, la racha de Nexito, el fin de semana doble y los logros del evento
+activo. El % real de cada logro sólo se muestra con 20 jugadores o más.
+
+**Logros editables (panel → Logros)**: `achievements/catalog.json` en la base de datos guarda, para cada logro del código, sus
+cambios (nombre, descripción, icono, juego, rareza, secreto con pista, evento con fechas, desactivado, orden y **recompensa**:
+Rombos a medida y cualquier cosmético, también ocultos y exclusivos) y los **logros nuevos**, que llevan una **regla**
+(`packages/domain/achrules.mjs`): «en una partida» (juego, colección o cualquiera; modo; victoria o derrota; condiciones sobre la
+puntuación, la duración, la hora, el día, si bate un récord o los datos propios del juego; y cuántas partidas así hacen falta,
+que se cuentan en `rewards.achCount`) o «acumulado» (partidas, victorias, mejor marca, nivel, XP, días, racha de Nexito, logros,
+misiones, Rombos, cosméticos…). Llegan a la web con el catálogo (`bundle.achievements` → `achievements.applyDb`). Los ids no
+cambian nunca: quien ya tenía un logro lo conserva y no le vuelve a salir; los de la web no se borran (se desactivan: nadie más
+lo consigue). El servidor usa el mismo catálogo combinado (`mergeCatalog`) para la XP y los puntos, rechaza los desactivados,
+admite los Rombos de los logros fuera del tope diario (`achPaid`) y deja coger **gratis los cosméticos de premio sólo a quien
+tiene el logro** (`achItems` en `controlRewards`, aunque sean de ruleta o exclusivos).
 
 - **Rareza y recompensa**: común / raro / épico / legendario dan 25 / 60 / 120 / 300 XP, 10 / 25 / 60 / 150 Rombos y
-  10 / 25 / 50 / 100 puntos de logro. Con 20 jugadores o más la rareza se calcula con el % real que lo tiene (≥ 50 % común,
+  10 / 25 / 50 / 100 puntos de logro (los Rombos y los cosméticos de cada logro se pueden cambiar en el panel). Con 20 jugadores o más la rareza se calcula con el % real que lo tiene (≥ 50 % común,
   ≥ 20 % raro, ≥ 5 % épico, menos legendario) y se muestra en cada tarjeta.
 - **Escaleras**: los logros encadenados (partidas, victorias, nivel, días, rachas y marcas de cada juego) se ven como una sola
   tarjeta con grados Bronce, Plata, Oro, Platino y Nexus.
@@ -87,7 +103,12 @@ semana doble y eventos). El % real de cada logro sólo se muestra con 20 jugador
 - **Maestría**: todos los logros de un juego dan una corona en la biblioteca, 500 Rombos y el
   marco de maestría.
 - **Misiones**: 3 diarias (fácil, media, difícil; 20 / 40 / 70 Rombos) y 1 semanal (250), iguales para todos el mismo día. Se
-  puede cambiar una al día.
+  pueden **cambiar 3 al día**. Al completarse **no se cobran solas**: avisan («Misión completada · reclámala») y se reclaman
+  en Misiones con «Reclamar» (o «Reclamar todo»), que abre el aviso de lo conseguido (`rewards.claim` → `celebrate.claimed`).
+  Las que no se reclaman antes de cambiar el día o la semana pasan a «Sin reclamar» y no caducan.
+- **Meta de comunidad** por etapas (`COMMUNITY_GOALS` en `packages/domain/missions.mjs`: 2.000, 5.000, 10.000… partidas de
+  la temporada entre todos): al alcanzar una aparece la siguiente con un premio mayor. Quien haya jugado esa temporada reclama
+  cada etapa una vez (la primera da además el fondo «Comunidad»; se apunta `temporada:etapa` en `rewards.community`).
 - **Rombos**: la moneda, sólo cosmética. Se ganan con logros, misiones y rachas (×2 el fin de semana en logros y
   misiones; tope de 3.000 al día). El saldo está en la barra superior.
 - **Ruletas** (`shop/roulettes.json`, se configuran en el panel): premios de cualquier tipo con su peso, coste por giro (o
@@ -894,7 +915,8 @@ python3 tests/e2e_accounts.py     # registro/login, sesión, partidas persistent
 python3 tests/e2e_legal.py        # privacidad y términos (registro, páginas, aviso único), Ajustes y menús
 python3 tests/e2e_packs.py        # paquetes: tapados hasta revelarlos (+25), foto o degradado, orden, cuenta atrás, compra, pagar sólo lo que falta, móvil y servidor
 python3 tests/e2e_rankings.py     # rankings: podio (avatar grande, título, rango, marca), tabla, top de cada juego, barra de categorías y móvil
-python3 tests/e2e_rewards.py      # Rombos, misiones, temporada, tienda, cosméticos, escaleras, secretos, rareza real, celebraciones
+python3 tests/e2e_rewards.py      # Rombos, misiones (reclamar, 3 cambios, comunidad por etapas), tienda, cosméticos, escaleras, secretos, celebraciones
+python3 tests/e2e_logros_db.py    # logros del panel: cambios sobre los del código, desactivados, reglas nuevas y recompensa a medida
 python3 tests/e2e_pet.py          # Nexito: la racha cuenta al entrar, rotura, hitos, logros secretos, limpieza de datos antiguos, migración, interfaz
 python3 tests/e2e_minesweeper.py
 python3 tests/e2e_pasapalabra.py  # rosco diario, dificultades, marca de tiempo, persistencia y migración

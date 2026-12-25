@@ -82,10 +82,10 @@ import { Nexus } from '../core/namespace.js';
     // ── Misiones (plantillas y sorteo: packages/domain/missions.mjs; las colecciones de juegos son datos) ──
     const colOf = (gameId) => Nexus.games.collections.of(gameId).id;
     const templates = () => DM.templates(Nexus.games.collections.withGames().map(c => ({ id: c.id, name: c.name })), colOf);
-    const { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES } = DM;
+    const { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES, REROLLS_PER_DAY, COMMUNITY_GOALS } = DM;
 
     const Rewards = {
-        CATALOG, KINDS, KIND_ONE, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, PACKS, NEWS, COMMUNITY_GOAL, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
+        CATALOG, KINDS, KIND_ONE, GROUPS, RANK_REWARDS, ROULETTE, ROULETTES, PACKS, NEWS, COMMUNITY_GOAL, COMMUNITY_GOALS, REROLLS_PER_DAY, MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES,
         item, seasonOf, weekKey, isWeekend,
 
         data() { const d = U().data(); return d ? d.rewards : null; },
@@ -164,10 +164,12 @@ import { Nexus } from '../core/namespace.js';
         },
 
         // ── Logros, Maestría y rangos ───────────────────────
+        /** Premio de un logro: sus Rombos (×2 en fin de semana, fuera del tope diario) y sus cosméticos (los del panel). */
         onAchievement(def) {
             const r = this.data(); if (r) r.points = A().points();
-            this.earn(def.rombos, `Logro: ${def.name}`, { double: true });
-            if (def.reward) this.grant(def.reward, def.name);
+            const rw = A().rewardOf(def);
+            if (rw.rombos) this.earn(rw.rombos * (this.isWeekend() ? 2 : 1), `Logro: ${def.name}`, { bonus: true });
+            for (const id of rw.items) this.grant(id, def.name);
         },
         checkMastery(unlocked) {
             const r = this.data(); if (!r) return;
@@ -325,37 +327,102 @@ import { Nexus } from '../core/namespace.js';
         },
 
         // ── Misiones ────────────────────────────────────────
+        // Al completarse una misión NO se cobra: queda «por reclamar» (aviso, número en el menú y en Misiones) hasta que
+        // el jugador la reclama y se abre el aviso de lo conseguido. Las que no se reclaman antes de cambiar el día o la
+        // semana pasan a «Sin reclamar» y se pueden reclamar después.
         _daily(day) { return DM.dailyMissions(day, templates()); },
         _weekly(week) { return DM.weeklyMission(week, templates()); },
         /** Renueva las misiones si ha cambiado el día o la semana y cierra la racha del día anterior. */
         ensureMissions() {
             const r = this.data(); if (!r) return null;
             const M = r.missions, today = keyOf(), week = weekKey();
+            // Cuentas de antes: las misiones hechas ya se cobraron solas; «rerolled» era un solo cambio al día
+            const legacy = (m) => { if (m && m.done && m.claimed === undefined) m.claimed = true; };
+            (M.list || []).forEach(legacy); legacy(M.weekly);
+            if (M.rerolls === undefined) M.rerolls = M.rerolled ? 1 : 0;
+            if (!Array.isArray(M.unclaimed)) M.unclaimed = [];
+            const keep = (m) => { if (m && m.done && !m.claimed) M.unclaimed.push(Object.assign({}, m)); };
             if (M.day !== today) {
                 DM.streakOnNewDay(M.streak, today, week);     // la racha perdona un día por semana
-                M.day = today; M.list = this._daily(today); M.rerolled = false;
+                (M.list || []).forEach(keep);
+                M.day = today; M.list = this._daily(today); M.rerolled = false; M.rerolls = 0;
             }
-            if (M.week !== week || !M.weekly) { M.week = week; M.weekly = this._weekly(week); }
+            if (M.week !== week || !M.weekly) { keep(M.weekly); M.week = week; M.weekly = this._weekly(week); }
+            if (M.unclaimed.length > 12) M.unclaimed = M.unclaimed.slice(-12);
             return M;
         },
-        missions() { const M = this.ensureMissions(); return M ? { daily: M.list, weekly: M.weekly, streak: M.streak, rerolled: M.rerolled, completed: M.completed } : null; },
-        /** Cambia una misión diaria sin completar (una vez al día). */
+        missions() {
+            const M = this.ensureMissions(); if (!M) return null;
+            return { daily: M.list, weekly: M.weekly, streak: M.streak, rerolls: M.rerolls, rerollsLeft: Math.max(0, REROLLS_PER_DAY - M.rerolls), rerolled: M.rerolls >= REROLLS_PER_DAY,
+                completed: M.completed, unclaimed: M.unclaimed };
+        },
+        /** Rombos de una misión (×2 en fin de semana). */
+        missionRombos(m) { return MISSION_ROMBOS[m.tier] * (this.isWeekend() ? 2 : 1); },
+        /** Cambia una misión diaria sin completar (hasta REROLLS_PER_DAY veces al día). */
         reroll(index) {
-            const M = this.ensureMissions(); if (!M || M.rerolled) return false;
+            const M = this.ensureMissions(); if (!M || M.rerolls >= REROLLS_PER_DAY) return false;
             const cur = M.list[index]; if (!cur || cur.done) return false;
-            const next = DM.rerollMission(M.day, index, M.list, templates());
+            const next = DM.rerollMission(M.day, index, M.list, templates(), M.rerolls);
             if (!next) return false;
             M.list[index] = next;
-            M.rerolled = true; U().saveData();
+            M.rerolls++; M.rerolled = M.rerolls >= REROLLS_PER_DAY; U().saveData();
             Nexus.bus.emit('rewards:change', { kind: 'missions' });
             return true;
         },
         _progress(m, e, done, T = templates()) {
             if (DM.progressMission(m, e, T)) {
                 const M = this.data().missions; M.completed++;
-                this.earn(MISSION_ROMBOS[m.tier], `Misión: ${m.text}`, { double: true });
+                m.claimed = false;
                 done.push(m);
             }
+        },
+        /** Misiones y metas por reclamar: [{ kind: 'daily'|'weekly'|'old'|'community', index|stage, title, rombos, items }] */
+        claimable() {
+            const M = this.ensureMissions(); if (!M) return [];
+            const out = [];
+            M.list.forEach((m, i) => { if (m.done && !m.claimed) out.push({ kind: 'daily', index: i, mission: m, title: m.text, rombos: this.missionRombos(m), items: [] }); });
+            if (M.weekly && M.weekly.done && !M.weekly.claimed) out.push({ kind: 'weekly', index: 0, mission: M.weekly, title: M.weekly.text, rombos: this.missionRombos(M.weekly), items: [] });
+            M.unclaimed.forEach((m, i) => out.push({ kind: 'old', index: i, mission: m, title: m.text, rombos: MISSION_ROMBOS[m.tier], items: [] }));
+            for (const st of this.communityClaimable()) out.push({ kind: 'community', index: st.stage, title: `Meta de comunidad ${st.stage}: ${st.goal.toLocaleString('es-ES')} partidas`, rombos: st.rombos, items: st.items });
+            return out;
+        },
+        pendingClaims() { return this.claimable().length; },
+        /**
+         * Reclama una misión (o una meta de comunidad): da sus Rombos y cosméticos y avisa para el aviso de lo conseguido.
+         * → { ok, rombos, items, title, tier } | { ok: false, error }
+         */
+        claim(kind, index = 0) {
+            const M = this.ensureMissions(); if (!M) return { ok: false, error: 'Inicia sesión.' };
+            let m = null, rombos = 0, items = [], title = '', tier = '';
+            if (kind === 'community') {
+                const st = this.communityClaimable().find(x => x.stage === +index);
+                if (!st) return { ok: false, error: 'Esa meta no se puede reclamar.' };
+                const r = this.data(); r.community.push(`${st.season}:${st.stage}`);
+                rombos = this.earn(st.rombos, `Meta de comunidad ${st.stage}`);
+                items = st.items.map(id => this.grant(id, 'Meta de comunidad')).filter(Boolean);
+                title = `Meta de comunidad ${st.stage}`; tier = 'community';
+            } else {
+                m = kind === 'daily' ? M.list[index] : kind === 'weekly' ? M.weekly : kind === 'old' ? M.unclaimed[index] : null;
+                if (!m || !m.done || m.claimed) return { ok: false, error: 'Esa misión no está por reclamar.' };
+                rombos = this.earn(MISSION_ROMBOS[m.tier], `Misión: ${m.text}`, { double: kind !== 'old' });
+                if (kind === 'old') M.unclaimed.splice(index, 1); else m.claimed = true;
+                title = m.text; tier = m.tier;
+            }
+            U().saveData();
+            const out = { ok: true, kind, rombos, items, title, tier };
+            Nexus.bus.emit('rewards:claim', out);
+            Nexus.bus.emit('rewards:change', { kind: 'claim' });
+            return out;
+        },
+        /** Reclama todo lo pendiente de una vez. → { ok, rombos, items, count } */
+        claimAll() {
+            let rombos = 0, items = [], count = 0;
+            for (let guard = 0; guard < 40; guard++) {
+                const c = this.claimable()[0]; if (!c) break;
+                const r = this.claim(c.kind, c.index); if (!r.ok) break;
+                rombos += r.rombos; items = items.concat(r.items); count++;
+            }
+            return { ok: count > 0, rombos, items, count };
         },
         /** Sin premios: la racha diaria es la de Nexito (services/pet.js). Este contador sólo alimenta el logro «Disciplina». */
         _streakUpdate() {
@@ -414,15 +481,30 @@ import { Nexus } from '../core/namespace.js';
         },
 
         // ── Meta de comunidad ───────────────────────────────
+        // Por etapas (packages/domain/missions.mjs → COMMUNITY_GOALS): al alcanzar una aparece la siguiente. Quien haya
+        // jugado esta temporada puede reclamar cada etapa alcanzada (se apunta «temporada:etapa» en rewards.community).
+        _communityTotal: null, _communityNotified: 0,
         /** total: partidas de la temporada entre todos (lo calcula el ranking). */
         community(total) {
-            const r = this.data(), s = seasonOf();
-            const reached = total >= COMMUNITY_GOAL;
-            if (reached && r && r.season.played > 0 && !r.community.includes(s.id)) {
-                r.community.push(s.id); this.grant('bn-comunidad', 'Meta de comunidad'); this.earn(300, 'Meta de comunidad');
-                U().saveData();
+            if (typeof total === 'number') this._communityTotal = total;
+            const t = this._communityTotal || 0, s = seasonOf(), st = DM.communityStage(t);
+            // Aviso una vez por etapa nueva que se puede reclamar
+            const ready = this.communityClaimable().map(x => x.stage), top = ready.length ? Math.max(...ready) : 0;
+            if (top && top !== this._communityNotified) {
+                this._communityNotified = top;
+                Nexus.bus.emit('rewards:claimable', { kind: 'community', stage: top });
+                Nexus.bus.emit('rewards:change', { kind: 'community' });
             }
-            return { total, goal: COMMUNITY_GOAL, reached, season: s.id };
+            return { total: t, goal: st.goal, from: st.from, stage: st.stage, last: st.last, reached: st.reached.length > 0, stages: st.reached, season: s.id, known: this._communityTotal !== null };
+        },
+        /** Etapas alcanzadas esta temporada que aún no ha reclamado (si ha jugado esta temporada). */
+        communityClaimable() {
+            const r = this.data(); if (!r || this._communityTotal === null) return [];
+            const s = seasonOf();
+            if (!r.season || r.season.id !== s.id || !(r.season.played > 0)) return [];
+            const got = new Set((r.community || []).map(x => (typeof x === 'number' ? `${x}:1` : String(x))));
+            return DM.communityStage(this._communityTotal).reached.filter(n => !got.has(`${s.id}:${n}`))
+                .map(n => ({ season: s.id, stage: n, goal: COMMUNITY_GOALS[n - 1].goal, rombos: COMMUNITY_GOALS[n - 1].rombos, items: COMMUNITY_GOALS[n - 1].items }));
         },
 
         /** Al iniciar sesión: renueva misiones y el periodo de comunidad, entrega rangos pendientes y aplica los cosméticos. */
@@ -501,6 +583,8 @@ import { Nexus } from '../core/namespace.js';
             if (items.length >= DE.PACK_MIN) PACKS.push({ id: p.id, name: String(p.name || 'Paquete').slice(0, 40), bg: p.bg === 'image' && img ? 'image' : 'colors', colors: colors.length === 2 ? colors : ['#7B4DFF', '#3DE0F5'], img, items,
                 startsAt: Math.max(0, Math.floor(+p.startsAt || 0)), endsAt: Math.max(0, Math.floor(+p.endsAt || 0)) });
         }
+        // Logros de la base de datos (cambios del panel y logros nuevos): services/achievements.js
+        if (A() && A().applyDb) A().applyDb(Array.isArray(b.achievements) ? b.achievements : []);
         BANNERS = Array.isArray(b.banners) ? b.banners.filter(x => x && /^[a-z0-9-]{2,24}$/.test(x.id || '') && typeof x.html === 'string') : null;
         SVG.clear(); for (const [id, s] of Object.entries(b.svg || {})) if (typeof s === 'string' && BY_ID.has(id)) SVG.set(id, s);
         // Iconos de perfil de serie (también en la base de datos: avatars/catalog.json)
@@ -569,6 +653,7 @@ import { Nexus } from '../core/namespace.js';
     }
 
     Nexus.services.rewards = Rewards;
+    if (A() && A().setColOf) A().setColOf((g) => { try { return colOf(g); } catch (e) { return ''; } });
     Nexus.bus.on('user:login', () => setTimeout(() => Rewards.sync(), 0));
     Nexus.bus.on('progress:update', () => { if (Rewards.checkRanks().length) U().saveData(); });
 })();

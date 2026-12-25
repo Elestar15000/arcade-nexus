@@ -1,5 +1,7 @@
 /* NEXUS ARCADE · packages/domain/missions.mjs
-   Misiones diarias y semanales: plantillas, sorteo determinista por día y avance con cada partida.
+   Misiones diarias (3, con hasta 3 cambios al día), la semanal y la meta de comunidad (por etapas: al alcanzar una
+   aparece la siguiente): plantillas, sorteo determinista por día y avance con cada partida. Una misión completada
+   NO se cobra sola: queda «por reclamar» hasta que el jugador la reclama en Misiones.
    Las colecciones de juegos (Clásicos, Cartas…) llegan como dato: cols = [{ id, name }], colOf(gameId) → id. */
 import { seededRng, pickFrom, addDays, daysBetween, dayKey } from './util.mjs';
 
@@ -8,7 +10,28 @@ export const TIER_LABEL = { easy: 'Fácil', medium: 'Media', hard: 'Difícil', w
 export const STREAK_PRIZES = { 3: 60, 7: 200, 30: 1000 };
 export const SEASON_DAYS = 42;              // periodo de la meta de comunidad
 export const SEASON_EPOCH = '2026-11-02';   // lunes en que empieza la temporada 1
-export const COMMUNITY_GOAL = 2000;         // partidas entre todos por temporada
+export const COMMUNITY_GOAL = 2000;         // primera meta de la temporada (partidas entre todos)
+export const REROLLS_PER_DAY = 3;          // cambios de misión diaria al día
+/** Metas de comunidad de cada temporada, en orden: al alcanzar una aparece la siguiente. */
+export const COMMUNITY_GOALS = [
+    { goal: 2000, rombos: 300, items: ['bn-comunidad'] },
+    { goal: 5000, rombos: 400, items: [] },
+    { goal: 10000, rombos: 600, items: [] },
+    { goal: 20000, rombos: 900, items: [] },
+    { goal: 40000, rombos: 1300, items: [] },
+    { goal: 80000, rombos: 2000, items: [] }
+];
+/**
+ * Etapa de la meta de comunidad con `total` partidas entre todos esta temporada.
+ * → { stage (1…), goal, from (meta anterior), reached: [etapas alcanzadas], last (todas alcanzadas) }
+ */
+export function communityStage(total) {
+    const reached = [];
+    COMMUNITY_GOALS.forEach((g, i) => { if (total >= g.goal) reached.push(i + 1); });
+    const next = COMMUNITY_GOALS.findIndex((g) => total < g.goal);
+    const i = next < 0 ? COMMUNITY_GOALS.length - 1 : next;
+    return { stage: i + 1, goal: COMMUNITY_GOALS[i].goal, from: i ? COMMUNITY_GOALS[i - 1].goal : 0, reached, last: next < 0 };
+}
 
 export function isDailyMode(e) { return /diari|daily|phrase|frase/.test(e.mode || ''); }
 function distinct(e, m) { m.seen = m.seen || []; if (m.seen.includes(e.game)) return 0; m.seen.push(e.game); return 1; }
@@ -37,18 +60,18 @@ export function templates(cols, colOf) {
     return T;
 }
 
-export function makeMission(tpl) { return { id: tpl.id, tier: tpl.tier, text: tpl.text, n: tpl.n, prog: 0, done: false, seen: [] }; }
+export function makeMission(tpl) { return { id: tpl.id, tier: tpl.tier, text: tpl.text, n: tpl.n, prog: 0, done: false, claimed: false, seen: [] }; }
 /** Las 3 misiones del día (fácil, media, difícil): las mismas para todos ese día. */
 export function dailyMissions(day, T) {
     const r = seededRng('missions:' + day);
     return ['easy', 'medium', 'hard'].map((t) => makeMission(pickFrom(r, T.filter((x) => x.tier === t))));
 }
 export function weeklyMission(week, T) { return makeMission(pickFrom(seededRng('weekly:' + week), T.filter((x) => x.tier === 'weekly'))); }
-/** Otra misión del mismo nivel para cambiar la `index` del día (o null si no hay alternativa). */
-export function rerollMission(day, index, list, T) {
+/** Otra misión del mismo nivel para cambiar la `index` del día (o null si no hay alternativa). n: cuántas van hoy. */
+export function rerollMission(day, index, list, T, n = 0) {
     const cur = list[index];
     const options = T.filter((t) => t.tier === cur.tier && !list.some((m) => m.id === t.id));
-    return options.length ? makeMission(pickFrom(seededRng('reroll:' + day + ':' + index), options)) : null;
+    return options.length ? makeMission(pickFrom(seededRng('reroll:' + day + ':' + index + (n ? ':' + n : '')), options)) : null;
 }
 /** Avanza una misión con una partida. → true si se acaba de completar. */
 export function progressMission(m, e, T) {

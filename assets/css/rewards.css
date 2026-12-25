@@ -282,6 +282,9 @@ body > .rw-confetti { position: fixed; z-index: 1400; }
 .nh-near-txt small { color: var(--text-muted); font-size: .76em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nh-near-n { font-size: .8em; font-weight: 800; color: var(--text-dim); }
 .nh-missions li.done { opacity: .6; } .nh-missions li.done .nh-near-n { color: var(--success); }
+.nh-claim { padding: .25em .7em; border-radius: 999px; background: var(--primary, #FFD43B); color: #141640; font-weight: 900; text-decoration: none; animation: nh-claim-pulse 1.6s ease-in-out infinite; }
+@keyframes nh-claim-pulse { 50% { box-shadow: 0 0 0 4px rgba(255, 212, 59, .25); } }
+@media (prefers-reduced-motion: reduce) { .nh-claim { animation: none; } }
 .nh-m-tier { padding: 2px 9px; border-radius: 99px; font-size: .68em; font-weight: 800; color: #00C9A7; background: rgba(0, 201, 167, .14); }
 .nh-m-tier.t-medium { color: #4B8DFF; background: rgba(75, 141, 255, .14); } .nh-m-tier.t-hard { color: #FF6584; background: rgba(255, 101, 132, .14); }
 .nh-season { gap: 6px; padding: 12px 14px; border-radius: 14px; color: var(--text); background: linear-gradient(135deg, rgba(var(--primary-rgb), .12), transparent); border: 1px solid rgba(var(--primary-rgb), .35); }

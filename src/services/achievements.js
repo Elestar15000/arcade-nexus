@@ -3,6 +3,11 @@
    Sistema de logros.
    - Los logros generales se definen aquí; cada juego registra
      los suyos con `Nexus.services.achievements.register([...])`.
+   - Base de datos (achievements/catalog.json, panel → Logros): cambia
+     el texto, icono, rareza, secreto, evento, activado y recompensa de
+     cualquier logro, puede sustituir su prueba por una regla
+     (packages/domain/achrules.mjs) y crea logros nuevos con regla.
+     Los ids no cambian: quien ya tiene un logro lo conserva.
    - Un logro es:
        { id, game, name, desc, icon, rarity, test(ctx), progress?(ctx),
          best?(ctx), hidden?, hint?, title?, reward?, window? }
@@ -12,7 +17,7 @@
        · best     → «mejor intento» { value, target, label, lower? }
        · hidden   → secreto: se ve como «???» con su `hint`
        · title    → id de un título que se gana al desbloquearlo
-       · reward   → id de un cosmético que se gana al desbloquearlo
+       · reward   → id de un cosmético (código) o { rombos?, items } (panel)
        · window   → logro de evento: { from:'MM-DD', to:'MM-DD', event }
    - Cada logro da XP, Rombos y puntos de logro según su rareza.
    - Escaleras: grupos de logros de contador que se muestran como un
@@ -27,9 +32,57 @@ import { Nexus } from '../core/namespace.js';
     const DA = Nexus.domain.achievements;
     const { RARITY, GRADES } = DA;
 
-    const defs = [];
+    const DR = Nexus.domain.achrules;
+    // Logros del código (tal como los registra cada juego) y cambios de la base de datos (achievements/catalog.json,
+    // los edita el panel): texto, icono, rareza, secreto, evento, activado, recompensa y regla. Los nuevos sólo existen
+    // en la base de datos, con su regla.
+    const CODE = new Map();          // id → definición del código, sin tocar
+    let DB = new Map();              // id → entrada de la base de datos
+    const ALL = new Map();           // id → definición vigente (con los cambios)
+    let defs = [];                   // activos
     const byId = new Map();
     const byGame = new Map();
+    let colOfFn = null;
+    const helpers = {
+        colOf: (g) => (colOfFn ? colOfFn(g) : ''),      // colección de un juego: la pone services/rewards.js (setColOf)
+        unlocked: () => Achievements.countUnlocked(), points: () => Achievements.points()
+    };
+    /** Definición vigente: la del código (si hay) con los cambios de la base de datos. */
+    function build(id) {
+        const base = CODE.get(id), db = DB.get(id);
+        if (!base && !(db && db.rule)) return null;
+        const def = Object.assign({ game: 'general', rarity: 'common', icon: '🏅' }, base || {}, { id });
+        if (db) {
+            Object.assign(def, { game: db.game || def.game, name: db.name || def.name, desc: db.desc || '', icon: db.icon || def.icon, rarity: RARITY[db.rarity] ? db.rarity : def.rarity,
+                hidden: !!db.hidden, hint: db.hint || '', disabled: !!db.disabled, order: db.order | 0, reward: db.reward || { items: [] } });
+            if (db.window) def.window = { from: db.window.from, to: db.window.to, event: db.window.event || 'evento' }; else delete def.window;
+            if (db.rule) {
+                const c = DR.compile(id, db.rule, helpers);
+                def.test = c.test; def.progress = c.progress || undefined; def.best = undefined; def._rule = c.rule; def._counted = c.counted;
+                def.meta = true;          // una regla puede depender de cualquier cosa: se mira siempre
+            }
+            if (!base) def.custom = true;
+        }
+        if (!def.best && !def._rule && BEST[id]) def.best = BEST[id];
+        const R = RARITY[def.rarity] || RARITY.common, rw = DA.rewardFor(def);
+        def.xp = R.xp; def.points = R.points; def.rombos = rw.rombos; def.items = rw.items;
+        return def;
+    }
+    function reindex() {
+        ALL.clear();
+        for (const id of CODE.keys()) { const d = build(id); if (d) ALL.set(id, d); }
+        const extra = [...DB.values()].filter(x => !CODE.has(x.id) && x.rule).sort((a, b) => (a.order | 0) - (b.order | 0));
+        for (const x of extra) { const d = build(x.id); if (d) ALL.set(x.id, d); }
+        byId.clear(); byGame.clear();
+        defs = [];
+        for (const d of ALL.values()) {
+            byId.set(d.id, d);
+            if (d.disabled) continue;
+            defs.push(d);
+            if (!byGame.has(d.game)) byGame.set(d.game, []);
+            byGame.get(d.game).push(d);
+        }
+    }
 
     /** Atajo para logros de contador: { value, target } + test automático. */
     const counter = DA.counter;
@@ -73,17 +126,21 @@ import { Nexus } from '../core/namespace.js';
 
         register(list) {
             for (const d of list) {
-                if (byId.has(d.id)) { console.warn('[achievements] id duplicado:', d.id); continue; }
-                const def = Object.assign({ game: 'general', rarity: 'common', icon: '🏅' }, d);
-                if (!def.best && BEST[def.id]) def.best = BEST[def.id];
-                const R = RARITY[def.rarity] || RARITY.common;
-                def.xp = R.xp; def.rombos = R.rombos; def.points = R.points;
-                defs.push(def);
-                byId.set(def.id, def);
-                if (!byGame.has(def.game)) byGame.set(def.game, []);
-                byGame.get(def.game).push(def);
+                if (CODE.has(d.id)) { console.warn('[achievements] id duplicado:', d.id); continue; }
+                CODE.set(d.id, Object.assign({ game: 'general', rarity: 'common', icon: '🏅' }, d));
             }
+            reindex();
         },
+        /** Cambios y logros nuevos de la base de datos (llegan con el catálogo: services/rewards.js). */
+        applyDb(list) {
+            DB = new Map((Array.isArray(list) ? list : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x]));
+            reindex();
+            Nexus.bus.emit('achievements:catalog', { count: defs.length });
+        },
+        /** Colección de un juego (para las reglas «cualquiera de una colección»). */
+        setColOf(fn) { colOfFn = typeof fn === 'function' ? fn : null; },
+        /** ¿Viene del código de la web? (si no, lo creó el panel) */
+        isCode(id) { return CODE.has(id); },
 
         all() { return defs.slice(); },
         get(id) { return byId.get(id); },
@@ -95,13 +152,15 @@ import { Nexus } from '../core/namespace.js';
         },
         isUnlocked(id) { return !!this.unlockedMap()[id]; },
         countUnlocked() { return Object.keys(this.unlockedMap()).filter(id => byId.has(id)).length; },
+        /** Lo que da un logro: { xp, points, rombos, items } (Rombos y cosméticos: los del panel o los de su rareza). */
+        rewardOf(def) { return DA.rewardFor(def); },
 
         /** ¿Está activo? (los de evento sólo durante su ventana, salvo que ya se tengan) */
         isActive(def, at) { return !def.window || inWindow(def.window, at) || this.isUnlocked(def.id); },
         /** Logros que cuentan para el total (los de evento sólo si están activos o se consiguieron). */
         visible() { return defs.filter(d => this.isActive(d)); },
-        points() { const u = this.unlockedMap(); return defs.reduce((s, d) => s + (u[d.id] ? d.points : 0), 0); },
-        pointsOf(map) { return defs.reduce((s, d) => s + (map && map[d.id] ? d.points : 0), 0); },
+        points() { const u = this.unlockedMap(); let s = 0; for (const d of ALL.values()) if (u[d.id]) s += d.points; return s; },
+        pointsOf(map) { let s = 0; for (const d of ALL.values()) if (map && map[d.id]) s += d.points; return s; },
 
         ladderOf(id) { return LADDER_OF.get(id) || null; },
         gradeOf(id) { const l = LADDER_OF.get(id); return l ? GRADES[Math.min(GRADES.length - 1, l.index)] : null; },
@@ -167,6 +226,13 @@ import { Nexus } from '../core/namespace.js';
             const data = users.data();
             if (!data) return [];
             const pool = event ? defs.filter(d => d.game === 'general' || d.game === event.game || d.meta) : defs;
+            // Reglas «en una partida, N veces»: esta partida cuenta una más (rewards.achCount)
+            if (event && data.rewards) for (const d of pool) {
+                if (!d._counted || data.achievements[d.id] || (d.window && !inWindow(d.window, event.at))) continue;
+                if (!DR.matches(d._rule, event, helpers)) continue;
+                const c = data.rewards.achCount = data.rewards.achCount || {};
+                c[d.id] = (c[d.id] || 0) + 1;
+            }
             const unlocked = DA.evaluate(pool, {
                 event: event || null, at: Nexus.clock.now(),
                 has: (id) => !!data.achievements[id],

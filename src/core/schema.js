@@ -84,7 +84,7 @@ import { Nexus } from './namespace.js';
         rombos: 0, earned: 0, spent: 0,             // saldo, total ganado y total gastado (saldo = ganado − gastado)
         day: { key: '', earned: 0 },                // tope diario de Rombos
         log: [],                                    // últimos movimientos [{ at, n, why }]
-        missions: { day: '', list: [], rerolled: false, week: '', weekly: null, completed: 0,
+        missions: { day: '', list: [], rerolled: false, rerolls: 0, week: '', weekly: null, completed: 0, unclaimed: [],   // misiones hechas sin reclamar de días/semanas pasados
             streak: { count: 0, best: 0, last: '', freezeWeek: '' } },
         season: { id: 0, played: 0 },
         roulette: null,                // Ruleta de títulos antigua: { at, id } (ahora es roulettes['titulos-2026-12'])
@@ -93,7 +93,8 @@ import { Nexus } from './namespace.js';
         cosmetics: { owned: [], equipped: {}, via: {} },   // via[id] = 'shop' si se compró (el servidor exige el pago)
         shop: { week: '', bought: [] },
         showcase: [], tracked: '',
-        mastery: {}, ranks: [], community: [],
+        mastery: {}, ranks: [], community: [],      // community: etapas de la meta reclamadas «temporada:etapa»
+        achCount: {},                  // logros del panel «N partidas que cumplan…»: cuántas lleva cada uno
         today: { key: '', played: 0, games: [], records: [] },
         nights: [], zeroes: 0, losing: 0, lostBefore: 0, weekendBoth: false, lastSat: '',
         events: {},
@@ -145,6 +146,8 @@ import { Nexus } from './namespace.js';
         for (const k of ['log', 'showcase', 'ranks', 'community', 'nights']) if (!Array.isArray(r[k])) r[k] = [];
         if (!Array.isArray(r.cosmetics.owned)) r.cosmetics.owned = [];
         if (!Array.isArray(r.missions.list)) r.missions.list = [];
+        if (!Array.isArray(r.missions.unclaimed)) r.missions.unclaimed = [];
+        if (!r.achCount || typeof r.achCount !== 'object') r.achCount = {};
         r.rombos = Math.max(0, r.rombos | 0);
         r.earned = Math.max(r.rombos, r.earned | 0);
         if (!hadSpent) r.spent = Math.max(0, r.earned - r.rombos);   // cuentas anteriores: lo gastado se deduce

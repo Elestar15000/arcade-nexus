@@ -4,7 +4,8 @@
    · Épico: ventana con la insignia girando y la recompensa
    · Legendario: pantalla completa con confeti de la marca y
      botón «Compartir» (tarjeta PNG generada en un <canvas>)
-   También avisa de misiones completadas,
+   También avisa de misiones completadas (se reclaman en Misiones
+   y abren el aviso de lo conseguido: claimed),
    cosméticos ganados y Maestrías.
    ============================================================ */
 import { Nexus } from '../core/namespace.js';
@@ -24,8 +25,10 @@ import { Nexus } from '../core/namespace.js';
         return `<span class="rw-badge d-grid rarity-${esc(def.rarity)} ${cls}" style="--rc:${RCOLOR[def.rarity]}"><span class="rw-badge-ic position-relative lh-1">${esc(def.icon)}</span></span>`;
     }
     const rewardLine = (def) => {
-        const bits = [`+${def.xp} XP`, `${diamond(13)} +${def.rombos}`];
-        const it = def.reward && RW().item(def.reward); if (it) bits.push(esc(it.name));
+        const rw = A().rewardOf ? A().rewardOf(def) : { xp: def.xp, rombos: def.rombos, items: def.reward ? [def.reward] : [] };
+        const bits = [`+${rw.xp} XP`];
+        if (rw.rombos) bits.push(`${diamond(13)} +${rw.rombos}`);
+        for (const id of rw.items) { const it = RW().item(id); if (it) bits.push(esc(it.name)); }
         return bits.join(' · ');
     };
 
@@ -144,10 +147,49 @@ import { Nexus } from '../core/namespace.js';
     // ── Avisos del sistema de recompensas ───────────────────
     const inGame = () => /^#\/game\//.test(location.hash);
     Nexus.bus.on('achievement:unlock', achievement);
+    // Misión completada: NO se cobra sola; se avisa y se reclama desde Misiones
     Nexus.bus.on('rewards:missions', ({ done }) => {
         if (inGame() && document.querySelector('.modal-result')) return;   // ya se ven en el modal de resultados
-        done.forEach((m, i) => setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon">${diamond(22)}</span><div class="toast-body"><span class="toast-kicker">Misión ${esc(RW().TIER_LABEL[m.tier].toLowerCase())} completada</span><strong>${esc(m.text)}</strong><span class="toast-sub text-body-secondary fw-medium">+${RW().MISSION_ROMBOS[m.tier]} Rombos</span></div>`, { duration: 4000, className: 'toast-mission' }), i * 900));
+        done.forEach((m, i) => setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon">${diamond(22)}</span><div class="toast-body"><span class="toast-kicker">Misión ${esc(RW().TIER_LABEL[m.tier].toLowerCase())} completada</span><strong>${esc(m.text)}</strong><span class="toast-sub text-body-secondary fw-medium">Reclama ${RW().missionRombos(m)} Rombos en Misiones →</span></div>`, { duration: 5000, className: 'toast-mission', href: '#/achievements/misiones' }), i * 900));
     });
+    Nexus.bus.on('rewards:claimable', ({ kind, stage }) => {
+        if (kind !== 'community' || inGame()) return;
+        Nexus.ui.toastHtml(`<span class="toast-icon big">🌍</span><div class="toast-body"><span class="toast-kicker">¡Meta de comunidad ${stage} alcanzada!</span><strong>Entre todos lo habéis conseguido</strong><span class="toast-sub text-body-secondary fw-medium">Reclama tu premio en Misiones →</span></div>`, { duration: 6000, className: 'toast-mission', href: '#/achievements/misiones' });
+    });
+
+    /** Aviso de lo conseguido al reclamar una misión o una meta: Rombos y cosméticos. */
+    function claimed({ title, tier, rombos, items = [], count = 1 }) {
+        Nexus.audio.play(items.length || tier === 'community' ? 'levelup' : 'achievement');
+        const el = document.createElement('div');
+        el.className = 'rw-celebrate is-claim';
+        el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Recompensa reclamada');
+        const kicker = tier === 'community' ? 'Meta de comunidad' : count > 1 ? `${count} recompensas reclamadas` : `Misión ${esc((RW().TIER_LABEL[tier] || '').toLowerCase())}`;
+        const prev = Nexus.ui.rewardPreview;
+        el.innerHTML = `
+            <div class="rw-cel-card rw-claim-card position-relative z-1 d-flex flex-column align-items-center text-center" style="--rc:#FFD43B">
+                <span class="rw-cel-kicker text-uppercase">${kicker}</span>
+                <span class="rw-claim-gem" aria-hidden="true">${diamond(84)}</span>
+                <h2>¡Recompensa reclamada!</h2>
+                ${title && count === 1 ? `<p>${esc(title)}</p>` : ''}
+                ${rombos ? `<p class="rw-claim-amount d-inline-flex align-items-center fw-bold">${diamond(28)}<span data-count="${rombos}">+${rombos}</span><small>Rombos</small></p>` : ''}
+                ${items.length ? `<div class="rw-claim-items d-flex flex-wrap justify-content-center">${items.map(it => `<figure class="rw-claim-item m-0 d-flex flex-column align-items-center">${prev ? prev(it) : ''}<figcaption><small class="text-uppercase">${esc((RW().KIND_ONE || RW().KINDS)[it.kind] || '')}</small><b>${esc(it.name)}</b></figcaption></figure>`).join('')}</div>` : ''}
+                ${!rombos && !items.length ? '<p class="text-body-secondary">Hoy ya alcanzaste el tope diario de Rombos.</p>' : ''}
+                <div class="rw-cel-actions d-flex mt-2">
+                    ${items.length ? '<a class="btn btn-ghost" href="#/cosmetics" data-close>Ver en Cosméticos</a>' : ''}
+                    <button type="button" class="btn btn-primary" data-close>¡Genial!</button>
+                </div>
+            </div>`;
+        document.body.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('in'));
+        const stop = confetti(el, items.length ? 140 : 70);
+        const close = () => { stop(); el.classList.remove('in'); setTimeout(() => el.remove(), 250); document.removeEventListener('keydown', onKey, true); window.removeEventListener('hashchange', close); };
+        window.addEventListener('hashchange', close);
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+        document.addEventListener('keydown', onKey, true);
+        el.addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === el) close(); });
+        const btn = el.querySelector('button[data-close]'); if (btn) btn.focus();
+        return close;
+    }
     Nexus.bus.on('rewards:mastery', ({ game }) => {
         const g = Nexus.games.registry.get(game);
         setTimeout(() => Nexus.ui.toastHtml(`<span class="toast-icon big">${g ? esc(g.emoji) : '👑'}</span><div class="toast-body"><span class="toast-kicker">¡Maestría!</span><strong>${g ? esc(g.name) : ''}</strong><span class="toast-sub text-body-secondary fw-medium">Título «Maestro de ${g ? esc(g.name) : ''}», marco Maestría y 500 Rombos</span></div>`, { duration: 6000, className: 'toast-achievement rarity-legendary' }), 1800);
@@ -229,5 +271,5 @@ import { Nexus } from '../core/namespace.js';
     Nexus.bus.on('rewards:catalog', () => paintCatalog());
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintCatalog); else setTimeout(paintCatalog, 0);
 
-    Nexus.ui.celebrate = { achievement, badge, burst, confetti, shareCard, rewardLine, diamond, RCOLOR };
+    Nexus.ui.celebrate = { achievement, claimed, badge, burst, confetti, shareCard, rewardLine, diamond, RCOLOR };
 })();

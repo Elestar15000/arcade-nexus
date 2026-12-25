@@ -42,7 +42,7 @@ import { Nexus } from '../core/namespace.js';
     const NAV_MAIN = [
         { route: 'home', icon: '🏠', svg: 'home', tone: '#8b9bff', label: 'Inicio' },
         { route: 'library', icon: '🎮', svg: 'library', tone: '#38d9f5', label: 'Biblioteca' },
-        { route: 'achievements', icon: '🏅', svg: 'achievements', tone: '#ffc93c', label: 'Logros' },
+        { route: 'achievements', icon: '🏅', svg: 'achievements', tone: '#ffc93c', label: 'Logros', badge: true },
         { route: 'pet', icon: '💛', svg: 'pet', tone: '#ff7ac6', label: 'Nexito' },
         { route: 'cosmetics', icon: '💎', svg: 'cosmetics', tone: '#b18cff', label: 'Cosméticos', badge: true },
         { route: 'rankings', icon: '🏆', svg: 'rankings', tone: '#ff9f43', label: 'Rankings' }
@@ -93,6 +93,7 @@ import { Nexus } from '../core/namespace.js';
             Nexus.bus.on('user:update', () => this.buildNav());
             Nexus.bus.on('rewards:change', () => this.paintBadges());
             Nexus.bus.on('rewards:catalog', () => this.paintBadges());
+            ['rewards:missions', 'rewards:claimable', 'rewards:claim', 'progress:update'].forEach(ev => Nexus.bus.on(ev, () => this.paintBadges()));
             Nexus.ui.launcher.topbar.init();
 
             this.buildNav();
@@ -133,14 +134,17 @@ import { Nexus } from '../core/namespace.js';
             if (this.current) this.setActive(this.current);
         },
 
-        /** Avisos del menú: paquetes nuevos de la Tienda por descubrir (en Cosméticos). */
+        /** Avisos del menú: paquetes nuevos de la Tienda por descubrir (Cosméticos) y misiones por reclamar (Logros). */
         paintBadges() {
-            const b = $('[data-nav-badge="cosmetics"]');
-            if (!b) return;
-            let n = 0;
-            try { n = Nexus.services.rewards && Nexus.services.users.current() ? Nexus.services.rewards.packsToReveal() : 0; } catch (e) { n = 0; }
-            b.hidden = !n; b.textContent = n ? String(n) : '';
-            b.title = n ? `${n} paquete${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'} por descubrir` : '';
+            const RW = Nexus.services.rewards, on = !!(RW && Nexus.services.users.current());
+            const paint = (route, fn, label) => {
+                const b = $(`[data-nav-badge="${route}"]`); if (!b) return;
+                let n = 0;
+                try { n = on ? fn() : 0; } catch (e) { n = 0; }
+                b.hidden = !n; b.textContent = n ? String(n) : ''; b.title = n ? label(n) : '';
+            };
+            paint('cosmetics', () => RW.packsToReveal(), n => `${n} paquete${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'} por descubrir`);
+            paint('achievements', () => RW.pendingClaims(), n => `${n} recompensa${n === 1 ? '' : 's'} por reclamar en Misiones`);
         },
 
         setActive(routeKey) {

@@ -199,7 +199,7 @@ import { Nexus } from '../core/namespace.js';
         // Misiones completadas en esta partida
         const md = r.missions && r.missions.done;
         if (md && md.length && RW) {
-            parts.push('<div class="modal-missions d-flex flex-wrap justify-content-center">' + md.map(m => `<span class="rw-mchip d-inline-flex align-items-center fw-bold">${CEL ? CEL.diamond(14) : ''} Misión: ${esc(m.text)} <b>+${RW.MISSION_ROMBOS[m.tier]}</b></span>`).join('') + '</div>');
+            parts.push('<div class="modal-missions d-flex flex-wrap justify-content-center">' + md.map(m => `<a class="rw-mchip d-inline-flex align-items-center fw-bold" href="#/achievements/misiones" title="Reclámala en Misiones">${CEL ? CEL.diamond(14) : ''} Misión completada: ${esc(m.text)} <b>Reclamar ${RW.missionRombos(m)}</b></a>`).join('') + '</div>');
         }
         // «Casi lo tienes»: los logros más cercanos de este juego (o generales)
         if (ACH && o.game !== false) {

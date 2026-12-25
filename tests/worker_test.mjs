@@ -678,6 +678,51 @@ r = await call('GET', '/api/leaderboard'); ok(r.headers.get('Access-Control-Allo
     r = await save({ rombos: wa.rombos + 5000, earned: wa.earned + 5000, spent: wa.spent, pet: pet(4, today, 11), cosmetics: { owned: [...owned(), 'nx-casco'], equipped: {} } });
     ok(!owned().includes('nx-casco'), 'eliminar: una web con datos viejos no lo recupera');
 
+    // ── Logros editables desde el panel (achievements/catalog.json) ──
+    {
+        let g = await acall('GET', '/api/admin/achievements');
+        const nCode = Object.keys(g.json.code).length;
+        ok(g.status === 200 && !g.json.db && g.json.list.length === nCode && g.json.metrics.wins && g.json.games.tetris, `logros: antes del volcado, los ${nCode} del código (con juegos y métricas para el editor)`);
+        r = await acall('POST', '/api/admin/achievements', { seed: true });
+        const db0 = readJson('achievements/catalog.json');
+        ok(r.status === 200 && db0.list.length === nCode && db0.list.find((a) => a.id === 'games_10').name === g.json.code.games_10.name, 'logros: volcado con los mismos ids y textos');
+        ok((await acall('POST', '/api/admin/achievements', { seed: true })).status === 409, 'logros: no se vuelca dos veces');
+        r = await acall('POST', '/api/admin/achievements', { list: db0.list.filter((a) => a.id !== 'games_10') });
+        ok(r.status === 400 && /games_10/.test(r.json.error), 'logros: los de la web no se borran (se desactivan)');
+        r = await acall('POST', '/api/admin/achievements', { list: [...db0.list, { id: 'x_sin_regla', game: 'general', name: 'Sin regla', rarity: 'rare', reward: { items: [] } }] });
+        ok(r.status === 400 && /condición/.test(r.json.error), 'logros: uno nuevo necesita una condición');
+        r = await acall('POST', '/api/admin/achievements', { list: [...db0.list, { id: 'x_malo', game: 'general', name: 'Malo', rarity: 'rare', rule: { kind: 'total', metric: 'wins', op: '>=', target: 3 }, reward: { items: ['fr-no-existe'] } }] });
+        ok(r.status === 400 && /no existe/.test(r.json.error), 'logros: cosméticos que no existen → error');
+        const edited = db0.list.map((a) => (a.id === 'games_10' ? { ...a, name: 'Diez partidas', rarity: 'legendary', reward: { rombos: 777, items: ['t-muy-bueno'] } } : a.id === 'level_5' ? { ...a, disabled: true } : a));
+        edited.push({ id: 'x_ganador', game: 'general', name: 'Ganador nato', desc: 'Gana 1 partida.', icon: '🏆', rarity: 'rare', rule: { kind: 'total', metric: 'wins', op: '>=', target: 1 }, reward: { items: ['bn-comunidad'] } });
+        r = await acall('POST', '/api/admin/achievements', { list: edited, note: 'pruebas' });
+        const db1 = readJson('achievements/catalog.json').list;
+        ok(r.status === 200 && db1.find((a) => a.id === 'games_10').reward.rombos === 777 && db1.find((a) => a.id === 'x_ganador').custom && db1.find((a) => a.id === 'level_5').disabled, 'logros: cambios, desactivar y uno nuevo con regla');
+        ok((readJson('cosmetics/bundle.json').achievements || []).some((a) => a.id === 'x_ganador'), 'logros: van a bundle.json (la web los aplica)');
+        g = await acall('GET', '/api/admin/achievements');
+        ok(g.json.db && g.json.achItems.includes('t-muy-bueno') && g.json.achItems.includes('bn-comunidad'), 'logros: el panel ve qué cosméticos dan los logros');
+        ok(readJson('admin.json').log.some((l) => l.action === 'achievements'), 'logros: el cambio queda en el registro del panel');
+        // Un jugador: el desactivado no se cobra; el editado da su rareza nueva y el nuevo vale
+        const lu = (await call('POST', '/api/register', { name: 'Logrera', password: 'secreta7' })).json.token;
+        r = await call('POST', '/api/achievements', { ids: ['level_5', 'games_10', 'x_ganador'] }, lu);
+        ok(r.status === 200 && r.json.unlocked.map((x) => x.id || x).join() === 'games_10,x_ganador' && r.json.xp === 300 + 60, `logros: desactivado rechazado; legendario editado (+300 XP) y nuevo (+60 XP) → ${r.json.xp}`);
+        // Rombos a medida (777) y el título exclusivo de premio: el servidor los admite (fuera del tope diario)
+        const lsave = (rw) => call('PUT', '/api/state', { rewards: rw }, lu);
+        await lsave({ rombos: 0, earned: 0, cosmetics: { owned: [], equipped: {} } });
+        await call('POST', '/api/achievements', { ids: ['first_game'] }, lu);
+        r = await lsave({ rombos: 10 + 777 + 25, earned: 10 + 777 + 25, cosmetics: { owned: ['t-muy-bueno', 'bn-comunidad'], equipped: {}, via: { 't-muy-bueno': 'earned', 'bn-comunidad': 'earned' } } });
+        const lw = udoc('logrera', 'wallet'), lc = udoc('logrera', 'cosmetics');
+        ok(lc.owned.includes('t-muy-bueno') && lc.owned.includes('bn-comunidad'), 'logros: el exclusivo (aunque sea de ruleta) y el fondo de premio entran gratis a quien tiene el logro');
+        // Otra cuenta sin esos logros no puede quedárselos
+        const otra = (await call('POST', '/api/register', { name: 'SinLogro', password: 'secreta8' })).json.token;
+        await call('PUT', '/api/state', { rewards: { rombos: 0, earned: 0, cosmetics: { owned: [], equipped: {} } } }, otra);
+        await call('PUT', '/api/state', { rewards: { rombos: 0, earned: 0, cosmetics: { owned: ['t-muy-bueno'], equipped: {}, via: { 't-muy-bueno': 'earned' } } } }, otra);
+        ok(!udoc('sinlogro', 'cosmetics').owned.includes('t-muy-bueno'), 'logros: quien no tiene el logro no se lleva su premio');
+        ok(lw.rombos >= 10, `logros: Rombos de logro admitidos (${lw.rombos})`);
+        // Vuelta atrás para el resto de pruebas
+        await acall('POST', '/api/admin/achievements', { list: db0.list });
+    }
+
     // ── Migración: base de datos con el catálogo v2 (todo en cosmetics/catalog.json) ──
     const all = dbItems(), ret = readJson('cosmetics/retired.json').retired;
     for (const n of [...KF, 'retired']) files.delete(`cosmetics/${n}.json`);

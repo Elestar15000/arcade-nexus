@@ -1,6 +1,8 @@
 /* NEXUS ARCADE · packages/domain/achievements.mjs
    Reglas de los logros: rarezas y lo que da cada una, ventanas de evento y el evaluador.
-   Las definiciones ({ id, game, rarity, test(ctx), window? … }) las aporta cada juego. */
+   Las definiciones ({ id, game, rarity, test(ctx), window? … }) las aporta cada juego y la base de datos
+   (achievements/catalog.json, desde el panel) las cambia o añade otras: texto, rareza, recompensa (Rombos y
+   cosméticos), activado, ventana y, para las nuevas, una regla (achrules.mjs). */
 
 export const RARITY = {
     common: { label: 'Común', xp: 25, rombos: 10, points: 10, order: 0 },
@@ -20,6 +22,30 @@ export const MASTERY_ROMBOS = 500;
 
 /** Lo que da un logro según su rareza. */
 export function rewardOf(rarity) { return RARITY[rarity] || RARITY.common; }
+/** Lo que da un logro concreto: XP y puntos por su rareza; Rombos los suyos (si el panel los fijó) o los de la rareza; cosméticos. */
+export function rewardFor(def) {
+    const R = rewardOf(def && def.rarity);
+    const rw = (def && def.reward && typeof def.reward === 'object') ? def.reward : {};
+    const rombos = Number.isInteger(rw.rombos) && rw.rombos >= 0 ? rw.rombos : R.rombos;
+    const items = Array.isArray(rw.items) ? rw.items.filter((x) => typeof x === 'string') : typeof (def && def.reward) === 'string' ? [def.reward] : [];
+    return { xp: R.xp, points: R.points, rombos, items };
+}
+/**
+ * Catálogo de logros que usa el servidor: los del código (catalog.mjs → ACHIEVEMENTS) con los cambios de la base de
+ * datos (achievements/catalog.json) y los nuevos. → id → { game, rarity, window?, hidden?, disabled?, reward }
+ */
+export function mergeCatalog(code, db) {
+    const out = {};
+    for (const [id, a] of Object.entries(code || {})) out[id] = { ...a, reward: { items: a.reward ? [a.reward] : [] } };
+    for (const a of Array.isArray(db) ? db : []) {
+        if (!a || typeof a.id !== 'string') continue;
+        const base = out[a.id] || {};
+        out[a.id] = { game: a.game || base.game || 'general', rarity: RARITY[a.rarity] ? a.rarity : base.rarity || 'common',
+            ...(a.window ? { window: { from: a.window.from, to: a.window.to } } : {}), ...(a.hidden ? { hidden: true } : {}),
+            ...(a.disabled ? { disabled: true } : {}), reward: a.reward || base.reward || { items: [] } };
+    }
+    return out;
+}
 /** Rareza «real» según el % de jugadores que lo tienen. */
 export function tierFromPct(p) { return p >= 50 ? 'common' : p >= 20 ? 'rare' : p >= 5 ? 'epic' : 'legendary'; }
 
@@ -82,6 +108,7 @@ export function claimAchievements(have, ids, { catalog, at, max = 40 }) {
         const def = catalog[id];
         if (!def) { rejected.push({ id, why: 'no existe' }); continue; }
         if (have[id]) continue;                                    // ya lo tenía: nada que dar
+        if (def.disabled) { rejected.push({ id, why: 'desactivado' }); continue; }
         if (def.window && !inWindowAnyZone(def.window, at)) { rejected.push({ id, why: 'fuera de su ventana' }); continue; }
         accepted.push({ id, ...rewardOf(def.rarity) });
     }

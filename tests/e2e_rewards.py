@@ -66,10 +66,29 @@ with sync_playwright() as p:
     check(page.evaluate(f"{R}.data().season.played") == 13, 'partidas del periodo de comunidad contadas')
     check(page.evaluate(f"{R}.data().rombos >= 0 && {R}.data().earned >= {R}.data().rombos"), 'saldo coherente (sin negativos)')
 
-    # Reroll: una vez al día
-    page.evaluate(f"{R}.data().missions.rerolled = false; {R}.data().missions.list.forEach(m => {{ m.done = false; m.prog = 0; }})")
-    r1 = page.evaluate(f"{R}.reroll(0)"); r2 = page.evaluate(f"{R}.reroll(1)")
-    check(bool(r1) and not r2, 'cambiar misión: una vez al día')
+    # Misiones: al completarse NO se cobran; se reclaman (y una sola vez)
+    out = page.evaluate(f"""(() => {{ const M = {R}.data().missions; const m = M.list[0]; m.prog = m.n; m.done = true; m.claimed = false;
+        const b0 = {R}.balance(), pend = {R}.pendingClaims(); const r1 = {R}.claim('daily', 0), r2 = {R}.claim('daily', 0);
+        return [pend >= 1, r1.ok && r1.rombos > 0 && {R}.balance() === b0 + r1.rombos && m.claimed, !r2.ok]; }})()""")
+    check(out[0], 'misión completada: queda por reclamar (no se cobra sola)')
+    check(out[1], 'reclamar una misión da sus Rombos')
+    check(out[2], 'una misión reclamada no se cobra dos veces')
+    # Las de días anteriores sin reclamar se guardan para después
+    out = page.evaluate(f"""(() => {{ const M = {R}.data().missions; const m = M.list[1]; m.prog = m.n; m.done = true; m.claimed = false; M.day = '2000-01-01';
+        {R}.ensureMissions(); const u = M.unclaimed.length; const r = {R}.claim('old', 0); return [u >= 1, r.ok, M.unclaimed.length === u - 1]; }})()""")
+    check(all(out), 'misiones de días anteriores sin reclamar: se pueden reclamar después')
+    # Cambios: tres al día
+    page.evaluate(f"{R}.data().missions.rerolls = 0; {R}.data().missions.list.forEach(m => {{ m.done = false; m.prog = 0; }})")
+    rr = page.evaluate(f"[{R}.reroll(0), {R}.reroll(1), {R}.reroll(2), {R}.reroll(0), {R}.missions().rerollsLeft]")
+    check(rr[:3] == [True, True, True] and rr[3] is False and rr[4] == 0, f'cambiar misión: tres veces al día ({rr})')
+    # Meta de comunidad por etapas: alcanzada una, aparece la siguiente; cada etapa se reclama una vez
+    com = page.evaluate(f"""(() => {{ const G = {R}.COMMUNITY_GOALS; {R}.data().season = {{ id: {R}.seasonOf().id, played: 3 }};
+        const c = {R}.community(G[1].goal + 10); const cl = {R}.communityClaimable().map(x => x.stage);
+        const r1 = {R}.claim('community', 1), r2 = {R}.claim('community', 1), r3 = {R}.claim('community', 2);
+        return [c.stage === 3 && c.goal === G[2].goal, cl.join(), r1.ok && r1.items.some(i => i.id === 'bn-comunidad'), !r2.ok, r3.ok, {R}.communityClaimable().length === 0]; }})()""")
+    check(com[0], 'comunidad: tras alcanzar dos metas, la tercera es la siguiente')
+    check(com[1] == '1,2', f'comunidad: etapas alcanzadas por reclamar ({com[1]})')
+    check(com[2] and com[3] and com[4] and com[5], 'comunidad: cada etapa se reclama una vez (la primera da el fondo «Comunidad»)')
 
     # Tienda: sin saldo no se compra; con saldo sí y una sola vez
     item = page.evaluate(f"{R}.shopItems().find(i => i.price > 0 && !{R}.owns(i.id))")
@@ -150,35 +169,49 @@ with sync_playwright() as p:
     def click(sel, **kw):
         page.evaluate("Nexus.ui.modal && Nexus.ui.modal.closeAll()")
         page.click(sel, **kw)
-    page.goto(URL + '#/achievements'); page.wait_for_selector('.ac-hero')
+    page.goto(URL + '#/achievements'); page.wait_for_selector('.ac-page .nx-hero')
     page.wait_for_timeout(700); page.screenshot(path=str(OUT / 'rw_1_logros.png'), full_page=True)
-    check(page.locator('.ac-stat').count() == 4, 'logros: 4 cifras bajo la cabecera')
+    check(page.locator('.ac-ring').count() == 1 and page.locator('.ac-rar').count() == 4, 'logros: progreso en anillo y resumen por rareza')
     check(page.locator('.ac-card.r-ladder').count() >= 10, 'escaleras visibles')
-    check(page.locator('.ac-chip').count() == 4, 'filtros Todos · Por categoría · Por rareza · Secretos')
+    check(page.locator('.ac-chip').count() == 4, 'vistas Todos · Por juego · Por rareza · Secretos')
+    check(page.locator('.ac-card .ac-rw .ac-rw-chip.xp').count() >= 10, 'cada tarjeta enseña lo que da (XP, Rombos, cosméticos)')
     n0 = page.locator('.ac-card').count()
     click('[data-more]'); page.wait_for_timeout(300)
     check(page.locator('.ac-card').count() > n0, '«Mostrar más» carga otra tanda')
+    click('.ac-rar[data-rar=legendary]'); page.wait_for_timeout(300)
+    check(page.locator('.ac-card:not(.r-ladder)').count() >= 1 and page.locator('.ac-card.r-common, .ac-card.r-rare, .ac-card.r-epic').count() == 0, 'pulsar una rareza filtra')
+    click('.ac-x'); page.wait_for_timeout(200)
+    page.fill('[data-q]', 'Primeros pasos'); page.wait_for_timeout(500)
+    check(page.locator('.ac-results .ac-card').count() >= 1 and page.locator('.ac-results .ac-card').count() <= 3, 'buscador de logros')
+    page.fill('[data-q]', ''); page.wait_for_timeout(400)
+    click('.ac-results .ac-card:not(.r-secret)'); page.wait_for_selector('.ac-detail')
+    check(page.locator('.ac-detail-k').count() >= 2, 'ficha de un logro con su recompensa')
+    page.keyboard.press('Escape'); page.wait_for_timeout(300)
     click('.ac-chip[data-mode=secretos]'); page.wait_for_timeout(300)
     check(page.locator('.ac-card.r-secret').count() >= 5, 'logros secretos ocultos (???)')
     click('.ac-chip[data-mode=rareza]'); page.wait_for_timeout(300)
     check(page.locator('.ac-sec').count() >= 3, 'agrupados por rareza')
     click('.ac-chip[data-mode=categoria]'); page.wait_for_timeout(300)
-    check(page.locator('.ac-mastery').count() >= 5, 'por categoría, con Maestría por juego')
+    check(page.locator('.ac-mastery').count() >= 5, 'por juego, con Maestría por juego')
     page.screenshot(path=str(OUT / 'rw_1b_categoria.png'))
     page.select_option('.ac-select select', 'unlocked'); page.wait_for_timeout(300)
-    check(page.locator('.ac-card.locked').count() == 0, 'filtro de estado: sólo desbloqueados')
-    click('.ac-switch a[href="#/achievements/misiones"]'); page.wait_for_selector('.mx-tabs')
+    check(page.locator('.ac-results .ac-card.locked').count() == 0, 'filtro de estado: sólo conseguidos')
+    # Misiones: una completada se reclama con su botón y abre el aviso de lo conseguido
+    page.evaluate(f"(() => {{ const m = {R}.data().missions.list[2]; m.prog = m.n; m.done = true; m.claimed = false; Nexus.bus.emit('rewards:change', {{ kind: 'test' }}); }})()")
+    click('.ac-switch a[href="#/achievements/misiones"]'); page.wait_for_selector('.mx-daily')
     page.wait_for_timeout(500); page.screenshot(path=str(OUT / 'rw_misiones.png'), full_page=True)
-    check(page.locator('.mx-list .mx-row').count() == 3, 'misiones diarias: 3 filas')
-    check(page.locator('.mx-feat').count() == 1, 'recompensa destacada')
-    click('.mx-tab[data-mtab=semanales]'); page.wait_for_timeout(200)
-    check(page.locator('.mx-list .mx-row').count() == 1, 'pestaña semanal')
-    click('.mx-tab[data-mtab=especiales]'); page.wait_for_timeout(200)
-    page.screenshot(path=str(OUT / 'rw_especiales.png'), full_page=True)
-    check(page.locator('.mx-card').count() >= 2, 'pestaña de especiales')
-    click('.mx-tab[data-mtab=diarias]'); page.wait_for_timeout(200)
+    check(page.locator('.mx-daily .mx-row').count() == 3 and page.locator('.mx-weekly .mx-row').count() == 1, 'misiones: 3 diarias y la semanal')
+    check(page.locator('.mx-community').count() == 1 and page.locator('.mx-feat').count() == 1, 'meta de comunidad y racha de Nexito')
+    check(page.locator('.mx-pips i').count() == 3, 'cambios del día: 3')
+    check(page.locator('.ac-switch .rw-tab-new').count() == 1 and page.locator('[data-nav-badge=achievements]:not([hidden])').count() == 1, 'aviso de recompensas por reclamar (pestaña y menú)')
+    b0 = page.evaluate(f"{R}.balance()")
+    click('.mx-daily .mx-claim'); page.wait_for_selector('.rw-celebrate.is-claim')
+    page.wait_for_timeout(500); page.screenshot(path=str(OUT / 'rw_reclamar.png'))
+    check(page.evaluate(f"{R}.balance()") > b0 and page.evaluate(f"{R}.data().missions.list[2].claimed"), 'reclamar: abre el aviso y suma los Rombos')
+    page.keyboard.press('Escape'); page.wait_for_timeout(300)
+    check(page.locator('.mx-daily .mx-row.ready').count() == 0, 'la misión queda reclamada')
     page.locator('.mx-go').first.click(); page.wait_for_timeout(400)
-    check(page.evaluate("location.hash") == '#/library', '«Ir» lleva a la biblioteca')
+    check(page.evaluate("location.hash") == '#/library', '«Jugar» lleva a la biblioteca')
 
     # Cosméticos: página propia con acceso en el menú lateral y en el de la cuenta
     check(page.locator('.sidebar [href="#/cosmetics"], #sidebar [href="#/cosmetics"], [data-route=cosmetics]').count() >= 1, 'acceso «Cosméticos» en el menú')

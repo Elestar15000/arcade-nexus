@@ -125,8 +125,8 @@ import { Nexus } from '../../core/namespace.js';
             </section>
             <section class="nh-panel d-flex flex-column nh-goal">
                 ${head('📅', 'Misiones de hoy', '#/achievements/misiones', 'Ver todas')}
-                <ul class="nh-missions">${M.daily.map(m => `<li class="${m.done ? 'done' : ''}"><span class="nh-m-tier text-uppercase t-${esc(m.tier)}">${esc(RW.TIER_LABEL[m.tier])}</span>
-                    <span class="nh-near-txt d-flex flex-column"><b>${esc(m.text)}</b>${bar(m.prog / m.n * 100)}</span><span class="nh-near-n text-nowrap d-inline-flex align-items-center gap-1">${m.done ? '✓' : `${dia(13)} ${RW.MISSION_ROMBOS[m.tier]}`}</span></li>`).join('')}</ul>
+                <ul class="nh-missions">${M.daily.map(m => `<li class="${m.done ? (m.claimed ? 'done' : 'ready') : ''}"><span class="nh-m-tier text-uppercase t-${esc(m.tier)}">${esc(RW.TIER_LABEL[m.tier])}</span>
+                    <span class="nh-near-txt d-flex flex-column"><b>${esc(m.text)}</b>${bar(m.prog / m.n * 100)}</span><span class="nh-near-n text-nowrap d-inline-flex align-items-center gap-1">${m.done && m.claimed ? '✓' : m.done ? `<a class="nh-claim" href="#/achievements/misiones">Reclamar</a>` : `${dia(13)} ${RW.MISSION_ROMBOS[m.tier]}`}</span></li>`).join('')}</ul>
                 <a class="nh-season d-flex flex-column mt-1 text-decoration-none" href="#/cosmetics" data-roulette${ro ? ` data-ro="${esc(ro.id)}"` : ''}>
                     <span>${ro ? `<b>🎡 ${esc(ro.name)}</b> · ${ro.cost ? `gira por ${formatNumber(ro.cost)} Rombos` : '¡tienes un giro gratis!'}` : won && won.last ? `<b>Tu premio</b> · ${won.last.kind === 'title' ? Nexus.ui.titleChip(won.last, 'sm') : esc(won.last.name)}` : '<b>🛍 Tienda</b> · cosméticos para ti y para Nexito'}</span>
                     <small>🔥 Racha de ${esc(Nexus.services.pet.name())}: ${Nexus.services.pet.streak().count} · ${dia(13)} ${formatNumber(RW.balance())} Rombos</small></a>

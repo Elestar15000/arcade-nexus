@@ -22,7 +22,7 @@ import { Nexus } from '../core/namespace.js';
         return el;
     }
 
-    function show(html, { duration = 3000, className = '' } = {}) {
+    function show(html, { duration = 3000, className = '', href = '' } = {}) {
         const el = document.createElement('div');
         el.className = 'toast show ' + className;
         el.setAttribute('role', 'status');
@@ -38,7 +38,8 @@ import { Nexus } from '../core/namespace.js';
             setTimeout(() => el.remove(), 350);
         };
         const timer = setTimeout(close, duration);
-        el.addEventListener('click', () => { clearTimeout(timer); close(); });
+        el.addEventListener('click', () => { clearTimeout(timer); close(); if (href) location.hash = href; });
+        if (href) el.classList.add('toast-link');
         return close;
     }
 
@@ -59,7 +60,7 @@ import { Nexus } from '../core/namespace.js';
             <div class="toast-body">
                 <span class="toast-kicker">🏅 Logro desbloqueado · ${esc(rarity.label)}</span>
                 <strong>${esc(def.name)}</strong>
-                <span class="toast-sub">${esc(def.desc)} · +${def.xp} XP</span>
+                <span class="toast-sub text-body-secondary fw-medium">${esc(def.desc)} · +${def.xp} XP</span>
             </div>`, { duration: 4500, className: 'toast-achievement rarity-' + def.rarity });
     }
 

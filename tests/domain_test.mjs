@@ -1,6 +1,6 @@
 // Pruebas unitarias del dominio (packages/domain): reglas puras, sin servidor ni navegador.
 //   node tests/domain_test.mjs
-import { player, progress, missions, economy, achievements, leaderboard, util, results, catalog, documents, DomainError } from '../packages/domain/index.mjs';
+import { player, progress, missions, economy, achievements, achrules, leaderboard, util, results, catalog, documents, DomainError } from '../packages/domain/index.mjs';
 
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
@@ -232,6 +232,47 @@ ok(util.seededRng('x')() === util.seededRng('x')() && util.seededRng('x')() !== 
     documents.MIGRATIONS.prueba = { 0: (d) => ({ ...d, nuevo: true }) };
     ok(documents.decodeDoc('prueba', { _v: 0, _type: 'prueba', x: 1 }).nuevo === true, 'migrador por tipo: sube versiones antiguas al leer');
     delete documents.MIGRATIONS.prueba;
+}
+
+// ── Logros del panel: reglas (achrules), recompensa a medida y catálogo combinado ──
+{
+    const R = achrules;
+    ok(R.sanitizeRule({ kind: 'nada' }) === null && R.sanitizeRule({ kind: 'total', metric: 'inventado', op: '>=', target: 3 }) === null, 'reglas: se rechazan las mal formadas');
+    const m = R.sanitizeRule({ kind: 'match', game: 'tetris', mode: 'any', result: 'win', conds: [{ f: 'score', op: '>=', v: 5000 }, { f: '<script>', op: '>=', v: 1 }], times: 3 });
+    ok(m && m.conds.length === 1 && m.times === 3, 'reglas: condiciones saneadas (fuera campos desconocidos)');
+    const ev = (o) => Object.assign({ game: 'tetris', mode: 'normal', won: true, score: 6000, time: 90, at: Date.UTC(2026, 11, 25, 12) }, o);
+    ok(R.matches(m, ev()) && !R.matches(m, ev({ score: 100 })) && !R.matches(m, ev({ won: false })) && !R.matches(m, ev({ game: 'snake' })), 'reglas: «en una partida» comprueba juego, resultado y condiciones');
+    const col = R.sanitizeRule({ kind: 'match', game: 'col:clasicos', mode: 'any', result: 'any', conds: [], times: 1 });
+    ok(R.matches(col, ev(), { colOf: (g) => (g === 'tetris' ? 'clasicos' : 'otra') }) && !R.matches(col, ev({ game: 'chess' }), { colOf: () => 'estrategia' }), 'reglas: cualquier juego de una colección');
+    const c = R.compile('x_tetris', m, {});
+    const data = { rewards: { achCount: { x_tetris: 2 } }, achievements: {} };
+    ok(c.counted && !c.test({ data }) && c.progress({ data }).value === 2 && c.progress({ data }).target === 3, 'reglas: N partidas cuentan en rewards.achCount, con barra de progreso');
+    data.rewards.achCount.x_tetris = 3;
+    ok(c.test({ data }), 'reglas: a la tercera se consigue');
+    const t = R.sanitizeRule({ kind: 'total', metric: 'wins', game: 'tetris', op: '>=', target: 10 });
+    const ct = R.compile('x_wins', t, {});
+    const stats = (g) => (g === 'tetris' ? { played: 20, wins: 9, byMode: {} } : null);
+    ok(!ct.test({ data: { stats: { tetris: { played: 20, wins: 9 } } }, stats }) && ct.test({ data: { stats: { tetris: { played: 20, wins: 10 } } }, stats: () => ({ played: 20, wins: 10, byMode: {} }) }), 'reglas: «acumulado» llega al objetivo');
+    ok(/Victorias en Tetris/.test(R.describe(t, { game: (g) => (g === 'tetris' ? 'Tetris' : g) })) && /3 veces/.test(R.describe(m, {})), 'reglas: se explican en castellano');
+    // Recompensa: la de la rareza o la del panel
+    const A = achievements;
+    ok(A.rewardFor({ rarity: 'epic' }).rombos === A.RARITY.epic.rombos && A.rewardFor({ rarity: 'epic', reward: { rombos: 777, items: ['t-x'] } }).rombos === 777, 'recompensa: Rombos de la rareza o a medida');
+    ok(A.rewardFor({ rarity: 'common', reward: 'fr-viejo' }).items[0] === 'fr-viejo' && A.rewardFor({ rarity: 'common', reward: { items: ['a', 'b'] } }).items.length === 2, 'recompensa: cosmético del código o lista del panel');
+    const merged = A.mergeCatalog({ a1: { game: 'snake', rarity: 'common' }, a2: { game: 'snake', rarity: 'rare' } }, [{ id: 'a1', game: 'snake', rarity: 'epic', disabled: true, reward: { items: [] } }, { id: 'n1', game: 'general', rarity: 'rare', rule: { kind: 'total' }, reward: { items: ['bn-x'] } }]);
+    ok(merged.a1.rarity === 'epic' && merged.a1.disabled && merged.a2.rarity === 'rare' && merged.n1 && merged.n1.reward.items[0] === 'bn-x', 'catálogo combinado: cambios del panel encima del código y logros nuevos');
+    const claim = A.claimAchievements({}, ['a1', 'a2', 'n1'], { catalog: merged, at: Date.now() });
+    ok(claim.rejected.some((x) => x.id === 'a1' && x.why === 'desactivado') && claim.accepted.map((x) => x.id).join() === 'a2,n1', 'un logro desactivado no se puede reclamar; los nuevos del panel sí');
+    ok(A.claimAchievements({ a1: 1 }, ['a1'], { catalog: merged, at: Date.now() }).accepted.length === 0, 'quien ya lo tenía no lo vuelve a cobrar');
+}
+// ── Misiones: 3 cambios al día y meta de comunidad por etapas ──
+{
+    ok(missions.REROLLS_PER_DAY === 3, 'misiones: 3 cambios al día');
+    const G = missions.COMMUNITY_GOALS;
+    const s0 = missions.communityStage(0), s1 = missions.communityStage(G[0].goal), sl = missions.communityStage(G[G.length - 1].goal + 5);
+    ok(s0.stage === 1 && s0.goal === G[0].goal && !s0.reached.length, 'comunidad: empieza en la etapa 1');
+    ok(s1.stage === 2 && s1.from === G[0].goal && s1.goal === G[1].goal && s1.reached.join() === '1', 'comunidad: al alcanzar una meta aparece la siguiente');
+    ok(sl.last && sl.reached.length === G.length, 'comunidad: todas las etapas alcanzadas');
+    ok(G.every((g, i) => !i || (g.goal > G[i - 1].goal && g.rombos >= G[i - 1].rombos)), 'comunidad: cada etapa pide más y da más');
 }
 
 console.log(bad ? `\nFALLOS: ${bad}` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);

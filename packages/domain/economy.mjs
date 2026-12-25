@@ -2,6 +2,7 @@
    Agregados Wallet y Collection: Rombos, cosméticos propios y equipados, ruletas y control de lo que manda el cliente.
    El catálogo llega por parámetro (puerto de lectura), nunca como estado global:
      catalog = { info(id) → [tipo, precio] | null, retired: { id: sustituto | Rombos }, earn: Set (se ganan jugando),
+                 achItems?: Set (premios de los logros que tiene el jugador: gratis),
                  nosale: Set (no se venden), roulette: [ids de la ruleta de títulos antigua], prizes: Set (premios de ruletas),
                  packs: Map (id → { items }: paquetes de la tienda) } */
 import { DomainError } from './errors.mjs';
@@ -189,6 +190,18 @@ export function controlRewards(prev, next, { now, catalog }) {
     }
     out.packsSeen = seen.filter((id) => defs.has(id)).slice(-150).concat(seen.filter((id) => !defs.has(id)).slice(-20));
 
+    // ── Logros nuevos: sus Rombos (los de su rareza o los que fijó el panel, ×2 en fin de semana) no cuentan para el tope ──
+    // achPaid: logros cuyos Rombos ya se admitieron. La primera vez se apunta lo que ya tenía sin dar margen.
+    if (catalog.achieved && catalog.achRombos) {
+        const ids = Object.keys(catalog.achieved).filter((id) => typeof id === 'string').slice(0, 3000);
+        if (!Array.isArray(p.achPaid)) out.achPaid = ids;
+        else {
+            const paidSet = new Set(p.achPaid.filter((x) => typeof x === 'string'));
+            for (const id of ids) if (!paidSet.has(id)) { paidSet.add(id); if (!fresh) bonus += 2 * (catalog.achRombos(id) | 0); }
+            out.achPaid = [...paidSet].slice(-3000);
+        }
+    } else if (Array.isArray(p.achPaid)) out.achPaid = p.achPaid;
+
     // ── Rombos ──
     const pEarned = clampInt(p.earned, 1e9), pRombos = clampInt(p.rombos, 1e9);
     const pSpent = p.spent !== undefined ? clampInt(p.spent, 1e9) : Math.max(0, pEarned - pRombos);
@@ -199,7 +212,7 @@ export function controlRewards(prev, next, { now, catalog }) {
     if (fresh) { earned = nEarned; spent = Math.min(nSpent, nEarned); }
     else {
         let gain = Math.max(0, nEarned - pEarned);
-        const extra = refund + bonus;                         // reembolsos y paquetes revelados: no cuentan para el tope
+        const extra = refund + bonus;                         // reembolsos, paquetes revelados y logros: no cuentan para el tope
         const allow = Math.max(0, 2 * DAILY_ROMBOS - srv.earned) + extra;
         if (gain > allow) { notes.push(`Rombos ganados recortados: +${gain} → +${allow}`); gain = allow; }
         srv.earned += Math.max(0, gain - extra);
@@ -244,6 +257,8 @@ export function controlRewards(prev, next, { now, catalog }) {
         const it = info(id);
         if (!it) continue;
         if (fresh && !revoked.has(id) && !catalog.roulette.includes(id)) { keep(id, 'migrated'); continue; }
+        // Premio de un logro que tiene (configurado en el panel): gratis aunque sea oculto, exclusivo o de ruleta
+        if (catalog.achItems && catalog.achItems.has(id) && !revoked.has(id)) { keep(id, 'earned'); continue; }
         // Los premios de ruleta sólo llegan girando (o comprándolos, si además están a la venta)
         const mustPay = revoked.has(id) || via[id] === 'shop' || !catalog.earn.has(id) || prizes.has(id);
         if (!mustPay) { keep(id, 'earned'); continue; }

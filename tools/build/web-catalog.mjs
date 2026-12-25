@@ -57,27 +57,79 @@ export function loadWeb() {
     return loaded;
 }
 
+/** Datos de cada partida (event.extra) y acumulados (stats.extra) que usa el código de cada juego: los ofrece el editor
+ *  de logros del panel. Se buscan en los archivos de la carpeta del juego (heurística: el panel deja escribir otros). */
+function extraKeys() {
+    const cat = fs.readFileSync(path.join(ROOT, 'src/games/catalog.js'), 'utf8');
+    const dirs = {};
+    for (const m of cat.matchAll(/^import \* as (\w+) from '\.\/([\w-]+)\/[\w-]+\.js';$/gm)) dirs[m[1]] = m[2];
+    const scan = (dir) => {
+        const ev = new Set(), st = new Set(), d = path.join(ROOT, 'src/games', dir);
+        for (const f of fs.readdirSync(d).filter((x) => x.endsWith('.js'))) {
+            const s = fs.readFileSync(path.join(d, f), 'utf8');
+            for (const m of s.matchAll(/\b(?:e|ev|event|c\.event)\.extra\.(\w+)/g)) ev.add(m[1]);
+            for (const m of s.matchAll(/extra:\s*\{([^{}]*)\}/g)) for (const k of m[1].matchAll(/(?:^|,)\s*(\w+)\s*(?::|,|$)/g)) ev.add(k[1]);
+            for (const m of s.matchAll(/\)\.extra\.(\w+)|gs\.extra\.(\w+)|\bex\.(\w+)\s*=/g)) st.add(m[1] || m[2] || m[3]);
+        }
+        return { ev: [...ev].sort(), st: [...st].sort() };
+    };
+    const byDir = {};
+    for (const dir of new Set(Object.values(dirs))) byDir[dir] = scan(dir);
+    return byDir;
+}
+
 export async function build() {
     const N = await loadWeb();
+    const keys = extraKeys();
+    const dirOf = (g) => { for (const [dir] of Object.entries(keys)) if (fs.existsSync(path.join(ROOT, 'src/games', dir, 'meta.js')) && fs.readFileSync(path.join(ROOT, 'src/games', dir, 'meta.js'), 'utf8').includes(`id: '${g}'`)) return dir;
+        for (const [dir] of Object.entries(keys)) { const f = path.join(ROOT, 'src/games', dir); if (fs.readdirSync(f).some((x) => /^meta.*\.js$/.test(x) && fs.readFileSync(path.join(f, x), 'utf8').includes(`id: '${g}'`))) return dir; }
+        return null; };
+    const C = N.games.collections;
+    // El emoji de la ficha (en Node el registro lo cambia por un icono): se lee del archivo meta del juego
+    const emojiOf = (dir, id) => {
+        if (!dir) return '🎮';
+        const d = path.join(ROOT, 'src/games', dir);
+        for (const f of fs.readdirSync(d).filter((x) => /^meta.*\.js$/.test(x))) {
+            const t = fs.readFileSync(path.join(d, f), 'utf8'), i = t.indexOf(`id: '${id}'`);
+            if (i < 0) continue;
+            const m = t.slice(i, i + 600).match(/emoji: '([^']+)'/);
+            if (m) return m[1];
+        }
+        return '🎮';
+    };
     const games = {};
     for (const g of N.games.registry.available().slice().sort((a, b) => (a.id < b.id ? -1 : 1))) {
-        games[g.id] = { name: String(g.name || g.id), ...(Array.isArray(g.modes) && g.modes.length ? { modes: g.modes.map((m) => String(m.id || m)).filter(Boolean) } : {}) };
+        const modes = Array.isArray(g.modes) && g.modes.length ? g.modes : [];
+        const dir = dirOf(g.id), k = dir ? keys[dir] : { ev: [], st: [] };
+        games[g.id] = { name: String(g.name || g.id), ...(modes.length ? { modes: modes.map((m) => String(m.id || m)).filter(Boolean) } : {}),
+            emoji: emojiOf(dir, g.id), col: C && C.of(g.id) ? C.of(g.id).id || '' : '', ...(modes.length ? { modeNames: Object.fromEntries(modes.map((m) => [String(m.id || m), String(m.label || m.id || m)])) } : {}),
+            ...(k.ev.length ? { extra: k.ev } : {}), ...(k.st.length ? { statExtra: k.st } : {}) };
     }
+    const collections = C ? C.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji })) : [];
     const achievements = {};
-    for (const a of N.services.achievements.all().slice().sort((x, y) => (x.id < y.id ? -1 : 1))) {
-        achievements[a.id] = { game: a.game, rarity: a.rarity, ...(a.window ? { window: { from: a.window.from, to: a.window.to } } : {}), ...(a.hidden ? { hidden: true } : {}) };
+    const A = N.services.achievements;
+    for (const a of A.all().slice().sort((x, y) => (x.id < y.id ? -1 : 1))) {
+        const l = A.ladderOf ? A.ladderOf(a.id) : null;
+        achievements[a.id] = { game: a.game, rarity: a.rarity, ...(a.window ? { window: { from: a.window.from, to: a.window.to, ...(a.window.event ? { event: a.window.event } : {}) } } : {}), ...(a.hidden ? { hidden: true } : {}),
+            name: String(a.name || a.id), desc: String(a.desc || ''), icon: String(a.icon || '🏅'), ...(a.hint ? { hint: String(a.hint) } : {}), ...(a.reward ? { reward: a.reward } : {}),
+            ...(a.meta ? { meta: true } : {}), ...(a.progress ? { counter: true } : {}), ...(l ? { ladder: l.ladder.name } : {}) };
     }
     const line = (o) => JSON.stringify(o);
     return `/* NEXUS ARCADE · packages/domain/catalog.mjs  — GENERADO por  node tools/build/web-catalog.mjs  (no editar a mano)
    Juegos y logros que define la web, como datos para el servidor (fase 4): qué juegos existen y qué logros hay, con su
-   rareza (la XP, los Rombos y los puntos que dan: achievements.mjs → RARITY) y su ventana si son de evento. */
+   rareza (la XP, los Rombos y los puntos que dan: achievements.mjs → RARITY) y su ventana si son de evento. También lo
+   que necesita el editor de logros del panel: nombre, icono y modos de cada juego, sus datos de partida (extra) y las
+   colecciones; y el texto de cada logro del código (para volcarlos a la base de datos y editarlos). */
 
-/** id → { name, modes? } */
+/** id → { name, modes?, emoji, col, modeNames?, extra? (datos de una partida), statExtra? (acumulados) } */
 export const GAMES = {
 ${Object.entries(games).map(([id, g]) => `    ${line(id)}: ${line(g)}`).join(',\n')}
 };
 
-/** id → { game, rarity, window?, hidden? } */
+/** Colecciones de juegos: [{ id, name, emoji }] */
+export const COLLECTIONS = ${line(collections)};
+
+/** id → { game, rarity, window?, hidden?, name, desc, icon, hint?, reward?, meta?, counter?, ladder? } */
 export const ACHIEVEMENTS = {
 ${Object.entries(achievements).map(([id, a]) => `    ${line(id)}: ${line(a)}`).join(',\n')}
 };
@@ -93,6 +145,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     } else {
         fs.writeFileSync(OUT, text);
         const n = (re) => (text.match(re) || []).length;
-        console.log(`packages/domain/catalog.mjs: ${n(/"name":/g)} juegos, ${n(/"rarity":/g)} logros`);
+        console.log(`packages/domain/catalog.mjs: ${n(/"emoji":/g)} juegos, ${n(/"rarity":/g)} logros`);
     }
 }

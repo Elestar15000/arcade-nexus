@@ -1,7 +1,7 @@
 /* ============================================================
    NEXUS ARCADE · core/domain.js
    GENERADO con  node tools/build/domain-bundle.mjs  a partir de packages/domain/ — no se edita a mano.
-   Reglas de negocio compartidas con el Worker: Nexus.domain.{errors, util, player, progress, missions, economy, achievements, leaderboard, results}
+   Reglas de negocio compartidas con el Worker: Nexus.domain.{errors, util, player, progress, missions, economy, achievements, achrules, leaderboard, results}
    ============================================================ */
 import { Nexus } from './namespace.js';
 (function () {
@@ -272,7 +272,9 @@ return { XP_BASE, XP_SCALING, XP_CAP, HISTORY_MAX, RANKS, xpForLevel, levelFromT
     // ── packages/domain/missions.mjs ──
     __m.missions = (function () {
 /* NEXUS ARCADE · packages/domain/missions.mjs
-   Misiones diarias y semanales: plantillas, sorteo determinista por día y avance con cada partida.
+   Misiones diarias (3, con hasta 3 cambios al día), la semanal y la meta de comunidad (por etapas: al alcanzar una
+   aparece la siguiente): plantillas, sorteo determinista por día y avance con cada partida. Una misión completada
+   NO se cobra sola: queda «por reclamar» hasta que el jugador la reclama en Misiones.
    Las colecciones de juegos (Clásicos, Cartas…) llegan como dato: cols = [{ id, name }], colOf(gameId) → id. */
 const { seededRng, pickFrom, addDays, daysBetween, dayKey } = __m.util;
 
@@ -281,7 +283,28 @@ const TIER_LABEL = { easy: 'Fácil', medium: 'Media', hard: 'Difícil', weekly: 
 const STREAK_PRIZES = { 3: 60, 7: 200, 30: 1000 };
 const SEASON_DAYS = 42;              // periodo de la meta de comunidad
 const SEASON_EPOCH = '2026-11-02';   // lunes en que empieza la temporada 1
-const COMMUNITY_GOAL = 2000;         // partidas entre todos por temporada
+const COMMUNITY_GOAL = 2000;         // primera meta de la temporada (partidas entre todos)
+const REROLLS_PER_DAY = 3;          // cambios de misión diaria al día
+/** Metas de comunidad de cada temporada, en orden: al alcanzar una aparece la siguiente. */
+const COMMUNITY_GOALS = [
+    { goal: 2000, rombos: 300, items: ['bn-comunidad'] },
+    { goal: 5000, rombos: 400, items: [] },
+    { goal: 10000, rombos: 600, items: [] },
+    { goal: 20000, rombos: 900, items: [] },
+    { goal: 40000, rombos: 1300, items: [] },
+    { goal: 80000, rombos: 2000, items: [] }
+];
+/**
+ * Etapa de la meta de comunidad con `total` partidas entre todos esta temporada.
+ * → { stage (1…), goal, from (meta anterior), reached: [etapas alcanzadas], last (todas alcanzadas) }
+ */
+function communityStage(total) {
+    const reached = [];
+    COMMUNITY_GOALS.forEach((g, i) => { if (total >= g.goal) reached.push(i + 1); });
+    const next = COMMUNITY_GOALS.findIndex((g) => total < g.goal);
+    const i = next < 0 ? COMMUNITY_GOALS.length - 1 : next;
+    return { stage: i + 1, goal: COMMUNITY_GOALS[i].goal, from: i ? COMMUNITY_GOALS[i - 1].goal : 0, reached, last: next < 0 };
+}
 
 function isDailyMode(e) { return /diari|daily|phrase|frase/.test(e.mode || ''); }
 function distinct(e, m) { m.seen = m.seen || []; if (m.seen.includes(e.game)) return 0; m.seen.push(e.game); return 1; }
@@ -310,18 +333,18 @@ function templates(cols, colOf) {
     return T;
 }
 
-function makeMission(tpl) { return { id: tpl.id, tier: tpl.tier, text: tpl.text, n: tpl.n, prog: 0, done: false, seen: [] }; }
+function makeMission(tpl) { return { id: tpl.id, tier: tpl.tier, text: tpl.text, n: tpl.n, prog: 0, done: false, claimed: false, seen: [] }; }
 /** Las 3 misiones del día (fácil, media, difícil): las mismas para todos ese día. */
 function dailyMissions(day, T) {
     const r = seededRng('missions:' + day);
     return ['easy', 'medium', 'hard'].map((t) => makeMission(pickFrom(r, T.filter((x) => x.tier === t))));
 }
 function weeklyMission(week, T) { return makeMission(pickFrom(seededRng('weekly:' + week), T.filter((x) => x.tier === 'weekly'))); }
-/** Otra misión del mismo nivel para cambiar la `index` del día (o null si no hay alternativa). */
-function rerollMission(day, index, list, T) {
+/** Otra misión del mismo nivel para cambiar la `index` del día (o null si no hay alternativa). n: cuántas van hoy. */
+function rerollMission(day, index, list, T, n = 0) {
     const cur = list[index];
     const options = T.filter((t) => t.tier === cur.tier && !list.some((m) => m.id === t.id));
-    return options.length ? makeMission(pickFrom(seededRng('reroll:' + day + ':' + index), options)) : null;
+    return options.length ? makeMission(pickFrom(seededRng('reroll:' + day + ':' + index + (n ? ':' + n : '')), options)) : null;
 }
 /** Avanza una misión con una partida. → true si se acaba de completar. */
 function progressMission(m, e, T) {
@@ -358,7 +381,7 @@ function seasonOf(t) {
     const start = addDays(SEASON_EPOCH, (id - 1) * SEASON_DAYS);
     return { id, start, end: addDays(start, SEASON_DAYS - 1), daysLeft: Math.max(0, SEASON_DAYS - (days - (id - 1) * SEASON_DAYS)) };
 }
-return { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES, SEASON_DAYS, SEASON_EPOCH, COMMUNITY_GOAL, isDailyMode, templates, makeMission, dailyMissions, weeklyMission, rerollMission, progressMission, streakAfterAllDone, streakOnNewDay, seasonOf };
+return { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES, SEASON_DAYS, SEASON_EPOCH, COMMUNITY_GOAL, REROLLS_PER_DAY, COMMUNITY_GOALS, communityStage, isDailyMode, templates, makeMission, dailyMissions, weeklyMission, rerollMission, progressMission, streakAfterAllDone, streakOnNewDay, seasonOf };
     })();
 
     // ── packages/domain/economy.mjs ──
@@ -367,6 +390,7 @@ return { MISSION_ROMBOS, TIER_LABEL, STREAK_PRIZES, SEASON_DAYS, SEASON_EPOCH, C
    Agregados Wallet y Collection: Rombos, cosméticos propios y equipados, ruletas y control de lo que manda el cliente.
    El catálogo llega por parámetro (puerto de lectura), nunca como estado global:
      catalog = { info(id) → [tipo, precio] | null, retired: { id: sustituto | Rombos }, earn: Set (se ganan jugando),
+                 achItems?: Set (premios de los logros que tiene el jugador: gratis),
                  nosale: Set (no se venden), roulette: [ids de la ruleta de títulos antigua], prizes: Set (premios de ruletas),
                  packs: Map (id → { items }: paquetes de la tienda) } */
 const { DomainError } = __m.errors;
@@ -554,6 +578,18 @@ function controlRewards(prev, next, { now, catalog }) {
     }
     out.packsSeen = seen.filter((id) => defs.has(id)).slice(-150).concat(seen.filter((id) => !defs.has(id)).slice(-20));
 
+    // ── Logros nuevos: sus Rombos (los de su rareza o los que fijó el panel, ×2 en fin de semana) no cuentan para el tope ──
+    // achPaid: logros cuyos Rombos ya se admitieron. La primera vez se apunta lo que ya tenía sin dar margen.
+    if (catalog.achieved && catalog.achRombos) {
+        const ids = Object.keys(catalog.achieved).filter((id) => typeof id === 'string').slice(0, 3000);
+        if (!Array.isArray(p.achPaid)) out.achPaid = ids;
+        else {
+            const paidSet = new Set(p.achPaid.filter((x) => typeof x === 'string'));
+            for (const id of ids) if (!paidSet.has(id)) { paidSet.add(id); if (!fresh) bonus += 2 * (catalog.achRombos(id) | 0); }
+            out.achPaid = [...paidSet].slice(-3000);
+        }
+    } else if (Array.isArray(p.achPaid)) out.achPaid = p.achPaid;
+
     // ── Rombos ──
     const pEarned = clampInt(p.earned, 1e9), pRombos = clampInt(p.rombos, 1e9);
     const pSpent = p.spent !== undefined ? clampInt(p.spent, 1e9) : Math.max(0, pEarned - pRombos);
@@ -564,7 +600,7 @@ function controlRewards(prev, next, { now, catalog }) {
     if (fresh) { earned = nEarned; spent = Math.min(nSpent, nEarned); }
     else {
         let gain = Math.max(0, nEarned - pEarned);
-        const extra = refund + bonus;                         // reembolsos y paquetes revelados: no cuentan para el tope
+        const extra = refund + bonus;                         // reembolsos, paquetes revelados y logros: no cuentan para el tope
         const allow = Math.max(0, 2 * DAILY_ROMBOS - srv.earned) + extra;
         if (gain > allow) { notes.push(`Rombos ganados recortados: +${gain} → +${allow}`); gain = allow; }
         srv.earned += Math.max(0, gain - extra);
@@ -609,6 +645,8 @@ function controlRewards(prev, next, { now, catalog }) {
         const it = info(id);
         if (!it) continue;
         if (fresh && !revoked.has(id) && !catalog.roulette.includes(id)) { keep(id, 'migrated'); continue; }
+        // Premio de un logro que tiene (configurado en el panel): gratis aunque sea oculto, exclusivo o de ruleta
+        if (catalog.achItems && catalog.achItems.has(id) && !revoked.has(id)) { keep(id, 'earned'); continue; }
         // Los premios de ruleta sólo llegan girando (o comprándolos, si además están a la venta)
         const mustPay = revoked.has(id) || via[id] === 'shop' || !catalog.earn.has(id) || prizes.has(id);
         if (!mustPay) { keep(id, 'earned'); continue; }
@@ -662,7 +700,9 @@ return { DAILY_ROMBOS, LOG_MAX, AUDIT_MAX, LEGACY_RID, RID_RE, RANK_REWARDS, ear
     __m.achievements = (function () {
 /* NEXUS ARCADE · packages/domain/achievements.mjs
    Reglas de los logros: rarezas y lo que da cada una, ventanas de evento y el evaluador.
-   Las definiciones ({ id, game, rarity, test(ctx), window? … }) las aporta cada juego. */
+   Las definiciones ({ id, game, rarity, test(ctx), window? … }) las aporta cada juego y la base de datos
+   (achievements/catalog.json, desde el panel) las cambia o añade otras: texto, rareza, recompensa (Rombos y
+   cosméticos), activado, ventana y, para las nuevas, una regla (achrules.mjs). */
 
 const RARITY = {
     common: { label: 'Común', xp: 25, rombos: 10, points: 10, order: 0 },
@@ -682,6 +722,30 @@ const MASTERY_ROMBOS = 500;
 
 /** Lo que da un logro según su rareza. */
 function rewardOf(rarity) { return RARITY[rarity] || RARITY.common; }
+/** Lo que da un logro concreto: XP y puntos por su rareza; Rombos los suyos (si el panel los fijó) o los de la rareza; cosméticos. */
+function rewardFor(def) {
+    const R = rewardOf(def && def.rarity);
+    const rw = (def && def.reward && typeof def.reward === 'object') ? def.reward : {};
+    const rombos = Number.isInteger(rw.rombos) && rw.rombos >= 0 ? rw.rombos : R.rombos;
+    const items = Array.isArray(rw.items) ? rw.items.filter((x) => typeof x === 'string') : typeof (def && def.reward) === 'string' ? [def.reward] : [];
+    return { xp: R.xp, points: R.points, rombos, items };
+}
+/**
+ * Catálogo de logros que usa el servidor: los del código (catalog.mjs → ACHIEVEMENTS) con los cambios de la base de
+ * datos (achievements/catalog.json) y los nuevos. → id → { game, rarity, window?, hidden?, disabled?, reward }
+ */
+function mergeCatalog(code, db) {
+    const out = {};
+    for (const [id, a] of Object.entries(code || {})) out[id] = { ...a, reward: { items: a.reward ? [a.reward] : [] } };
+    for (const a of Array.isArray(db) ? db : []) {
+        if (!a || typeof a.id !== 'string') continue;
+        const base = out[a.id] || {};
+        out[a.id] = { game: a.game || base.game || 'general', rarity: RARITY[a.rarity] ? a.rarity : base.rarity || 'common',
+            ...(a.window ? { window: { from: a.window.from, to: a.window.to } } : {}), ...(a.hidden ? { hidden: true } : {}),
+            ...(a.disabled ? { disabled: true } : {}), reward: a.reward || base.reward || { items: [] } };
+    }
+    return out;
+}
 /** Rareza «real» según el % de jugadores que lo tienen. */
 function tierFromPct(p) { return p >= 50 ? 'common' : p >= 20 ? 'rare' : p >= 5 ? 'epic' : 'legendary'; }
 
@@ -744,6 +808,7 @@ function claimAchievements(have, ids, { catalog, at, max = 40 }) {
         const def = catalog[id];
         if (!def) { rejected.push({ id, why: 'no existe' }); continue; }
         if (have[id]) continue;                                    // ya lo tenía: nada que dar
+        if (def.disabled) { rejected.push({ id, why: 'desactivado' }); continue; }
         if (def.window && !inWindowAnyZone(def.window, at)) { rejected.push({ id, why: 'fuera de su ventana' }); continue; }
         accepted.push({ id, ...rewardOf(def.rarity) });
     }
@@ -755,7 +820,206 @@ function pointsOf(have, catalog) {
     for (const id of Object.keys(have || {})) if (catalog[id]) p += rewardOf(catalog[id].rarity).points;
     return p;
 }
-return { RARITY, GRADES, MIN_PLAYERS_FOR_REAL, MASTERY_ROMBOS, rewardOf, tierFromPct, inWindow, isNight, counter, evaluate, inWindowAnyZone, claimAchievements, pointsOf };
+return { RARITY, GRADES, MIN_PLAYERS_FOR_REAL, MASTERY_ROMBOS, rewardOf, rewardFor, mergeCatalog, tierFromPct, inWindow, isNight, counter, evaluate, inWindowAnyZone, claimAchievements, pointsOf };
+    })();
+
+    // ── packages/domain/achrules.mjs ──
+    __m.achrules = (function () {
+/* NEXUS ARCADE · packages/domain/achrules.mjs
+   Reglas de los logros que se crean en el panel (base de datos: achievements/catalog.json). Son DATOS, no código:
+   la web las convierte en la prueba del logro (compile), el panel las explica en castellano (describe) y el servidor
+   sólo comprueba que estén bien formadas (sanitizeRule).
+
+   Dos tipos:
+     · match  «en una partida»: juego, modo, resultado y condiciones sobre esa partida; opcionalmente N veces
+              { kind:'match', game:'any'|<juego>|'col:<colección>', mode:'any'|<modo>, result:'any'|'win'|'loss',
+                conds:[{ f:'score'|'time'|'hour'|'weekday'|'monthday'|'month'|'record'|'extra.<clave>', op, v }], times }
+     · total  «acumulado»: una cifra de la cuenta que llega a un objetivo
+              { kind:'total', metric, game?, mode?, key?, op:'>='|'<=', target }
+   Las de los juegos que vienen del código (logros de siempre) no tienen regla: usan su prueba del código. */
+
+const OPS = { '>=': 'como mínimo', '<=': 'como máximo', '==': 'exactamente', '>': 'más de', '<': 'menos de' };
+const MATCH_FIELDS = {
+    score: { label: 'Puntuación', unit: 'puntos' },
+    time: { label: 'Duración', unit: 's' },
+    hour: { label: 'Hora (0-23)', unit: 'h' },
+    weekday: { label: 'Día de la semana (0 domingo … 6 sábado)', unit: '' },
+    monthday: { label: 'Día del mes', unit: '' },
+    month: { label: 'Mes (1-12)', unit: '' },
+    record: { label: 'Bate un récord (1 = sí)', unit: '' }
+};
+/** Cifras acumuladas: need = qué hace falta elegir (game: juego o colección · gameReq: un juego concreto · key: dato del juego). */
+const METRICS = {
+    played: { label: 'Partidas jugadas', unit: 'partidas', game: true, mode: true },
+    wins: { label: 'Victorias', unit: 'victorias', game: true, mode: true },
+    bestScore: { label: 'Mejor puntuación', unit: 'puntos', gameReq: true, mode: true },
+    bestTime: { label: 'Mejor tiempo', unit: 's', gameReq: true, mode: true, lower: true },
+    bestStreak: { label: 'Mejor racha de victorias', unit: 'seguidas', gameReq: true },
+    extra: { label: 'Dato del juego (acumulado)', unit: '', gameReq: true, key: true },
+    distinctGames: { label: 'Juegos distintos jugados', unit: 'juegos' },
+    level: { label: 'Nivel', unit: '' },
+    xpTotal: { label: 'XP total', unit: 'XP' },
+    playTime: { label: 'Minutos jugados', unit: 'min' },
+    daysPlayed: { label: 'Días jugados', unit: 'días' },
+    petBest: { label: 'Mejor racha de Nexito', unit: 'días' },
+    petDays: { label: 'Días con Nexito', unit: 'días' },
+    achievements: { label: 'Logros desbloqueados', unit: 'logros' },
+    points: { label: 'Puntos de logro', unit: 'puntos' },
+    missions: { label: 'Misiones completadas', unit: 'misiones' },
+    missionStreak: { label: 'Mejor racha de misiones diarias', unit: 'días' },
+    rombosEarned: { label: 'Rombos ganados en total', unit: 'Rombos' },
+    cosmetics: { label: 'Cosméticos conseguidos', unit: 'cosméticos' }
+};
+const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const GAME_RE = /^(?:any|[a-z0-9_-]{1,30}|col:[a-z0-9_-]{1,30})$/;
+const num = (v, max = 1e12) => { const n = Number(v); return Number.isFinite(n) ? Math.max(-max, Math.min(max, n)) : 0; };
+
+/** Regla saneada (o null si no sirve). */
+function sanitizeRule(r) {
+    if (!r || typeof r !== 'object') return null;
+    const game = typeof r.game === 'string' && GAME_RE.test(r.game) ? r.game : 'any';
+    const mode = typeof r.mode === 'string' && /^(?:any|[a-z0-9_-]{1,30})$/.test(r.mode) ? r.mode : 'any';
+    if (r.kind === 'match') {
+        const conds = [];
+        for (const c of Array.isArray(r.conds) ? r.conds.slice(0, 8) : []) {
+            if (!c || typeof c !== 'object' || !OPS[c.op]) continue;
+            const f = String(c.f || '');
+            if (!MATCH_FIELDS[f] && !(f.startsWith('extra.') && KEY_RE.test(f.slice(6)))) continue;
+            conds.push({ f, op: c.op, v: num(c.v) });
+        }
+        return { kind: 'match', game, mode: game === 'any' || game.startsWith('col:') ? 'any' : mode,
+            result: ['win', 'loss'].includes(r.result) ? r.result : 'any', conds, times: Math.max(1, Math.min(100000, Math.floor(num(r.times) || 1))) };
+    }
+    if (r.kind === 'total') {
+        const M = METRICS[r.metric];
+        if (!M) return null;
+        if (M.gameReq && (game === 'any' || game.startsWith('col:'))) return null;
+        const key = M.key ? String(r.key || '') : '';
+        if (M.key && !KEY_RE.test(key)) return null;
+        const out = { kind: 'total', metric: r.metric, op: M.lower ? '<=' : '>=', target: Math.max(0, num(r.target)) };
+        if (M.game || M.gameReq) out.game = game;
+        if (M.mode && game !== 'any' && !game.startsWith('col:') && mode !== 'any') out.mode = mode;
+        if (M.key) out.key = key;
+        if (!(out.target > 0)) return null;
+        return out;
+    }
+    return null;
+}
+
+const cmp = (a, op, b) => (op === '>=' ? a >= b : op === '<=' ? a <= b : op === '==' ? a === b : op === '>' ? a > b : op === '<' ? a < b : false);
+const gameOk = (rule, g, colOf) => rule.game === 'any' || (rule.game.startsWith('col:') ? colOf(g) === rule.game.slice(4) : rule.game === g);
+/** Valor de un campo de la partida. */
+function fieldOf(f, e) {
+    const d = new Date(e.at || 0);
+    if (f === 'score') return +e.score || 0;
+    if (f === 'time') return +e.time || 0;
+    if (f === 'hour') return d.getHours();
+    if (f === 'weekday') return d.getDay();
+    if (f === 'monthday') return d.getDate();
+    if (f === 'month') return d.getMonth() + 1;
+    if (f === 'record') return e.record ? 1 : 0;
+    if (f.startsWith('extra.')) { const v = (e.extra || {})[f.slice(6)]; return typeof v === 'boolean' ? (v ? 1 : 0) : +v || 0; }
+    return 0;
+}
+/** ¿Cumple esta partida la regla «en una partida»? h: { colOf(juego) } */
+function matches(rule, e, h = {}) {
+    if (!rule || rule.kind !== 'match' || !e) return false;
+    const colOf = h.colOf || (() => '');
+    if (!gameOk(rule, e.game, colOf)) return false;
+    if (rule.mode !== 'any' && e.mode !== rule.mode) return false;
+    if (rule.result === 'win' && !e.won) return false;
+    if (rule.result === 'loss' && (e.won || e.endless)) return false;
+    return rule.conds.every((c) => cmp(fieldOf(c.f, e), c.op, c.v));
+}
+
+/**
+ * Valor actual de una regla «acumulado». data: datos de la cuenta.
+ * h: { colOf(juego), games() → ids disponibles, unlocked() → nº de logros, points() → puntos }
+ */
+function totalValue(rule, data, h = {}) {
+    const st = (data && data.stats) || {}, R = (data && data.rewards) || {}, colOf = h.colOf || (() => '');
+    const gs = (g) => st[g] || {};
+    const sumGames = (pick) => Object.keys(st).filter((g) => gameOk(rule, g, colOf)).reduce((s, g) => s + (pick(gs(g)) || 0), 0);
+    const byMode = (g) => (rule.mode ? ((gs(g).byMode || {})[rule.mode] || {}) : gs(g));
+    switch (rule.metric) {
+        case 'played': return rule.game !== 'any' && rule.mode ? (byMode(rule.game).played || 0) : sumGames((x) => x.played);
+        case 'wins': return rule.game !== 'any' && rule.mode ? (byMode(rule.game).wins || 0) : sumGames((x) => x.wins);
+        case 'bestScore': return byMode(rule.game).bestScore || 0;
+        case 'bestTime': { const t = byMode(rule.game).bestTime; return t === null || t === undefined ? Infinity : t; }
+        case 'bestStreak': return gs(rule.game).bestStreak || 0;
+        case 'extra': { const v = (gs(rule.game).extra || {})[rule.key]; return typeof v === 'number' ? v : Array.isArray(v) ? v.length : 0; }
+        case 'distinctGames': return Object.keys(st).filter((g) => (st[g] || {}).played > 0).length;
+        case 'level': return ((data && data.xp) || {}).level || 1;
+        case 'xpTotal': return ((data && data.xp) || {}).total || 0;
+        case 'playTime': return Math.floor((((data && data.meta) || {}).playTime || 0) / 60);
+        case 'daysPlayed': return ((data && data.meta) || {}).daysPlayed || 0;
+        case 'petBest': return ((R.pet || {}).streak || {}).best || 0;
+        case 'petDays': return (R.pet || {}).caredDays || 0;
+        case 'achievements': return h.unlocked ? h.unlocked() : Object.keys((data && data.achievements) || {}).length;
+        case 'points': return h.points ? h.points() : R.points || 0;
+        case 'missions': return (R.missions || {}).completed || 0;
+        case 'missionStreak': return ((R.missions || {}).streak || {}).best || 0;
+        case 'rombosEarned': return R.earned || 0;
+        case 'cosmetics': return ((R.cosmetics || {}).owned || []).length;
+        default: return 0;
+    }
+}
+
+/**
+ * Convierte una regla en lo que usa la web para un logro: { test(ctx), progress(ctx), counted }.
+ * ctx = { data, event } · counted: logro «en una partida» de varias veces (lleva la cuenta en rewards.achCount).
+ */
+function compile(id, rule, h = {}) {
+    rule = sanitizeRule(rule);
+    if (!rule) return { test: () => false, progress: null, counted: false, rule: null };
+    if (rule.kind === 'match') {
+        if (rule.times <= 1) return { rule, counted: false, test: (c) => !!c.event && matches(rule, c.event, h), progress: null };
+        const count = (c) => (((c.data.rewards || {}).achCount || {})[id] || 0);
+        return { rule, counted: true, test: (c) => count(c) >= rule.times, progress: (c) => ({ value: Math.min(rule.times, count(c)), target: rule.times }) };
+    }
+    const lower = rule.op === '<=';
+    return {
+        rule, counted: false,
+        test: (c) => cmp(totalValue(rule, c.data, h), rule.op, rule.target),
+        progress: (c) => {
+            const v = totalValue(rule, c.data, h);
+            return lower ? { value: v === Infinity ? 0 : v, target: rule.target, lower: true, label: METRICS[rule.metric].label } : { value: Math.min(rule.target, v), target: rule.target };
+        }
+    };
+}
+
+/**
+ * Explicación en castellano. names: { game(id), mode(juego, id), col(id), extra(juego, clave) } (opcionales).
+ * Ej.: «Gana una partida de Tetris Fusion (modo Sprint) con duración como máximo 150 s · 3 veces».
+ */
+function describe(rule, names = {}) {
+    rule = sanitizeRule(rule);
+    if (!rule) return 'Regla incompleta';
+    const gname = (g) => (g === 'any' ? 'cualquier juego' : g.startsWith('col:') ? `un juego de ${names.col ? names.col(g.slice(4)) : g.slice(4)}` : names.game ? names.game(g) : g);
+    const mname = (g, m) => (names.mode ? names.mode(g, m) : m);
+    const fmt = (n) => Number(n).toLocaleString('es-ES');
+    if (rule.kind === 'match') {
+        const verb = rule.result === 'win' ? 'Gana' : rule.result === 'loss' ? 'Pierde' : 'Juega';
+        let s = `${verb} una partida ${rule.game === 'any' ? 'de cualquier juego' : rule.game.startsWith('col:') ? `de ${gname(rule.game).replace(/^un juego de /, '')}` : `de ${gname(rule.game)}`}`;
+        if (rule.mode !== 'any') s += ` (modo ${mname(rule.game, rule.mode)})`;
+        if (rule.conds.length) s += ' con ' + rule.conds.map((c) => {
+            const F = MATCH_FIELDS[c.f];
+            const label = F ? F.label.replace(/ \(.*\)$/, '').toLowerCase() : (names.extra ? names.extra(rule.game, c.f.slice(6)) : c.f.slice(6));
+            return `${label} ${OPS[c.op]} ${fmt(c.v)}${F && F.unit ? ' ' + F.unit : ''}`;
+        }).join(' y ');
+        if (rule.times > 1) s += ` · ${fmt(rule.times)} veces`;
+        return s;
+    }
+    const M = METRICS[rule.metric];
+    let what = M.label.toLowerCase();
+    if (rule.metric === 'extra') what = names.extra ? names.extra(rule.game, rule.key) : rule.key;
+    let where = '';
+    if (rule.game && rule.game !== 'any') where = ` en ${rule.game.startsWith('col:') ? (names.col ? names.col(rule.game.slice(4)) : rule.game.slice(4)) : gname(rule.game)}`;
+    if (rule.mode) where += ` (modo ${mname(rule.game, rule.mode)})`;
+    const what1 = what.charAt(0).toUpperCase() + what.slice(1);
+    return `${what1}${where}: ${fmt(rule.target)}${M.unit ? ' ' + M.unit : ''} ${M.lower ? 'o menos' : 'o más'}`;
+}
+return { OPS, MATCH_FIELDS, METRICS, sanitizeRule, matches, totalValue, compile, describe };
     })();
 
     // ── packages/domain/leaderboard.mjs ──
@@ -935,5 +1199,5 @@ function validateResult({ game, mode, result, elapsedMs, games, enforce = false 
 return { XP_MAX_PER_GAME, XP_SUSPICIOUS, SCORE_MAX, TIME_MAX, TIME_SLACK, POLICIES, policyFor, validateResult };
     })();
 
-    Nexus.domain = Object.freeze({ errors: __m.errors, util: __m.util, player: __m.player, progress: __m.progress, missions: __m.missions, economy: __m.economy, achievements: __m.achievements, leaderboard: __m.leaderboard, results: __m.results, DomainError: __m.errors.DomainError });
+    Nexus.domain = Object.freeze({ errors: __m.errors, util: __m.util, player: __m.player, progress: __m.progress, missions: __m.missions, economy: __m.economy, achievements: __m.achievements, achrules: __m.achrules, leaderboard: __m.leaderboard, results: __m.results, DomainError: __m.errors.DomainError });
 })();
