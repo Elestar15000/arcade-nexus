@@ -115,6 +115,10 @@
    (campo css del catálogo de cosméticos); lo inyecta celebrate.js. Aquí quedan las animaciones comunes. */
 @keyframes rw-spin { to { transform: rotate(360deg); } }
 @keyframes rw-pulse { 50% { opacity: .55; } }
+/* Animaciones del estudio de marcos del panel: brillo que recorre el anillo, palpitar y parpadeo de neón */
+@keyframes fr-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes fr-throb { 50% { transform: scale(1.045); } }
+@keyframes fr-flicker { 0%, 18%, 22%, 60%, 64%, 100% { opacity: 1; } 20% { opacity: .35; } 62% { opacity: .6; } }
 :root[data-motion="reduced"] .avatar.has-frame::after { animation: none; }
 
 /* ── Insignias de logro (rombo con icono) ─────────────────── */
