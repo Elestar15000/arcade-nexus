@@ -407,7 +407,8 @@ function svgProblem(text) {
 /** null si el CSS de un marco o fondo es válido: sólo reglas para su propia clase. */
 function cssProblem(css, id, kind) {
     if (typeof css !== 'string' || !css.trim()) return 'vacío';
-    if (css.length > 6000) return 'demasiado largo';
+    // Marcos y fondos con una decoración SVG animada y detallada: hasta 16 KB (cada uno va una vez en el catálogo)
+    if (css.length > 16000) return 'demasiado largo (máx. 16.000 caracteres)';
     if (/[<\\@]|javascript:|expression\(|behavior|-moz-binding/i.test(css)) return 'contiene algo no permitido (<, @, \\, javascript…)';
     if (/url\(\s*(?!["']?(?:#|data:image\/))/i.test(css)) return 'url() sólo puede ser #id o una imagen data:';
     const token = kind === 'frame' ? `.frame-${id}` : `.b-${id}`;
