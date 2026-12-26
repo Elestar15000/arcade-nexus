@@ -123,6 +123,7 @@ import { Nexus } from './namespace.js';
         cpKick:         (v = 0.5) => { tone(170 + v * 120, 0.07, 'sine', 0.08 + v * 0.06); noise(0.04, 0.04 + v * 0.04); },
         cpClack:        (v = 0.5) => { tone(700 + v * 500, 0.03, 'square', 0.02 + v * 0.04); },
         cpWall:         () => { tone(110, 0.07, 'sine', 0.06); noise(0.03, 0.03); },
+        cpMagnet:       (n = 1) => { tone(520 + n * 130, 0.06, 'triangle', 0.08); tone(780 + n * 195, 0.14, 'sine', 0.07, 0.05); noise(0.03, 0.05); },
         cpWhistle:      () => { tone(2350, 0.18, 'sine', 0.06); tone(2480, 0.18, 'sine', 0.04); tone(2350, 0.32, 'sine', 0.06, 0.24); tone(2480, 0.32, 'sine', 0.04, 0.24); },
         ppHit:          (v = 0.5) => { tone(900 + v * 500, 0.03, 'triangle', 0.05 + v * 0.05); tone(420 + v * 200, 0.04, 'sine', 0.04); },
         ppBounce:       () => tone(1250, 0.025, 'sine', 0.045),

@@ -7,6 +7,11 @@
    tirachinas) y suelta; cuanto más arrastras, más fuerte. Teclado:
    1–5 o Tab elige chapa, ← → apuntan (Mayús: fino), ↑ ↓ fuerza,
    espacio lanza.
+   Pases: si el balón llega a otra chapa tuya se le queda pegado y
+   vuelves a lanzar; con el tercer pase le toca al rival (logic.js).
+   En el móvil el juego ocupa toda la pantalla (.fc-full), sin tener
+   que desplazarla: marcador arriba, campo y una barra abajo.
+   El estadio, las chapas y el balón se dibujan en scene.js.
    Online: quien lanza manda el tiro; los dos lo simulan a la vez y
    al terminar quien lanzó manda las posiciones (redondeadas), que el
    otro adopta.
@@ -15,6 +20,7 @@ import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
 import { kit as kitMod } from '../shared/kit.js';
 import { chapasLogic } from './logic.js';
+import { Stadium, Ball, drawCap, capSprite, shade, alpha } from './scene.js';
 import { OnlineLobby } from '../shared/online.js';
 import { players as playersMod } from '../shared/players.js';
 export default (function () {
@@ -23,10 +29,13 @@ export default (function () {
     const { esc, formatNumber, formatTime } = Nexus.util;
     const Kit = kitMod;
     const L = chapasLogic;
-    const { W, H, RC, RB, GD, GY0, GY1, MID_X, MID_Y, BALL, N } = L;
-    const MX = 74, MY = 52;                         // márgenes alrededor del campo (porterías y vallas)
-    const LW = W + MX * 2, LH = H + MY * 2;
+    const { W, H, RC, RB, GD, MID_X, BALL, N, MAX_PASSES } = L;
+    // Márgenes mínimos alrededor del campo: detrás de las porterías y en las bandas (en vertical, más estrechas). Si sobra
+    // sitio, el lienzo crece y se ve más grada: el campo llena siempre el hueco que tiene
+    const END = 74, END_V = 72, SIDE = 48, SIDE_V = 22, EXTRA = 300;
     const TURN_TIME = 20;                            // segundos por tiro online
+    // Móvil (o ventana estrecha) en vertical y móvil en horizontal: el juego ocupa toda la pantalla
+    const FULL = '(max-width: 900px) and (orientation: portrait), (pointer: coarse) and (max-height: 560px)';
     const PULL = 230;                                // arrastre (unidades de campo) para la fuerza máxima
     const ACCENT = '#84cc16';
 
@@ -62,15 +71,16 @@ export default (function () {
             this.st = L.newGame(0, this.target());
             this.teams = pairTeams(this.myTeam(), TEAMS[1]);
             this.sel = -1; this.aim = { a: 0, p: 0 };
-            this.sim = null; this.acc = 0; this.spin = 0; this.fx = [];
+            this.sim = null; this.acc = 0; this.fx = []; this.trail = []; this.holdA = null; this.t = 0;
+            this.stadium = new Stadium(); this.ball = new Ball();
             this.stats = this.newStats();
             this.build();
-            this.cv = Kit.canvas(this.$('#fc-canvas'), this.$('#fc-wrap'), this.$('#fc-stage'), LW, LH, (api) => this.onResize(api));
+            this.cv = Kit.canvas(this.$('#fc-canvas'), this.$('#fc-wrap'), this.$('#fc-stage'), W + END * 2, H + SIDE * 2, (api) => this.onResize(api));
             this.ctx = this.cv.ctx;
             this.bind();
             this.lobby = new OnlineLobby({
                 game: 'chapas', el: this.$('#fc-online'), title: 'CHAPAS ONLINE',
-                roomNote: `Por turnos: lanza una chapa y espera al rival. Gana quien llegue antes a ${this.target()} goles. Tienes ${TURN_TIME} s por tiro.`,
+                roomNote: `Por turnos: lanza una chapa y espera al rival. Gana quien llegue antes a ${this.target()} goles. Tienes ${TURN_TIME} s por tiro. Si pasas el balón a otra chapa tuya vuelves a lanzar (hasta ${MAX_PASSES} pases).`,
                 startOptions: (round) => {
                     this.hostKicks = round === 1 ? Math.random() < 0.5 : !this.hostKicks;
                     return { hostKicks: this.hostKicks, target: this.target() };
@@ -81,7 +91,7 @@ export default (function () {
                 onExit: () => this.showHome(),
                 onStatus: () => this.updateSide()
             });
-            this.loop = Kit.loop((dt) => this.update(dt), () => this.draw());
+            this.loop = Kit.loop((dt) => this.update(dt), (dt) => this.draw(dt));
             this.loop.start();
             const code = OnlineLobby.inviteCode('chapas');
             if (code) { this.kind = 'online'; this.overlay.hidden = true; this.lobby.show(); this.lobby.join(code); }
@@ -90,7 +100,7 @@ export default (function () {
             this.updateSide();
         }
 
-        newStats() { return { shots: 0, goals: 0, against: 0, longGoals: 0, bankGoals: 0, ownGoals: 0, maxDeficit: 0, touches: 0 }; }
+        newStats() { return { shots: 0, goals: 0, against: 0, longGoals: 0, bankGoals: 0, ownGoals: 0, maxDeficit: 0, touches: 0, passes: 0, passGoals: 0, bestAssist: 0 }; }
         target() { const v = Number(arcade.settings.get('chapas.goals')); return [2, 3, 5].includes(v) ? v : 3; }
         myTeam() { return teamBy(arcade.settings.get('chapas.team')); }
 
@@ -117,6 +127,12 @@ export default (function () {
                             <div class="ax-overlay overflow-y-auto fc-overlay" id="fc-overlay"></div>
                             <div class="ol-overlay justify-content-center overflow-y-auto" id="fc-online" hidden></div>
                         </div>
+                        <div class="fc-bar">
+                            <div class="fc-bar-txt"><b id="fc-status2">–</b><span class="fc-clock" id="fc-clock2" hidden></span></div>
+                            <button class="fc-bar-btn" data-bar="resign" type="button" aria-label="Rendirse" title="Rendirse">🏳️</button>
+                            <button class="fc-bar-btn" data-bar="settings" type="button" aria-label="Ajustes del juego" title="Ajustes">⚙️</button>
+                            <button class="fc-bar-btn" data-bar="menu" type="button" aria-label="Menú" title="Menú">☰</button>
+                        </div>
                     </div>
                     <aside class="ax-side fc-side">
                         <div class="ax-card fc-status-card"><div class="fc-status" id="fc-status" role="status">–</div><div class="fc-clock" id="fc-clock" hidden></div></div>
@@ -140,28 +156,32 @@ export default (function () {
         }
 
         onResize(api) {
-            // Móvil en vertical: el campo se gira 90° (cada equipo ataca hacia arriba o hacia abajo)
-            const wrap = this.$('#fc-wrap'), vertical = wrap.clientHeight > wrap.clientWidth * 1.1;
-            if (vertical !== !!this.vertical) {
-                this.vertical = vertical;
-                api.lw = vertical ? LH : LW; api.lh = vertical ? LW : LH;
-                this.later(() => api.resize(), 0);
-            }
+            const wrap = this.$('#fc-wrap'), full = !!(window.matchMedia && matchMedia(FULL).matches), root = this.$('.chapas');
+            if (full !== root.classList.contains('fc-full')) { root.classList.toggle('fc-full', full); this.later(() => api.resize(), 0); }
+            // Hueco alto: el campo se gira 90° (cada equipo ataca hacia arriba o hacia abajo)
+            const aw = Math.max(120, wrap.clientWidth - 8), ah = Math.max(120, wrap.clientHeight - 8), A = aw / ah, vertical = A < 0.92;
+            let lw = vertical ? H + SIDE_V * 2 : W + END * 2, lh = vertical ? W + END_V * 2 : H + SIDE * 2;
+            const extra = full ? 2000 : EXTRA;
+            if (A > lw / lh) lw = Math.min(lw + extra, Math.round(lh * A)); else lh = Math.min(lh + extra, Math.round(lw / A));
+            this.vertical = vertical;
+            this.my = ((vertical ? lw : lh) - H) / 2; this.mx = ((vertical ? lh : lw) - W) / 2;
+            if (Math.abs(lw - api.lw) > 1 || Math.abs(lh - api.lh) > 1) { api.lw = lw; api.lh = lh; api.resize(); }
         }
         /** Puntero → coordenadas del campo. */
         toField(e) {
             const rc = this.canvas.getBoundingClientRect();
             const cx = (e.clientX - rc.left) / rc.width * this.cv.lw, cy = (e.clientY - rc.top) / rc.height * this.cv.lh;
             // En vertical, el campo se gira 90° en sentido antihorario: la portería del equipo 0 queda abajo
-            const X = this.vertical ? LW - cy : cx, Y = this.vertical ? cx : cy;
-            return { x: X - MX, y: Y - MY };
+            const X = this.vertical ? this.cv.lh - cy : cx, Y = this.vertical ? cx : cy;
+            return { x: X - this.mx, y: Y - this.my };
         }
 
+        /** Coordenadas del campo → punto del lienzo, ya derecho. */
+        toCanvas(x, y) { const X = x + this.mx, Y = y + this.my; return this.vertical ? { x: Y, y: this.cv.lh - X } : { x: X, y: Y }; }
         /** Coordenadas del campo → punto de la pantalla (lo contrario de toField). */
         toScreen(x, y) {
-            const rc = this.canvas.getBoundingClientRect(), X = x + MX, Y = y + MY;
-            const cx = this.vertical ? Y : X, cy = this.vertical ? LW - X : Y;
-            return { x: rc.left + cx / this.cv.lw * rc.width, y: rc.top + cy / this.cv.lh * rc.height };
+            const rc = this.canvas.getBoundingClientRect(), c = this.toCanvas(x, y);
+            return { x: rc.left + c.x / this.cv.lw * rc.width, y: rc.top + c.y / this.cv.lh * rc.height };
         }
 
         // ── Turno ───────────────────────────────────────────
@@ -185,6 +205,11 @@ export default (function () {
             window.addEventListener('pointercancel', this.onUp);
             this.$('#fc-resign').addEventListener('click', () => this.resign());
             this.$('#fc-menu').addEventListener('click', () => this.openMenu());
+            this.root.querySelector('.fc-bar').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-bar]'); if (!b) return;
+                if (b.dataset.bar === 'menu') this.openMenu(); else if (b.dataset.bar === 'resign') this.resign();
+                else { const g = this.root.querySelector('.game-settings-btn'); if (g) g.click(); }
+            });
             this.overlay.addEventListener('click', (e) => this.onOverlay(e));
             this.onKey = (e) => {
                 if (this.destroyed || document.querySelector('.modal-overlay.active')) return;
@@ -236,8 +261,14 @@ export default (function () {
             const c = this.st.b[d.i], dx = p.x - c.x, dy = p.y - c.y, len = Math.hypot(dx, dy);
             // Tirachinas: la chapa sale al lado contrario del arrastre
             if (len > 4) this.aim.a = Math.atan2(-dy, -dx);
-            this.aim.p = Math.max(0, Math.min(1, (len - RC * 0.6) / PULL));
+            this.aim.p = Math.max(0, Math.min(1, (len - RC * 0.6) / this.pullMax(d.i, dx / (len || 1), dy / (len || 1))));
             this.sendAim();
+        }
+        /** Arrastre para la fuerza máxima: menos si la chapa está cerca del borde de la pantalla (el dedo no puede ir más allá). */
+        pullMax(i, dx, dy) {
+            const c = this.st.b[i], o = this.toScreen(c.x, c.y), q = this.toScreen(c.x + dx, c.y + dy), ux = q.x - o.x, uy = q.y - o.y;
+            const tx = ux > 1e-6 ? (innerWidth - 10 - o.x) / ux : ux < -1e-6 ? (10 - o.x) / ux : Infinity, ty = uy > 1e-6 ? (innerHeight - 10 - o.y) / uy : uy < -1e-6 ? (10 - o.y) / uy : Infinity;
+            return Math.max(70, Math.min(PULL, Math.min(tx, ty) - RC * 0.6));
         }
         onRelease(e) {
             if (this.ff === e.pointerId) this.ff = null;
@@ -259,7 +290,7 @@ export default (function () {
             this.kind = kind; this.me = me;
             this.teams = teams;
             this.st = L.newGame(kick, target || this.target());
-            this.sim = null; this.cpuPlan = null; this.pendingRes = null; this.drag = null; this.goalFx = null; this.fx = [];
+            this.sim = null; this.cpuPlan = null; this.pendingRes = null; this.drag = null; this.goalFx = null; this.passFx = null; this.fx = []; this.trail = [];
             this.stats = this.newStats();
             this.startedAt = Date.now();
             this.overlay.hidden = true;
@@ -287,14 +318,16 @@ export default (function () {
             this.shotBy = this.st.turn;
             this.lastShot = shot;
             this.shotFrom = { x: this.st.b[shot.i].x, y: this.st.b[shot.i].y };
-            this.sim = L.createSim(this.st.b, shot);
-            this.acc = 0; this.evSeen = { hits: 0, kicks: 0, walls: 0 }; this.goalSeen = false;
+            this.sim = L.createSim(this.st.b, shot, this.st.hold); this.holdA = null; this.trail = [];
+            this.acc = 0; this.evSeen = { hits: 0, kicks: 0, walls: 0, held: false }; this.goalSeen = false;
             this.phase = 'moving'; this.drag = null;
             arcade.audio.play('cpFlick', shot.p);
             this.updateSide();
         }
         update(dt) {
             this.fx = this.fx.filter(f => (f.t += dt) < f.life);
+            this.t += dt;
+            if (this.passFx && (this.passFx.t += dt) > 1.5) this.passFx = null;
             if (this.goalFx) { this.goalFx.t += dt; if (this.goalFx.t > 2.2) this.goalFx = null; }
             if (this.cpuPlan) this.cpuStep(dt);
             if (this.phase === 'moving' && this.sim) {
@@ -304,7 +337,9 @@ export default (function () {
                 const bx = before.x, by = before.y;
                 while (this.acc >= L.DT && n < 3000) { L.step(this.sim); this.acc -= L.DT; n++; if (this.sim.done) break; }
                 const ball = this.sim.b[BALL];
-                this.spin += Math.hypot(ball.x - bx, ball.y - by) / RB;
+                const dx = ball.x - bx, dy = ball.y - by;
+                if (this.sim.held < 0) this.ball.roll(this.vertical ? dy : dx, this.vertical ? -dx : dy);
+                this.trail.push([ball.x, ball.y]); if (this.trail.length > 16) this.trail.shift();
                 this.sounds();
                 if (this.sim.done) this.shotEnded();
             }
@@ -315,6 +350,12 @@ export default (function () {
             if (ev.kicks.length > s.kicks) { arcade.audio.play('cpKick', Math.max(...ev.kicks.slice(s.kicks))); s.kicks = ev.kicks.length; }
             if (ev.hits.length > s.hits) { arcade.audio.play('cpClack', Math.max(...ev.hits.slice(s.hits))); s.hits = ev.hits.length; }
             if (ev.walls.length > s.walls) { if (Math.max(...ev.walls.slice(s.walls)) > 0.12) arcade.audio.play('cpWall'); s.walls = ev.walls.length; }
+            if (this.sim.held >= 0 && !s.held) {
+                s.held = true;
+                const b = this.sim.b[BALL], n = (this.st.passes | 0) + 1;
+                this.passFx = { t: 0, n, x: b.x, y: b.y, c: this.teams[this.shotBy].c2 };
+                arcade.audio.play('cpMagnet', n);
+            }
             if (this.sim.goal >= 0 && !this.goalSeen) {
                 this.goalSeen = true;
                 this.goalFx = { team: this.sim.goal, t: 0 };
@@ -343,32 +384,33 @@ export default (function () {
         packRes(r, sim) {
             const from = this.shotFrom || { x: MID_X };
             const long = r.goal >= 0 && !r.own && (r.goal === 0 ? from.x < MID_X : from.x > MID_X);
-            return { goal: r.goal, own: r.own, bank: !!r.bank, long, touched: !!(sim ? sim.ev.firstTouch >= 0 : r.touched) };
+            return { goal: r.goal, own: r.own, bank: !!r.bank, long, touched: !!(sim ? sim.ev.firstTouch >= 0 : r.touched), pass: r.pass | 0, limit: !!r.limit, after: r.after | 0 };
         }
         packState() {
             const s = this.st;
-            return { b: s.b.map(p => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100]), turn: s.turn, kick: s.kick, score: s.score.slice(), target: s.target, shots: s.shots, over: s.over, win: s.winner, reason: s.reason };
+            return { b: s.b.map(p => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100]), turn: s.turn, kick: s.kick, score: s.score.slice(), target: s.target, shots: s.shots, over: s.over, win: s.winner, reason: s.reason, ps: s.passes, hd: s.hold };
         }
         unpackState(p) {
             const s = this.st;
             s.b = p.b.map(v => ({ x: +v[0], y: +v[1], vx: 0, vy: 0 }));
-            Object.assign(s, { turn: p.turn, kick: p.kick, score: p.score.slice(), target: p.target, shots: p.shots, over: p.over, winner: p.win, reason: p.reason });
+            Object.assign(s, { turn: p.turn, kick: p.kick, score: p.score.slice(), target: p.target, shots: p.shots, over: p.over, winner: p.win, reason: p.reason, passes: Math.max(0, Math.min(MAX_PASSES - 1, p.ps | 0)), hold: Number.isInteger(p.hd) && L.team(p.hd) === p.turn && p.hd >= 0 && p.hd < BALL ? p.hd : -1 });
         }
 
         /** Contabiliza la jugada y pasa el turno (o termina). by = equipo que lanzó. */
         afterShot(res, by) {
             const s = this.stats;
             const counts = this.kind !== 'local';
-            if (counts && by === this.me) { s.shots++; if (res.touched) s.touches++; }
+            if (counts && by === this.me) { s.shots++; if (res.touched) s.touches++; if (res.pass) s.passes++; }
+            if (res.limit) this.toast(`🧲 ${MAX_PASSES} pases: turno ${this.kind === 'local' ? 'de ' + this.teams[1 - by].name : by === this.me ? 'del rival' : 'tuyo'}`);
             if (res.goal >= 0) {
                 const forMe = res.goal === this.me;
                 if (counts) {
-                    if (forMe) { s.goals++; if (res.long && by === this.me) s.longGoals++; if (res.bank && by === this.me) s.bankGoals++; }
+                    if (forMe) { s.goals++; if (by === this.me && res.after) { s.passGoals++; s.bestAssist = Math.max(s.bestAssist, res.after); } if (res.long && by === this.me) s.longGoals++; if (res.bank && by === this.me) s.bankGoals++; }
                     else { s.against++; if (res.own && by === this.me) s.ownGoals++; }
                     s.maxDeficit = Math.max(s.maxDeficit, this.st.score[1 - this.me] - this.st.score[this.me]);
                 }
                 const who = this.kind === 'local' ? this.teams[res.goal].name : forMe ? '¡Gol tuyo!' : this.kind === 'cpu' ? 'Gol de la CPU' : 'Gol del rival';
-                this.toast(`⚽ ${res.own ? 'Gol en propia puerta · ' : ''}${this.kind === 'local' ? 'Gol de ' + who : who}${res.long ? ' · ¡desde tu campo!' : ''}`);
+                this.toast(`⚽ ${res.own ? 'Gol en propia puerta · ' : ''}${this.kind === 'local' ? 'Gol de ' + who : who}${res.long ? ' · ¡desde tu campo!' : ''}${res.after && !res.own ? ` · tras ${res.after} ${res.after === 1 ? 'pase' : 'pases'}` : ''}`);
             }
             if (this.st.over) { this.finish(this.st.reason); return; }
             if (res.goal >= 0) this.later(() => arcade.audio.play('cpWhistle'), 350);
@@ -444,9 +486,8 @@ export default (function () {
         }
         tickClock() {
             const left = TURN_TIME - (Date.now() - this.turnStart) / 1000;
-            const el = this.$('#fc-clock');
             const txt = `⏱️ ${Math.max(0, Math.ceil(left))} s`;
-            if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('low', left < 6); }
+            for (const el of this.root.querySelectorAll('.fc-clock')) if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('low', left < 6); }
             if (left <= 0 && this.st.turn === this.me && !this.timedOut) {
                 this.timedOut = true;
                 this.drag = null;
@@ -494,7 +535,7 @@ export default (function () {
             const xp = Math.round((won ? 55 : 12) * mult);
             const result = arcade.finish({
                 game: 'chapas', mode, won, score, time, xp,
-                extra: { online, level: mode, reason, gf, ga, target: st.target, shots: s.shots, longGoals: s.longGoals, bankGoals: s.bankGoals,
+                extra: { online, level: mode, reason, gf, ga, target: st.target, shots: s.shots, longGoals: s.longGoals, bankGoals: s.bankGoals, passes: s.passes, passGoals: s.passGoals, bestAssist: s.bestAssist,
                     ownGoals: s.ownGoals, comeback: won && s.maxDeficit >= 2, cleanSheet: won && ga === 0 && reason === 'goals' }
             });
             arcade.audio.play(won ? 'win' : 'lose');
@@ -513,7 +554,7 @@ export default (function () {
                     emoji: won ? '🏆' : '⚽', kind: won ? 'win' : 'lose', title: won ? '¡VICTORIA!' : 'DERROTA',
                     subtitle: `${REASONS[reason] || ''} · ${gf} – ${ga} contra ${foe}`,
                     stats: [
-                        { label: 'Goles', value: `${gf} – ${ga}` }, { label: 'Tiros', value: String(s.shots) },
+                        { label: 'Goles', value: `${gf} – ${ga}` }, { label: 'Tiros', value: String(s.shots) }, { label: 'Pases', value: String(s.passes) },
                         { label: 'Tiempo', value: formatTime(time) }, { label: 'Puntuación', value: formatNumber(score) }
                     ],
                     result, actions
@@ -568,8 +609,8 @@ export default (function () {
             this.overlay.hidden = false;
             const best = arcade.stats('chapas');
             this.overlay.innerHTML = `<div class="ax-panel text-center">
-                <div class="fc-logo lh-1 justify-content-center"><span class="fc-logo-cap" aria-hidden="true"></span> CHAPAS</div>
-                <p class="ax-sub">Fútbol por turnos: lanza tus chapas contra el balón y marca ${this.target()} goles antes que tu rival.</p>
+                <div class="fc-logo lh-1 justify-content-center"><span class="fc-logo-cap" aria-hidden="true">${this.crest(this.myTeam(), 64)}</span> CHAPAS</div>
+                <p class="ax-sub">Fútbol por turnos: lanza tus chapas, pásate el balón y marca ${this.target()} goles antes que tu rival.</p>
                 <div class="fc-choices">
                     <button type="button" class="fc-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>
                     <button type="button" class="fc-choice" data-do="go-online"><span>🌐</span><strong>Online 1 contra 1</strong><small>Crea una sala o entra con un código</small></button>
@@ -579,13 +620,15 @@ export default (function () {
                 <details class="fc-rules text-start text-body-secondary"><summary>📖 Reglas</summary>
                     <ul>
                         <li>Cada equipo tiene 5 chapas. En tu turno lanzas <b>una</b>: arrástrala hacia atrás y suelta (más arrastre, más fuerza).</li>
-                        <li>Cuando todo se para, le toca al rival. Marcar no da otro tiro.</li>
+                        <li><b>Pases:</b> si el balón que has lanzado llega a otra chapa tuya, se le queda <b>pegado como a un imán</b> y vuelves a lanzar. La chapa que lo tiene lo lleva por delante de donde apuntes.</li>
+                        <li>Hay <b>${MAX_PASSES} pases como mucho</b> por jugada: al hacer el tercero le toca al rival y la cuenta vuelve a cero.</li>
+                        <li>Si no hay pase, cuando todo se para le toca al rival. Marcar no da otro tiro.</li>
                         <li>Es gol cuando el balón cruza entero la línea de gol. Tras un gol se recolocan las chapas y saca quien lo ha recibido.</li>
-                        <li>Las chapas no pueden entrar en las porterías; el balón rebota en las vallas y en los postes.</li>
+                        <li>Las chapas no pueden entrar en las porterías; el balón rebota en las vallas y en los postes. Si se queda parado sobre la línea de gol o en un córner, se saca un poco al campo.</li>
                         <li>Gana quien llega antes a ${this.target()} goles (cámbialo en los ajustes del juego: 2, 3 o 5).</li>
                         <li>Mientras ruedan las chapas, mantén pulsado sobre el campo para acelerar.</li>
                     </ul></details>
-                ${playing ? '<div class="ax-play-row"><button class="btn btn-ghost" data-do="close" type="button">▶ Volver al partido</button></div>' : ''}
+                <div class="ax-play-row fc-home-row${playing ? ' on' : ''}"><a class="btn btn-ghost fc-only-full" href="#/library">🏠 Biblioteca</a>${playing ? '<button class="btn btn-primary" data-do="close" type="button">▶ Volver al partido</button>' : ''}</div>
             </div>`;
         }
         showCpu() {
@@ -613,11 +656,7 @@ export default (function () {
             const key = t.id + ':' + size;
             this.crestCache = this.crestCache || {};
             if (!this.crestCache[key]) {
-                const c = document.createElement('canvas'), d = Math.ceil(size * 2);
-                c.width = d; c.height = d;
-                const x = c.getContext('2d'); x.scale(d / (RC * 2 + 8), d / (RC * 2 + 8));
-                drawCap(x, RC + 4, RC + 2, t, { flat: true });
-                this.crestCache[key] = c.toDataURL();
+                this.crestCache[key] = capSprite(t, size * 2 / 66, true).toDataURL();
             }
             return `<img class="fc-crest" src="${this.crestCache[key]}" width="${size}" height="${size}" alt="" />`;
         }
@@ -657,9 +696,11 @@ export default (function () {
             set('#fc-s0', String(st.score[0])); set('#fc-s1', String(st.score[1])); set('#fc-goal-to', `a ${st.target}`);
             [0, 1].forEach(i => {
                 const p = pl[i], t = this.teams[i], el = this.$('#fc-t' + i);
-                const html = `${this.crest(t, 30)}<span><b>${esc(local ? t.name : p.name)}${p.me ? ' <small>(tú)</small>' : ''}</b><small>${esc(local ? (i === 0 ? 'Izquierda' : 'Derecha') : t.name)}</small></span>`;
+                const html = `${this.crest(t, 38)}<span class="fc-team-txt"><b>${esc(local ? t.name : p.name.replace('CPU · ', 'CPU '))}${p.me ? ' <small>(tú)</small>' : ''}</b><small>${esc(local ? (i === 0 ? 'Izquierda' : 'Derecha') : t.name)}</small></span><span class="fc-pips" role="img" aria-label="Pases"><i></i><i></i><i></i></span>`;
                 if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+                el.style.setProperty('--t1', t.c1); el.style.setProperty('--t2', t.c2);
                 el.classList.toggle('turn', playing && st.turn === i);
+                el.querySelectorAll('.fc-pips i').forEach((d, k) => d.classList.toggle('on', playing && st.turn === i && k < (st.passes | 0)));
             });
             // Jugadores (con su icono, fondo y etiquetas)
             const card = (p, i) => ({ info: p, cls: playing && st.turn === i ? 'turn' : '', html: `
@@ -669,21 +710,24 @@ export default (function () {
                 ${playing && st.turn === i && this.cpuPlan ? '<span class="fc-thinking"><i></i><i></i><i></i></span>' : ''}` });
             playersMod.paintList(this.$('#fc-players'), pl.map(card), 'fc-pl');
             // Estado
+            const again = st.passes ? ` · pase ${st.passes}/${MAX_PASSES}` : '';
             let s;
             if (this.phase === 'menu') s = 'Elige un modo para empezar';
             else if (this.phase === 'over') s = local ? `🏆 Gana ${this.teams[st.winner].name}` : st.winner === this.me ? '🏆 ¡Has ganado!' : '🏁 Partido terminado';
             else if (this.phase === 'moving') s = this.sim && this.sim.goal >= 0 ? '⚽ ¡GOL!' : 'Las chapas ruedan…';
             else if (this.phase === 'wait') s = 'Sincronizando con tu rival…';
-            else if (local) s = `Lanza ${this.teams[st.turn].name}`;
-            else if (this.myTurn) s = '👟 Te toca: arrastra una chapa y suelta';
-            else s = this.kind === 'cpu' ? '🤖 Juega la CPU' : `Juega ${(this.lobby.peer && this.lobby.peer.name) || 'tu rival'}…`;
+            else if (local) s = `Lanza ${this.teams[st.turn].name}${again}`;
+            else if (this.myTurn) s = st.passes ? `🧲 Te vuelve a tocar${again}` : '👟 Te toca: arrastra una chapa y suelta';
+            else s = this.kind === 'cpu' ? `🤖 Juega la CPU${again}` : `Juega ${(this.lobby.peer && this.lobby.peer.name) || 'tu rival'}…`;
             set('#fc-status', s);
-            this.$('#fc-clock').hidden = !(online && this.phase === 'aim');
+            this.root.querySelectorAll('.fc-clock').forEach(el => { el.hidden = !(online && this.phase === 'aim'); });
+            set('#fc-status2', s);
+            this.$('.fc-bar [data-bar=resign]').disabled = !playing;
             this.$('#fc-resign').disabled = !playing;
             this.$('#fc-resign').textContent = local ? '🏳️ Terminar' : '🏳️ Rendirse';
             const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-            set('#fc-tip', coarse ? 'Pon el dedo en una de tus chapas, arrástralo hacia atrás y suelta: la chapa sale al lado contrario. Mantén pulsado mientras ruedan para acelerar.'
-                : 'Pincha una de tus chapas, arrastra hacia atrás y suelta: la chapa sale al lado contrario. Teclado: 1–5 elige chapa, ← → apuntan (Mayús: fino), ↑ ↓ fuerza, espacio lanza.');
+            set('#fc-tip', coarse ? 'Pon el dedo en una de tus chapas, arrástralo hacia atrás y suelta: la chapa sale al lado contrario. Si el balón llega a otra chapa tuya, se le pega y vuelves a lanzar (hasta 3 pases).'
+                : 'Pincha una de tus chapas, arrastra hacia atrás y suelta: la chapa sale al lado contrario. Si el balón llega a otra chapa tuya, se le pega y vuelves a lanzar (hasta 3 pases). Teclado: 1–5 elige chapa, ← → apuntan (Mayús: fino), ↑ ↓ fuerza, espacio lanza.');
             const pill = (id, v) => { const el = this.root.querySelector(`[data-pill="${id}"]`); if (el && el.textContent !== v) el.textContent = v; };
             pill('score', `${st.score[0]} – ${st.score[1]}`);
             pill('turn', !playing ? '–' : local ? this.teams[st.turn].name : st.turn === this.me ? 'Tú' : this.kind === 'cpu' ? 'CPU' : 'Rival');
@@ -691,152 +735,138 @@ export default (function () {
         }
 
         // ── Dibujo ──────────────────────────────────────────
-        draw() {
-            const ctx = this.ctx;
-            ctx.save();
-            ctx.clearRect(0, 0, this.cv.lw, this.cv.lh);
-            if (this.vertical) { ctx.translate(0, LW); ctx.rotate(-Math.PI / 2); }
-            this.drawPitch(ctx);
-            ctx.translate(MX, MY);
-            const b = this.sim ? this.sim.b : this.st.b;
-            const aiming = this.phase === 'aim' && !this.st.over;
-            const turnT = this.st.turn, glowMine = aiming && (this.myTurn || this.kind === 'local');
-            // Chapas y balón (sombras primero)
-            for (let i = 0; i < BALL; i++) {
-                const t = L.team(i), glow = aiming && t === turnT && (glowMine || this.cpuTurn || this.kind === 'online');
-                drawCap(ctx, b[i].x, b[i].y, this.teams[t], {
-                    glow: glow ? (i === this.sel ? 1 : this.hover === i ? 0.8 : 0.55) : 0,
-                    pulse: performance.now() / 1000, dim: aiming && t !== turnT
-                });
+        /** Dibuja algo derecho en el punto (x, y) del campo, aunque el campo esté girado. */
+        up(ctx, x, y, fn) { ctx.save(); ctx.translate(x, y); if (this.vertical) ctx.rotate(Math.PI / 2); fn(ctx); ctx.restore(); }
+        /** Dónde se ve el balón: pegado a su chapa, gira hacia donde se apunta. */
+        ballAt(dt) {
+            const st = this.st, b = this.sim ? this.sim.b : st.b, o = b[BALL], h = st.hold;
+            if (this.sim) { this.seen = { x: o.x, y: o.y }; return o; }
+            if (!(h >= 0) || this.phase !== 'aim') {
+                // Balón muerto que se saca al campo: se ve rodar hasta su sitio
+                const s = this.seen, far = s ? Math.hypot(o.x - s.x, o.y - s.y) : 0;
+                if (!s || far < 1 || far > 150) { this.seen = { x: o.x, y: o.y }; return o; }
+                const k = Math.min(1, dt * 7), dx = (o.x - s.x) * k, dy = (o.y - s.y) * k; s.x += dx; s.y += dy;
+                this.ball.roll(this.vertical ? dy : dx, this.vertical ? -dx : dy);
+                return s;
             }
-            drawBall(ctx, b[BALL].x, b[BALL].y, this.spin);
-            if (aiming && this.sel >= 0 && L.team(this.sel) === turnT) this.drawAim(ctx, b);
-            // Confeti del gol
+            const c = b[h], aim = this.sel === h && this.aim.p > 0.02, q = aim ? L.heldBall(b, h, this.aim.a) : o, a = Math.atan2(q.y - c.y, q.x - c.x);
+            if (this.holdA === null) this.holdA = Math.atan2(o.y - c.y, o.x - c.x);
+            const d = Math.atan2(Math.sin(a - this.holdA), Math.cos(a - this.holdA)), s = d * Math.min(1, dt * 16);
+            this.holdA += s; this.ball.roll(s * RC * 0.6, s * RC * 0.4);
+            return { x: c.x + Math.cos(this.holdA) * (RC + RB), y: c.y + Math.sin(this.holdA) * (RC + RB) };
+        }
+        draw(dt = 0.016) {
+            const ctx = this.ctx, { lw, lh, scale } = this.cv, S = this.stadium, b = this.sim ? this.sim.b : this.st.b;
+            S.prepare({ lw, lh, mx: this.mx, my: this.my, vertical: this.vertical, scale }, this.teams);
+            ctx.drawImage(S.base, 0, 0, lw, lh);
+            const aiming = this.phase === 'aim' && !this.st.over, turnT = this.st.turn, ball = this.ballAt(dt);
+            ctx.save(); S.toField(ctx);
+            // Las que pueden lanzar llevan un aro de luz en el césped
+            if (aiming) for (const i of L.capsOf(turnT)) this.drawRing(ctx, b[i], this.teams[turnT], i === this.sel ? 1 : this.hover === i ? 0.85 : 0.5);
+            this.drawTrail(ctx);
+            if (aiming && this.sel >= 0 && L.team(this.sel) === turnT) this.drawAim(ctx, b, ball);
+            const held = this.sim ? this.sim.held : this.st.hold;
+            if (held >= 0) this.drawMagnet(ctx, b[held], ball, this.teams[L.team(held)]);
+            for (let i = 0; i < BALL; i++) this.up(ctx, b[i].x, b[i].y, (c) => drawCap(c, 0, 0, this.teams[L.team(i)], scale));
+            this.up(ctx, ball.x, ball.y, (c) => this.ball.draw(c, 0, 0));
+            ctx.restore();
+            ctx.drawImage(S.top, 0, 0, lw, lh);
+            ctx.save(); S.toField(ctx);
+            if (aiming && this.sel >= 0 && this.aim.p >= 0.02 && this.myTurn) this.drawPower(ctx, b[this.sel]);
             for (const f of this.fx) {
-                const k = f.t / f.life;
-                ctx.globalAlpha = 1 - k; ctx.fillStyle = f.c;
-                ctx.fillRect(f.x + f.vx * f.t, f.y + f.vy * f.t + 160 * f.t * f.t, 6, 6);
+                const k = f.t / f.life; ctx.globalAlpha = 1 - k * k; ctx.fillStyle = f.c;
+                ctx.save(); ctx.translate(f.x + f.vx * f.t * (1 - k * 0.4), f.y + f.vy * f.t * (1 - k * 0.4)); ctx.rotate(f.t * f.vx * 0.05); ctx.fillRect(-4, -2.5, 8, 5 * Math.abs(Math.cos(f.t * 9 + f.vy))); ctx.restore();
             }
             ctx.globalAlpha = 1;
+            if (this.passFx) this.drawPass(ctx, this.passFx);
             ctx.restore();
             if (this.goalFx) this.drawGoalBanner(ctx);
         }
-        drawPitch(ctx) {
-            // Fondo (césped de fuera) y vallas
-            ctx.fillStyle = '#145a2c'; ctx.fillRect(0, 0, LW, LH);
-            const boards = (x, y, w, h, vert) => {
-                const n = vert ? 2 : 4;
-                for (let k = 0; k < n; k++) {
-                    const bx = vert ? x : x + k * w / n + 4, by = vert ? y + k * h / n + 4 : y, bw = vert ? w : w / n - 8, bh = vert ? h / n - 8 : h;
-                    const g = ctx.createLinearGradient(bx, by, bx, by + bh);
-                    const cols = [['#1e40af', '#1d4ed8'], ['#15803d', '#16a34a'], ['#b45309', '#d97706'], ['#6d28d9', '#7c3aed']][k % 4];
-                    g.addColorStop(0, cols[0]); g.addColorStop(1, cols[1]);
-                    ctx.fillStyle = g; ctx.fillRect(bx, by, bw, bh);
-                    ctx.save(); ctx.translate(bx + bw / 2, by + bh / 2); if (vert) ctx.rotate(-Math.PI / 2);
-                    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `800 italic ${vert ? 13 : 15}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText(k % 2 ? 'CHAPAS' : 'NEXUS ARCADE', 0, 1); ctx.restore();
-                }
-            };
-            boards(MX + 30, 8, W - 60, 28, false);
-            boards(MX + 30, LH - 36, W - 60, 28, false);
-            boards(8, MY, 22, GY0 - 14, true); boards(8, MY + GY1 + 14, 22, H - GY1 - 14, true);
-            boards(LW - 30, MY, 22, GY0 - 14, true); boards(LW - 30, MY + GY1 + 14, 22, H - GY1 - 14, true);
-            ctx.save(); ctx.translate(MX, MY);
-            // Franjas de césped
-            const stripes = 12;
-            for (let k = 0; k < stripes; k++) { ctx.fillStyle = k % 2 ? '#3fa33a' : '#4bb543'; ctx.fillRect(k * W / stripes, 0, W / stripes + 0.5, H); }
-            const v = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.62);
-            v.addColorStop(0, 'rgba(255,255,255,.08)'); v.addColorStop(1, 'rgba(0,0,0,.2)');
-            ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-            // Líneas
-            ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
-            ctx.strokeRect(0, 0, W, H);
-            ctx.beginPath(); ctx.moveTo(MID_X, 0); ctx.lineTo(MID_X, H); ctx.stroke();
-            ctx.beginPath(); ctx.arc(MID_X, MID_Y, L.CIRCLE, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(MID_X, MID_Y, 5, 0, Math.PI * 2); ctx.fill();
-            for (const s of [0, 1]) {
-                const x0 = s ? W : 0, d = s ? -1 : 1;
-                ctx.strokeRect(Math.min(x0, x0 + d * 160), MID_Y - 165, 160, 330);
-                ctx.strokeRect(Math.min(x0, x0 + d * 60), MID_Y - 100, 60, 200);
-                ctx.beginPath(); ctx.arc(x0 + d * 115, MID_Y, 4, 0, Math.PI * 2); ctx.fill();
-                const pa = Math.acos(45 / 80);
-                ctx.beginPath(); if (s) ctx.arc(W - 115, MID_Y, 80, Math.PI - pa, Math.PI + pa); else ctx.arc(115, MID_Y, 80, -pa, pa); ctx.stroke();
-                for (const y of [0, H]) {
-                    const a0 = s ? (y ? Math.PI : Math.PI / 2) : (y ? Math.PI * 1.5 : 0);
-                    ctx.beginPath(); ctx.arc(x0, y, 16, a0, a0 + Math.PI / 2); ctx.stroke();
-                }
-            }
-            // Porterías: red, postes y larguero
-            for (const s of [0, 1]) {
-                const x0 = s ? W : -GD;
-                ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x0, GY0, GD, GY1 - GY0);
-                ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1;
-                ctx.beginPath();
-                for (let y = GY0; y <= GY1; y += 12) { ctx.moveTo(x0, y); ctx.lineTo(x0 + GD, y); }
-                for (let x = 0; x <= GD; x += 12) { ctx.moveTo(x0 + x, GY0); ctx.lineTo(x0 + x, GY1); }
-                ctx.stroke();
-                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(s ? W : 0, GY0); ctx.lineTo(s ? W + GD : -GD, GY0); ctx.lineTo(s ? W + GD : -GD, GY1); ctx.lineTo(s ? W : 0, GY1); ctx.stroke();
-                ctx.fillStyle = '#ffffff';
-                for (const y of [GY0, GY1]) { ctx.beginPath(); ctx.arc(s ? W : 0, y, 6, 0, Math.PI * 2); ctx.fill(); }
-                ctx.lineCap = 'butt';
+        drawRing(ctx, c, t, k) {
+            const p = Nexus.ui.fx.reduced() ? 0.5 : 0.5 + Math.sin(this.t * 3.4) * 0.5, r0 = RC + 13 + p * 3;
+            const g = ctx.createRadialGradient(c.x, c.y, RC - 2, c.x, c.y, r0); g.addColorStop(0, alpha(t.c2, 0.75 * k)); g.addColorStop(1, alpha(t.c2, 0));
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, r0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = `rgba(255,255,255,${0.75 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(c.x, c.y, RC + 3.5, 0, Math.PI * 2); ctx.stroke();
+        }
+        drawTrail(ctx) {
+            const T = this.trail; if (!T.length) return;
+            if (this.phase !== 'moving') { T.shift(); }
+            ctx.lineCap = 'round'; const c = this.teams[this.shotBy || 0].c2;
+            for (let i = 1; i < T.length; i++) { const k = i / T.length; if (Math.hypot(T[i][0] - T[i - 1][0], T[i][1] - T[i - 1][1]) < 1.5) continue; ctx.strokeStyle = alpha(c, k * 0.5); ctx.lineWidth = RB * 1.7 * k; ctx.beginPath(); ctx.moveTo(T[i - 1][0], T[i - 1][1]); ctx.lineTo(T[i][0], T[i][1]); ctx.stroke(); }
+            ctx.lineCap = 'butt';
+        }
+        /** El imán: líneas de fuerza entre la chapa y el balón pegado. */
+        drawMagnet(ctx, c, o, t) {
+            const a = Math.atan2(o.y - c.y, o.x - c.x), still = Nexus.ui.fx.reduced();
+            ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(a);
+            const g = ctx.createRadialGradient(RC + RB, 0, 2, RC + RB, 0, 40); g.addColorStop(0, alpha(t.c2, 0.7)); g.addColorStop(1, alpha(t.c2, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(RC + RB, 0, 40, 0, Math.PI * 2); ctx.fill();
+            for (let k = 0; k < 3; k++) {
+                const q = still ? k / 3 : (k / 3 + this.t * 0.9) % 1, h = 13 + q * 26;
+                ctx.strokeStyle = alpha(t.c2, (1 - q) * 0.95); ctx.lineWidth = 2;
+                for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(RC * 0.5, s * RC * 0.82); ctx.bezierCurveTo(RC + 4, s * (h + 12), RC + RB * 2 + q * 8, s * (h + 4), RC + RB * 2 + 1 + q * 4, s * 3); ctx.stroke(); }
             }
             ctx.restore();
         }
-        drawAim(ctx, b) {
-            const c = b[this.sel], a = this.aim.a, p = this.aim.p, dx = Math.cos(a), dy = Math.sin(a);
-            const mine = this.myTurn;
-            // Anillo de la chapa elegida
-            ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
-            ctx.beginPath(); ctx.arc(c.x, c.y, RC + 12, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        drawAim(ctx, b, ball) {
+            const st = this.st, i = this.sel, c = b[i], { a, p } = this.aim, dx = Math.cos(a), dy = Math.sin(a), mine = this.myTurn, own = L.capsOf(st.turn);
             if (p < 0.02) return;
-            // Guía hasta el primer choque (y salida del balón si se le da)
+            // Guía: hasta el primer choque y hacia dónde saldrá el balón; si va a una chapa tuya, se marca el pase
             if (mine && arcade.settings.get('chapas.guide') !== false) {
-                const tr = L.traceAim(b, this.sel, a);
-                ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 7]);
-                ctx.beginPath(); ctx.moveTo(c.x + dx * RC, c.y + dy * RC); ctx.lineTo(tr.x, tr.y); ctx.stroke(); ctx.setLineDash([]);
-                if (tr.i !== undefined) {
-                    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.arc(tr.x, tr.y, RC, 0, Math.PI * 2); ctx.stroke();
-                    if (tr.i === BALL) {
-                        const o = b[BALL], nx = o.x - tr.x, ny = o.y - tr.y, nl = Math.hypot(nx, ny) || 1;
-                        ctx.strokeStyle = 'rgba(250, 204, 21, .9)'; ctx.lineWidth = 2.5;
-                        ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + nx / nl * 120, o.y + ny / nl * 120); ctx.stroke();
-                    }
+                const carried = st.hold === i && Math.hypot(ball.x - c.x - dx * (RC + RB), ball.y - c.y - dy * (RC + RB)) < 14;
+                const tr = carried ? { i: BALL, x: c.x, y: c.y } : L.traceAim(b, i, a);
+                ctx.setLineDash([3, 8]); ctx.lineCap = 'round'; ctx.lineDashOffset = Nexus.ui.fx.reduced() ? 0 : -this.t * 30; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.4;
+                if (!carried) { ctx.beginPath(); ctx.moveTo(c.x + dx * RC, c.y + dy * RC); ctx.lineTo(tr.x, tr.y); ctx.stroke(); }
+                ctx.setLineDash([]);
+                if (tr.i !== undefined && !carried) { ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(tr.x, tr.y, RC, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+                if (tr.i === BALL) {
+                    const o = carried ? { x: c.x + dx * (RC + RB), y: c.y + dy * (RC + RB) } : b[BALL], ba = Math.atan2(o.y - tr.y, o.x - tr.x), hit = L.traceAim(b, BALL, ba, o, [i]);
+                    const len = Math.min(carried ? 330 : 230, hit.t), mate = hit.i !== undefined && own.includes(hit.i) ? b[hit.i] : null, x1 = o.x + Math.cos(ba) * len, y1 = o.y + Math.sin(ba) * len;
+                    const g = ctx.createLinearGradient(o.x, o.y, x1, y1); g.addColorStop(0, 'rgba(255,214,64,.95)'); g.addColorStop(1, `rgba(255,214,64,${mate && len === hit.t ? 0.9 : 0.05})`);
+                    ctx.strokeStyle = g; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(x1, y1); ctx.stroke();
+                    if (mate) { ctx.strokeStyle = '#ffd640'; ctx.lineWidth = 3; ctx.setLineDash([9, 6]); ctx.lineDashOffset = this.t * 22; ctx.beginPath(); ctx.arc(mate.x, mate.y, RC + 9, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
                 }
+                ctx.lineCap = 'butt';
             }
-            // Flecha de fuerza (verde → amarillo → rojo)
-            const len = RC + 18 + p * 150;
-            const col = p < 0.5 ? `hsl(${110 - p * 120}, 90%, 55%)` : `hsl(${50 - (p - 0.5) * 100}, 95%, 55%)`;
-            const sx = c.x + dx * (RC + 6), sy = c.y + dy * (RC + 6), ex = c.x + dx * len, ey = c.y + dy * len, px = -dy, py = dx;
-            ctx.save(); ctx.globalAlpha = mine ? 1 : 0.7;
-            ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 11; ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-            ctx.strokeStyle = col; ctx.lineWidth = 7;
-            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-            ctx.fillStyle = col; ctx.beginPath();
-            ctx.moveTo(ex + dx * 20, ey + dy * 20); ctx.lineTo(ex + px * 13, ey + py * 13); ctx.lineTo(ex - px * 13, ey - py * 13); ctx.closePath(); ctx.fill();
-            ctx.lineCap = 'butt'; ctx.restore();
-            // Porcentaje
-            if (mine) {
-                ctx.fillStyle = '#fff'; ctx.font = '800 15px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3;
-                const tx = c.x - dx * (RC + 24), ty = c.y - dy * (RC + 24), txt = Math.round(p * 100) + '%';
-                // En vertical el campo está girado: el texto se endereza
-                ctx.save(); ctx.translate(tx, ty); if (this.vertical) ctx.rotate(Math.PI / 2);
-                ctx.strokeText(txt, 0, 0); ctx.fillText(txt, 0, 0); ctx.restore();
-            }
+            // Tensión del tirachinas por detrás y flecha de fuerza por delante (verde → amarillo → rojo)
+            const hue = 130 - p * 128, len = RC + 26 + p * 120, w = 6 + p * 5;
+            ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(a); ctx.globalAlpha = mine ? 1 : 0.75;
+            const t = ctx.createLinearGradient(-RC, 0, -RC - 30 - p * 90, 0); t.addColorStop(0, `hsla(${hue},95%,62%,.6)`); t.addColorStop(1, `hsla(${hue},95%,62%,0)`); ctx.fillStyle = t; ctx.beginPath(); ctx.moveTo(-RC * 0.6, -RC * 0.7); ctx.lineTo(-RC - 30 - p * 90, 0); ctx.lineTo(-RC * 0.6, RC * 0.7); ctx.fill();
+            const f = ctx.createLinearGradient(RC, 0, len, 0); f.addColorStop(0, `hsla(${hue + 24},95%,60%,.25)`); f.addColorStop(1, `hsl(${hue},95%,56%)`);
+            ctx.shadowColor = `hsl(${hue},95%,50%)`; ctx.shadowBlur = 12 * this.cv.scale; ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(RC + 6, -w * 0.4); ctx.lineTo(len, -w); ctx.lineTo(len - 5, -w * 2.1); ctx.lineTo(len + 24, 0); ctx.lineTo(len - 5, w * 2.1); ctx.lineTo(len, w); ctx.lineTo(RC + 6, w * 0.4); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+        drawPower(ctx, c) {
+            const { a, p } = this.aim, d = RC + 27;
+            this.up(ctx, c.x - Math.cos(a) * d, c.y - Math.sin(a) * d, () => {
+                ctx.font = '800 15px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(8,10,28,.86)'; ctx.beginPath(); ctx.roundRect(-25, -13, 50, 26, 13); ctx.fill();
+                ctx.fillStyle = `hsl(${130 - p * 128}, 95%, 66%)`; ctx.fillText(Math.round(p * 100) + '%', 0, 1);
+            });
+        }
+        /** «PASE 2/3» en el sitio donde se ha pegado el balón. */
+        drawPass(ctx, f) {
+            const k = f.t, o = this.sim ? this.sim.b[BALL] : f; if (this.sim) { f.x = o.x; f.y = o.y; }
+            for (const q of [0, 0.14]) { const u = (k - q) / 0.55; if (u > 0 && u < 1) { ctx.strokeStyle = alpha(f.c, 1 - u); ctx.lineWidth = 5 * (1 - u) + 1; ctx.beginPath(); ctx.arc(f.x, f.y, 14 + u * 70, 0, Math.PI * 2); ctx.stroke(); } }
+            const al = k < 0.12 ? k / 0.12 : k > 1.15 ? Math.max(0, (1.5 - k) / 0.35) : 1, last = f.n >= MAX_PASSES, edge = this.toCanvas(f.x, f.y).y < 120;
+            this.up(ctx, f.x, f.y, () => {
+                ctx.globalAlpha = al; ctx.translate(0, (edge ? 58 : -58) - Math.min(1, k * 3) * 10); const s = 0.7 + Math.min(1, k / 0.16) * 0.3; ctx.scale(s, s);
+                ctx.font = '900 22px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const txt = `PASE ${f.n}/${MAX_PASSES}`, w = ctx.measureText(txt).width + 30;
+                ctx.fillStyle = 'rgba(8,10,28,.88)'; ctx.beginPath(); ctx.roundRect(-w / 2, -18, w, 36, 18); ctx.fill(); ctx.strokeStyle = last ? '#ff6b5e' : f.c; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#fff'; ctx.fillText(txt, 0, 1); ctx.globalAlpha = 1;
+            });
         }
         drawGoalBanner(ctx) {
-            const g = this.goalFx, k = g.t, lw = this.cv.lw, lh = this.cv.lh;
-            const a = k < 0.2 ? k / 0.2 : k > 1.8 ? Math.max(0, (2.2 - k) / 0.4) : 1;
-            const sc = 0.6 + Math.min(1, k / 0.25) * 0.4 + Math.sin(k * 8) * 0.02;
-            const t = this.teams[g.team];
+            const k = this.goalFx.t, { lw, lh } = this.cv, t = this.teams[this.goalFx.team];
+            const a = k < 0.18 ? k / 0.18 : k > 1.8 ? Math.max(0, (2.2 - k) / 0.4) : 1, size = Math.min(150, lw / 5.4), hh = size * 0.95, slide = (1 - Math.min(1, k / 0.28)) ** 3;
             ctx.save(); ctx.globalAlpha = a;
-            ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, lh / 2 - 70, lw, 140);
-            ctx.translate(lw / 2, lh / 2); ctx.scale(sc, sc);
-            ctx.font = '900 italic 96px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.lineWidth = 10; ctx.strokeStyle = t.c1; ctx.strokeText('¡GOOOL!', 0, 0);
-            ctx.fillStyle = '#fff'; ctx.fillText('¡GOOOL!', 0, 0);
+            ctx.fillStyle = 'rgba(3,5,18,.5)'; ctx.fillRect(0, 0, lw, lh);
+            ctx.translate(lw / 2, lh / 2); ctx.transform(1, 0, -0.16, 1, 0, 0);
+            const g = ctx.createLinearGradient(-lw * 0.7, 0, lw * 0.7, 0); g.addColorStop(0, alpha(t.c1, 0)); g.addColorStop(0.22, shade(t.c1, -0.25)); g.addColorStop(0.5, t.c1); g.addColorStop(0.78, shade(t.c1, -0.25)); g.addColorStop(1, alpha(t.c1, 0));
+            ctx.fillStyle = g; ctx.fillRect(-lw * 0.7, -hh * 0.72, lw * 1.4, hh * 1.44);
+            ctx.fillStyle = t.c2; ctx.fillRect(-lw * 0.7 - slide * lw, -hh * 0.72 - 5, lw * 1.4, 4); ctx.fillRect(-lw * 0.7 + slide * lw, hh * 0.72 + 1, lw * 1.4, 4);
+            const sw = ((k * 1.3) % 1.6 - 0.3) * lw * 1.4 - lw * 0.7, h = ctx.createLinearGradient(sw - 120, 0, sw + 120, 0); h.addColorStop(0, 'rgba(255,255,255,0)'); h.addColorStop(0.5, 'rgba(255,255,255,.3)'); h.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = h; ctx.fillRect(sw - 120, -hh * 0.72, 240, hh * 1.44);
+            ctx.translate(-slide * lw * 0.6, 0); ctx.font = `900 ${size}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillText('¡GOL!', 5, 9); const f = ctx.createLinearGradient(0, -size * 0.4, 0, size * 0.4); f.addColorStop(0, '#ffffff'); f.addColorStop(1, '#cfd8ee'); ctx.fillStyle = f; ctx.fillText('¡GOL!', 0, 3);
             ctx.restore();
         }
 
@@ -862,90 +892,6 @@ export default (function () {
             if (this.resultModal) this.resultModal.close();
             this.lobby.destroy();
         }
-    }
-
-    // ── Dibujo de piezas ────────────────────────────────────
-    /** Chapa: sombra, canto en relieve, cara con degradado, aro y emblema. opts: { glow, pulse, dim, flat } */
-    function drawCap(ctx, x, y, t, opts = {}) {
-        const r = RC;
-        ctx.save();
-        if (opts.glow) {
-            const k = 0.75 + Math.sin(opts.pulse * 4) * 0.25;
-            const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, r + 16);
-            g.addColorStop(0, `rgba(165, 243, 252, ${0.55 * opts.glow * k})`); g.addColorStop(1, 'rgba(165, 243, 252, 0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r + 16, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = `rgba(207, 250, 254, ${0.9 * opts.glow})`; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.arc(x, y + 1, r + 3, 0, Math.PI * 2); ctx.stroke();
-        }
-        if (!opts.flat) { ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 7, r, r * 0.92, 0, 0, Math.PI * 2); ctx.fill(); }
-        // Canto
-        ctx.fillStyle = shade(t.c1, -0.45); ctx.beginPath(); ctx.arc(x, y + 5, r, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = shade(t.c2, -0.15); ctx.beginPath(); ctx.arc(x, y + 3, r, 0, Math.PI * 2); ctx.fill();
-        // Cara
-        const f = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.15, x, y, r);
-        f.addColorStop(0, shade(t.c1, 0.35)); f.addColorStop(0.7, t.c1); f.addColorStop(1, shade(t.c1, -0.3));
-        ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = t.c2; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r - 5, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r - 7.5, 0, Math.PI * 2); ctx.stroke();
-        // Emblema
-        ctx.fillStyle = t.c2; ctx.strokeStyle = t.c2;
-        emblem(ctx, t.sym, x, y, r * 0.52);
-        // Brillo
-        const sh = ctx.createLinearGradient(x, y - r, x, y + r * 0.2);
-        sh.addColorStop(0, 'rgba(255,255,255,.38)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(x, y - r * 0.42, r * 0.72, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-        if (opts.dim) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
-        ctx.restore();
-    }
-    function emblem(ctx, sym, x, y, s) {
-        ctx.beginPath();
-        if (sym === 'bolt') {
-            ctx.moveTo(x + s * 0.15, y - s); ctx.lineTo(x - s * 0.55, y + s * 0.12); ctx.lineTo(x - s * 0.02, y + s * 0.12);
-            ctx.lineTo(x - s * 0.18, y + s); ctx.lineTo(x + s * 0.58, y - s * 0.18); ctx.lineTo(x + s * 0.06, y - s * 0.18); ctx.closePath(); ctx.fill();
-        } else if (sym === 'flame') {
-            ctx.moveTo(x, y - s); ctx.bezierCurveTo(x + s * 0.9, y - s * 0.2, x + s * 0.8, y + s, x, y + s);
-            ctx.bezierCurveTo(x - s * 0.8, y + s, x - s * 0.9, y - s * 0.1, x - s * 0.25, y - s * 0.35);
-            ctx.bezierCurveTo(x - s * 0.2, y + s * 0.1, x + s * 0.1, y + s * 0.1, x, y - s); ctx.fill();
-        } else if (sym === 'wave') {
-            ctx.lineWidth = s * 0.28; ctx.lineCap = 'round';
-            for (const o of [-0.4, 0.3]) { ctx.moveTo(x - s * 0.9, y + o * s); ctx.bezierCurveTo(x - s * 0.45, y + (o - 0.55) * s, x - s * 0.05, y + (o + 0.55) * s, x + s * 0.4, y + o * s); ctx.quadraticCurveTo(x + s * 0.7, y + (o - 0.3) * s, x + s * 0.9, y + o * s); }
-            ctx.stroke(); ctx.lineCap = 'butt';
-        } else if (sym === 'leaf') {
-            ctx.moveTo(x - s * 0.85, y + s * 0.85); ctx.bezierCurveTo(x - s, y - s * 0.6, x + s * 0.2, y - s, x + s * 0.85, y - s * 0.85);
-            ctx.bezierCurveTo(x + s, y + s * 0.2, x - s * 0.1, y + s, x - s * 0.85, y + s * 0.85); ctx.fill();
-            ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - s * 0.7, y + s * 0.7); ctx.lineTo(x + s * 0.55, y - s * 0.55); ctx.stroke();
-        } else if (sym === 'moon') {
-            ctx.arc(x, y, s * 0.9, Math.PI * 0.3, Math.PI * 1.7, false);
-            ctx.arc(x + s * 0.42, y - s * 0.05, s * 0.72, Math.PI * 1.45, Math.PI * 0.55, true); ctx.closePath(); ctx.fill();
-        } else {
-            for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? s * 0.42 : s; ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-            ctx.closePath(); ctx.fill();
-        }
-    }
-    /** Balón: blanco con parches negros que giran con el recorrido. */
-    function drawBall(ctx, x, y, spin) {
-        const r = RB;
-        ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x + 2.5, y + 4, r, r * 0.88, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#fafafa'; ctx.fill();
-        ctx.save(); ctx.clip();
-        ctx.fillStyle = '#111827';
-        const rot = spin * 0.6;
-        const pent = (cx, cy, s, a0) => { ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = a0 + k * Math.PI * 2 / 5; ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * s, cy + Math.sin(a) * s); } ctx.closePath(); ctx.fill(); };
-        const ox = Math.sin(spin * 0.35) * r * 0.25;
-        pent(x + ox, y, r * 0.36, rot);
-        for (let k = 0; k < 5; k++) { const a = rot + Math.PI / 5 + k * Math.PI * 2 / 5; pent(x + ox + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.3, a); }
-        ctx.restore();
-        const sh = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r * 1.05);
-        sh.addColorStop(0, 'rgba(255,255,255,.7)'); sh.addColorStop(0.4, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)');
-        ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-    }
-    /** Aclara (k > 0) u oscurece (k < 0) un color #rrggbb. */
-    function shade(hex, k) {
-        const n = parseInt(hex.slice(1), 16), ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-        const out = ch.map(c => Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k)));
-        return `rgb(${out[0]}, ${out[1]}, ${out[2]})`;
     }
 
     const plugin = definePlugin({ chapas: (root) => new ChapasGame(root) });

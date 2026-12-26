@@ -95,7 +95,7 @@ const overlaps = (b) => { for (let i = 0; i <= BALL; i++) for (let k = i + 1; k 
         const st = L.newGame(g % 2, 99);
         for (let k = 0; k < 40; k++) {
             const i = L.capsOf(st.turn)[Math.floor(r() * 5)];
-            const sim = L.run(L.createSim(st.b, { i, a: r() * Math.PI * 2, p: r() }));
+            const sim = L.run(L.createSim(st.b, { i, a: r() * Math.PI * 2, p: r() }, st.hold));
             maxT = Math.max(maxT, sim.t);
             for (let j = 0; j <= BALL; j++) {
                 const p = sim.b[j], rr = L.radius(j), inGoal = j === BALL && p.y > GY0 && p.y < GY1;
@@ -108,6 +108,46 @@ const overlaps = (b) => { for (let i = 0; i <= BALL; i++) for (let k = i + 1; k 
     check(out === 0, `${n} tiros al azar: nada se sale del campo`);
     check(ov <= 2, `${n} tiros al azar: sin solapes al pararse (${ov})`);
     check(maxT < 30, `cada jugada termina sola (la más larga: ${maxT.toFixed(1)} s)`);
+}
+
+// ── Pases (imán) ──
+{
+    const near = (b, k) => Math.abs(Math.hypot(b[k].x - b[BALL].x, b[k].y - b[BALL].y) - RC - RB) < 0.5;
+    const st = setup({ 1: [300, 300], 10: [345, 300], 2: [600, 310] });
+    const sim = L.run(L.createSim(st.b, { i: 1, a: 0, p: 0.4 }));
+    check(sim.held === 2 && near(sim.b, 2), 'el balón que llega a otra chapa tuya se le queda pegado');
+    let r = L.judge(st, sim);
+    check(r.pass === 1 && !r.limit && st.turn === 0 && st.passes === 1 && st.hold === 2, 'pase 1: vuelves a lanzar');
+    // La chapa que lo tiene lo lleva por delante de donde apunta
+    const h = L.heldBall(st.b, 2, -Math.PI / 2);
+    check(Math.abs(h.x - st.b[2].x) < 0.1 && h.y < st.b[2].y - RC, 'el balón pegado gira alrededor de la chapa hacia donde apunta');
+    st.b[3].x = st.b[2].x; st.b[3].y = st.b[2].y - 170;
+    r = L.judge(st, L.run(L.createSim(st.b, { i: 2, a: -Math.PI / 2, p: 0.35 }, st.hold)));
+    check(r.pass === 2 && st.turn === 0 && st.hold === 3, 'pase 2, lanzando la chapa que tenía el balón: sigues');
+    st.b[4].x = st.b[3].x - 200; st.b[4].y = st.b[3].y;
+    r = L.judge(st, L.run(L.createSim(st.b, { i: 3, a: Math.PI, p: 0.35 }, st.hold)));
+    check(r.pass === 3 && r.limit && st.turn === 1 && st.passes === 0 && st.hold === -1, 'pase 3: le toca al rival y el contador vuelve a cero');
+}
+{
+    const st = setup({ 1: [300, 300], 10: [345, 300], 6: [600, 305] });
+    const sim = L.run(L.createSim(st.b, { i: 1, a: 0, p: 0.4 })); const r = L.judge(st, sim);
+    check(sim.held < 0 && r.pass === 0 && st.turn === 1, 'en una chapa rival rebota: no hay pase');
+    const s2 = setup({ 1: [300, 300], 10: [345, 300] }); s2.passes = 2; s2.hold = 1;
+    L.judge(s2, L.run(L.createSim(s2.b, { i: 1, a: 0, p: 0.3 }, 1)));
+    check(s2.turn === 1 && s2.passes === 0 && s2.hold === -1, 'un tiro sin pase acaba la jugada y pone el contador a cero');
+    const s3 = setup({ 1: [300, 300], 10: [345, 300] }); s3.passes = 1; s3.hold = 1; L.skipTurn(s3);
+    check(s3.turn === 1 && s3.passes === 0 && s3.hold === -1, 'perder el turno por tiempo también lo pone a cero');
+    const s4 = setup({ 1: [700, 300], 10: [660, 300] }); s4.passes = 2; s4.hold = 1;
+    const g = L.judge(s4, L.run(L.createSim(s4.b, { i: 1, a: 0, p: 0.7 }, 1)));
+    check(g.goal === 0 && g.after === 2 && s4.passes === 0, 'gol tras dos pases, con el balón que estaba detrás de la chapa');
+    const s5 = setup({ 1: [RC + 1, 200], 10: [RC + 1, 240] }); const h = L.heldBall(s5.b, 1, Math.PI);
+    check(h.x === RC + 1 && h.y === 240, 'si delante no cabe (valla), el balón se queda donde estaba');
+}
+
+// ── Balón muerto ──
+for (const [x, y, m] of [[W + 12, 254, 'sobre la línea de gol'], [13, H - 13, 'en un córner']]) {
+    const st = setup({ 10: [x, y], 2: [x > MID_X ? W - 78 : 62, y > 300 ? H - 62 : y] }); L.judge(st, L.run(L.createSim(st.b, { i: 0, a: 1, p: 0.05 })));
+    const o = st.b[BALL]; check(o.x > 30 && o.x < W - 30 && !overlaps(st.b) && Math.hypot(o.x - x, o.y - y) < 160, `balón parado ${m}: vuelve al campo, sin pisar chapas`);
 }
 
 // ── Fin de partido ──
@@ -141,16 +181,19 @@ const overlaps = (b) => { for (let i = 0; i <= BALL; i++) for (let k = i + 1; k 
     }
     check(own === 0, 'Normal despeja sin meterse gol (y lanza chapas suyas)');
 }
+const stat = { n: 0, shots: 0, over: 0, pass: 0 };
 function match(a, b, seed) {
     const r = rng(seed), st = L.newGame(seed % 2, 3);
     let n = 0;
-    while (!st.over && n < 160) { L.judge(st, L.run(L.createSim(st.b, L.aiShot(st, st.turn === 0 ? a : b, r)))); n++; }
+    while (!st.over && n < 300) { stat.pass += L.judge(st, L.run(L.createSim(st.b, L.aiShot(st, st.turn === 0 ? a : b, r), st.hold))).pass ? 1 : 0; n++; }
+    stat.n++; stat.shots += st.shots; stat.over += st.over ? 1 : 0;
     return st.over ? st.winner : st.score[0] > st.score[1] ? 0 : st.score[1] > st.score[0] ? 1 : -1;
 }
-for (const [a, b, need] of [['normal', 'easy', 5], ['hard', 'normal', 5]]) {
-    let w = 0; for (let s = 1; s <= 6; s++) if (match(a, b, s * 11) === 0) w++;
-    check(w >= need, `${a} gana a ${b} (${w}/6)`);
+for (const [a, b, need] of [['normal', 'easy', 9], ['hard', 'normal', 8]]) {
+    let w = 0; for (let s = 1; s <= 12; s++) if (match(...(s & 2 ? [a, b] : [b, a]), s * 11) === (s & 2 ? 0 : 1)) w++;
+    check(w >= need, `${a} gana a ${b} (${w}/12)`);
 }
+check(stat.pass > stat.n && stat.over >= stat.n - 1, `la CPU da pases (${stat.pass} en ${stat.n} partidos de ${Math.round(stat.shots / stat.n)} tiros)`);
 {
     const st = L.newGame(0, 3), t0 = Date.now(); L.aiShot(st, 'master');
     check(Date.now() - t0 < 1500, `Maestro decide rápido (${Date.now() - t0} ms)`);

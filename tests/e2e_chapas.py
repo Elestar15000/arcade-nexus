@@ -21,7 +21,7 @@ SETUP = """([pos, turn]) => { const g = __fc, L = Nexus.games.chapasLogic, W = L
   const park = [[40, 40], [110, 40], [180, 40], [250, 40], [320, 40], [W - 40, H - 40], [W - 110, H - 40], [W - 180, H - 40], [W - 250, H - 40], [W - 320, H - 40]];
   g.st.b.forEach((p, i) => { if (i < 10) { p.x = park[i][0]; p.y = park[i][1]; } });
   for (const [i, xy] of Object.entries(pos)) { g.st.b[+i].x = xy[0]; g.st.b[+i].y = xy[1]; }
-  g.st.turn = turn; g.beginTurn(); }"""
+  g.st.turn = turn; g.st.passes = 0; g.st.hold = -1; g.beginTurn(); }"""
 brokers = [subprocess.Popen(['node', str(ROOT / 'tests/mqtt_test_broker.mjs'), str(p)], stdout=subprocess.DEVNULL) for p in PORTS]
 time.sleep(0.6)
 
@@ -115,6 +115,22 @@ try:
         check('fc_first' in ach and 'fc_clean' in ach, 'logros: primera victoria y portería a cero')
         A.evaluate('Nexus.ui.modal.closeAll()'); A.wait_for_timeout(200)
 
+        # ── Pases: el balón se pega a otra chapa tuya y vuelves a lanzar ──
+        open_game(A); A.click('[data-do=local]'); A.wait_for_timeout(300)
+        setup(A, {1: [300, 300], 10: [345, 300], 2: [600, 306]})
+        flick(A, 1, 0, 110); A.wait_for_function("__fc.st.shots === 1 && __fc.phase === 'aim'", timeout=10000)
+        check(A.evaluate("[__fc.st.turn, __fc.st.passes, __fc.st.hold].join()") == '0,1,2', 'pase: el balón se pega a la otra chapa y vuelves a lanzar')
+        check(A.locator('#fc-t0 .fc-pips i.on').count() == 1 and 'pase 1/3' in A.inner_text('#fc-status'), 'el marcador cuenta los pases')
+        A.screenshot(path=str(SHOTS / 'fc_pass.png'))
+        A.evaluate("(() => { const b = __fc.st.b; b[3].x = b[2].x; b[3].y = b[2].y - 170; b[4].x = b[2].x - 200; b[4].y = b[2].y - 170; })()")
+        flick(A, 2, -1.5707963, 100); A.wait_for_function("__fc.st.shots === 2 && __fc.phase === 'aim'", timeout=10000)
+        check(A.evaluate("[__fc.st.turn, __fc.st.passes, __fc.st.hold].join()") == '0,2,3', 'la chapa que lo tiene lo lanza hacia donde apunta: pase 2')
+        A.goto(URL + '#/home'); A.wait_for_timeout(200); open_game(A)
+        check(A.evaluate("[__fc.st.turn, __fc.st.passes, __fc.st.hold].join()") == '0,2,3', 'al recuperar el partido, la jugada sigue con sus pases')
+        flick(A, 3, 3.14159265, 100); A.wait_for_function("__fc.st.shots === 3 && __fc.phase === 'aim'", timeout=10000)
+        check(A.evaluate("[__fc.st.turn, __fc.st.passes, __fc.st.hold].join()") == '1,0,-1' and A.locator('.fc-pips i.on').count() == 0, 'con el tercer pase le toca al rival y el contador vuelve a cero')
+        A.click('#fc-resign'); A.click('.modal-buttons .btn-danger, .modal-buttons .btn-primary'); A.wait_for_timeout(300)
+
         # Rendición
         open_game(A)
         A.click('[data-do=go-cpu]'); A.click('[data-do=start]'); A.wait_for_timeout(300)
@@ -131,7 +147,7 @@ try:
         A.wait_for_function("__fc.st.shots === 1 && __fc.phase === 'aim'", timeout=10000)
         check(A.evaluate('__fc.lastShot.i') == 4, 'teclado: 5 elige el delantero y espacio lanza')
         check(A.evaluate('__fc.st.turn') == 1, '2 jugadores: turno del equipo de la derecha')
-        flick(A, 9)
+        flick(A, 9, 0, 60)
         A.wait_for_function("__fc.st.shots === 2 && __fc.phase === 'aim'", timeout=10000)
         check(A.evaluate('__fc.st.turn') == 0, '2 jugadores: los dos equipos lanzan en el mismo dispositivo')
         A.screenshot(path=str(SHOTS / 'fc_local.png'))
@@ -165,6 +181,12 @@ try:
         S.wait_for_function("__fc.st.shots === 2 && __fc.phase === 'aim'", timeout=15000)
         R.wait_for_function("__fc.st.shots === 2 && __fc.phase === 'aim'", timeout=15000)
         check(pos(S) == pos(R), 'online: la respuesta también se sincroniza')
+        # Pase online: sigue lanzando el mismo en los dos
+        sm = S.evaluate('__fc.me'); PASS = {1: [300, 300], 10: [345, 300], 2: [600, 306]} if sm == 0 else {6: [700, 300], 10: [655, 300], 7: [400, 306]}
+        setup(S, PASS, sm); setup(R, PASS, sm)
+        flick(S, 1 if sm == 0 else 6, 0 if sm == 0 else 3.14159265, 110)
+        for X in (S, R): X.wait_for_function("__fc.st.shots === 3 && __fc.phase === 'aim'", timeout=15000)
+        check(pos(S) == pos(R) and all(X.evaluate("[__fc.st.turn, __fc.st.passes, __fc.st.hold].join()") == f'{sm},1,{2 if sm == 0 else 7}' for X in (S, R)), 'online: tras un pase vuelve a lanzar el mismo y los dos lo ven igual')
         S.screenshot(path=str(SHOTS / 'fc_online.png'))
         R.click('#fc-resign'); R.click('.modal-buttons .btn-danger')
         S.wait_for_selector('.modal-overlay.active', timeout=8000); R.wait_for_selector('.modal-overlay.active', timeout=8000)
@@ -176,6 +198,31 @@ try:
         M.click('[data-do=local]'); M.wait_for_timeout(500)
         check(M.evaluate('__fc.vertical') is True, 'móvil: el campo se pone en vertical')
         check(M.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'móvil: sin desbordamiento horizontal')
+        FITS = """() => { const inside = (e) => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; };
+            const top = [[20, 20], [innerWidth / 2, innerHeight - 20]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return e && e.closest('.chapas'); });
+            const b = document.querySelector('.fc-body'); return top && b.scrollHeight <= b.clientHeight + 1 && ['#fc-board', '.fc-bar', '.fc-bar [data-bar=menu]'].every(s => inside(document.querySelector(s))); }"""
+        SIZE = "(() => { const r = document.getElementById('fc-stage').getBoundingClientRect(); return [r.width, r.height, innerWidth, innerHeight]; })()"
+        for vp in ((390, 844), (360, 640), (412, 915), (768, 1024)):
+            M.set_viewport_size({'width': vp[0], 'height': vp[1]}); M.wait_for_timeout(350); q = M.evaluate(SIZE)
+            check(M.evaluate(FITS) and q[0] >= q[2] - 2 and q[1] >= q[3] - 130, f'móvil {vp[0]}×{vp[1]}: todo cabe sin desplazar y el campo llena la pantalla ({q[0]:.0f}×{q[1]:.0f})')
+        M.set_viewport_size({'width': 844, 'height': 390}); M.wait_for_timeout(350)
+        check(M.evaluate(FITS) and M.evaluate('__fc.vertical') is False, 'móvil en horizontal: también a pantalla completa')
+        M.screenshot(path=str(SHOTS / 'fc_mobile_land.png'))
+        M.set_viewport_size({'width': 390, 'height': 840}); M.wait_for_timeout(350)
+        # La chapa más cercana al borde de abajo también llega a la fuerza máxima
+        M.evaluate("__fc.st.b[0].x = 30; __fc.beginTurn()")
+        M.evaluate("""() => { const g = __fc, c = g.st.b[0], p = g.toScreen(c.x, c.y), ev = (t, x, y) => g.canvas.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: 9, pointerType: 'touch', bubbles: true })); ev('pointerdown', p.x, p.y); ev('pointermove', p.x, innerHeight - 6); }""")
+        check(M.evaluate('__fc.aim.p') > 0.97, 'móvil: junto al borde de la pantalla se puede tirar con toda la fuerza')
+        M.evaluate("__fc.drag = null; __fc.aim.p = 0; __fc.st.b[0].x = 58")
+        M.click('[data-bar=menu]'); M.wait_for_timeout(200)
+        check(M.locator('[data-do=close]').is_visible() and M.locator('.fc-only-full').is_visible() and M.evaluate("(() => { const p = document.querySelector('.fc-overlay .ax-panel'); return p.scrollHeight <= p.clientHeight + 1; })()"), 'móvil: el menú cabe entero, con la salida a la biblioteca')
+        M.click('[data-do=go-cpu]'); M.wait_for_timeout(200)
+        check(M.evaluate("(() => { const p = document.querySelector('.fc-overlay .ax-panel'); return p.scrollHeight <= p.clientHeight + 1; })()"), 'móvil: elegir nivel y equipo cabe sin desplazar')
+        M.screenshot(path=str(SHOTS / 'fc_mobile_cpu.png'))
+        M.click('[data-do=home]'); M.click('[data-do=close]')
+        M.click('[data-bar=settings]'); M.wait_for_timeout(250)
+        check(M.locator('.modal-overlay.active [data-choice="chapas.goals"]').count() >= 1, 'móvil: los ajustes se abren desde la barra')
+        M.keyboard.press('Escape'); M.wait_for_timeout(250)
         bw = M.evaluate("document.getElementById('fc-canvas').getBoundingClientRect().width")
         check(300 <= bw <= 390, f'móvil: el campo cabe a lo ancho ({bw:.0f}px)')
         flick(M, 4, touch=True)

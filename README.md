@@ -559,21 +559,30 @@ Fútbol de chapas por turnos (`src/games/chapas/logic.js` + `game.js`), en la co
 equipos inventados (Rayo Neón, Fénix Rojo, Marea Azul, Robles CF, Luna Negra y Sol Naciente) con su escudo dibujado en la chapa.
 
 - **Reglas**: cada equipo tiene 5 chapas (portero, dos defensas, medio y delantero). En tu turno lanzas **una**; cuando todo se
-  para, juega el rival (marcar no da otro tiro). Es gol cuando el balón cruza entero la línea; tras el gol se recoloca todo y saca
-  quien lo ha recibido. Las chapas no pueden entrar en las porterías. Gana quien llega antes a 2, 3 o 5 goles (ajuste del juego).
+  para, juega el rival (marcar no da otro tiro), salvo que haya **pase**. Es gol cuando el balón cruza entero la línea; tras el gol
+  se recoloca todo y saca quien lo ha recibido. Las chapas no pueden entrar en las porterías. Gana quien llega antes a 2, 3 o 5 goles.
+- **Pases**: si el balón, golpeado por una chapa tuya en ese tiro, llega a **otra** chapa tuya, se le queda pegado como a un imán
+  (`magnet` en `logic.js`) y vuelves a lanzar. La chapa que lo tiene lo lleva por delante de donde apunta (`heldBall`; si ahí no cabe,
+  se queda donde estaba). Hay **3 pases por jugada** (`MAX_PASSES`): al hacer el tercero juega el rival y el contador (`st.passes`)
+  vuelve a cero, igual que con un tiro sin pase, un gol o al acabarse el tiempo. En las chapas rivales el balón rebota.
+- **Balón muerto**: si se queda parado sobre la línea de gol o encajado en un córner (las chapas no llegan), `freeBall` lo saca al campo.
 - **Física** en un campo de 1000 × 600 con paso fijo de 1/300 s (determinista): choques elásticos con masas (el balón pesa menos
   y sale más rápido), rozamiento distinto para chapas y balón, vallas y postes como segmentos y una red que amortigua.
 - **Control**: arrastra una de tus chapas hacia atrás, como un tirachinas, y suelta (la flecha cambia de verde a rojo con la
   fuerza). Guía hasta el primer choque y salida del balón (ajuste). Teclado: 1–5 o Tab eligen chapa, ← → apuntan (Mayús: fino),
-  ↑ ↓ fuerza, espacio lanza. Mientras ruedan, mantener pulsado acelera. En el móvil en vertical el campo se gira.
+  ↑ ↓ fuerza, espacio lanza. Mientras ruedan, mantener pulsado acelera. La guía marca la chapa tuya a la que llegaría el pase.
+- **Pantalla**: `scene.js` pinta el estadio (gradas, vallas luminosas, césped, porterías) una vez por tamaño, y las chapas y el balón;
+  el lienzo crece con más grada para llenar su hueco. En el móvil (`.fc-full`) el juego **ocupa toda la pantalla sin desplazarse**:
+  marcador arriba, campo (en vertical, girado) y barra con el turno, rendirse, ajustes y menú. Junto al borde de la pantalla hace
+  falta menos arrastre para la fuerza máxima.
 - **Modos**: contra la máquina (Fácil, Normal, Difícil y Maestro), **online 1 contra 1** (20 s por tiro; quien lanza manda el tiro,
   los dos lo simulan y luego se fijan las posiciones redondeadas) y **2 jugadores** en el mismo dispositivo. La partida contra la CPU
   o a dos se guarda al salir.
-- **CPU**: prueba tiros a puerta, despejes, empujones y coberturas simulando cada uno; Difícil descarta los que fallan con un poco
-  de error y Maestro mira además la mejor respuesta del rival. Medido con `node tests/chapas_test.mjs`: cada nivel gana al anterior.
+- **CPU**: prueba tiros a puerta, pases, despejes, empujones y coberturas simulando cada uno; Difícil descarta los que fallan con un
+  poco de error y mira qué tiro deja cada pase, y Maestro mira además la mejor respuesta del rival. Medido con `node tests/chapas_test.mjs`: cada nivel gana al anterior.
 - **Puntuación**: ganar = (800 + 200 × goles + 150 × goles que le faltaron al rival + 10 × tiros por debajo de 40) × nivel
   (×1 / ×1,6 / ×2,5 / ×4, online ×2); perder = (40 + 120 × goles) × nivel.
-- **Logros** (11): ganar en cada nivel, **portería a cero**, **gol desde tu campo**, **gol al rebote**, **remontada** (tras ir 2
+- **Logros** (13): ganar en cada nivel, **portería a cero**, **gol desde tu campo**, **gol al rebote**, **asistencia**, **tiqui-taca** (gol tras dos pases), **remontada** (tras ir 2
   abajo), jugar y ganar online y 10 victorias.
 
 ## Bolos
