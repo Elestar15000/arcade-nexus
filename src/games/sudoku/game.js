@@ -2,6 +2,9 @@
    NEXUS ARCADE · games/sudoku/game.js
    Sudoku 9×9 con solución única: fácil, medio, difícil, experto y
    sudoku diario. Notas, deshacer, pistas, resaltado y 3 errores.
+   Aspecto en assets/css/games/sudoku.css: el tablero y los números
+   crecen con el hueco que hay; en el móvil ocupa toda la pantalla,
+   con su propia barra arriba (.sd-top) y sin nada que desplazar.
    ============================================================ */
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
@@ -117,8 +120,16 @@ export default (function () {
         }
         layout() {
             return {
-                main: `<div class="sd-wrap"><div class="sd-grid" id="sd-grid" role="grid" aria-label="Sudoku"></div></div>
-                    <div class="sd-pad" id="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-n="${n}"><b>${n}</b><small></small></button>`).join('')}</div>
+                main: `<div class="sd-top">
+                        <button type="button" class="sd-ic" data-top="menu" aria-label="Menú" title="Menú">☰</button>
+                        <div class="sd-top-info"><b data-top-v="lvl">–</b><span data-top-v="time">0:00</span></div>
+                        <div class="sd-top-err" title="Errores"><small>Errores</small><b data-top-v="err">0/3</b></div>
+                        <button type="button" class="sd-ic" data-top="settings" aria-label="Ajustes" title="Ajustes">⚙️</button>
+                        <button type="button" class="sd-ic" data-top="pause" aria-label="Pausa" title="Pausa">⏸</button>
+                        <div class="sd-progress"><i data-bar></i></div>
+                    </div>
+                    <div class="sd-wrap"><div class="sd-grid" id="sd-grid" role="grid" aria-label="Sudoku"></div></div>
+                    <div class="sd-pad" id="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-n="${n}"><b>${n}</b></button>`).join('')}</div>
                     <div class="sd-tools">
                         <button type="button" class="btn btn-ghost" data-t="undo"><span>↶</span><small>Deshacer</small></button>
                         <button type="button" class="btn btn-ghost" data-t="erase"><span>⌫</span><small>Borrar</small></button>
@@ -129,11 +140,19 @@ export default (function () {
                     <div class="ax-row"><span>Nivel</span><b data-s="lvl">–</b></div>
                     <div class="ax-row"><span>Casillas por rellenar</span><b data-s="left">–</b></div>
                     <div class="ax-row"><span>Errores</span><b data-s="err">0/3</b></div>
-                    <div class="ax-row"><span>Pistas usadas</span><b data-s="hints">0</b></div></div></div>
+                    <div class="ax-row"><span>Pistas usadas</span><b data-s="hints">0</b></div></div>
+                    <div class="ax-bar overflow-hidden" title="Tablero completado"><i data-bar></i></div></div>
                     <div class="ax-card"><h3>Atajos</h3><p class="ax-hint"><kbd>1</kbd>–<kbd>9</kbd> número · <kbd>N</kbd> notas · <kbd>⌫</kbd> borrar · <kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer · flechas para moverte.</p></div>`
             };
         }
+        /** Los datos de la cabecera también van en la barra del móvil. */
+        pill(id, v) { super.pill(id, v); const el = this.root.querySelector(`[data-top-v="${id}"]`); if (el && el.textContent !== String(v)) el.textContent = v; }
+        menuExtra() { return '<a class="btn btn-ghost sd-exit" href="#/library">🏠 Biblioteca</a>'; }
         bindGame() {
+            this.$('.sd-top').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-top]'); if (!b) return;
+                if (b.dataset.top === 'settings') { const s = this.$('.game-settings-btn'); if (s) s.click(); } else this.pause(b.dataset.top === 'menu');
+            });
             this.$('#sd-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-i]'); if (c && this.state === 'playing') { this.sel = +c.dataset.i; this.render(); } });
             this.$('#sd-pad').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) this.input(+b.dataset.n); });
             this.$('.sd-tools').addEventListener('click', (e) => {
@@ -235,7 +254,8 @@ export default (function () {
             if (full(k => k % 9 === c)) units.push(k => k % 9 === c);
             if (full(k => BOX(k) === b)) units.push(k => BOX(k) === b);
             if (!units.length) return;
-            this.$$('.sd-cell').forEach((el, k) => { if (units.some(f => f(k))) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } });
+            // Una ola que sale de la casilla recién puesta
+            this.$$('.sd-cell').forEach((el, k) => { if (units.some(f => f(k))) { el.style.setProperty('--d', Math.max(Math.abs(ROW(k) - r), Math.abs(COL(k) - c)) * 45 + 'ms'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } });
         }
         /** Tablero lleno en «comprobar al terminar»: si hay errores se marcan y se sigue jugando. */
         checkFull() {
@@ -260,7 +280,8 @@ export default (function () {
         render() {
             if (!this.board) return;
             const sel = this.sel, sv = sel >= 0 ? this.board[sel] : 0;
-            const wrong = new Set(this.wrong);
+            const wrong = new Set(this.wrong), prev = this.shown && this.shown.puzzle === this.puzzle ? this.shown.board : this.board;
+            this.shown = { puzzle: this.puzzle, board: this.board.slice() };
             this.$('#sd-grid').innerHTML = this.board.map((v, i) => {
                 const cls = ['sd-cell'];
                 if (this.puzzle[i]) cls.push('given');
@@ -268,17 +289,18 @@ export default (function () {
                 else if (sel >= 0 && (ROW(i) === ROW(sel) || COL(i) === COL(sel) || BOX(i) === BOX(sel))) cls.push('peer');
                 if (sv && v === sv) cls.push('same');
                 if (wrong.has(i) && v) cls.push('bad');
-                if (COL(i) % 3 === 2 && COL(i) < 8) cls.push('br');
-                if (ROW(i) % 3 === 2 && ROW(i) < 8) cls.push('bb');
+                if (BOX(i) % 2) cls.push('alt');
+                if (v && prev[i] !== v) cls.push('pop');
                 const inner = v ? `<b>${v}</b>` : this.notes[i] ? `<span class="sd-notes">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<i${sv === n && this.notes[i] & (1 << n) ? ' class="hl"' : ''}>${this.notes[i] & (1 << n) ? n : ''}</i>`).join('')}</span>` : '';
                 return `<button type="button" class="${cls.join(' ')}" data-i="${i}" aria-label="Fila ${ROW(i) + 1}, columna ${COL(i) + 1}${v ? ': ' + v : ''}">${inner}</button>`;
             }).join('');
             const counts = new Array(10).fill(0);
             this.board.forEach((v, i) => { if (v && v === this.solution[i]) counts[v]++; });
-            this.$$('#sd-pad [data-n]').forEach(b => { const n = +b.dataset.n; b.querySelector('small').textContent = 9 - counts[n] || ''; b.classList.toggle('done', counts[n] >= 9); });
+            this.$$('#sd-pad [data-n]').forEach(b => { const n = +b.dataset.n; b.classList.toggle('done', counts[n] >= 9); b.classList.toggle('cur', sv === n); });
             const nb = this.$('[data-t="notes"]'); nb.classList.toggle('on', !!this.notesOn); nb.setAttribute('aria-pressed', String(!!this.notesOn));
             this.$('#sd-pad').classList.toggle('notes', !!this.notesOn);
             const left = this.board.filter((v, i) => v !== this.solution[i]).length;
+            this.$$('[data-bar]').forEach(e => { e.style.width = (1 - left / Math.max(1, this.puzzle.filter(v => !v).length)) * 100 + '%'; });
             const set = (k, v) => { const e = this.$(`[data-s="${k}"]`); if (e) e.textContent = v; };
             set('lvl', this.mode.label); set('left', left); set('err', this.checkAtEnd ? `${this.errors} rev.` : `${this.errors}/${MAX_ERR}`); set('hints', this.hints);
             this.pill('err', this.checkAtEnd ? `${this.errors} rev.` : `${this.errors}/${MAX_ERR}`); this.pill('lvl', this.mode.label);

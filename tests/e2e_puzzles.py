@@ -27,6 +27,12 @@ def press_letter(page, ch):
     if ch in ('Ñ', 'ñ'): page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ñ', bubbles: true, cancelable: true }))")
     else: page.keyboard.press(ch)
 
+# Casillas del sudoku: mismo ancho y alto todas; tamaño de los números; ¿cabe todo en la pantalla sin desplazar?
+CELLS = """() => { const c = [...document.querySelectorAll('.sd-cell')].map(e => e.getBoundingClientRect()), s = c[0].width, b = document.querySelector('.pz-body');
+    const inside = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; };
+    return { ok: c.every(r => Math.abs(r.width - s) < .1 && Math.abs(r.height - s) < .1), side: s * 9, font: parseFloat(getComputedStyle(document.querySelector('.sd-cell b')).fontSize),
+        fits: b.scrollHeight <= b.clientHeight + 1 && ['.sd-top', '.sd-wrap', '.sd-pad', '.sd-tools'].every(inside) && !!document.elementFromPoint(20, 20).closest('.pz-sudoku') }; }"""
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     errs = []
@@ -56,6 +62,8 @@ with sync_playwright() as p:
     page.keyboard.press(str(sol)); page.wait_for_timeout(60)
     check(page.evaluate(f'__g.board[{empty}]') == sol, 'sudoku: número correcto con el teclado')
     page.screenshot(path=str(SHOTS / 'sudoku.png'))
+    pad = page.evaluate("(() => { const r = document.querySelector('.sd-pad button').getBoundingClientRect(); return [r.width, r.height]; })()"); check(page.inner_text('#sd-pad').split() == list('123456789'), 'sudoku: las teclas sólo llevan su número'); check(44 <= min(pad) and max(pad) <= 72, f'sudoku: teclado compacto ({pad[0]:.0f}×{pad[1]:.0f})')
+    r = page.evaluate(CELLS); check(r['ok'] and r['font'] >= 42, f"sudoku: las 81 casillas son iguales y cuadradas (con número, notas o vacías), con números grandes ({r['font']:.0f}px)")
     page.click('[data-t="hint"]'); page.wait_for_timeout(60)
     check(page.evaluate('__g.hints') == 1, 'sudoku: pista')
     page.evaluate("(() => { const g = __g; const last = g.board.findIndex((v, i) => v !== g.solution[i]); for (let i = 0; i < 81; i++) if (i !== last) g.board[i] = g.solution[i]; g.sel = last; g.render(); window.__last = last; })()")
@@ -193,6 +201,22 @@ with sync_playwright() as p:
         mp.tap(f'.pz-overlay [data-mode="{mode}"]'); mp.tap('.pz-overlay [data-do=new]'); mp.wait_for_timeout(300)
         mp.screenshot(path=str(SHOTS / f'{gid}_mobile.png'))
         check(mp.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{gid} móvil: sin scroll horizontal')
+        if gid != 'sudoku': continue
+        for w, h, side, font in ((1024, 768, 640, 48), (1024, 1366, 960, 70), (390, 844, 360, 27), (360, 640, 330, 25), (412, 915, 380, 28), (320, 568, 265, 20), (768, 1024, 700, 50), (844, 390, 350, 26)):
+            mp.set_viewport_size({'width': w, 'height': h}); mp.wait_for_timeout(200); r = mp.evaluate(CELLS)
+            check(r['ok'] and r['fits'] and r['side'] >= side and r['font'] >= font, f"sudoku {w}×{h}: a pantalla completa sin desplazar, casillas iguales (tablero {r['side']:.0f}px, números {r['font']:.0f}px)")
+            mp.screenshot(path=str(SHOTS / f'sudoku_{w}.png'))
+        mp.set_viewport_size({'width': 390, 'height': 844}); mp.wait_for_timeout(200)
+        NB = "(() => { const s = getComputedStyle(document.querySelector('[data-t=notes]')); return s.backgroundImage + s.color + getComputedStyle(document.querySelector('[data-t=notes]'), '::after').content; })()"
+        off = mp.evaluate(NB); mp.tap('[data-t=notes]'); mp.wait_for_timeout(350); on = mp.evaluate(NB); mp.screenshot(path=str(SHOTS / 'sudoku_notes.png')); mp.tap('[data-t=notes]'); mp.wait_for_timeout(350)
+        check('NO' in off and 'SÍ' in on and off.split('rgb')[0] != on.split('rgb')[0] and mp.evaluate(NB) == off, 'sudoku: el botón de notas se ve distinto encendido y apagado')
+        mp.tap('[data-top=pause]'); check(mp.evaluate("__g.state") == 'paused', 'sudoku móvil: pausa desde la barra'); mp.tap('[data-do=unpause]')
+        mp.tap('[data-top=settings]'); mp.wait_for_timeout(250); check(mp.locator('.modal-overlay.active').count() == 1, 'sudoku móvil: ajustes desde la barra'); mp.evaluate('Nexus.ui.modal.closeAll()'); mp.wait_for_timeout(250)
+        mp.tap('[data-top=menu]')
+        for w, h in ((390, 844), (360, 640), (844, 390)):
+            mp.set_viewport_size({'width': w, 'height': h}); mp.wait_for_timeout(200); mp.screenshot(path=str(SHOTS / f'sudoku_menu_{w}.png'))
+            check(mp.evaluate("(() => { const p = document.querySelector('.pz-menu'), r = p.getBoundingClientRect(); return p.scrollHeight <= p.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight; })()") and mp.locator('.sd-exit').is_visible(), f'sudoku {w}×{h}: el menú (con partida a medias) cabe entero')
+        mp.set_viewport_size({'width': 390, 'height': 844})
     mp.goto(URL + '#/home'); mp.goto(URL + '#/game/g2048'); mp.wait_for_timeout(300)
     mp.tap('.pz-overlay [data-do=new]'); mp.wait_for_timeout(200)
     bb = mp.locator('#g2-board').bounding_box()
