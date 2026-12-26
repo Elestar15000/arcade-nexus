@@ -38,18 +38,18 @@ import { Nexus } from '../core/namespace.js';
             el.setAttribute('aria-labelledby', 'avp-title');
             el.innerHTML = `
                 <div class="avp-shell">
-                    <header class="avp-head">
-                        <div class="avp-me">
-                            <span class="avp-me-pic" style="--av-accent:${esc(me.accent)}">${Nexus.ui.avatar.html(me.id, { size: 512 })}</span>
+                    <header class="avp-head d-flex justify-content-between">
+                        <div class="avp-me d-flex align-items-center">
+                            <span class="avp-me-pic p-1" style="--av-accent:${esc(me.accent)}">${Nexus.ui.avatar.html(me.id, { size: 512 })}</span>
                             <div class="avp-me-txt">
-                                <span class="avp-kicker">${ob ? '¡Bienvenido, ' + esc(this.user.name) + '!' : esc(this.user.name)}</span>
+                                <span class="avp-kicker d-block text-uppercase text-body-secondary">${ob ? '¡Bienvenido, ' + esc(this.user.name) + '!' : esc(this.user.name)}</span>
                                 <h2 id="avp-title">${ob ? 'Elige cómo te verán los demás' : 'Elige tu avatar'}</h2>
-                                <p class="avp-sub">${ob ? 'Aparecerá en los rankings, en las partidas online y en tu perfil. Puedes cambiarlo cuando quieras.' : `Ahora llevas a <b>${esc(me.name)}</b>.`}</p>
+                                <p class="avp-sub text-body-secondary m-0">${ob ? 'Aparecerá en los rankings, en las partidas online y en tu perfil. Puedes cambiarlo cuando quieras.' : `Ahora llevas a <b>${esc(me.name)}</b>.`}</p>
                             </div>
                         </div>
                         <button type="button" class="btn btn-ghost avp-close" data-close>${ob ? 'Más tarde' : `${icon('arrow', 18)}<span>Volver</span>`}</button>
                     </header>
-                    <div class="avp-rows">
+                    <div class="avp-rows d-flex flex-column">
                         ${AV().collections().filter(c => c.avatars.length).map((c, r) => this.row(c, r)).join('')}
                     </div>
                 </div>
@@ -79,17 +79,17 @@ import { Nexus } from '../core/namespace.js';
                 return `<button type="button" class="avp-opt${on ? ' is-current' : ''}${locked ? ' is-locked' : ''}" data-id="${esc(a.id)}" data-row="${r}" data-col="${i}"
                             style="--av-accent:${esc(a.accent)}" aria-label="${esc(a.name)} · ${esc(c.name)}${on ? ' · en uso' : ''}${locked ? ' · ' + esc(AV().unlockText(a)) : ''}"
                             ${on ? 'aria-current="true"' : ''} title="${esc(locked ? AV().unlockText(a) : a.name)}">
-                        <span class="avp-pic">${Nexus.ui.avatar.html(a.id, { size: 256 })}${locked ? `<span class="avp-lock">${icon('lock', 22)}</span>` : ''}${on ? '<span class="avp-badge">En uso</span>' : ''}</span>
-                        <span class="avp-name">${esc(a.name)}</span>
+                        <span class="avp-pic position-relative d-block">${Nexus.ui.avatar.html(a.id, { size: 256 })}${locked ? `<span class="avp-lock position-absolute d-grid">${icon('lock', 22)}</span>` : ''}${on ? '<span class="avp-badge position-absolute text-nowrap">En uso</span>' : ''}</span>
+                        <span class="avp-name fw-bold overflow-hidden text-nowrap">${esc(a.name)}</span>
                     </button>`;
             }).join('');
             return `
                 <section class="avp-row" style="--row-accent:${esc(c.accent)}" aria-label="${esc(c.name)}">
-                    <h3 class="avp-row-title"><i aria-hidden="true"></i>${esc(c.name)}<small>${esc(c.desc || '')}</small></h3>
-                    <div class="avp-track-wrap">
-                        <button type="button" class="avp-nav prev" data-nav="-1" aria-label="Anteriores de ${esc(c.name)}" tabindex="-1">${icon('chevronRight', 22)}</button>
+                    <h3 class="avp-row-title d-flex align-items-baseline"><i aria-hidden="true"></i>${esc(c.name)}<small>${esc(c.desc || '')}</small></h3>
+                    <div class="avp-track-wrap position-relative">
+                        <button type="button" class="avp-nav position-absolute z-2 prev" data-nav="-1" aria-label="Anteriores de ${esc(c.name)}" tabindex="-1">${icon('chevronRight', 22)}</button>
                         <div class="avp-track">${opts}</div>
-                        <button type="button" class="avp-nav next" data-nav="1" aria-label="Siguientes de ${esc(c.name)}" tabindex="-1">${icon('chevronRight', 22)}</button>
+                        <button type="button" class="avp-nav position-absolute z-2 next" data-nav="1" aria-label="Siguientes de ${esc(c.name)}" tabindex="-1">${icon('chevronRight', 22)}</button>
                     </div>
                 </section>`;
         }
@@ -143,15 +143,15 @@ import { Nexus } from '../core/namespace.js';
             const box = $('.avp-confirm', this.el);
             this.pending = id;
             box.innerHTML = `
-                <div class="avp-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="avp-c-title">
+                <div class="avp-confirm-card text-center" role="alertdialog" aria-modal="true" aria-labelledby="avp-c-title">
                     <h3 id="avp-c-title">¿Cambiar el avatar?</h3>
-                    <div class="avp-swap">
-                        <figure><span class="avp-big" style="--av-accent:${esc(before.accent)}">${Nexus.ui.avatar.html(before.id, { size: 512 })}</span><figcaption>${esc(before.name)}<small>Actual</small></figcaption></figure>
-                        <span class="avp-swap-arrow" aria-hidden="true">${icon('arrow', 28)}</span>
-                        <figure><span class="avp-big is-new" style="--av-accent:${esc(a.accent)}">${Nexus.ui.avatar.html(a.id, { size: 512 })}</span><figcaption>${esc(a.name)}<small>Nuevo · ${esc(a.collectionName)}</small></figcaption></figure>
+                    <div class="avp-swap d-flex align-items-center justify-content-center">
+                        <figure><span class="avp-big d-block" style="--av-accent:${esc(before.accent)}">${Nexus.ui.avatar.html(before.id, { size: 512 })}</span><figcaption>${esc(before.name)}<small>Actual</small></figcaption></figure>
+                        <span class="avp-swap-arrow text-body-secondary" aria-hidden="true">${icon('arrow', 28)}</span>
+                        <figure><span class="avp-big d-block is-new" style="--av-accent:${esc(a.accent)}">${Nexus.ui.avatar.html(a.id, { size: 512 })}</span><figcaption>${esc(a.name)}<small>Nuevo · ${esc(a.collectionName)}</small></figcaption></figure>
                     </div>
                     <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" role="alert" hidden></p>
-                    <div class="avp-confirm-actions">
+                    <div class="avp-confirm-actions d-flex justify-content-center">
                         <button type="button" class="btn btn-primary" data-c-save>Guardar</button>
                         <button type="button" class="btn btn-ghost" data-c-cancel>Volver</button>
                     </div>

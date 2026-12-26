@@ -143,7 +143,7 @@ import { kit } from './kit.js';
             else if (d === 'resume') this.resume();
             else if (d === 'unpause') { this.overlay.hidden = true; this.state = 'playing'; this.startTimer(); this.onResume && this.onResume(); }
             else if (d === 'giveup') this.giveUp();
-            else if (d === 'menu') this.showMenu();
+            else if (d === 'menu') { this.state = 'menu'; this.showMenu(); }
             else if (this.onOverlayAction) this.onOverlayAction(d, b);
         }
 
@@ -196,6 +196,7 @@ import { kit } from './kit.js';
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel text-center"><h2 class="ax-big m-0">⏸ PAUSA</h2><p class="ax-sub">${esc(this.mode.label)} · ${formatTime(this.elapsed)}</p>
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="unpause" type="button">▶ Seguir</button>
+                <button class="btn btn-ghost" data-do="menu" type="button">🎚️ Menú del juego</button>
                 ${this.cfg.noGiveUp ? '' : '<button class="btn btn-ghost" data-do="giveup" type="button">🏳️ Rendirse</button>'}</div></div>`;
         }
         giveUp() {

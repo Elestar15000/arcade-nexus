@@ -47,7 +47,7 @@ import { Nexus } from '../core/namespace.js';
     }
 
     /** Destello de cuatro puntas. */
-    const sparkle = (cls = '', style = '') => `<svg class="nx-spark ${cls}" style="${style}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z" fill="currentColor"/></svg>`;
+    const sparkle = (cls = '', style = '') => `<svg class="nx-spark position-absolute ${cls}" style="${style}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z" fill="currentColor"/></svg>`;
 
     const ICONS = {
         user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
@@ -80,8 +80,8 @@ import { Nexus } from '../core/namespace.js';
             ? [[16, 22, 26], [8, 84, 30], [90, 12, 22], [86, 88, 18], [52, 6, 14]]
             : [[44, 20, 26], [92, 18, 34], [56, 60, 20], [74, 10, 14]];
         const gems = variant === 'auth' ? [[10, 8, 46], [64, 90, 36]] : [[66, 82, 34]];
-        return `<div class="nx-decor nx-decor-${variant}" aria-hidden="true">
-            ${bars.map(([c, x, y, w, h]) => `<span class="nx-bar nx-bar-${c}" style="left:${x}%;top:${y}%;width:${w}vmin;height:${h}vmin"></span>`).join('')}
+        return `<div class="nx-decor overflow-hidden pe-none nx-decor-${variant}" aria-hidden="true">
+            ${bars.map(([c, x, y, w, h]) => `<span class="nx-bar position-absolute rounded-pill nx-bar-${c}" style="left:${x}%;top:${y}%;width:${w}vmin;height:${h}vmin"></span>`).join('')}
             ${gems.map(([x, y, s]) => `<span class="nx-gem" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px"></span>`).join('')}
             ${sparks.map(([x, y, s], i) => sparkle('', `left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${-i * 0.9}s`)).join('')}
         </div>`;
@@ -97,16 +97,16 @@ import { Nexus } from '../core/namespace.js';
      */
     function hero(o) {
         const esc = Nexus.util.esc;
-        return `<section class="nx-hero">
+        return `<section class="nx-hero d-grid position-relative overflow-hidden align-items-center">
             ${decor('hero')}
-            <div class="nx-hero-body">
-                ${o.kicker ? `<span class="nx-hero-kicker">${gem()}${esc(o.kicker)}</span>` : ''}
+            <div class="nx-hero-body position-relative z-1 d-flex flex-column align-items-start">
+                ${o.kicker ? `<span class="nx-hero-kicker d-inline-flex align-items-center gap-2 rounded-pill text-uppercase">${gem()}${esc(o.kicker)}</span>` : ''}
                 <h1 class="nx-hero-title">${esc(o.title)}${o.accent ? ` <span class="y">${esc(o.accent)}</span>` : ''}</h1>
                 ${o.sub !== undefined ? `<p class="nx-hero-sub"${o.subId ? ` id="${esc(o.subId)}"` : ''}>${esc(o.sub)}</p>` : ''}
                 ${o.meta ? `<p class="nx-hero-meta">${o.meta}</p>` : ''}
             </div>
-            ${o.art ? `<div class="nx-hero-art" aria-hidden="true">${icon(o.art, 220, 'nx-hero-art-ic')}</div>` : ''}
-            ${o.side ? `<div class="nx-hero-side">${o.side}</div>` : ''}
+            ${o.art ? `<div class="nx-hero-art position-absolute z-0 pe-none" aria-hidden="true">${icon(o.art, 220, 'nx-hero-art-ic')}</div>` : ''}
+            ${o.side ? `<div class="nx-hero-side position-relative z-1 flex-wrap">${o.side}</div>` : ''}
         </section>`;
     }
     /** Cifra destacada para el lateral del banner. */

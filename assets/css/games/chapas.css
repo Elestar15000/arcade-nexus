@@ -115,7 +115,7 @@ html:has(.chapas.fc-full) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility
 .fc-full .fc-team b { font-size: .82rem; }
 .fc-full .fc-pips { gap: 4px; } .fc-full .fc-pips i { width: 9px; height: 9px; }
 .fc-full .fc-score { padding: 5px 14px 3px; }
-.fc-full .fc-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)) 14px; background: #0c1026; border-top: 1px solid rgba(255, 255, 255, .12); color: #fff; }
+.fc-full .fc-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; flex: none; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: #0c1026; border-top: 1px solid rgba(255, 255, 255, .12); color: #fff; }
 .fc-full .fc-overlay, .fc-full .ol-overlay { inset: 0; z-index: 20; border-radius: 0; padding: calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); }
 .chapas.fc-full .fc-overlay > .ax-panel { padding: 16px 14px; gap: 10px; }
 .chapas.fc-full .fc-only-full { display: inline-flex; }

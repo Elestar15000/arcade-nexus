@@ -34,7 +34,7 @@ import { Nexus } from '../../core/namespace.js';
         }).join('');
         return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Partidas de los últimos 14 días">
             <line x1="${pad}" y1="${H - 20}" x2="${W - pad}" y2="${H - 20}" class="chart-axis"/>${bars}</svg>
-            <div class="chart-legend"><span><i class="dot win"></i> Victorias</span><span><i class="dot loss"></i> Derrotas</span></div>`;
+            <div class="chart-legend d-flex gap-3 text-body-secondary"><span><i class="dot win"></i> Victorias</span><span><i class="dot loss"></i> Derrotas</span></div>`;
     }
 
     Nexus.ui.pages.stats = {
@@ -57,7 +57,7 @@ import { Nexus } from '../../core/namespace.js';
                 }).join('');
                 const extra = g.statsExtra ? g.statsExtra(gs) : '';
                 return `
-                    <section class="section card-surface game-stats" style="--game-accent:${esc(g.accent || 'var(--primary)')}">
+                    <section class="section card card-body game-stats" style="--game-accent:${esc(g.accent || 'var(--primary)')}">
                         <h2 class="section-title"><span>${esc(g.emoji)}</span> ${esc(g.name)}</h2>
                         ${gs.played === 0 ? C.empty(g.emoji, 'Sin partidas', 'Todavía no has jugado a este juego.',
                             `<a class="btn btn-primary btn-sm" href="#/game/${esc(g.id)}">Jugar</a>`) : `
@@ -92,17 +92,17 @@ import { Nexus } from '../../core/namespace.js';
                         ${C.statTile('Días jugados', m.daysPlayed, '📆')}
                     </div>
 
-                    <section class="section card-surface">
+                    <section class="section card card-body">
                         <h2 class="section-title"><span>📈</span> Actividad (14 días)</h2>
                         ${data.history.length ? activityChart(data.history) : C.empty('📈', 'Sin actividad', 'Juega alguna partida para ver tu gráfico.')}
                         ${data.history.length ? '<p class="text-body-tertiary small">Basado en tus últimas 100 partidas.</p>' : ''}
                     </section>
 
-                    <div class="stats-games">${gameCards}</div>
+                    <div class="stats-games d-grid gap-3">${gameCards}</div>
 
-                    <section class="section card-surface">
+                    <section class="section card card-body">
                         <h2 class="section-title"><span>🕑</span> Últimas partidas</h2>
-                        ${recent.length ? `<ul class="history-list">${recent.map(C.historyRow).join('')}</ul>` : C.empty('🕑', 'Nada por aquí', 'Aún no hay partidas registradas.')}
+                        ${recent.length ? `<ul class="history-list d-flex flex-column">${recent.map(C.historyRow).join('')}</ul>` : C.empty('🕑', 'Nada por aquí', 'Aún no hay partidas registradas.')}
                     </section>
                 </div>`;
         }

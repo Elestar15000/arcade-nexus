@@ -128,10 +128,11 @@ export default (function () {
                             <div class="ol-overlay justify-content-center overflow-y-auto" id="fc-online" hidden></div>
                         </div>
                         <div class="fc-bar">
+                            <button class="fc-bar-btn" data-nav-open type="button" aria-label="Navegación" title="Navegación">☰</button>
                             <div class="fc-bar-txt"><b id="fc-status2">–</b><span class="fc-clock" id="fc-clock2" hidden></span></div>
                             <button class="fc-bar-btn" data-bar="resign" type="button" aria-label="Rendirse" title="Rendirse">🏳️</button>
                             <button class="fc-bar-btn" data-bar="settings" type="button" aria-label="Ajustes del juego" title="Ajustes">⚙️</button>
-                            <button class="fc-bar-btn" data-bar="menu" type="button" aria-label="Menú" title="Menú">☰</button>
+                            <button class="fc-bar-btn" data-bar="menu" type="button" aria-label="Menú del juego" title="Menú del juego">🎮</button>
                         </div>
                     </div>
                     <aside class="ax-side fc-side">
@@ -628,7 +629,7 @@ export default (function () {
                         <li>Gana quien llega antes a ${this.target()} goles (cámbialo en los ajustes del juego: 2, 3 o 5).</li>
                         <li>Mientras ruedan las chapas, mantén pulsado sobre el campo para acelerar.</li>
                     </ul></details>
-                <div class="ax-play-row fc-home-row${playing ? ' on' : ''}"><a class="btn btn-ghost fc-only-full" href="#/library">🏠 Biblioteca</a>${playing ? '<button class="btn btn-primary" data-do="close" type="button">▶ Volver al partido</button>' : ''}</div>
+                <div class="ax-play-row fc-home-row${playing ? ' on' : ''}"><button class="btn btn-ghost fc-only-full" data-nav-open type="button">☰ Navegación</button><a class="btn btn-ghost fc-only-full" href="#/library">🏠 Biblioteca</a>${playing ? '<button class="btn btn-primary" data-do="close" type="button">▶ Volver al partido</button>' : ''}</div>
             </div>`;
         }
         showCpu() {

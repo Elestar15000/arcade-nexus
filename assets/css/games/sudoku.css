@@ -63,7 +63,7 @@
 .sd-tools [data-t="notes"]::after { content: 'NO'; position: absolute; top: -7px; right: -4px; padding: 3px 6px; border-radius: 99px; font: 800 .64rem/1 var(--font-title); color: #c3cdf5; background: #2a3363; border: 1px solid rgba(150, 175, 255, .45); }
 .pz-sudoku .sd-tools .btn.on[data-t="notes"], .pz-sudoku .sd-tools .btn.on[data-t="notes"]:hover { border-color: #fff3b8; background: linear-gradient(180deg, #ffe066, #f5bf14); color: #1b1503; box-shadow: 0 0 0 2px rgba(255, 212, 59, .45), 0 0 20px rgba(255, 212, 59, .5); }
 .sd-tools .btn.on[data-t="notes"]::after { content: 'SÍ'; color: #1b1503; background: #fff; border-color: #1b1503; }
-.sd-exit { display: none; align-self: center; }
+.sd-exit { display: none; justify-content: center; gap: 8px; }
 
 /* Portátiles, o con el menú lateral abierto: columnas más estrechas para que el tablero no encoja */
 @media (max-width: 1500px) {
@@ -99,7 +99,7 @@
     .pz-sudoku .pz-overlay > .pz-menu { padding: 16px 14px; gap: 10px; }
     .pz-sudoku .pz-menu .ax-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pz-sudoku .pz-menu .ax-mode:last-child { grid-column: 1 / -1; }
     .pz-sudoku .pz-menu .pz-logo { font-size: 1.8em; }
-    .sd-exit { display: inline-flex; }
+    .sd-exit { display: flex; } .sd-exit .btn { flex: 0 1 auto; padding-inline: 14px; }
 }
 /* Móvil en horizontal: tablero a la izquierda y todo lo demás a la derecha */
 @media (max-width: 1180px) and (orientation: landscape), (pointer: coarse) and (max-height: 560px) and (orientation: landscape) {

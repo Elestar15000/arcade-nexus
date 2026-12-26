@@ -18,7 +18,7 @@ import { Nexus } from '../core/namespace.js';
     function cover(g, size = 'md') {
         const col = CO().of(g.id);
         return `<span class="cover cover-${size}" style="--game-accent:${esc(g.accent || col.color)}" aria-hidden="true">
-            <span class="cover-glow"></span><span class="cover-emoji">${esc(g.emoji)}</span></span>`;
+            <span class="cover-glow position-absolute"></span><span class="cover-emoji position-relative">${esc(g.emoji)}</span></span>`;
     }
     /**
      * Tile de juego para filas horizontales: portada, nombre, pie y acciones (Jugar / ficha).
@@ -32,13 +32,13 @@ import { Nexus } from '../core/namespace.js';
             <a class="tile" href="${esc(opts.href || `#/game/${g.id}`)}" data-tile="${esc(g.id)}" style="--game-accent:${esc(g.accent || col.color)}">
                 ${cover(g, 'lg')}
                 ${opts.badge ? `<span class="tile-badge">${opts.badge}</span>` : ''}
-                ${fav ? '<span class="tile-fav" aria-label="Favorito">★</span>' : ''}
-                <span class="tile-body">
+                ${fav ? '<span class="tile-fav position-absolute" aria-label="Favorito">★</span>' : ''}
+                <span class="tile-body d-flex flex-column">
                     <b>${esc(g.name)}</b>
                     <small>${opts.sub !== undefined ? opts.sub : esc(col.emoji + ' ' + col.name)}</small>
                 </span>
-                <span class="tile-actions"><span class="tile-play">▶ Jugar</span>
-                    <button type="button" class="tile-info" data-info="${esc(g.id)}" aria-label="Ficha de ${esc(g.name)}">ℹ️</button></span>
+                <span class="tile-actions d-flex align-items-center justify-content-between"><span class="tile-play">▶ Jugar</span>
+                    <button type="button" class="tile-info lh-1 d-grid" data-info="${esc(g.id)}" aria-label="Ficha de ${esc(g.name)}">ℹ️</button></span>
                 ${gs.played ? '' : '<span class="tile-new">NUEVO</span>'}
             </a>`;
     }
@@ -47,8 +47,8 @@ import { Nexus } from '../core/namespace.js';
         if (!items.length) return '';
         return `
             <section class="lrow ${cls}" ${id ? `id="${esc(id)}"` : ''}>
-                <div class="lrow-head"><span class="lrow-icon">${icon}</span><div class="lrow-txt"><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
-                    ${link ? `<a class="lrow-link" href="${esc(link)}">${esc(linkText || 'Ver todo')} →</a>` : ''}
+                <div class="lrow-head d-flex align-items-center"><span class="lrow-icon d-grid">${icon}</span><div class="lrow-txt"><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
+                    ${link ? `<a class="lrow-link text-nowrap" href="${esc(link)}">${esc(linkText || 'Ver todo')} →</a>` : ''}
                     <span class="lrow-nav"><button type="button" class="lrow-btn" data-scroll="-1" aria-label="Anterior">‹</button><button type="button" class="lrow-btn" data-scroll="1" aria-label="Siguiente">›</button></span></div>
                 <div class="lrow-track">${items.join('')}</div>
             </section>`;
@@ -127,10 +127,10 @@ import { Nexus } from '../core/namespace.js';
         openDaily() {
             const d = CO().dailies();
             const done = d.filter(x => x.done).length;
-            this.pop.innerHTML = `<div class="tpop-head"><b>📅 Retos de hoy</b><span>${done}/${d.length}</span></div>
-                <div class="tpop-list">${d.map(x => `
-                    <a class="tpop-item ${x.done ? 'done' : ''}" href="${esc(x.href)}" style="--game-accent:${esc(x.accent || 'var(--primary)')}">
-                        <span class="tpop-emo">${esc(x.emoji)}</span><span class="tpop-txt"><b>${esc(x.label)}</b><small>${esc(x.name)} · ${esc(x.text)}</small></span>
+            this.pop.innerHTML = `<div class="tpop-head d-flex justify-content-between align-items-center"><b>📅 Retos de hoy</b><span>${done}/${d.length}</span></div>
+                <div class="tpop-list overflow-y-auto d-flex flex-column">${d.map(x => `
+                    <a class="tpop-item d-flex align-items-center ${x.done ? 'done' : ''}" href="${esc(x.href)}" style="--game-accent:${esc(x.accent || 'var(--primary)')}">
+                        <span class="tpop-emo d-grid">${esc(x.emoji)}</span><span class="tpop-txt d-flex flex-column"><b>${esc(x.label)}</b><small>${esc(x.name)} · ${esc(x.text)}</small></span>
                         <span class="tpop-state">${x.done ? '✅' : '▶'}</span></a>`).join('') || '<p class="text-body-tertiary small">No hay retos diarios.</p>'}</div>
                 <div class="tpop-foot"><span class="text-body-tertiary small">🔥 Racha de ${esc(Nexus.services.pet.name())}: <b>${formatNumber((Nexus.services.pet.streak() || { count: 0 }).count)}</b></span></div>`;
             this.pop.hidden = false; this.btn.setAttribute('aria-expanded', 'true');
@@ -138,12 +138,12 @@ import { Nexus } from '../core/namespace.js';
         openMenu() {
             const u = Nexus.services.users.current(); if (!u) return;
             const lv = Nexus.services.progress.level(), B = Nexus.ui.brand;
-            const item = (href, emo, label) => `<a role="menuitem" class="tb-mi" href="${href}"><span aria-hidden="true">${emo}</span>${esc(label)}</a>`;
+            const item = (href, emo, label) => `<a role="menuitem" class="tb-mi w-100 text-start d-flex align-items-center fw-medium" href="${href}"><span aria-hidden="true">${emo}</span>${esc(label)}</a>`;
             this.menu.innerHTML = `
-                <div class="tb-menu-head" style="--user-color:${esc(Nexus.ui.avatar.accent(u.avatar))}">${Nexus.ui.avatar.user(u, 'md')}
+                <div class="tb-menu-head d-flex align-items-center" style="--user-color:${esc(Nexus.ui.avatar.accent(u.avatar))}">${Nexus.ui.avatar.user(u, 'md')}
                     <span><b>${esc(u.name)}</b><small>${esc(lv.rank.icon)} ${esc(lv.rank.name)} · Nivel ${lv.level}</small></span></div>
-                ${item('#/profile', '👤', 'Mi perfil')}<button role="menuitem" type="button" class="tb-mi" data-avatar-pick><span aria-hidden="true">🎨</span>Cambiar avatar</button>${item('#/achievements', '🏅', 'Logros')}${item('#/cosmetics', '💎', 'Cosméticos')}${item('#/stats', '📊', 'Estadísticas')}${item('#/settings', '⚙️', 'Ajustes')}
-                <hr><button role="menuitem" type="button" class="tb-mi tb-mi-out" data-logout>${B.icon('logout', 18)}Cerrar sesión</button>`;
+                ${item('#/profile', '👤', 'Mi perfil')}<button role="menuitem" type="button" class="tb-mi w-100 text-start d-flex align-items-center fw-medium" data-avatar-pick><span aria-hidden="true">🎨</span>Cambiar avatar</button>${item('#/achievements', '🏅', 'Logros')}${item('#/cosmetics', '💎', 'Cosméticos')}${item('#/stats', '📊', 'Estadísticas')}${item('#/settings', '⚙️', 'Ajustes')}
+                <hr><button role="menuitem" type="button" class="tb-mi w-100 text-start d-flex align-items-center fw-medium tb-mi-out" data-logout>${B.icon('logout', 18)}Cerrar sesión</button>`;
             $('[data-logout]', this.menu).addEventListener('click', () => { this.closeMenu(); Nexus.controllers.session.logout(); });
             $('[data-avatar-pick]', this.menu).addEventListener('click', () => { this.closeMenu(); Nexus.ui.avatarPicker.open(); });
             this.menu.hidden = false; this.ubtn.setAttribute('aria-expanded', 'true');

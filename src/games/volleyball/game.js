@@ -114,6 +114,7 @@ export default (function () {
                             <div class="vb-actors" id="vb-actors" aria-hidden="true"></div>
                             <canvas id="vb-canvas" aria-label="Pista de vóley playa" tabindex="0"></canvas>
                             <div class="vb-hud" id="vb-hud" hidden></div>
+                            <button class="vb-round vb-nav" data-nav-open type="button" aria-label="Navegación" title="Navegación">☰</button>
                             <button class="vb-round vb-pause" id="vb-pause-m" type="button" aria-label="Pausa" title="Pausa">⏸</button>
                             <div class="vb-flash" id="vb-flash" role="status" aria-live="polite"></div>
                         </div>
@@ -208,6 +209,7 @@ export default (function () {
             const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); (this.offs = this.offs || []).push(() => el.removeEventListener(ev, fn, o)); };
             this.$('#vb-pause').addEventListener('click', () => this.togglePause());
             this.$('#vb-pause-m').addEventListener('click', () => this.togglePause());
+            this.$('.vb-nav').addEventListener('click', () => this.pause());
             this.$('#vb-resign').addEventListener('click', () => this.resign());
             this.$('#vb-menu').addEventListener('click', () => this.openMenu());
             this.$('#vb-turn-auto').addEventListener('click', () => this.lockLandscape());
@@ -550,7 +552,7 @@ export default (function () {
                         <li>Dos jugadores: <b>izquierda</b> A D y W · <b>derecha</b> ← → y ↑.</li>
                     </ul></details>
                 <div class="ax-play-row">
-                    <a class="btn btn-ghost vb-only-full" href="#/library">🏠 Biblioteca</a>
+                    <button class="btn btn-ghost vb-only-full" data-nav-open type="button">☰ Navegación</button><a class="btn btn-ghost vb-only-full" href="#/library">🏠 Biblioteca</a>
                     ${playing ? '<button class="btn btn-primary" data-do="resume" type="button">▶ Volver al partido</button>' : ''}
                 </div>
             </div>`;

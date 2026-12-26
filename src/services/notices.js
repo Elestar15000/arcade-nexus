@@ -74,13 +74,13 @@ import { Nexus } from '../core/namespace.js';
                 }
                 const since = m.since ? new Date(m.since).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : '';
                 screen.innerHTML = `
-                    <div class="maint-card">
-                        <div class="maint-gear" aria-hidden="true"><span>⚙️</span><span>🛠️</span></div>
+                    <div class="maint-card text-center overflow-hidden">
+                        <div class="maint-gear d-flex lh-1 justify-content-center align-items-end" aria-hidden="true"><span>⚙️</span><span>🛠️</span></div>
                         <h2 id="maint-title">Página en mantenimiento</h2>
-                        <p class="maint-lead">Estamos mejorando Nexus Arcade. Tu progreso está a salvo.</p>
-                        ${m.message ? `<p class="maint-msg">${esc(m.message)}</p>` : ''}
-                        <p class="maint-meta"><span class="maint-pulse"></span>${since ? `Desde ${esc(since)} · ` : ''}la página se abrirá sola cuando terminemos</p>
-                        <div class="maint-actions">
+                        <p class="maint-lead text-body-secondary">Estamos mejorando Nexus Arcade. Tu progreso está a salvo.</p>
+                        ${m.message ? `<p class="maint-msg fw-bold">${esc(m.message)}</p>` : ''}
+                        <p class="maint-meta text-body-tertiary"><span class="maint-pulse d-inline-block me-2 rounded-circle flex-shrink-0"></span>${since ? `Desde ${esc(since)} · ` : ''}la página se abrirá sola cuando terminemos</p>
+                        <div class="maint-actions d-flex flex-column align-items-center">
                             <button type="button" class="btn btn-primary" data-maint="retry">🔄 Comprobar ahora</button>
                         </div>
                     </div>`;
@@ -106,9 +106,9 @@ import { Nexus } from '../core/namespace.js';
             const when = new Date(m.at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
             const modal = Nexus.ui.modal.open({
                 icon: k.icon, title: m.title, className: `modal-sm notice-modal notice-${esc(m.kind || 'info')}`,
-                body: `<span class="notice-tag">${esc(k.label)} del equipo de Nexus Arcade</span>
+                body: `<span class="notice-tag d-inline-block text-uppercase">${esc(k.label)} del equipo de Nexus Arcade</span>
                     <p class="notice-text">${esc(m.body).replace(/\n/g, '<br>')}</p>
-                    <small class="notice-when">${esc(when)}</small>`,
+                    <small class="notice-when text-body-tertiary">${esc(when)}</small>`,
                 actions: [{ label: 'Entendido', kind: 'primary' }]
             });
             modal.closed.then(() => {

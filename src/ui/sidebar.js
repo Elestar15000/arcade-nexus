@@ -57,6 +57,7 @@ import { Nexus } from '../core/namespace.js';
         temp: null,         // plegado temporal (modo juego)
         inGame: false,
         mobileOpen: false,
+        over: false,        // abierta como cajón encima de un juego a pantalla completa
 
         init() {
             this.shell = $('#shell');
@@ -66,6 +67,7 @@ import { Nexus } from '../core/namespace.js';
 
             $('#sidebar-toggle').addEventListener('click', () => this.toggle());
             $('#sidebar-collapse').addEventListener('click', () => this.toggle());
+            document.addEventListener('click', (e) => { if (e.target.closest('[data-nav-open]')) this.openOver(); });
             $('#sidebar-backdrop').addEventListener('click', () => this.closeMobile());
             $('#btn-switch-user').addEventListener('click', () => Nexus.controllers.session.logout());
 
@@ -207,7 +209,9 @@ import { Nexus } from '../core/namespace.js';
         },
 
         openMobile() { this.mobileOpen = true; this.apply(); },
-        closeMobile() { if (this.mobileOpen) { this.mobileOpen = false; this.apply(); } },
+        closeMobile() { if (this.mobileOpen) { this.mobileOpen = this.over = false; this.apply(); } },
+        /** Navegación como cajón por encima de un juego a pantalla completa (a cualquier ancho). La abre cualquier botón con data-nav-open. */
+        openOver() { this.over = this.mobileOpen = true; this.apply(); const a = $('#sidebar-nav .nav-item'); if (a) a.focus({ preventScroll: true }); },
 
         enterGame() {
             this.inGame = true;
@@ -222,10 +226,11 @@ import { Nexus } from '../core/namespace.js';
 
         apply() {
             if (!this.shell) return;
-            const mobile = this.isMobile();
+            const mobile = this.isMobile() || !!this.over;
             const collapsed = !mobile && this.effective();
             this.shell.classList.toggle('collapsed', collapsed);
             this.shell.classList.toggle('mobile-open', mobile && this.mobileOpen);
+            this.shell.classList.toggle('nav-over', !!this.over);
             document.body.classList.toggle('no-scroll', mobile && this.mobileOpen);
 
             const expanded = mobile ? this.mobileOpen : !collapsed;

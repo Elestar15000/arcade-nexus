@@ -172,6 +172,8 @@ try:
         M.tap('#vb-turn-exit'); M.wait_for_timeout(200)
         check(not M.locator('#vb-turn').is_visible() and M.locator('.vb-choice').count() == 3, 'se puede volver al menú sin girar')
         M.set_viewport_size({'width': 844, 'height': 390}); M.wait_for_timeout(400); M.screenshot(path=str(SHOTS / 'volleyball_mobile_land_menu.png'))
+        M.tap('.vb-overlay [data-nav-open]'); M.wait_for_timeout(400)
+        check(M.evaluate("(() => { const l = document.querySelector('#sidebar .nav-item').getBoundingClientRect(); return document.querySelector('#sidebar').contains(document.elementFromPoint(l.left + 20, l.top + 10)); })()"), 'móvil: ☰ abre la navegación de la web'); M.screenshot(path=str(SHOTS / 'volleyball_nav.png')); M.mouse.click(836, 200); M.wait_for_timeout(300)
         M.tap('[data-do=local]'); M.wait_for_timeout(400)
         check(M.locator('[data-lr="1"]').is_visible() and M.locator('[data-jump="1"]').is_visible(), 'a dos en el móvil: un juego de botones por lado')
         M.screenshot(path=str(SHOTS / 'volleyball_mobile_two.png'))

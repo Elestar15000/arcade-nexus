@@ -220,6 +220,12 @@ body.in-game .topbar-search { display: none; }
 .page { animation: fadeIn .3s ease; min-height: 100%; }
 .page-game, .view-game .page { height: 100%; }
 
+/* Encima de un juego a pantalla completa (que oculta la barra lateral): el mismo cajón, a cualquier ancho */
+.shell.nav-over .sidebar { visibility: visible !important; position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; width: min(300px, 86vw); min-width: 0; transform: none; box-shadow: 20px 0 60px rgba(0, 0, 0, .5); animation: nav-over .22s ease-out; }
+.shell.nav-over .sidebar-backdrop { visibility: visible !important; opacity: 1; pointer-events: auto; }
+.shell.nav-over .sidebar-collapse-btn { display: none; }
+@keyframes nav-over { 0% { transform: translateX(-100%); } }
+
 /* ── Móvil / tablet: cajón deslizante ─────────────────────── */
 .sidebar-backdrop { position: fixed; inset: 0; background: rgba(3, 5, 18, .7); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 25; }
 @media (max-width: 820px) {

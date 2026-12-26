@@ -801,7 +801,9 @@ Los cinco comparten una base (`src/games/shared/puzzle.js`): menú de modos, rel
 - **2048**: la victoria se registra en cuanto llegas al objetivo; puedes seguir en modo infinito (el final cuenta como puntuación).
 - **Sudoku, pantalla** (`assets/css/games/sudoku.css`): el tablero ocupa todo el alto y los números se miden con él (71 % de la casilla);
   las 81 casillas son siempre iguales, lleven número, notas o nada. En el móvil y en ventanas estrechas llena la pantalla sin
-  desplazar: barra (menú, nivel, tiempo, errores, ajustes y pausa), tablero, una fila con los nueve números y herramientas. El botón de notas se rellena en dorado y dice «SÍ» cuando está puesto.
+  desplazar: barra (navegación, nivel, tiempo, errores, ajustes y pausa), tablero, una fila con los nueve números y herramientas. El botón de notas se rellena en dorado y dice «SÍ» cuando está puesto.
+- **Navegación en juegos a pantalla completa** (Sudoku, Chapas y Vóley en el móvil): un botón ☰ con `data-nav-open` abre la barra lateral como cajón
+  encima del juego (`Nexus.ui.sidebar.openOver()`), a cualquier ancho.
 - **Sudoku**: ⚙️ «Comprobar al terminar» (sin marcar errores al momento ni límite de 3; al llenar el tablero se señalan los fallos).
 - **Solitario**: puntuación de Windows (−20 por vuelta desde la cuarta en robar 3, −2 cada 10 s, −15 por deshacer), modos **Vegas**
   (robar 1 y 3), subida automática segura (⚙️), «Terminar» en cuanto todo está boca arriba y aviso cuando no quedan movimientos.

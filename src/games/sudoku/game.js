@@ -121,7 +121,7 @@ export default (function () {
         layout() {
             return {
                 main: `<div class="sd-top">
-                        <button type="button" class="sd-ic" data-top="menu" aria-label="Menú" title="Menú">☰</button>
+                        <button type="button" class="sd-ic" data-top="nav" data-nav-open aria-label="Navegación" title="Navegación">☰</button>
                         <div class="sd-top-info"><b data-top-v="lvl">–</b><span data-top-v="time">0:00</span></div>
                         <div class="sd-top-err" title="Errores"><small>Errores</small><b data-top-v="err">0/3</b></div>
                         <button type="button" class="sd-ic" data-top="settings" aria-label="Ajustes" title="Ajustes">⚙️</button>
@@ -147,11 +147,11 @@ export default (function () {
         }
         /** Los datos de la cabecera también van en la barra del móvil. */
         pill(id, v) { super.pill(id, v); const el = this.root.querySelector(`[data-top-v="${id}"]`); if (el && el.textContent !== String(v)) el.textContent = v; }
-        menuExtra() { return '<a class="btn btn-ghost sd-exit" href="#/library">🏠 Biblioteca</a>'; }
+        menuExtra() { return '<div class="sd-exit"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a></div>'; }
         bindGame() {
             this.$('.sd-top').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-top]'); if (!b) return;
-                if (b.dataset.top === 'settings') { const s = this.$('.game-settings-btn'); if (s) s.click(); } else this.pause(b.dataset.top === 'menu');
+                if (b.dataset.top === 'settings') { const s = this.$('.game-settings-btn'); if (s) s.click(); } else if (this.state === 'playing') this.pause();     // también al abrir la navegación: el reloj espera
             });
             this.$('#sd-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-i]'); if (c && this.state === 'playing') { this.sel = +c.dataset.i; this.render(); } });
             this.$('#sd-pad').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) this.input(+b.dataset.n); });

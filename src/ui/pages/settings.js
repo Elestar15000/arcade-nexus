@@ -21,17 +21,17 @@ import { Nexus } from '../../core/namespace.js';
                 <div class="page-body narrow">
                     ${Nexus.ui.brand.hero({ kicker: 'Ajustes', title: 'A tu', accent: 'manera', sub: 'Se guardan en tu cuenta y se aplican al instante.', art: 'cog' })}
 
-                    <section class="section card-surface">
+                    <section class="section card card-body">
                         <h2 class="section-title"><span>🔊</span> Sonido</h2>
                         ${C.switchRow('sound', 'Efectos de sonido')}
                         <div class="setting-row">
-                            <span class="setting-text"><strong>Volumen</strong></span>
-                            <span class="range-wrap"><input type="range" min="0" max="1" step="0.05" data-range="volume" aria-label="Volumen" />
+                            <span class="setting-text d-flex flex-column"><strong>Volumen</strong></span>
+                            <span class="range-wrap d-flex align-items-center"><input type="range" min="0" max="1" step="0.05" data-range="volume" aria-label="Volumen" />
                                 <button class="btn btn-ghost btn-sm" id="st-test-sound" type="button">▶ Probar</button></span>
                         </div>
                     </section>
 
-                    <section class="section card-surface st-beta">
+                    <section class="section card card-body st-beta">
                         <h2 class="section-title"><span>🧪</span> Modos BETA</h2>
                         <p class="text-body-tertiary small">Funciones experimentales que no vienen activadas de serie. Se desbloquean con un código y, después, puedes activarlas o desactivarlas cuando quieras, también a mitad de partida.</p>
                         <form class="st-beta-form" id="st-beta-form" autocomplete="off">
@@ -52,7 +52,7 @@ import { Nexus } from '../../core/namespace.js';
             const drawBeta = () => {
                 const list = S().BETA.filter(b => S().betaUnlocked(b.id));
                 $('#st-beta-list', root).innerHTML = list.length
-                    ? list.map(b => `<div class="st-beta-item"><span class="st-beta-ic">${b.icon}</span>${C.switchRow(b.key, b.name + ' · BETA', b.desc)}</div>`).join('')
+                    ? list.map(b => `<div class="st-beta-item d-flex align-items-center"><span class="st-beta-ic text-center">${b.icon}</span>${C.switchRow(b.key, b.name + ' · BETA', b.desc)}</div>`).join('')
                     : '<p class="text-body-tertiary small st-beta-none">Aún no has desbloqueado ningún modo BETA.</p>';
                 syncControls();
             };

@@ -36,39 +36,39 @@ import { Nexus } from '../core/namespace.js';
             const B = Nexus.ui.brand;
             el.innerHTML = `
                 ${B.decor('auth')}
-                <div class="auth-layout">
-                    <section class="auth-hero" aria-label="Nexus Arcade">
-                        <div class="auth-brand">
+                <div class="auth-layout position-relative z-1 d-grid">
+                    <section class="auth-hero d-flex flex-column align-items-center text-center" aria-label="Nexus Arcade">
+                        <div class="auth-brand d-flex align-items-center">
                             ${B.logo3d('auth-logo')}
-                            <h1 class="auth-wordmark"><span>Nexus</span><span class="w-2">Arcade</span></h1>
+                            <h1 class="auth-wordmark d-flex flex-column align-items-start text-start"><span>Nexus</span><span class="w-2">Arcade</span></h1>
                         </div>
-                        <p class="auth-tagline">Muchos juegos. Un solo universo.</p>
+                        <p class="auth-tagline fw-medium">Muchos juegos. Un solo universo.</p>
                         <span class="auth-line" aria-hidden="true"></span>
-                        <p class="auth-facts"><span>🎮 ${games.length} juegos</span><span>🏆 Rankings y logros</span><span>🌐 Online con amigos</span></p>
+                        <p class="auth-facts flex-wrap justify-content-center gap-2"><span>🎮 ${games.length} juegos</span><span>🏆 Rankings y logros</span><span>🌐 Online con amigos</span></p>
                     </section>
 
                     <section class="auth-panel">
                         <div class="auth-card">
-                            <div class="auth-tabs" role="tablist" aria-label="Acceso">
-                                <button class="auth-tab" role="tab" type="button" data-tab="login" aria-selected="${!registering && !recovering}">Iniciar sesión</button>
-                                <button class="auth-tab" role="tab" type="button" data-tab="register" aria-selected="${registering}">Crear cuenta</button>
+                            <div class="auth-tabs d-grid" role="tablist" aria-label="Acceso">
+                                <button class="auth-tab fw-semibold" role="tab" type="button" data-tab="login" aria-selected="${!registering && !recovering}">Iniciar sesión</button>
+                                <button class="auth-tab fw-semibold" role="tab" type="button" data-tab="register" aria-selected="${registering}">Crear cuenta</button>
                             </div>
                             <form class="auth-form" id="auth-form" novalidate>
                                 ${registering ? this.registerFields() : recovering ? this.recoverFields() : this.loginFields()}
                                 <p class="alert alert-danger d-flex align-items-start gap-2 fw-semibold text-start form-error" id="au-error" role="alert" hidden></p>
-                                <button class="btn btn-primary auth-submit" id="au-submit" type="submit"${blocked ? ' disabled' : ''}>${registering ? 'Crear mi cuenta' : recovering ? 'Cambiar contraseña y entrar' : 'Entrar'}</button>
-                                <p class="auth-switch">${registering || recovering
+                                <button class="btn btn-primary auth-submit w-100" id="au-submit" type="submit"${blocked ? ' disabled' : ''}>${registering ? 'Crear mi cuenta' : recovering ? 'Cambiar contraseña y entrar' : 'Entrar'}</button>
+                                <p class="auth-switch text-body-secondary text-center">${registering || recovering
                                     ? (recovering ? '¿Ya te acuerdas? ' : '¿Ya tienes cuenta? ') + '<button type="button" data-tab="login">Inicia sesión</button>'
                                     : '¿Aún no tienes cuenta? <button type="button" data-tab="register">Créala gratis</button>'}</p>
                             </form>
                             <div class="auth-foot">
-                                <div class="auth-status" id="au-status" data-state="${blocked ? 'offline' : 'checking'}">${blocked
+                                <div class="auth-status d-flex align-items-center gap-2 text-body-tertiary justify-content-center text-center" id="au-status" data-state="${blocked ? 'offline' : 'checking'}">${blocked
                                     ? 'Este sitio no tiene servidor de cuentas. Para desarrollar: node tools/dev/server.mjs'
                                     : 'Conectando con el servidor…'}</div>
-                                <p class="auth-legal"><a href="#" data-legal="privacy">Política de privacidad</a> · <a href="#" data-legal="terms">Términos y condiciones</a></p>
+                                <p class="auth-legal text-body-tertiary text-center"><a href="#" data-legal="privacy">Política de privacidad</a> · <a href="#" data-legal="terms">Términos y condiciones</a></p>
                             </div>
                         </div>
-                        ${Nexus.storage.volatile ? '<p class="auth-warning">Tu navegador bloquea el almacenamiento local: no se podrá mantener la sesión al recargar.</p>' : ''}
+                        ${Nexus.storage.volatile ? '<p class="auth-warning text-center">Tu navegador bloquea el almacenamiento local: no se podrá mantener la sesión al recargar.</p>' : ''}
                     </section>
                 </div>`;
 
@@ -80,64 +80,64 @@ import { Nexus } from '../core/namespace.js';
 
         loginFields() {
             return `
-                <div class="auth-head"><h2>Bienvenido de nuevo</h2>
+                <div class="auth-head text-center"><h2>Bienvenido de nuevo</h2>
                     <p class="lead">Tu progreso y tus récords te están esperando.</p></div>
-                <label class="field auth-field"><span class="sr-only">Usuario</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Usuario</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('user', 20)}</span>
                     <input class="form-control" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
                         maxlength="${users().limits.NAME_MAX}" value="${esc(users().lastUsername())}" /></label>
-                <label class="field auth-field"><span class="sr-only">Contraseña</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Contraseña</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="form-control" id="au-pass" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" />
-                    <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
-                <p class="auth-forgot"><button type="button" data-tab="recover">¿Has olvidado tu contraseña?</button></p>`;
+                    <button class="auth-eye position-absolute d-grid" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
+                <p class="auth-forgot text-end"><button type="button" data-tab="recover">¿Has olvidado tu contraseña?</button></p>`;
         },
 
         recoverFields() {
             const U = users();
             const name = (this.recoverName !== undefined ? this.recoverName : '') || U.lastUsername();
             return `
-                <div class="auth-head"><h2>Recupera tu cuenta</h2>
+                <div class="auth-head text-center"><h2>Recupera tu cuenta</h2>
                     <p class="lead">Escribe tu código de recuperación y elige una contraseña nueva.</p></div>
-                <label class="field auth-field"><span class="sr-only">Usuario</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Usuario</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('user', 20)}</span>
                     <input class="form-control" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false"
                         maxlength="${U.limits.NAME_MAX}" value="${esc(name)}" /></label>
-                <label class="field auth-field"><span class="sr-only">Código de recuperación</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('key', 20)}</span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Código de recuperación</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('key', 20)}</span>
                     <input class="form-control auth-code-in" id="au-code" type="text" placeholder="Código de recuperación" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="au-code-hint" /></label>
-                <small class="auth-hint" id="au-code-hint">El que te dimos al crear la cuenta (o en Perfil), tipo <b>ABCD-EFGH-JKLM-NPQR</b>. Si no lo tienes, pide al administrador un código temporal.</small>
-                <label class="field auth-field"><span class="sr-only">Nueva contraseña</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                <small class="auth-hint text-body-tertiary" id="au-code-hint">El que te dimos al crear la cuenta (o en Perfil), tipo <b>ABCD-EFGH-JKLM-NPQR</b>. Si no lo tienes, pide al administrador un código temporal.</small>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Nueva contraseña</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="form-control" id="au-pass" name="password" type="password" placeholder="Nueva contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
-                    <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
-                <span class="auth-strength"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                    <span class="strength-text" id="au-strength-text"></span></span>
-                <label class="field auth-field"><span class="sr-only">Repite la nueva contraseña</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                    <button class="auth-eye position-absolute d-grid" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
+                <span class="auth-strength d-block"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    <span class="strength-text text-body-tertiary mt-1" id="au-strength-text"></span></span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Repite la nueva contraseña</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="form-control" id="au-pass2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password" /></label>`;
         },
 
         registerFields() {
             const U = users();
             return `
-                <div class="auth-head"><h2>Crea tu cuenta</h2>
+                <div class="auth-head text-center"><h2>Crea tu cuenta</h2>
                     <p class="lead">Tu progreso se guarda y puedes entrar desde cualquier dispositivo.</p></div>
-                <label class="field auth-field"><span class="sr-only">Usuario</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('user', 20)}</span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Usuario</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('user', 20)}</span>
                     <input class="form-control" id="au-name" name="username" type="text" placeholder="Usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="${U.limits.NAME_MAX}" aria-describedby="au-name-hint" /></label>
-                <small class="auth-hint" id="au-name-hint">3–${U.limits.NAME_MAX} caracteres: letras, números, - y _</small>
-                <label class="field auth-field"><span class="sr-only">Contraseña</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                <small class="auth-hint text-body-tertiary" id="au-name-hint">3–${U.limits.NAME_MAX} caracteres: letras, números, - y _</small>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Contraseña</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="form-control" id="au-pass" name="password" type="password" placeholder="Contraseña (mínimo ${U.limits.PASS_MIN} caracteres)" autocomplete="new-password" />
-                    <button class="auth-eye" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
-                <span class="auth-strength"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                    <span class="strength-text" id="au-strength-text"></span></span>
-                <label class="field auth-field"><span class="sr-only">Repite la contraseña</span>
-                    <span class="auth-ic">${Nexus.ui.brand.icon('lock', 20)}</span>
+                    <button class="auth-eye position-absolute d-grid" type="button" data-toggle="au-pass" aria-label="Mostrar contraseña" title="Mostrar contraseña">${Nexus.ui.brand.icon('eye', 20)}</button></label>
+                <span class="auth-strength d-block"><span class="strength" id="au-strength" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    <span class="strength-text text-body-tertiary mt-1" id="au-strength-text"></span></span>
+                <label class="field auth-field position-relative"><span class="visually-hidden">Repite la contraseña</span>
+                    <span class="auth-ic position-absolute d-grid pe-none">${Nexus.ui.brand.icon('lock', 20)}</span>
                     <input class="form-control" id="au-pass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" /></label>
                 <p class="form-text" style="margin:0">Al crear la cuenta te daremos un <b>código de recuperación</b>: guárdalo, sirve para cambiar la contraseña si la olvidas.</p>
-                <label class="auth-accept"><input type="checkbox" id="au-accept" /><span>Tengo al menos 14 años (o autorización de mis padres) y acepto los
+                <label class="auth-accept text-body-secondary mt-1 d-flex align-items-start"><input type="checkbox" id="au-accept" /><span>Tengo al menos 14 años (o autorización de mis padres) y acepto los
                     <a href="#" data-legal="terms">Términos y condiciones</a> y la <a href="#" data-legal="privacy">Política de privacidad</a>.</span></label>`;
         },
 
@@ -250,11 +250,11 @@ import { Nexus } from '../core/namespace.js';
         body.innerHTML = `
             <p class="modal-text left">${esc(intro || 'Guarda este código en un lugar seguro.')}</p>
             <div class="rc-code" aria-label="Código de recuperación">${code.split('-').map(g => `<span>${esc(g)}</span>`).join('')}</div>
-            <div class="btn-row rc-actions">
+            <div class="btn-row d-flex flex-wrap rc-actions justify-content-center">
                 <button class="btn btn-ghost btn-sm" type="button" data-rc="copy">📋 Copiar</button>
                 <button class="btn btn-ghost btn-sm" type="button" data-rc="save">💾 Descargar .txt</button>
             </div>
-            <ul class="rc-tips">
+            <ul class="rc-tips text-body-secondary text-start">
                 <li>Con él y tu usuario puedes poner una contraseña nueva desde «¿Has olvidado tu contraseña?».</li>
                 <li>Sólo vale una vez: al usarlo te damos otro. No se lo des a nadie.</li>
                 <li>No lo volveremos a enseñar. Si lo pierdes, crea otro en <b>Perfil → Cuenta y seguridad</b>.</li>

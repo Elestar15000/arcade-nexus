@@ -82,7 +82,7 @@ import { Nexus } from '../core/namespace.js';
         privacy: { title: 'Política de privacidad', icon: '🔒', html: privacy },
         terms: { title: 'Términos y condiciones', icon: '📜', html: terms }
     };
-    const docHtml = (kind) => `<article class="legal-doc"><p class="lg-meta">Última actualización: ${UPDATED} · versión ${VERSION}</p>${DOCS[kind].html()}</article>`;
+    const docHtml = (kind) => `<article class="legal-doc text-body-secondary"><p class="lg-meta">Última actualización: ${UPDATED} · versión ${VERSION}</p>${DOCS[kind].html()}</article>`;
 
     /** Muestra un documento en una ventana (pantalla de acceso, casilla de registro…). */
     function open(kind) {
@@ -98,8 +98,8 @@ import { Nexus } from '../core/namespace.js';
         title: DOCS[kind].title,
         render(root) {
             root.innerHTML = `<div class="page-body narrow">
-                <div class="page-head"><div><h2 class="page-title">${DOCS[kind].title}</h2></div></div>
-                <div class="card-surface legal-card">${docHtml(kind)}</div>
+                <div class="page-head d-flex flex-wrap align-items-end justify-content-between"><div><h2 class="page-title">${DOCS[kind].title}</h2></div></div>
+                <div class="card card-body legal-card">${docHtml(kind)}</div>
                 <p class="text-body-tertiary small text-center">${kind === 'privacy' ? '<a href="#/terms">Términos y condiciones</a>' : '<a href="#/privacy">Política de privacidad</a>'} · <a href="#/settings">Ajustes</a></p>
             </div>`;
         }

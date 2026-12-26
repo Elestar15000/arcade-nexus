@@ -212,7 +212,14 @@ with sync_playwright() as p:
         check('NO' in off and 'SÍ' in on and off.split('rgb')[0] != on.split('rgb')[0] and mp.evaluate(NB) == off, 'sudoku: el botón de notas se ve distinto encendido y apagado')
         mp.tap('[data-top=pause]'); check(mp.evaluate("__g.state") == 'paused', 'sudoku móvil: pausa desde la barra'); mp.tap('[data-do=unpause]')
         mp.tap('[data-top=settings]'); mp.wait_for_timeout(250); check(mp.locator('.modal-overlay.active').count() == 1, 'sudoku móvil: ajustes desde la barra'); mp.evaluate('Nexus.ui.modal.closeAll()'); mp.wait_for_timeout(250)
-        mp.tap('[data-top=menu]')
+        for w, h in ((390, 844), (844, 390), (1024, 768)):
+            mp.set_viewport_size({'width': w, 'height': h}); mp.wait_for_timeout(250); mp.tap('[data-top=nav]'); mp.wait_for_timeout(400)
+            check(mp.evaluate("(() => { const s = document.querySelector('#sidebar'), r = s.getBoundingClientRect(), l = document.querySelector('#sidebar .nav-item .nav-label').getBoundingClientRect(); return r.left === 0 && r.width > 240 && l.width > 30 && s.contains(document.elementFromPoint(l.left + 5, l.top + 5)); })()") and mp.evaluate('__g.state') == 'paused', f'sudoku {w}×{h}: ☰ abre la navegación de la web encima del juego, que queda en pausa')
+            if w == 390: mp.screenshot(path=str(SHOTS / 'sudoku_nav.png'))
+            mp.mouse.click(w - 8, h // 2); mp.wait_for_timeout(300)
+            check(not mp.locator('#sidebar').is_visible() and mp.evaluate("document.querySelector('.pz-overlay').contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))"), f'sudoku {w}×{h}: al cerrarla se vuelve al juego')
+            mp.tap('[data-do=unpause]')
+        mp.set_viewport_size({'width': 390, 'height': 844}); mp.tap('[data-top=pause]'); mp.tap('[data-do=menu]')
         for w, h in ((390, 844), (360, 640), (844, 390)):
             mp.set_viewport_size({'width': w, 'height': h}); mp.wait_for_timeout(200); mp.screenshot(path=str(SHOTS / f'sudoku_menu_{w}.png'))
             check(mp.evaluate("(() => { const p = document.querySelector('.pz-menu'), r = p.getBoundingClientRect(); return p.scrollHeight <= p.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight; })()") and mp.locator('.sd-exit').is_visible(), f'sudoku {w}×{h}: el menú (con partida a medias) cabe entero')
