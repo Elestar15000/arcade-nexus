@@ -19,6 +19,7 @@
      arcade.stats(juego) · modeStats(juego, modo) · level()
      arcade.settings.get/set/getUI/setUI/betaOn
      arcade.player() · identity()   cuenta actual y su ficha pública
+     arcade.pet()                   su Nexito: { name, outfit } (lo que lleva puesto)
      arcade.data() · save()          partidas guardadas del jugador (en su cuenta)
      arcade.local.get/set/remove     partidas a medias (en este dispositivo)
      arcade.audio.play(sonido)
@@ -44,6 +45,7 @@ export const arcade = {
     level: () => need().level(),
     player: () => (host ? host.player() : null),
     identity: () => need().identity(),
+    pet: () => need().pet(),
     data: () => (host ? host.data() : null),
     save: () => need().save(),
     on: (event, fn) => need().on(event, fn),

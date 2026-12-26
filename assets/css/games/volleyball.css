@@ -1,0 +1,139 @@
+/* ============================================================
+   Vóley Playa
+   ============================================================ */
+.volleyball .vb-stage { border-radius: 22px; background: #1583d6; border-color: rgba(255, 176, 32, .6); box-shadow: 0 18px 50px rgba(0, 0, 0, .45), 0 0 60px rgba(255, 176, 32, .2); }
+.volleyball .vb-stage canvas { position: absolute; inset: 0; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
+.vb-side { flex-basis: 280px; }
+
+/* Capa de los Nexitos: el origen de cada uno son sus pies */
+.vb-actors { position: absolute; inset: 0; pointer-events: none; }
+.vb-nx { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; transform-origin: 0 0; }
+.vb-nx[hidden] { display: none; }
+.vb-nx svg { position: absolute; display: block; max-width: none; overflow: visible; }
+.vb-nx .nxp-body { animation: none; }
+.vb-nx .nxp-body > ellipse:first-child { display: none; }     /* su sombra: la pone la pista */
+
+/* Marcador sobre la pista */
+.vb-hud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: stretch; pointer-events: none; color: #fff; border-radius: 16px; overflow: hidden;
+    background: rgba(14, 14, 46, .78); border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.vb-hud[hidden] { display: none; }
+.vb-h-team { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; padding: 5px 12px; border-bottom: 3px solid var(--c); }
+.vb-h-team:last-child { direction: rtl; }
+.vb-h-team em { font-style: normal; font-weight: 700; font-size: .78rem; width: 6.6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; text-align: right; }
+.vb-h-team:last-child em { text-align: left; }
+.vb-h-team b { grid-row: span 2; font: 800 1.7rem/1 var(--font-title); font-variant-numeric: tabular-nums; min-width: 1.25em; text-align: center; }
+.vb-h-touch { display: flex; gap: 4px; justify-content: flex-end; direction: ltr; }
+.vb-h-team:last-child .vb-h-touch { justify-content: flex-start; }
+.vb-h-touch i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .22); }
+.vb-h-touch i.on { background: var(--c); }
+.vb-h-touch.full i.on { background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; }
+.vb-h-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 12px; background: rgba(255, 255, 255, .1); font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.vb-h-mid small { font-weight: 600; opacity: .75; }
+.vb-round { position: absolute; top: 10px; right: 10px; z-index: 4; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); background: rgba(14, 14, 46, .72); color: #fff; font-size: 1.05rem; cursor: pointer; display: grid; place-items: center; }
+.vb-round:hover, .vb-round:focus-visible { background: rgba(14, 14, 46, .95); }
+.vb-round[hidden] { display: none; }
+
+/* Letrero */
+.vb-flash { position: absolute; left: 0; right: 0; top: 25%; z-index: 3; text-align: center; pointer-events: none; opacity: 0; color: #fff; }
+.vb-flash b { display: block; font: 800 clamp(1.7rem, calc(var(--k, 1) * 58px), 3.8rem)/1.05 var(--font-title); text-shadow: 0 3px 0 rgba(20, 20, 70, .55), 0 8px 26px rgba(0, 0, 0, .45); }
+.vb-flash small { display: inline-block; margin-top: 6px; padding: 3px 14px; border-radius: 99px; background: rgba(14, 14, 46, .78); font-weight: 700; font-size: .92rem; }
+.vb-flash.good b { color: #ffe27a; }
+.vb-flash.bad b { color: #ffc4c9; }
+.vb-flash.show { animation: vb-pop 1.5s both; }
+.vb-flash.count { animation-duration: .7s; }
+@keyframes vb-pop { 0% { opacity: 0; transform: scale(.55); } 14% { opacity: 1; transform: scale(1.1); } 24%, 76% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* Panel lateral */
+.vb-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.vb-team { --c: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.vb-team.nxp-host { padding: 8px 4px; border-radius: 12px; }
+.vb-team .nxp-tags { justify-content: center; }
+.vb-team b { font-size: .84em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vb-team b small { color: var(--text-muted); font-weight: 600; }
+.vb-av { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--av-radius, 28%); box-shadow: 0 0 0 3px var(--c); }
+.vb-av .avatar, .vb-av img { width: 44px; height: 44px; }
+.vb-goals { display: flex; align-items: center; gap: 6px; font: 800 2rem/1 var(--font-title); font-variant-numeric: tabular-nums; }
+.vb-goals i { font-style: normal; color: var(--text-muted); font-size: .6em; }
+.vb-target { text-align: center; font-size: .78em; color: var(--text-muted); }
+.vb-status { font-weight: 800; text-align: center; }
+.vb-help { font-size: .84em; color: var(--text-dim); line-height: 1.5; }
+.vb-help p { margin: 0; }
+.vb-help b { color: var(--text); }
+.vb-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+.vb-actions .btn { justify-content: center; padding: 8px 6px; font-size: .84em; }
+.vb-actions .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Menús */
+.vb-overlay { z-index: 18; background: rgba(8, 10, 40, .74); }
+.vb-logo { font-family: var(--font-title); font-weight: 800; font-size: clamp(1.5em, 5vw, 2.8em); letter-spacing: .04em; display: flex; align-items: center; gap: 12px; color: #ffd257; }
+.vb-logo-nx { width: 1.9em; flex: none; }
+.vb-logo-nx svg { width: 100%; height: auto; display: block; }
+.vb-turn-hint { margin: 0; font-weight: 700; color: #ffd257; font-size: .9em; }
+.vb-turn-hint[hidden] { display: none; }
+.vb-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.vb-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; border-radius: 16px; cursor: pointer; color: var(--text); font: inherit;
+    background: linear-gradient(160deg, rgba(255, 176, 32, .2), var(--bg-surface)); border: 2px solid rgba(255, 176, 32, .5); transition: transform .15s, box-shadow .15s; }
+.vb-choice:hover, .vb-choice:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(255, 176, 32, .25); }
+.vb-choice span { font-size: 2.1em; line-height: 1.1; } .vb-choice strong { font-family: var(--font-title); font-size: 1em; } .vb-choice small { color: var(--text-muted); font-size: .76em; }
+.vb-rules { font-size: .86em; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.vb-rules summary { cursor: pointer; font-weight: 700; color: var(--text); }
+.vb-rules ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 5px; }
+.volleyball .vb-only-full { display: none; }
+
+/* Mandos táctiles: ◀ ▶ a la izquierda y ▲ a la derecha (a dos, un juego de botones por lado) */
+.vb-pads { display: none; }
+@media (pointer: coarse) {
+    .vb-pads.on { display: block; position: absolute; inset: auto 0 0 0; z-index: 5; pointer-events: none; }
+    .vb-pad { position: absolute; bottom: 12px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .vb-pad-1 { display: none; }
+    .vb-pads.two .vb-pad { right: auto; gap: 14px; }
+    .vb-pads.two .vb-pad-1 { display: flex; left: auto; right: 14px; }
+    .vb-lr { display: flex; gap: 10px; pointer-events: auto; touch-action: none; padding: 22px 12px 0 0; }
+    .vb-key { width: 66px; height: 66px; display: grid; place-items: center; border-radius: 20px; border: 2px solid rgba(255, 255, 255, .55); background: rgba(14, 14, 46, .4); color: #fff; font-size: 1.5rem; line-height: 1; padding: 0;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; pointer-events: none; }
+    .vb-jump { pointer-events: auto; border-radius: 50%; width: 82px; height: 82px; font-size: 1.8rem; }
+    .vb-key.on { background: rgba(255, 176, 32, .8); transform: scale(.94); }
+    .vb-pads.two .vb-key { width: 56px; height: 56px; } .vb-pads.two .vb-jump { width: 62px; height: 62px; font-size: 1.4rem; }
+}
+
+@media (max-width: 900px) {
+    .vb-choices { grid-template-columns: 1fr; }
+    .volleyball .ax-stage-wrap { height: min(74vh, 640px); }
+}
+
+/* Móvil en horizontal: la pista ocupa toda la pantalla */
+.volleyball.vb-full { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: #0c0d2c; }
+.vb-full .game-header, .vb-full .vb-side, .vb-full > .game-settings-btn { display: none; }
+.vb-full .vb-body { padding: 0; overflow: hidden; flex-direction: row; }
+.vb-full .ax-stage-wrap { flex: 1 1 auto; height: 100%; }
+.volleyball.vb-full .vb-stage { border: 0; border-radius: 0; box-shadow: none; }
+/* El menú lateral y la barra de arriba quedan en otro plano: se quitan mientras la pista (o el aviso de girar) llena la pantalla */
+html:has(.volleyball.vb-full) :is(.sidebar, .topbar, .sidebar-backdrop), html:has(.vb-turn:not([hidden])) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
+.vb-full .vb-overlay, .vb-full .ol-overlay { border-radius: 0; padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); }
+.vb-full .vb-pad { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+.vb-full .vb-pads.two .vb-pad { right: auto; } .vb-full .vb-pads.two .vb-pad-1 { left: auto; right: max(16px, env(safe-area-inset-right)); }
+.vb-full .vb-hud { top: 6px; } .vb-full .vb-round { top: 6px; }
+.vb-full .vb-h-team { padding: 3px 10px; } .vb-full .vb-h-team b { font-size: 1.4rem; }
+.vb-full .vb-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vb-full .vb-choice { padding: 8px; } .vb-full .vb-choice span { font-size: 1.5em; }
+.vb-full .ax-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vb-full .vb-logo { font-size: 1.4em; }
+.vb-full .vb-overlay .ax-panel { padding-block: 12px; gap: 8px; }
+.vb-full .vb-overlay .vb-logo + .ax-sub { display: none; }
+.volleyball.vb-full .vb-only-full { display: inline-flex; }
+
+/* Gira el móvil */
+.vb-turn { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 24px; text-align: center; color: #fff; background: linear-gradient(#1583d6, #4fb4ee 46%, #1d8fc4 46%, #20b3c9 62%, #f7dfa6 62%, #dcae62); }
+.vb-turn[hidden] { display: none; }
+.vb-turn-in { width: min(100%, 340px); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 26px 22px; border-radius: 24px; background: rgba(14, 14, 46, .86); }
+.vb-turn h2 { margin: 6px 0 0; font: 800 1.7rem/1.1 var(--font-title); color: #ffd257; }
+.vb-turn p { margin: 0; line-height: 1.45; }
+.vb-turn .btn { width: 100%; justify-content: center; }
+.vb-turn .btn[hidden] { display: none; }
+.vb-turn .btn-ghost { color: #fff; }
+.vb-turn-phone { position: relative; width: 74px; height: 132px; border-radius: 16px; border: 5px solid #fff; background: linear-gradient(#4fb4ee 58%, #f7dfa6 58%); display: grid; place-items: center; animation: vb-turn 2.6s ease-in-out infinite; }
+.vb-turn-phone i { position: absolute; bottom: 5px; width: 20px; height: 4px; border-radius: 9px; background: rgba(14, 14, 46, .5); }
+.vb-turn-phone b { font-size: 1.9rem; }
+@keyframes vb-turn { 0%, 18% { transform: none; } 48%, 84% { transform: rotate(-90deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vb-turn-phone { animation: none; transform: rotate(-90deg); } }
+:root[data-motion="reduced"] .vb-turn-phone { animation: none; transform: rotate(-90deg); }

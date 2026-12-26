@@ -45,6 +45,9 @@ import { Nexus } from '../core/namespace.js';
         battleship: [PUBLIC_ROOMS],
         parchis: [sw('parchis.autoMove', 'Mover solo si no hay elección', 'Si sólo una ficha puede mover, se mueve sola'), sw('parchis.fast', 'Partida rápida (×2)', 'Bots, pausas y movimientos más deprisa (también con el botón ⏩ de la partida)'), PUBLIC_ROOMS],
         foosball: [{ type: 'choice', key: 'foosball.goals', title: 'Goles para ganar', desc: 'Contra la máquina y a dos jugadores (online lo elige el anfitrión)', options: [{ value: '3', label: '3' }, { value: '5', label: '5' }, { value: '7', label: '7' }] }, PUBLIC_ROOMS],
+        volleyball: [{ type: 'choice', key: 'volleyball.points', title: 'Puntos para ganar', desc: 'Contra la máquina y a dos jugadores, con 2 de ventaja (online lo elige el anfitrión)', options: [{ value: '7', label: '7' }, { value: '11', label: '11' }, { value: '15', label: '15' }] },
+            { type: 'choice', key: 'volleyball.scene', title: 'Playa', desc: 'Automática: de día, al atardecer o de noche según la hora', options: [{ value: 'auto', label: 'Automática' }, { value: 'day', label: 'Día' }, { value: 'sunset', label: 'Atardecer' }, { value: 'night', label: 'Noche' }] },
+            sw('volleyball.guide', 'Marca de caída', 'Un aro en la arena señala dónde va a caer la bola'), PUBLIC_ROOMS],
         checkers: [sw('checkers.showLegal', 'Marcar jugadas legales', 'Al elegir una pieza se señalan sus destinos (y cada salto de las capturas)'),
             sw('checkers.numbers', 'Números de casilla', 'Muestra la numeración 1–32 de la notación de las jugadas')],
         pingpong: [

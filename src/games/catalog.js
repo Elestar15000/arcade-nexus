@@ -23,6 +23,7 @@ import * as battleship from './battleship/meta.js';
 import * as billiards from './billiards/meta.js';
 import * as foosball from './foosball/meta.js';
 import * as pingpong from './pingpong/meta.js';
+import * as volleyball from './volleyball/meta.js';
 import * as chapas from './chapas/meta.js';
 import * as bowling from './bowling/meta.js';
 import * as cards from './cardgames/meta.js';
@@ -50,6 +51,7 @@ export const ENTRIES = [
     [billiards, () => import('./billiards/game.js')],
     [foosball, () => import('./foosball/game.js')],
     [pingpong, () => import('./pingpong/game.js')],
+    [volleyball, () => import('./volleyball/game.js')],
     [chapas, () => import('./chapas/game.js')],
     [bowling, () => import('./bowling/game.js')],
     [cards, () => import('./cardgames/games.js')],

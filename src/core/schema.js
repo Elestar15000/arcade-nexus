@@ -40,6 +40,9 @@ import { Nexus } from './namespace.js';
         'online.publicRooms': true,    // ídem para Ajedrez y Hundir la flota
         'chess.showLegal': true,       // marcar las jugadas legales
         'billiards.guide': true,       // billar: guía larga (salida de la bola objetivo y de la blanca)
+        'volleyball.points': '11',     // vóley playa: puntos para ganar (7, 11 o 15)
+        'volleyball.scene': 'auto',    // vóley playa: ambiente ('auto' según la hora, 'day', 'sunset' o 'night')
+        'volleyball.guide': true,      // vóley playa: aro en la arena donde va a caer la bola
         'foosball.goals': '5',         // futbolín: goles para ganar (3, 5 o 7)
         'checkers.showLegal': true,    // damas: marcar los destinos legales
         'checkers.numbers': false,     // damas: números de casilla (1–32)

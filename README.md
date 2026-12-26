@@ -32,7 +32,7 @@ los módulos ES necesitan un servidor.
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
 - **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Fútbol chapas**, los **Bolos**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Vóley Playa** con tu Nexito, el **Fútbol chapas**, los **Bolos**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -486,6 +486,29 @@ Futbolín español **modelo Tsunami** (`src/games/foosball/logic.js` + `game.js`
 - **Puntuación**: ganar = (600 + 150 × goles a favor + 100 × goles que le faltaron al rival) × nivel (online ×2); perder = 60 × goles.
 - **Logros** (13): ganar en cada nivel, **portería a cero**, **goleada** (4 de diferencia), **remontada** (tras ir 2 abajo),
   **golazo** (chut fortísimo), **portero goleador**, partido a dos y los de online (jugar, ganar y 10 victorias).
+
+## Vóley Playa
+
+Vóley playa **1 contra 1 visto de lado** (`src/games/volleyball/`), en la colección «Deportes». Juega **el Nexito de cada uno con lo
+que lleva puesto** (sombrero, accesorio y ropa).
+
+- **Archivos**: `logic.js` (física, reglas y CPU, sin pantalla), `scene.js` (la playa y el balón), `nexito.js` (los Nexitos: ropa y
+  animación) y `game.js` (menús, mandos, online). Tres capas: fondo en canvas, Nexitos en SVG (`Nexus.ui.nexito`, así cualquier
+  prenda del catálogo o del panel vale sin tocar el juego) y balón con efectos en canvas.
+- **Modos**: contra la máquina (4 niveles, ×1 / ×1,6 / ×2,5 / ×4), **2 jugadores** en el mismo dispositivo y **online**. A 7, 11 o 15
+  puntos con 2 de ventaja. Los partidos contra la CPU y a dos se pausan (P o Esc) y se guardan al salir.
+- **Reglas**: hasta 3 toques por campo; saca quien gana el punto (saltar la lanza al aire; si no, sale sola a los 10 s). Las mallas de
+  los lados devuelven el balón. A partir de 6 toques, el peloteo se acelera poco a poco.
+- **Golpes**: el balón sale en la dirección del cuerpo al balón y correr lo empuja. **Remate**: en el aire, empujando hacia la red y con el
+  balón por encima de la cinta; siempre pasa la red y sale más picado cuanto más adelantado esté. Un remate recibido empuja hacia atrás.
+- **Controles**: ← → / A D y ↑ / W / espacio; táctil, ◀ ▶ y ▲. A dos: izquierda A D W, derecha ← → ↑.
+- **Móvil**: se juega en **horizontal**, con la pista a pantalla completa. En vertical, al empezar se pide girarlo (donde el navegador deja,
+  un botón lo gira solo) y el partido espera; al girarlo, cuenta atrás. Online, el saque espera hasta 25 s por partido a quien lo tenga en vertical.
+- **Online**: el anfitrión simula y manda una foto 30 veces por segundo con el último mando del invitado que tenía. El invitado vuelve a
+  aplicar encima sus mandos posteriores (la lógica es determinista), así su Nexito responde al momento; las correcciones se reparten en
+  unos fotogramas. El conjunto de cada Nexito se manda al empezar (`{t:'L'}`), limpio de todo lo que no sea un id de cosmético.
+- **Ajustes** (⚙️): puntos, playa (automática según la hora, día, atardecer o noche) y marca de caída. **Logros**: 14.
+- `arcade.pet()` (games/sdk.js) da a los juegos el Nexito del jugador: `{ name, outfit }`.
 
 ## Ping Pong
 
@@ -944,6 +967,8 @@ node tests/foosball_test.mjs      # futbolín: alineación Tsunami, barras, chut
 python3 tests/e2e_foosball.py     # futbolín: CPU, ratón, pausa y guardado, victoria, 2 jugadores, online en tiempo real y móvil
 node tests/pingpong_test.mjs      # ping pong: saque, red, fuera, turnos de saque, juegos y CPU contra CPU por niveles
 python3 tests/e2e_pingpong.py     # ping pong: colección Deportes, menú, peloteo con el ratón, pausa y guardado, victoria, rendirse y móvil
+node tests/volleyball_test.mjs    # vóley playa: saque, golpes, remate, red, tres toques, tanteo, determinismo y CPU contra CPU por niveles
+python3 tests/e2e_volleyball.py   # vóley playa: Nexito con su ropa, CPU, guardado, victoria, 2 jugadores, online y móvil (girar, mandos)
 node tests/checkers_test.mjs      # damas: movimientos, captura obligatoria, leyes de cantidad y calidad, damas voladoras, tablas e IA
 python3 tests/e2e_checkers.py     # damas: CPU, captura obligatoria, coronar, victoria, rendirse, 2 jugadores, online y móvil
 node tests/chapas_test.mjs        # chapas: alineación, goles, postes, paredes, saque, fin, determinismo y CPU contra CPU por niveles

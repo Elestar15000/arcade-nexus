@@ -17,8 +17,8 @@ import { Nexus } from '../core/namespace.js';
             games: ['wordle', 'pasapalabra', 'crossword', 'wordsearch', 'connections', 'sudoku'] },
         { id: 'estrategia', name: 'Tablero y estrategia', emoji: '♟️', color: '#4B8DFF', desc: 'Piensa cada movimiento: contra la IA o contra otra persona.',
             games: ['chess', 'checkers', 'battleship', 'parchis'] },
-        { id: 'deportes', name: 'Deportes', emoji: '🏅', color: '#22c55e', desc: 'Mesa, bola y reflejos: chapas, bolos, ping pong, futbolín y billar.',
-            games: ['chapas', 'bowling', 'pingpong', 'foosball', 'billiards'] }
+        { id: 'deportes', name: 'Deportes', emoji: '🏅', color: '#22c55e', desc: 'Balón, mesa y reflejos: vóley playa, chapas, bolos, ping pong, futbolín y billar.',
+            games: ['volleyball', 'chapas', 'bowling', 'pingpong', 'foosball', 'billiards'] }
     ];
     const OTHER = { id: 'otros', name: 'Otros', emoji: '✨', color: '#94a3b8', desc: 'Más juegos de la colección.', games: [] };
 
@@ -32,7 +32,7 @@ import { Nexus } from '../core/namespace.js';
         chess: 'violet', solitaire: 'blue', snake: 'green', minesweeper: 'orange', g2048: 'royal', tetris: 'purple',
         poker: 'teal', wordle: 'green', pacman: 'yellow', battleship: 'blue', sudoku: 'royal', pong: 'cyan',
         crossword: 'violet', wordsearch: 'teal', connections: 'purple', pasapalabra: 'orange', escape: 'yellow',
-        brisca: 'yellow', guinote: 'red', chinchon: 'green', mentiroso: 'pink', billiards: 'teal', foosball: 'red', parchis: 'orange', pingpong: 'red', checkers: 'orange', chapas: 'green', bowling: 'pink'
+        brisca: 'yellow', guinote: 'red', chinchon: 'green', mentiroso: 'pink', billiards: 'teal', foosball: 'red', parchis: 'orange', pingpong: 'red', checkers: 'orange', chapas: 'green', bowling: 'pink', volleyball: 'yellow'
     };
     const ORDER = Object.keys(PALETTE);
     /** [claro, oscuro] de la ficha de un juego (los que no están en la tabla reciben uno fijo según su id). */

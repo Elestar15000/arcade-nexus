@@ -33,6 +33,8 @@ function createHost(gameId) {
                 title: on ? RW.title() : '', frame: on ? RW.frame() : '', banner: on ? RW.equipped('banner') : ''
             };
         },
+        /** La mascota del jugador: { name, outfit } (outfit: ids de lo que lleva puesto Nexito). */
+        pet: () => (S.pet && S.pet.data() ? { name: S.pet.name(), outfit: S.pet.outfit() } : { name: 'Nexito', outfit: {} }),
         data: () => (S.users ? S.users.data() : null),
         save: () => S.users.saveData(),
         on(event, fn) { const off = Nexus.bus.on(event, fn); subs.push(off); return off; },
@@ -80,7 +82,7 @@ Nexus.controllers.game = {
         const fail = (e) => {
             if (closed) return;
             console.error('[juego] no se pudo cargar', id, e);
-            root.innerHTML = `<div class="empty-state d-flex flex-column align-items-center gap-2 text-center text-body-secondary"><div class="empty-emoji">📡</div><h2>No se pudo cargar ${esc(entry.name)}</h2>
+            root.innerHTML = `<div class="empty-state d-flex flex-column align-items-center gap-2 text-center text-body-secondary"><div class="empty-emoji mb-1">📡</div><h2>No se pudo cargar ${esc(entry.name)}</h2>
                 <p>Revisa la conexión y vuelve a intentarlo.</p><button class="btn btn-primary" type="button" data-retry>Reintentar</button></div>`;
             const b = root.querySelector('[data-retry]');
             if (b) b.addEventListener('click', () => { root.innerHTML = ''; load(); });
