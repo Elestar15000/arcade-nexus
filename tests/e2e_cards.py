@@ -147,7 +147,7 @@ try:
         A.screenshot(path=str(SHOTS / 'cards_chinchon_round.png'))
         check(A.evaluate('window.__sawRound'), 'chinchón: se muestra el recuento de la ronda')
         A.wait_for_function('__g.v.history.length >= 1', timeout=20000)
-        check(A.locator('.ch-sum tbody tr').count() >= 1 and A.locator('.ch-sum tfoot').count() == 1, 'chinchón: marcador como una suma por rondas con total')
+        check(A.locator('#cg-score .ch-sum tbody tr').count() >= 1 and A.locator('#cg-score .ch-sum tfoot').count() == 1, 'chinchón: marcador como una suma por rondas con total')
         wait_over(A, 240000)
         v = A.evaluate('__g.v')
         check(len(v['over']['winners']) == 1, f'chinchón: hay un ganador ({v["over"]["text"]})')

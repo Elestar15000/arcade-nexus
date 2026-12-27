@@ -18,6 +18,7 @@ import { players as playersMod } from '../shared/players.js';
 import { kit } from '../shared/kit.js';
 import { cardCore } from './core.js';
 import { frenchCards } from './french.js';
+import { spanishArt } from './spanish.js';
 import { OnlineLobby } from '../shared/online.js';
 (function () {
     'use strict';
@@ -26,7 +27,8 @@ import { OnlineLobby } from '../shared/online.js';
     const P = () => playersMod;
     const Kit = kit;
     // Mesas con la cabecera y la piel de la identidad Nexus (assets/css/games/brand.css)
-    const SKIN = { chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie' } };
+    // full: a pantalla completa en móvil, tableta y ventanas estrechas (barra propia .cg-top; assets/css/games/chinchon.css)
+    const SKIN = { chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie', full: true } };
     const K = cardCore;
     const { suitOf, rankOf } = K;
 
@@ -43,6 +45,10 @@ import { OnlineLobby } from '../shared/online.js';
     function cardHtml(c, o = {}) {
         if (c && !o.back && /^[SHDC]/.test(c) && frenchCards) return frenchCards.html(c, o);   // baraja francesa (Póker)
         if (!c || o.back) return `<span class="pc back ${o.cls || ''}" ${o.attrs || ''}><i></i></span>`;
+        if (o.rich) {      // baraja ilustrada: el dibujo entero de spanish.js y el número encima
+            const j = K.isJoker(c), t = j ? '★' : rankOf(c);
+            return `<span class="pc rich ${j ? 'jk' : 's-' + suitOf(c)} ${o.cls || ''}" data-card="${esc(c)}" title="${j ? 'Comodín (25 si queda suelto)' : esc(K.cardName(c))}" ${o.attrs || ''}><i class="pc-art" style='background-image:${spanishArt.url(c)}'></i><b class="pc-n lh-1 tl">${t}</b><b class="pc-n lh-1 br">${t}</b></span>`;
+        }
         if (K.isJoker(c)) return `<span class="pc joker ${o.cls || ''}" data-card="${esc(c)}" title="Comodín (25 si queda suelto)" ${o.attrs || ''}><b class="pc-n lh-1 tl">★</b><span class="pc-joker">🃏</span><b class="pc-n lh-1 br">★</b></span>`;
         const s = suitOf(c), r = rankOf(c), fig = r >= 10;
         const pips = fig ? `<span class="pc-fig">${FIG[r]}</span>${suitSvg(s, 'mid')}` : (r === 1 ? suitSvg(s, 'ace') : suitSvg(s, 'mid'));
@@ -485,6 +491,13 @@ import { OnlineLobby } from '../shared/online.js';
                     { id: 'turn', icon: '🎯', init: '–', title: 'Turno' },
                     { id: 'score', icon: '🏆', init: '–', title: 'Marcador' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
+                ${SKIN[s.id] && SKIN[s.id].full ? `<div class="cg-top">
+                    <button type="button" class="cg-ic" data-nav-open aria-label="Navegación" title="Navegación">☰</button>
+                    <a class="cg-ic" href="#/library" aria-label="Biblioteca" title="Biblioteca">🏠</a>
+                    <div class="cg-top-turn" role="status"><b data-pill="turn">–</b><small data-pill="info"></small></div>
+                    <button type="button" class="cg-ic" data-top="settings" aria-label="Ajustes" title="Ajustes">⚙️</button>
+                    <button type="button" class="cg-ic cg-ic-main" data-top="side" aria-expanded="false" aria-controls="cg-side">🏆 <span>Marcador</span></button>
+                </div>` : ''}
                 <div class="cg-body" id="cg-body">
                     <div class="cg-main">
                         <div class="cg-table" id="cg-table">
@@ -505,8 +518,9 @@ import { OnlineLobby } from '../shared/online.js';
                         </div>
                         ${SKIN[s.id] ? Kit.mascot() : ''}
                     </div>
-                    <aside class="cg-side">
-                        <div class="ax-card"><h3>🏆 Marcador</h3><div id="cg-score"></div></div>
+                    <aside class="cg-side" id="cg-side">
+                        ${SKIN[s.id] && SKIN[s.id].full ? '<button type="button" class="cg-ic cg-side-x" data-top="side" aria-label="Cerrar el marcador">✕</button>' : ''}
+                        <div class="ax-card cg-score-card"><h3>🏆 Marcador</h3><div id="cg-score"></div></div>
                         <div class="ax-card cg-log-card flex-fill"><h3>📜 Partida</h3><ol class="cg-log" id="cg-log"></ol></div>
                         <div class="ax-card"><div class="cg-side-btns"><button class="btn btn-ghost" id="cg-menu" type="button">☰ Menú</button><button class="btn btn-ghost" id="cg-leave" type="button">🚪 Abandonar</button></div></div>
                     </aside>
@@ -536,6 +550,18 @@ import { OnlineLobby } from '../shared/online.js';
                 const b = e.target.closest('[data-act]'); if (!b || !this.v) return;
                 try { this.act(JSON.parse(b.dataset.act)); } catch (_) { /* noop */ }
             });
+            // Hueco de cerrar del Chinchón (mismo efecto que el botón «Cerrar»)
+            this.$('#cg-table').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-ui]'); if (!b || !this.v) return;
+                arcade.audio.play('click'); this.ui[b.dataset.ui] = !this.ui[b.dataset.ui]; this.render();
+            });
+            // Barra de pantalla completa: ajustes y panel del marcador
+            this.root.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-top]');
+                if (!b) { if (e.target.id === 'cg-side') this.toggleSide(false); return; }
+                arcade.audio.play('click');
+                if (b.dataset.top === 'side') this.toggleSide(); else { const g = this.$('.game-settings-btn'); if (g) g.click(); }
+            });
             // Barra de apuesta libre del póker: rango, campo numérico y ± una ciega grande
             const syncRaise = (box, val) => {
                 const r = box.querySelector('[data-pk="range"]'), n = box.querySelector('[data-pk="num"]'), go = box.querySelector('[data-pk="go"]');
@@ -556,10 +582,17 @@ import { OnlineLobby } from '../shared/online.js';
                 if (b.dataset.ui) { this.ui[b.dataset.ui] = !this.ui[b.dataset.ui]; this.render(); return; }
                 try { this.act(JSON.parse(b.dataset.act)); } catch (_) { /* noop */ }
             });
-            this.$('#cg-menu').addEventListener('click', () => this.openMenu());
-            this.$('#cg-leave').addEventListener('click', () => this.abandon());
+            this.$('#cg-menu').addEventListener('click', () => { this.toggleSide(false); this.openMenu(); });
+            this.$('#cg-leave').addEventListener('click', () => { this.toggleSide(false); this.abandon(); });
             this.overlay.addEventListener('click', (e) => this.onOverlay(e));
             this.ui = {};
+        }
+
+        /** Panel del marcador (a pantalla completa va escondido; en ordenador siempre está a la vista). */
+        toggleSide(on) {
+            const el = this.$('.cg'), v = on === undefined ? !el.classList.contains('side-open') : on;
+            el.classList.toggle('side-open', v);
+            const b = this.$('.cg-ic-main'); if (b) b.setAttribute('aria-expanded', String(v));
         }
 
         // ── Ordenar la mano (arrastrar o botones) ───────────
@@ -742,7 +775,8 @@ import { OnlineLobby } from '../shared/online.js';
         // ── Pintado ─────────────────────────────────────────
         render() {
             const v = this.v; if (!v) return;
-            const n = v.n;
+            const n = v.n, S = this.spec, root = this.$('.cg');
+            root.dataset.n = n; root.dataset.phase = v.phase;
             // Asientos
             const used = new Set(Array.from({ length: n }, (_, i) => this.posOf(i)));
             this.root.querySelectorAll('.cg-seat').forEach(el => { if (!used.has(el.dataset.pos)) { el.hidden = true; el.innerHTML = ''; } });
@@ -754,8 +788,8 @@ import { OnlineLobby } from '../shared/online.js';
                 el.classList.toggle('out', pl.active === false);
                 el.classList.toggle('mate', !!v.teams && i !== v.me && i % 2 === v.me % 2);
                 const backs = pos === 'bottom' ? '' : `<span class="cg-backs">${Array.from({ length: Math.min(pl.count, 8) }, () => '<i></i>').join('')}</span>`;
-                P().paint(el, p, `<span class="cg-av">${P().av(p, 'sm')}</span>
-                    <span class="cg-name"><b>${esc(p.name)}${i === v.me ? ' <small>(tú)</small>' : ''}</b>${this.kind === 'online' && !p.bot ? P().tags(p, this.spec.id, { level: false, of: false, hideUnranked: true }) : ''}<small>${this.spec.seatBadge(v, i)}</small></span>${backs}
+                P().paint(el, p, `<span class="cg-av">${P().av(p, S.avSize || 'sm')}</span>
+                    <span class="cg-name"><b>${esc(p.name)}${i === v.me ? ' <small>(tú)</small>' : ''}</b>${(S.showTitle || this.kind === 'online') && !p.bot ? P().tags(p, this.spec.id, { level: false, of: false, hideUnranked: true }) : ''}${S.seatPoints ? '' : `<small>${S.seatBadge(v, i)}</small>`}</span>${S.seatPoints ? S.seatPoints(v, i) : ''}${backs}
                     ${v.turn === i && this.turnEnd ? '<span class="cg-timer text-center" data-timer aria-live="off"></span>' : ''}`);
             }
             // Centro
@@ -765,14 +799,14 @@ import { OnlineLobby } from '../shared/online.js';
             const myTurn = v.turn === v.me;
             if (!(this.drag && this.drag.on)) {
                 this.$('#cg-hand').innerHTML = this.spec.handHtml ? this.spec.handHtml(v, this)
-                    : this.myHand(v).map(c => cardHtml(c, { cls: (this.spec.cardCls ? this.spec.cardCls(v, c, this) : (v.legal.includes(c) ? 'playable' : (myTurn && v.phase === 'play' ? 'dim' : ''))) + ' movable' })).join('');
+                    : this.myHand(v).map(c => cardHtml(c, { rich: S.rich, cls: (this.spec.cardCls ? this.spec.cardCls(v, c, this) : (v.legal.includes(c) ? 'playable' : (myTurn && v.phase === 'play' ? 'dim' : ''))) + ' movable' })).join('');
             }
             this.$('#cg-hand').classList.toggle('my-turn', myTurn);
             const tools = this.$('#cg-handtools');
             tools.hidden = !this.canReorder || !v.hand.length;
             tools.querySelectorAll('[data-sort]').forEach(b => {
                 b.classList.toggle('on', b.dataset.sort === this.sortMode);
-                if (this.spec.freeOrder) b.textContent = b.dataset.sort === 'suit' ? 'Ordenar por palo' : 'Ordenar por número';
+                if (this.spec.freeOrder) { b.textContent = b.dataset.sort === 'suit' ? 'Por palo' : 'Por número'; b.title = b.dataset.sort === 'suit' ? 'Ordenar la mano por palo' : 'Ordenar la mano por número'; }
             });
             // Botones
             const btns = (v.buttons || []).map(b => `<button class="btn ${b.kind === 'primary' ? 'btn-primary' : 'btn-ghost'}${b.quick ? ' cg-quick' : ''}" type="button" data-act='${esc(JSON.stringify(b.action))}'${b.title ? ` title="${esc(b.title)}"` : ''}>${esc(b.label)}</button>`);
@@ -780,6 +814,7 @@ import { OnlineLobby } from '../shared/online.js';
             this.$('#cg-actions').innerHTML = btns.join('');
             // Marcador y registro
             this.$('#cg-score').innerHTML = this.spec.scoreHtml(v, this);
+            this.root.querySelectorAll('.ch-sum-box').forEach(b => { b.scrollTop = 1e6; });      // las últimas rondas, a la vista
             this.$('#cg-log').innerHTML = v.log.map(l => `<li>${esc(l)}</li>`).join('');
             this.$('#cg-log').scrollTop = 1e6;
             this.updateHud();
@@ -816,17 +851,19 @@ import { OnlineLobby } from '../shared/online.js';
 
         updateHud() {
             const v = this.v;
-            const set = (sel, t) => { const el = this.root.querySelector(sel); if (el && el.textContent !== t) el.textContent = t; };
+            const set = (sel, t) => { this.root.querySelectorAll(sel).forEach(el => { if (el.textContent !== t) el.textContent = t; }); };
             if (v) {
-                set('[data-pill="turn"]', v.over ? 'Fin' : v.turn === v.me ? 'Tu turno' : (v.turn !== null && v.turn !== undefined ? this.pub[v.turn].name : '…'));
+                set('[data-pill="turn"]', v.over ? 'Fin' : v.turn === v.me ? 'Tu turno' : (v.turn !== null && v.turn !== undefined ? this.pub[v.turn].name : this.spec.idleText ? this.spec.idleText(v) : '…'));
                 set('[data-pill="score"]', this.spec.pill(v));
+                if (this.spec.info) set('[data-pill="info"]', this.spec.info(v) + (this.kind === 'online' && this.lobby.rtt != null ? ` · ${Math.round(this.lobby.rtt)} ms` : ''));
+                const tt = this.$('.cg-top-turn'); if (tt) tt.classList.toggle('mine', !v.over && v.turn === v.me);
             }
             set('[data-pill="ping"]', this.kind === 'online' && this.lobby.rtt != null ? Math.round(this.lobby.rtt) + ' ms' : '–');
         }
 
         // ── Fin ─────────────────────────────────────────────
         finish() {
-            this.state = 'over';
+            this.state = 'over'; this.toggleSide(false);
             const v = this.v, r = this.spec.result(v);
             const online = this.kind === 'online';
             const result = arcade.finish({
@@ -870,10 +907,12 @@ import { OnlineLobby } from '../shared/online.js';
         // ── Menús ───────────────────────────────────────────
         showHome() {
             if (this.state !== 'playing') this.state = 'menu';
-            const s = this.spec;
+            const s = this.spec, top = this.$('.cg-top-turn');
+            if (top && this.state !== 'playing') { top.classList.remove('mine'); top.firstElementChild.textContent = s.name; top.lastElementChild.textContent = ''; }
             const resumable = this.state === 'playing' && this.kind === 'cpu';
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel text-center">
+                ${s.rich ? `<div class="ch-hero" aria-hidden="true">${['b10', 'e11', 'j1', 'c12', 'o1'].map(c => cardHtml(c, { rich: true })).join('')}</div>` : ''}
                 <div class="cg-logo">${esc(Nexus.ui.icons.logo(s.id, s.emoji))} ${esc(s.title)}</div>
                 <p class="ax-sub">${esc(s.tagline)}</p>
                 <div class="ch-choices">

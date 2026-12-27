@@ -34,10 +34,10 @@ with sync_playwright() as p:
     FIT = '''() => { const W = innerWidth, H = innerHeight, bad = []; for (const e of document.querySelectorAll('.minesweeper :is(.ms-top > *, .power-btn, #btn-new-small, .board-wrapper, #board, .ms-mini, .diff-btn)')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) bad.push(e.className || e.id); }
         const w = document.querySelector('#board-wrapper'); if (w.scrollWidth > w.clientWidth + 1 || w.scrollHeight > w.clientHeight + 1) bad.push('tablero desplazable'); if (document.documentElement.scrollHeight > H + 1) bad.push('página desplazable'); return bad; }'''
     for vw, vh in ((390, 844), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375)):
-        page.set_viewport_size({'width': vw, 'height': vh}); bad = []
+        page.set_viewport_size({'width': vw, 'height': vh}); malos = []
         for d in ('easy', 'medium', 'hard', 'nightmare'):
-            page.evaluate('d => __g.newGame(d)', d); page.wait_for_timeout(120); bad += [d + ': ' + x for x in page.evaluate(FIT)]
-        check(not bad, f'buscaminas {vw}×{vh}: los 4 tableros enteros y sin desplazar {bad}')
+            page.evaluate('d => __g.newGame(d)', d); page.wait_for_timeout(120); malos += [d + ': ' + x for x in page.evaluate(FIT)]
+        check(not malos, f'buscaminas {vw}×{vh}: los 4 tableros enteros y sin desplazar {malos}')
         page.screenshot(path=str(SHOTS / f'mobile_minesweeper_{vw}.png'))
     page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(150); page.evaluate("__g.newGame('hard')"); page.wait_for_timeout(150)
 
@@ -87,25 +87,25 @@ with sync_playwright() as p:
     TFIT = '''() => { const W = innerWidth, H = innerHeight, bad = []; for (const e of document.querySelectorAll('.tetris :is(.tt-top > *, .tt-touch button, .ax-card, #tt-stage)')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) bad.push(e.className || e.dataset.act); if (r.width && e.matches('.tt-game-card') && e.scrollHeight > e.clientHeight + 1) bad.push('datos cortados'); }
         if (document.documentElement.scrollHeight > H + 1) bad.push('página desplazable'); const s = document.querySelector('#tt-stage').getBoundingClientRect(); if (Math.abs(s.height / s.width - 2) > .03) bad.push('tablero deformado'); return bad; }'''
     for vw, vh in ((390, 844), (412, 915), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375)):
-        page.set_viewport_size({'width': vw, 'height': vh}); bad = []
+        page.set_viewport_size({'width': vw, 'height': vh}); malos = []
         for m in ('normal', 'fusion'):
-            page.evaluate('m => __g.newGame(m)', m); page.wait_for_timeout(200); bad += [m + ': ' + x for x in page.evaluate(TFIT)]
+            page.evaluate('m => __g.newGame(m)', m); page.wait_for_timeout(200); malos += [m + ': ' + x for x in page.evaluate(TFIT)]
         page.evaluate("__g.state = 'menu'; __g.showMenu()"); page.wait_for_timeout(80)
-        if page.evaluate("(() => { const e = document.querySelector('.tetris .ax-panel'); return e.scrollHeight > e.clientHeight + 1; })()"): bad.append('menú desplazable')
-        check(not bad, f'tetris {vw}×{vh}: todo a la vista y sin desplazar {bad}')
+        if page.evaluate("(() => { const e = document.querySelector('.tetris .ax-panel'); return e.scrollHeight > e.clientHeight + 1; })()"): malos.append('menú desplazable')
+        check(not malos, f'tetris {vw}×{vh}: todo a la vista y sin desplazar {malos}')
     # Tamaños intermedios (ventanas casi cuadradas, estrechas, enormes…): nada se aplasta, se corta ni se pisa
     TSWEEP = '''()=>{const W=innerWidth,H=innerHeight,bad=[],R=e=>e.getBoundingClientRect(),V=e=>{const r=R(e);return r.width>0&&r.height>0};const q=[...document.querySelectorAll('.tt-top>*,.tt-touch button,.ax-card,.tt-pause,.tt-left .pill,.game-settings-btn,.gh-tile,#tt-stage')].filter(V);
 for(const e of q){const r=R(e),n=(e.className||e.id).split(' ').slice(0,3).join('.');if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)bad.push('fuera '+n);if(!e.id.includes('stage')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2))bad.push('corta '+n+(e.scrollWidth-e.clientWidth)+','+(e.scrollHeight-e.clientHeight))}
 for(let i=0;i<q.length;i++)for(let j=i+1;j<q.length;j++){const a=R(q[i]),b=R(q[j]);if(q[i].contains(q[j])||q[j].contains(q[i]))continue;if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)bad.push('pisa '+q[i].className+'|'+q[j].className)}
 for(const e of document.querySelectorAll('.tt-count>div'))if(V(e)&&R(e).height<15)bad.push('piezas apretadas');const t=document.querySelector('.tt-left .game-title');if(V(t)&&t.scrollWidth>t.clientWidth+1)bad.push('título');for(const b of document.querySelectorAll('.tt-left .pill-value,.ax-row b')){if(!V(b))continue;const c=R(b.closest('.pill,.ax-card'));if(R(b).right>c.right)bad.push('valor')}
 const s=R(document.querySelector('#tt-stage'));if(Math.abs(s.height/s.width-2)>.03)bad.push('ratio');return [...new Set(bad)]}'''
-    bad = []
+    malos = []
     for vw, vh in ((1360, 1330), (1190, 812), (1190, 1160), (1200, 700), (1280, 1024), (1440, 1200), (1920, 1080), (1200, 1500), (1180, 1100), (1100, 700), (1024, 600), (900, 880), (800, 600), (700, 700), (620, 900), (600, 600), (480, 800)):
         page.set_viewport_size({'width': vw, 'height': vh}); page.wait_for_timeout(250)
         for m in ('normal', 'fusion'):
             page.evaluate("m => { __g.newGame(m); __g.score = 1234567; __g.updatePills(); document.querySelector('#tt-best').textContent = '1.234.567'; }", m); page.wait_for_timeout(100)
-            bad += [f'{vw}×{vh} {m}: {x}' for x in page.evaluate(TSWEEP)]
-    check(not bad, f'tetris: 17 tamaños intermedios sin nada aplastado, cortado ni pisado {bad[:6]}')
+            malos += [f'{vw}×{vh} {m}: {x}' for x in page.evaluate(TSWEEP)]
+    check(not malos, f'tetris: 17 tamaños intermedios sin nada aplastado, cortado ni pisado {malos[:6]}')
     page.set_viewport_size({'width': 390, 'height': 844}); page.evaluate("__g.newGame('normal')"); page.wait_for_timeout(200)
     page.click('.tt-top [data-tt=nav]'); page.wait_for_timeout(500)
     check(page.evaluate("__g.state") == 'paused' and page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), 'tetris: ☰ pausa y abre la navegación')
@@ -121,6 +121,52 @@ const s=R(document.querySelector('#tt-stage'));if(Math.abs(s.height/s.width-2)>.
     r1 = page.evaluate('__g.piece.rot')
     page.touchscreen.tap(st['x'] + st['width'] * 0.8, st['y'] + 200); page.wait_for_timeout(60)
     check(page.evaluate('__g.piece.rot') != r1 or page.evaluate("__g.piece.type") == 'O', 'tetris: un toque gira la pieza')
+
+    # ── Chinchón ──
+    CHSC = '''([n,scene])=>{const g=__g,R=Nexus.games.cardRules.chinchon;if(g.resultModal){g.resultModal.close();g.resultModal=null}g.nPlayers=n;g.startCpu();const S=g.session;clearTimeout(S.timer);S.schedule=()=>{};const st=S.state;
+Object.assign(g.pub[0],{title:'Leyenda del bar',frame:'fr-gold',banner:'bn-arcade'});
+st.dealer=n-1;st.turnSeat=0;const H=[['b7','b10','b11','j1','j2','e5','e6'],['o2','c3','e4','b5','o6','c7','e12'],['o1','c1','e1','b2','o3','c4','e7'],['o4','c5','e2','b1','o7','c12','e10']];
+for(let i=0;i<n;i++)st.hands[i]=H[i].slice();
+const kinds=['normal','minus10','normal','minus25','normal','normal'];const cl=[1,0,2%n,0,1,n-1];
+for(let r=0;r<(scene==='start'?0:scene==='long'?12:4);r++){const pts=[];for(let i=0;i<n;i++)pts.push([3,-10,18,-25,24,7,2,9,-10,5,3,6][(r+i*2)%12]*1);st.history.push({round:r+1,pts,closer:cl[r%6],kind:kinds[r%6]});pts.forEach((p,i)=>st.scores[i]+=p)}
+st.scores=st.scores.map(x=>Math.min(x,97));if(n===4&&scene==='long'){st.active[3]=false;st.hands[3]=[]}
+st.round=st.history.length+1;st.discard=['o10','c2','e11'];st.phase='draw';st.lastDraw={seat:1,from:'discard',card:'c2'};
+if(scene==='discard'||scene==='close'){st.hands[0]=scene==='close'?['b7','b10','b11','o5','c5','e5','e2','c12']:H[0].concat('c12');st.drawn='c12';st.phase='discard';st.lastDraw={seat:0,from:'deck',card:null}}
+if(scene==='round'||scene==='ligar'){st.hands[0]=['b7','b10','b11','o5','c5','e5','e2','c12'];st.hands[1]=['o2','o3','o4','c7','e7','b7','e3'];st.phase='discard';st.drawn='c12';if(scene==='ligar'){st.hands[1]=['e4','e5','e6','c7','e7','b7','e3','c12'];st.hands[0]=['b7','b10','b11','o5','c5','e2','e3'];st.turnSeat=1;R.apply(st,1,{type:'discard',card:'c12',close:true})}else R.apply(st,0,{type:'discard',card:'c12',close:true})}
+S.broadcast()}'''
+    CHFIT = '''()=>{const W=innerWidth,H=innerHeight,bad=[],R=e=>e.getBoundingClientRect(),V=e=>{const r=R(e);return r.width>0&&r.height>0};const q=[...document.querySelectorAll('.cg-chinchon :is(.cg-top>*,.cg-seat,.cg-center,.cg-pile,.cg-handtools .btn,.cg-actions .btn,.cg-tip,.cg-score-card,.cg-log-card,.cg-side-btns,.cg-hand,.ch-lastdraw,.cg-summary)')].filter(V);const open=document.querySelector('.cg-chinchon.side-open,.cg-chinchon:has(.cg-summary)');
+const nm=e=>(typeof e.className==='string'?e.className:'').split(' ').slice(0,2).join('.')+(e.dataset&&e.dataset.pos||'');
+for(const e of q){const r=R(e);if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)bad.push('fuera '+nm(e)+Math.round(r.right-W)+','+Math.round(r.bottom-H));if(!e.matches('.cg-hand,.cg-pile,.cg-seat')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2))bad.push('corta '+nm(e)+(e.scrollWidth-e.clientWidth)+','+(e.scrollHeight-e.clientHeight))}
+for(const c of document.querySelectorAll('.cg-chinchon .cg-hand .pc')){const r=R(c);if(r.left<-2||r.right>W+2||r.bottom>H+5)bad.push('carta fuera '+Math.round(r.left)+','+Math.round(r.right-W)+','+Math.round(r.bottom-H))}
+if(!open)for(let i=0;i<q.length;i++)for(let j=i+1;j<q.length;j++){const a=R(q[i]),b=R(q[j]);if(q[i].contains(q[j])||q[j].contains(q[i]))continue;if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>3)bad.push('pisa '+nm(q[i])+'|'+nm(q[j])+Math.round(Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)))}
+for(const s of document.querySelectorAll('.cg-chinchon .cg-seat')){if(!V(s))continue;const S=R(s);for(const c of s.querySelectorAll('.cg-name b,.ch-pts,.cg-av')){const r=R(c);if(r.width&&(r.right>S.right+1||r.bottom>S.bottom+1))bad.push('sale de la tarjeta '+c.className)}const a=s.querySelector('.cg-name b'),b=s.querySelector('.ch-pts');if(a&&b&&a.clientWidth<34&&a.scrollWidth>a.clientWidth+1)bad.push('nombre '+a.clientWidth)}
+return [...new Set(bad)]}'''
+    page.set_viewport_size({'width': 390, 'height': 844}); open_game(page, 'chinchon'); page.evaluate(CHSC, [2, 'discard']); page.wait_for_timeout(200)
+    plate = page.evaluate("(() => { const e = document.querySelector('.cg-me'); return [!!e.querySelector('.avatar.frame-fr-gold'), !!e.querySelector('.nxp-bg.b-bn-arcade'), e.querySelector('.nxp-title') && e.querySelector('.nxp-title').textContent, !!e.querySelector('.ch-pts b')]; })()")
+    check(plate == [True, True, 'Leyenda del bar', True], f'chinchón: la tarjeta lleva icono con marco, fondo, título y puntos {plate}')
+    check(page.evaluate("document.querySelectorAll('#cg-hand .pc.rich .pc-art').length") == 8, 'chinchón: mano con la baraja ilustrada')
+    tops = page.evaluate("[...document.querySelectorAll('#cg-hand .pc')].map(c => Math.round(c.getBoundingClientRect().top))")
+    check(max(tops[:4]) < min(tops[4:]), 'chinchón: en vertical, la mano va en dos filas de cuatro')
+    page.tap('.ch-close'); check(page.evaluate('__g.ui.close') is True and page.locator('#cg-hand .pc.close').count() > 0, 'chinchón: el hueco «Cerrar» resalta las cartas con las que se cierra')
+    page.tap('.ch-close')
+    # arrastrar entre filas: la primera carta pasa a la segunda fila sin tirarse
+    first = page.evaluate("document.querySelector('#cg-hand .pc').dataset.card")
+    page.evaluate('''() => { const c = [...document.querySelectorAll('#cg-hand .pc')], a = c[0].getBoundingClientRect(), b = c[6].getBoundingClientRect(), ev = (t, x, y, el) => el.dispatchEvent(new PointerEvent(t, { pointerId: 5, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+        const ax = a.left + 30, ay = a.top + 30, bx = b.left + b.width * .7, by = b.top + b.height * .6; ev('pointerdown', ax, ay, c[0]); for (let i = 1; i <= 12; i++) ev('pointermove', ax + (bx - ax) * i / 12, ay + (by - ay) * i / 12, c[0]); ev('pointerup', bx, by, c[0]); }''')
+    order = page.evaluate("[...document.querySelectorAll('#cg-hand .pc')].map(c => c.dataset.card)")
+    check(order.index(first) >= 4 and page.evaluate('__g.v.hand.length') == 8, f'chinchón: arrastrar una carta a la otra fila la recoloca ({order.index(first)})')
+    page.click('.cg-top [data-top=side]'); page.wait_for_timeout(150)
+    tot = page.evaluate("[...document.querySelectorAll('#cg-score .ch-sum tbody tr')].reduce((s, r) => s + Number(r.children[1].textContent.replace('−', '-')), 0) === Number(document.querySelector('#cg-score .ch-sum tfoot td b').textContent.replace('−', '-'))")
+    check(page.locator('#cg-score .ch-sum').is_visible() and tot, 'chinchón: el marcador se abre y la suma de las rondas da el total')
+    page.click('.cg-side-x'); page.click('.cg-top [data-nav-open]'); page.wait_for_timeout(500)
+    check(page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), 'chinchón: ☰ abre la navegación')
+    page.mouse.click(380, 500); page.wait_for_timeout(500); malos = []
+    for vw, vh in ((390, 844), (412, 915), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375), (600, 600), (900, 880), (1024, 768), (1100, 700), (1200, 700), (1366, 600), (1366, 768), (1360, 1330), (1920, 1080), (1200, 1500)):
+        page.set_viewport_size({'width': vw, 'height': vh})
+        for n, sc in ((2, 'discard'), (3, 'close'), (4, 'long'), (4, 'round')):
+            page.evaluate(CHSC, [n, sc]); page.wait_for_timeout(330 if sc == 'round' else 110); malos += [f'{vw}×{vh} {n} {sc}: {x}' for x in page.evaluate(CHFIT)]
+    check(not malos, f'chinchón: 17 tamaños con 2, 3 y 4 jugadores sin nada cortado, pisado ni fuera {malos[:5]}')
+    page.set_viewport_size({'width': 390, 'height': 844})
 
     # ── Pac-Man / Snake ──
     open_game(page, 'pacman')

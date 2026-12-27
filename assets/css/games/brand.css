@@ -153,61 +153,6 @@
 .snake.nx-skin .sn-leg-icon { color: var(--nx-yellow); }
 @media (max-width: 900px) { .snake.nx-skin .ax-body { padding: 4px 10px 12px; } }
 
-/* ══ Chinchón ═══════════════════════════════════════════════ */
-.cg-chinchon.nx-skin { --felt: #157a43; --felt2: #0d4f2c; }
-.cg-chinchon.nx-skin .cg-body { padding: 4px 22px 18px; gap: 20px; }
-.cg-chinchon.nx-skin .cg-main { position: relative; }
-.cg-chinchon.nx-skin .cg-table { border-radius: 34px; border: 4px solid transparent;
-    background: radial-gradient(ellipse at 50% 45%, #22a05a 0%, var(--felt) 46%, var(--felt2) 100%) padding-box,
-        linear-gradient(135deg, #fff1a8 0%, var(--nx-yellow) 22%, #c98a00 50%, var(--nx-yellow) 78%, #fff1a8 100%) border-box;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, .4), 0 0 38px rgba(255, 212, 59, .38), 0 0 90px rgba(255, 170, 30, .14), inset 0 0 70px rgba(0, 0, 0, .45), 0 26px 50px rgba(0, 0, 0, .45); }
-/* Dibujo del tapete: rombos suaves y coronas tenues a los lados */
-.cg-chinchon.nx-skin .cg-table::before { inset: 0; border-radius: 30px;
-    background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90' viewBox='0 0 24 18'%3E%3Cpath d='M2 15h20l1.5-11-6 4.5L12 1 6.5 8.5 .5 4z' fill='%23000' fill-opacity='.12'/%3E%3C/svg%3E") no-repeat 14% 50% / 110px,
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90' viewBox='0 0 24 18'%3E%3Cpath d='M2 15h20l1.5-11-6 4.5L12 1 6.5 8.5 .5 4z' fill='%23000' fill-opacity='.12'/%3E%3C/svg%3E") no-repeat 86% 50% / 110px,
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 4l10 10-10 10L4 14z' fill='none' stroke='%23fff' stroke-opacity='.035' stroke-width='1.5'/%3E%3C/svg%3E") repeat 0 0 / 28px; }
-.cg-chinchon.nx-skin .cg-seat { padding: 8px 14px 8px 8px; border-radius: 18px; background: rgba(13, 16, 32, .82); border: 1px solid rgba(255, 255, 255, .14);
-    box-shadow: 0 10px 22px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06); }
-.cg-chinchon.nx-skin .cg-seat.turn { border-color: var(--nx-yellow); box-shadow: 0 0 0 2px rgba(255, 212, 59, .45), 0 0 26px rgba(255, 212, 59, .45); }
-.cg-chinchon.nx-skin .cg-me { border-color: #2fe39c; box-shadow: 0 0 0 2px rgba(47, 227, 156, .3), 0 0 22px rgba(47, 227, 156, .3); }
-.cg-chinchon.nx-skin .cg-me.turn { border-color: var(--nx-yellow); }
-.cg-chinchon.nx-skin .cg-av { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--av-radius, 28%); background: rgba(23, 27, 48, .9); box-shadow: 0 0 0 2px rgba(255, 212, 59, .55); }
-.cg-chinchon.nx-skin .cg-name b { font-family: var(--font-title); font-size: 1em; }
-.cg-chinchon.nx-skin .cg-backs i { width: 16px; height: 24px; border-radius: 3px; }
-.cg-chinchon.nx-skin .cg-pile small { font-family: var(--font-title); font-size: .85em; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
-.cg-chinchon.nx-skin .pc { border-radius: 10px; box-shadow: 0 6px 14px rgba(0, 0, 0, .35), inset 0 0 0 3px #fffdf6; }
-.cg-chinchon.nx-skin .cg-hand { gap: 8px; padding: 12px 16px 10px; border-radius: 22px; position: relative;
-    background: linear-gradient(180deg, rgba(36, 42, 66, .55), rgba(23, 27, 48, .85)); border: 1px solid var(--nx-line); box-shadow: 0 18px 36px rgba(0, 0, 0, .35); }
-.cg-chinchon.nx-skin .cg-hand::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: -10px; height: 18px; border-radius: 50%; pointer-events: none; z-index: -1;
-    background: radial-gradient(ellipse at center, rgba(75, 141, 255, .55), transparent 70%); filter: blur(6px); }
-.cg-chinchon.nx-skin .cg-hand.my-turn .pc.playable { box-shadow: 0 6px 14px rgba(0, 0, 0, .35), inset 0 0 0 3px #fffdf6, 0 0 0 2px var(--nx-yellow); }
-.cg-chinchon.nx-skin .cg-meld { background: rgba(255, 212, 59, .14); border-color: rgba(255, 212, 59, .5); }
-.cg-chinchon.nx-skin .cg-handtools { color: var(--text-dim); }
-.cg-chinchon.nx-skin .cg-side { flex-basis: 290px; gap: 12px; }
-.cg-chinchon.nx-skin .cg-side .ax-card h3 { font-size: .95rem; letter-spacing: .06em; text-transform: uppercase; }
-.cg-chinchon.nx-skin .cg-ch-row { padding: 6px 10px; border-radius: 10px; font-size: .95em; }
-.cg-chinchon.nx-skin .cg-ch-row.mine { background: linear-gradient(90deg, rgba(47, 227, 156, .16), transparent); }
-.cg-chinchon.nx-skin .cg-ch-row.mine span:first-child { color: #2fe39c; }
-.cg-chinchon.nx-skin .cg-ch-row b, .cg-chinchon.nx-skin .cg-ch-row > span:last-child { font-family: var(--font-title); font-weight: 800; }
-.cg-chinchon.nx-skin .cg-bar i { background: linear-gradient(90deg, #2fe39c, var(--nx-yellow)); }
-.cg-chinchon.nx-skin .cg-log li { padding: 7px 10px; border-radius: 10px; background: rgba(13, 16, 32, .45); font-size: .98em; line-height: 1.35; }
-.cg-chinchon.nx-skin .cg-log li:last-child { background: rgba(75, 141, 255, .2); color: #fff; }
-.cg-chinchon.nx-skin .cg-side-btns { gap: 10px; }
-.cg-chinchon.nx-skin .cg-side-btns .btn { padding: 12px 10px; border-radius: 16px; }
-.cg-chinchon.nx-skin #cg-leave { background: linear-gradient(180deg, #ffe066 0%, var(--nx-yellow) 55%, #f2bd12 100%); color: #1b1503; border: 0; box-shadow: 0 10px 24px rgba(255, 212, 59, .28); }
-.cg-chinchon.nx-skin .cg-bubble { border-radius: 16px; }
-.cg-chinchon.nx-skin .cg-main > .nx-mascot { position: absolute; left: -6px; bottom: 0; z-index: 3; }
-.cg-chinchon.nx-skin .cg-main > .nx-mascot .nx-art { width: 132px; }
-@media (max-width: 1250px) { .cg-chinchon.nx-skin .cg-main > .nx-mascot { display: none; } }
-@media (max-width: 900px) {
-    .cg-chinchon.nx-skin .cg-body { padding: 4px 8px 12px; gap: 12px; }
-    .cg-chinchon.nx-skin .cg-table { border-radius: 24px; border-width: 3px; }
-    .cg-chinchon.nx-skin .cg-hand { padding: 8px 6px; border-radius: 16px; }
-    .cg-chinchon.nx-skin .cg-av { width: 30px; height: 30px; }
-    .cg-chinchon.nx-skin .cg-seat { padding: 5px 10px 5px 6px; border-radius: 14px; }
-    .cg-chinchon.nx-skin .cg-seat[data-pos="top"] { max-width: 78%; }
-}
 /* ══ Parchís ═════════════════════════════════════════════════ */
 .parchis.nx-skin .pa-body { padding: 4px 22px 18px; gap: 20px; }
 .parchis.nx-skin .pa-bar { background: var(--nx-card); border: 1px solid var(--nx-line); border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 14px 30px rgba(4, 6, 20, .32); }

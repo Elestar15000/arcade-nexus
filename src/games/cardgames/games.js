@@ -126,20 +126,29 @@ export default (function () {
     // ── Chinchón ────────────────────────────────────────────
     const CH = R.chinchon;
     const KIND = { normal: 'cierre normal', minus10: 'cierre de −10', minus25: 'cierre de −25', chinchon: '¡CHINCHÓN!' };
+    /** Carta de la baraja ilustrada. */
+    const chCard = (x, o = {}) => cardHtml(x, Object.assign({ rich: true }, o));
     /** Montón: las 3 últimas cartas tiradas, la de arriba se puede coger. */
     function chPile(v, myTurn) {
         const last = v.discardLast || [];
         const can = myTurn && v.discardTop;
         return `<button type="button" class="cg-pile ch-discard ${can ? 'can' : ''}" ${can ? act({ type: 'draw', from: 'discard' }) : 'disabled'} aria-label="Coger la carta de arriba del montón">
-            <span class="ch-fan">${last.length ? last.map((c, i) => cardHtml(c, { cls: i === last.length - 1 ? 'top' : 'under', attrs: `style="--i:${i - last.length + 1}"` })).join('') : '<span class="pc empty"></span>'}</span>
-            <small>Montón · últimas ${Math.min(3, last.length)}</small></button>`;
+            <span class="ch-fan">${last.length ? last.map((c, i) => chCard(c, { cls: i === last.length - 1 ? 'top' : 'under', attrs: `style="--i:${i - last.length + 1}"` })).join('') : '<span class="pc empty"></span>'}</span>
+            <small>Montón</small></button>`;
+    }
+    /** Hueco para cerrar: se enciende cuando la mano lo permite. */
+    function chClose(v, g) {
+        const ok = v.turn === v.me && v.phase === 'discard' && v.closeWith.length > 0;
+        const kinds = ok ? [...new Set(Object.values(v.closeKinds))] : [], best = ['chinchon', 'minus25', 'minus10', 'normal'].find(k => kinds.includes(k));
+        const label = !ok ? 'Cerrar' : g.ui.close ? 'Elige carta' : { chinchon: '¡Chinchón!', minus25: 'Cerrar −25', minus10: 'Cerrar −10', normal: 'Cerrar' }[best];
+        return `<button type="button" class="cg-pile ch-close${ok ? ' can' : ''}${g.ui.close ? ' on' : ''}" ${ok ? 'data-ui="close"' : 'disabled'} aria-label="${ok ? 'Cerrar la ronda' : 'Todavía no puedes cerrar'}"><span class="pc empty">${ok ? '🔓' : '🔒'}</span><small>${label}</small></button>`;
     }
     function chLastDraw(v, g) {
         const L = v.lastDraw;
         if (!L || L.seat === null || L.seat === undefined || v.phase === 'roundEnd') return '';
         const who = L.seat === v.me ? 'Tú' : esc(g.pub[L.seat].name);
         return `<div class="ch-lastdraw mt-2 ${L.from}">${L.from === 'discard'
-            ? `♻️ <b>${who}</b> ${L.seat === v.me ? 'has cogido' : 'coge'} del <b>montón</b>${L.card ? ` ${cardHtml(L.card, { cls: 'xs' })}` : ''}`
+            ? `♻️ <b>${who}</b> ${L.seat === v.me ? 'has cogido' : 'coge'} del <b>montón</b>${L.card ? ` ${chCard(L.card, { cls: 'xs' })}` : ''}`
             : `🂠 <b>${who}</b> ${L.seat === v.me ? 'has robado' : 'roba'} del <b>mazo</b>`}</div>`;
     }
     function chLigar(v, g) {
@@ -153,19 +162,36 @@ export default (function () {
             ${Object.keys(byOwner).map(o => `<div class="ch-lig-row flex-wrap"><span class="ch-lig-name">${Nexus.ui.avatar.html(g.pub[o].avatar)} ${esc(g.pub[o].name)}</span>
                 <span class="ch-lig-melds flex-wrap">${byOwner[o].map(({ m, i }) => {
                     const ok = mine && sel && Number(o) !== v.me && CH.fits(m.cards, sel);
-                    return `<button type="button" class="cg-meld ch-meld ${ok ? 'can' : ''}" ${ok ? act({ type: 'ligar', card: sel, meld: i }) : 'disabled'}>${m.cards.map(c => cardHtml(c, { cls: 'sm' })).join('')}</button>`;
+                    return `<button type="button" class="cg-meld ch-meld ${ok ? 'can' : ''}" ${ok ? act({ type: 'ligar', card: sel, meld: i }) : 'disabled'}>${m.cards.map(c => chCard(c, { cls: 'sm' })).join('')}</button>`;
                 }).join('')}</span></div>`).join('')}</div>`;
+    }
+    const chPts = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+    /** Marcador como una suma: una columna por jugador, un sumando por ronda, la raya y el total. */
+    function chSum(v, g) {
+        const cols = v.players.map((p, i) => i), alive = cols.filter(i => v.players[i].active), low = Math.min(...alive.map(i => v.players[i].score));
+        const cls = (i) => `${i === v.me ? 'mine' : ''}${v.players[i].active ? '' : ' out'}`;
+        const rows = v.history.map(h => `<tr><th>R${h.round}</th>${cols.map(i => (h.pts[i] === null ? `<td class="${cls(i)}">·</td>`
+            : `<td class="${cls(i)}${h.closer === i ? ' closer' : ''}${h.pts[i] < 0 ? ' neg' : h.pts[i] === 0 ? ' zero' : ''}"${h.closer === i ? ' title="Cerró la ronda"' : ''}><span>${chPts(h.pts[i])}</span></td>`)).join('')}</tr>`).join('');
+        return `<div class="ch-sum-box"><table class="ch-sum"><thead><tr><th></th>${cols.map(i => `<th class="${cls(i)}" title="${esc(g.pub[i].name)}">${Nexus.ui.avatar.html(g.pub[i].avatar)}<small>${i === v.me ? 'Tú' : esc(g.pub[i].name)}</small></th>`).join('')}</tr></thead>
+            <tbody>${rows || `<tr class="none"><td colspan="${cols.length + 1}">Aún no se ha cerrado ninguna ronda</td></tr>`}</tbody>
+            <tfoot><tr><th>=</th>${cols.map(i => { const p = v.players[i], k = Math.max(0, Math.min(100, p.score / v.limit * 100));
+                return `<td class="${cls(i)}${p.active && p.score === low && v.history.length ? ' lead' : ''}"><b>${p.score < 0 ? '−' + -p.score : p.score}</b><i class="ch-prog${k >= 75 ? ' hot' : ''}"><i style="width:${k}%"></i></i></td>`; }).join('')}</tr></tfoot></table></div>
+            <small class="cg-note"><span class="ch-key"></span> cerró la ronda · quien llega a ${v.limit} queda eliminado</small>`;
     }
     function chRound(v, g) {
         const rr = v.roundResult;
         return `<div class="cg-summary overflow-y-auto cg-round"><h4>${rr.nulled ? 'Ronda nula' : rr.chinchon ? `¡CHINCHÓN de ${esc(g.pub[rr.closer].name)}!` : `${esc(g.pub[rr.closer].name)}: ${KIND[rr.kind]}`}</h4>
             ${rr.results.map(r => `<div class="cg-rr ${r.seat === v.me ? 'mine' : ''}"><span class="cg-rr-name">${Nexus.ui.avatar.html(g.pub[r.seat].avatar)} ${esc(g.pub[r.seat].name)}</span>
-                <span class="cg-rr-cards flex-wrap">${r.melds.map(m => `<span class="cg-meld">${m.map(c => cardHtml(c, { cls: 'sm' })).join('')}</span>`).join('')}${(r.tied || []).map(c => cardHtml(c, { cls: 'sm tied', attrs: 'title="Ligada: no suma"' })).join('')}${(r.loose || []).map(c => cardHtml(c, { cls: 'sm loose' })).join('')}</span>
-                <b class="cg-rr-pts">${r.pts > 0 ? '+' : ''}${r.pts}</b></div>`).join('')}</div>`;
+                <span class="cg-rr-cards flex-wrap">${r.melds.map(m => `<span class="cg-meld">${m.map(c => chCard(c, { cls: 'sm' })).join('')}</span>`).join('')}${(r.tied || []).map(c => chCard(c, { cls: 'sm tied', attrs: 'title="Ligada: no suma"' })).join('')}${(r.loose || []).map(c => chCard(c, { cls: 'sm loose' })).join('')}</span>
+                <b class="cg-rr-pts${r.pts < 0 ? ' neg' : ''}">${chPts(r.pts)}</b></div>`).join('')}
+            ${v.history.length ? `<div class="ch-round-sum">${chSum(v, g)}</div>` : ''}</div>`;
     }
     const chinchon = {
         id: 'chinchon', name: 'Chinchón', title: 'CHINCHÓN', emoji: '🎴', accent: '#22c55e', rules: CH,
-        seats: { min: 2, max: 4, default: 2 }, teams: false, freeOrder: true,
+        seats: { min: 2, max: 4, default: 2 }, teams: false, freeOrder: true, rich: true, showTitle: true, avSize: 'md',
+        // Puntos de la partida en la tarjeta de cada jugador, con lo que le falta para el límite
+        seatPoints: (v, i) => { const p = v.players[i], k = Math.max(0, Math.min(100, p.score / v.limit * 100));
+            return `<span class="ch-pts">${p.active ? `<b>${p.score < 0 ? '−' + -p.score : p.score}</b><small>/ ${v.limit}</small>` : '<small>Eliminado</small>'}</span><i class="ch-prog${k >= 75 ? ' hot' : ''}"><i style="width:${k}%"></i></i>`; },
         tagline: 'Roba, combina y cierra antes que nadie. De 2 a 4 jugadores.',
         cpuText: 'De 2 a 4 jugadores con bots', seatsText: 'Mesa de 2 a 4 jugadores.',
         help: [
@@ -181,8 +207,8 @@ export default (function () {
             if (v.roundResult && (v.phase === 'roundEnd' || v.phase === 'over')) return chRound(v, g);
             const myTurn = v.turn === v.me && v.canDraw;
             const deck = `<button type="button" class="cg-pile ${myTurn ? 'can' : ''}" ${myTurn ? act({ type: 'draw', from: 'deck' }) : 'disabled'} aria-label="Robar del mazo">
-                <span class="pc back"><i></i></span><small>Mazo · ${v.deck}</small></button>`;
-            return `<div class="cg-piles">${deck}${chPile(v, myTurn)}</div>${chLastDraw(v, g)}`;
+                <span class="ch-deck"><span class="pc back"><i></i></span></span><small>Mazo · ${v.deck}</small></button>`;
+            return `<div class="cg-piles">${deck}${chPile(v, myTurn)}${chClose(v, g)}</div>${chLastDraw(v, g)}`;
         },
         cardCls: (v, c, g) => {
             const k = [];
@@ -226,22 +252,17 @@ export default (function () {
                 if (v.can25) out.push(`<button class="btn btn-primary btn-glow" type="button" ${act({ type: 'close25' })}>🔒 ${v.can25 === 'chinchon' ? '¡Chinchón!' : 'Cerrar con las 8 (−25)'}</button>`);
                 if (v.closeWith.length) {
                     const kinds = [...new Set(Object.values(v.closeKinds))];
-                    out.push(`<button class="btn ${g.ui.close ? 'btn-primary btn-glow' : 'btn-ghost'}" type="button" data-ui="close">${g.ui.close ? '🔒 Elige la carta que tiras para cerrar' : `🔒 Cerrar (${kinds.map(k => KIND[k]).join(' / ')})`}</button>`);
+                    out.push(`<button class="btn ${g.ui.close ? 'btn-primary btn-glow' : 'btn-ghost'}" type="button" data-ui="close">${g.ui.close ? '🔒 Elige la carta que tiras' : `🔒 Cerrar (${kinds.map(k => ({ normal: 'normal', minus10: '−10', minus25: '−25', chinchon: '¡chinchón!' }[k])).join(' / ')})`}</button>`);
                 }
-                out.push(`<span class="cg-tip">Toca una carta para tirarla · sin combinar: <b>${v.dead}</b></span>`);
+                out.push(`<span class="cg-tip"><span>Toca una carta para tirarla · </span>sin combinar: <b>${v.dead}</b></span>`);
             } else if (v.turn === v.me) out.push('<span class="cg-tip">Roba del mazo o del montón</span>');
             return out;
         },
         seatBadge: (v, i) => (v.players[i].active ? `${v.players[i].score} puntos` : 'Eliminado'),
-        // Marcador como una gran suma: lo que suma cada uno por ronda y el total
-        scoreHtml: (v, g) => {
-            const cols = v.players.map((p, i) => i);
-            const rows = v.history.slice(-12).map(h => `<tr><th>R${h.round}</th>${cols.map(i => `<td class="${h.closer === i ? 'closer' : ''}">${h.pts[i] === null ? '·' : (h.pts[i] > 0 ? '+' : '') + h.pts[i]}</td>`).join('')}</tr>`).join('');
-            return `<table class="ch-sum"><thead><tr><th></th>${cols.map(i => `<th class="${i === v.me ? 'mine' : ''}${v.players[i].active ? '' : ' out'}" title="${esc(g.pub[i].name)}">${Nexus.ui.avatar.html(g.pub[i].avatar)}<small>${esc(g.pub[i].name)}</small></th>`).join('')}</tr></thead>
-                <tbody>${rows || `<tr><td colspan="${cols.length + 1}" class="text-body-tertiary">Aún no se ha cerrado ninguna ronda</td></tr>`}</tbody>
-                <tfoot><tr><th>Total</th>${cols.map(i => `<td class="${i === v.me ? 'mine' : ''}${v.players[i].active ? '' : ' out'}"><b>${v.players[i].score}</b></td>`).join('')}</tr></tfoot></table>
-                <small class="cg-note">Ronda ${v.round} · se juega a ${v.limit}: quien llega a ${v.limit} queda eliminado.</small>`;
-        },
+        // Marcador como una gran suma (chSum)
+        scoreHtml: (v, g) => chSum(v, g),
+        idleText: (v) => (v.phase === 'ligar' ? 'Ligando cartas' : 'Fin de la ronda'),
+        info: (v) => `Ronda ${v.round} · a ${v.limit} puntos`,
         pill: (v) => `${v.scores[v.me]} / ${v.limit}`,
         sounds: (p, v, g) => {
             const L = v.lastDraw, P = p.lastDraw;
