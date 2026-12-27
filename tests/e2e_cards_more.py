@@ -113,10 +113,10 @@ try:
         A.wait_for_function('__g.v.turn === __g.v.me', timeout=20000)
         v = A.evaluate('__g.v')
         first = A.locator('#cg-hand .pc.playable').first
-        card = first.get_attribute('data-card'); first.click()
+        card = first.get_attribute('data-card'); first.click(position={'x': 10, 'y': 30})   # las del mismo número van solapadas: se toca la parte visible
         check(A.evaluate('__g.ui.sel.length') == 1 and A.locator('#cg-hand .pc.sel').count() == 1, 'mentiroso: tocar una carta la selecciona')
         if v['mustOpen']:
-            check(A.locator('.mt-ranks button').count() == 10, 'mentiroso: al abrir eliges el número de entre los 10')
+            check(A.locator('.mt-ranks button').count() == 10 - len(v['dead']), 'mentiroso: al abrir eliges entre todos los números que siguen en juego')
             A.screenshot(path=str(SHOTS / 'mentiroso_open.png'))
             A.click('.mt-ranks button >> nth=0')
         else:

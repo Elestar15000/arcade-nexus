@@ -114,7 +114,11 @@ export default (function () {
     const selOf = (v, g) => (g.ui.sel || []).filter(c => v.hand.includes(c));
     const mentiroso = {
         id: 'mentiroso', name: 'Mentiroso', title: 'MENTIROSO', emoji: '🤥', accent: '#8b5cf6', rules: MT,
-        seats: { min: 2, max: 4, default: 4 }, teams: false,
+        seats: { min: 2, max: 4, default: 4 }, teams: false, rich: true, groups: true, showTitle: true, avSize: 'md', hero: ['?', '?', 'c10', '?', '?'],
+        // En la tarjeta, las cartas que le quedan (gana quien se queda sin ninguna)
+        seatPoints: (v, i) => { const n = v.players[i].count; return `<span class="ch-pts"><b>${n}</b><small>${n === 1 ? 'carta' : 'cartas'}</small></span><i class="ch-prog${n <= 2 ? ' hot' : ''}"><i style="width:${Math.min(100, n / 20 * 100)}%"></i></i>`; },
+        info: (v) => `Ronda ${v.round} · ${{ same: 'mismo número', next: 'mismo o siguiente', up: 'ascendente' }[v.variant] || `montón ${v.pileCount}`}`,
+        idleText: (v) => (v.reveal ? 'Cartas a la vista' : v.window ? '¿Alguien acusa?' : 'Fin de la ronda'),
         tagline: 'Echa cartas boca abajo, di lo que quieras… y pilla al que miente.',
         cpuText: 'De 2 a 4 jugadores con bots', seatsText: 'Mesa de 2 a 4 jugadores.',
         help: [
@@ -138,13 +142,13 @@ export default (function () {
             const reveal = rv ? `<div class="cg-summary overflow-y-auto mt-reveal ${rv.lie ? 'lie' : 'truth'}">
                 <h4>${rv.lie ? '🤥 ¡MENTIRA!' : '😇 ¡Era verdad!'}</h4>
                 <p>${nm(g, rv.caller)} acusa a ${nm(g, rv.seat)}, que decía ${esc(MT.claimText(rv.cards.length, rv.rank))}:</p>
-                <div class="mt-cards justify-content-center">${rv.cards.map(c => cardHtml(c, { cls: 'sm ' + (K.rankOf(c) === rv.rank ? 'ok' : 'bad') })).join('')}</div>
+                <div class="mt-cards justify-content-center">${rv.cards.map(c => cardHtml(c, { rich: true, cls: K.rankOf(c) === rv.rank ? 'ok' : 'bad' })).join('')}</div>
                 <p>${rv.taker === v.me ? '<b>Te llevas</b>' : `<b>${nm(g, rv.taker)}</b> se lleva`} ${rv.count} carta${rv.count === 1 ? '' : 's'}.${rv.dropped && rv.dropped.length ? ` Junta los cuatro ${rv.dropped.map(r => MT.PLURAL[r]).join(' y ')} y los descarta.` : ''}</p></div>` : '';
             const dead = v.dead.length ? `<div class="mt-dead flex-wrap justify-content-center">Muertos: ${v.dead.map(r => `<span>${esc(cap(MT.PLURAL[r]))}</span>`).join('')}</div>` : '';
             // Línea de jugadas de la ronda: «Pepa 1 · Paco 2 · Antonio 1»
             const line = v.plays && v.plays.length ? `<div class="mt-line text-body-tertiary mt-1">${v.plays.slice(-8).map(p => `<span><b>${nm(g, p.seat)}</b> ${p.count}</span>`).join(' · ')}</div>` : '';
             const win = v.window && !rv ? `<div class="mt-window">⏳ Se puede acusar…</div>` : '';
-            return rv ? `<div class="mt-center">${reveal}</div>` : `<div class="mt-center">${claim}${pile}${line}${last}${warn}${win}${dead}</div>`;
+            return rv ? `<div class="mt-center">${reveal}</div>` : `<div class="mt-center">${pile}<div class="mt-info">${claim}${last}${warn}${win}${line}${dead}</div></div>`;
         },
         handHtml: (v, g) => {
             const sel = selOf(v, g), my = v.turn === v.me;
@@ -152,7 +156,7 @@ export default (function () {
             const truth = my && !v.mustOpen ? new Set(v.allowed && v.allowed.length ? v.allowed : [v.rank]) : null;
             const groups = [];
             for (const c of v.hand) { const r = K.rankOf(c); const last = groups[groups.length - 1]; if (last && last.r === r) last.cs.push(c); else groups.push({ r, cs: [c] }); }
-            return groups.map(gr => `<span class="cg-meld mt-group">${gr.cs.map(c => cardHtml(c, { cls: (my ? 'playable' : '') + (sel.includes(c) ? ' sel' : '') + (truth && truth.has(K.rankOf(c)) ? ' truth' : '') })).join('')}</span>`).join('') || '<span class="cg-tip">Sin cartas</span>';
+            return groups.map(gr => `<span class="cg-meld mt-group">${gr.cs.map(c => cardHtml(c, { rich: true, cls: (my ? 'playable' : '') + (sel.includes(c) ? ' sel' : '') + (truth && truth.has(K.rankOf(c)) ? ' truth' : '') })).join('')}</span>`).join('') || '<span class="cg-tip">Sin cartas</span>';
         },
         onCard: (v, card, g) => {
             if (v.turn !== v.me) { g.bubble('Espera tu turno'); return null; }
@@ -176,7 +180,7 @@ export default (function () {
             }
             if (v.canCall) out.push(`<button class="btn btn-danger mt-call" type="button" ${act({ type: 'call' })}>🗣️ ¡Mentiroso!</button>`);
             const ranks = v.allowed && v.allowed.length ? v.allowed : [v.rank];
-            for (const r of ranks) out.push(`<button class="btn ${sel.length ? 'btn-primary' : 'btn-ghost'}${sel.length && lies(r) ? ' mt-lie' : ''}" type="button" ${sel.length ? act({ type: 'play', cards: sel, rank: r }) : 'disabled'}>🂠 Poner ${sel.length || ''} como ${esc(MT.PLURAL[r])}${sel.length && lies(r) ? ' <small>(vas a mentir)</small>' : ''}</button>`);
+            for (const r of ranks) out.push(`<button class="btn mt-play ${sel.length ? 'btn-primary' : 'btn-ghost'}${sel.length && lies(r) ? ' mt-lie' : ''}" type="button" ${sel.length ? act({ type: 'play', cards: sel, rank: r }) : 'disabled'}>🂠 Poner ${sel.length || ''} como ${esc(MT.PLURAL[r])}${sel.length && lies(r) ? ' <small>(vas a mentir)</small>' : ''}</button>`);
             if (v.canPass) out.push(`<button class="btn btn-ghost" type="button" ${act({ type: 'pass' })}>⏭️ Pasar</button>`);
             if (!sel.length) out.push('<span class="cg-tip">Toca cartas para elegirlas</span>');
             return out;

@@ -168,6 +168,42 @@ return [...new Set(bad)]}'''
     check(not malos, f'chinchón: 17 tamaños con 2, 3 y 4 jugadores sin nada cortado, pisado ni fuera {malos[:5]}')
     page.set_viewport_size({'width': 390, 'height': 844})
 
+    # ── Brisca, Guiñote y Mentiroso: misma mesa a pantalla completa ──
+    CKSC = '''([id,n,scene])=>{const g=__g,R=Nexus.games.cardRules[id];if(g.resultModal){g.resultModal.close();g.resultModal=null}g.nPlayers=n;g.startCpu();const S=g.session;clearTimeout(S.timer);S.schedule=()=>{};const st=S.state;
+Object.assign(g.pub[0],{title:'Leyenda del bar',frame:'fr-gold',banner:window.__BN||''});
+if(id!=='mentiroso'){const H=id==='brisca'?[['o1','c12','e3'],['b2','c4','e7'],['o5','b11','c7'],['e4','c2','b6']]:[['o12','o10','c12','c10','e1','b7'],['b2','c4','e7','o4','b5','e6'],['o5','b11','c7','e2','c5','b6'],['e4','c2','b4','o6','c6','e5']];
+ for(let i=0;i<n;i++)st.hands[i]=H[i].slice();st.trump='o';st.muestra='o3';st.turnSeat=0;st.phase='play';const T=['e12','c11','b1'];
+ st.trick=scene==='start'?[]:T.slice(0,n-1).map((c,k)=>({s:k+1,c}));if(st.tricks)st.tricks[0]=4,st.tricks[1]=3;st.games[0]=1;if(id==='guinote'){st.handPts&&0;st.totals&&(st.totals[0]=63,st.totals[1]=41)}
+ if(scene==='win'){st.trick.push({s:0,c:'o1'});st.trickWinner=0;st.phase='trickEnd';st.turnSeat=null}
+ if(scene==='arr'){st.deck=[];st.muestra=null}
+ if(scene==='cante'){st.trick=[];st.lastWinner=0;st.canCante=0;st.muestra='o1'}
+ if(scene==='hand'){st.trick=[];st.phase='handEnd';st.turnSeat=null;st.lastHand=id==='brisca'?{win:0,pts:[72,48],games:[1,0]}:{before:[20,31],pts:[43,10],cantes:[20,0],cards:[43,31]}}}
+else{const D=[];for(const s of 'oceb')for(const r of [1,2,3,4,5,6,7,10,11,12])D.push(s+r);const big=scene==='big';st.hands=Array.from({length:n},()=>[]);let k=0;const mine=big?26:10;
+ st.hands[0]=big?D.filter((c,i)=>i%10<7&&i%3!==2).concat(['o10','c10','e10','o11','c12','b12','b11']).slice(0,mine):['o1','c1','e3','b3','o5','c6','e6','b10','o11','c12'];const rest=D.filter(c=>!st.hands[0].includes(c));for(let i=1;i<n;i++)st.hands[i]=rest.slice((i-1)*3,(i-1)*3+(i===1?2:3));
+ st.turnSeat=0;st.phase='turn';st.dead=['2'].map(Number);const pile=[{seat:1,count:2,rank:6,cards:rest.slice(-4,-2)},{seat:n-1,count:2,rank:6,cards:rest.slice(-2)}];
+ if(scene==='open'){st.rank=null;st.last=null;st.pile=[]}else{st.rank=6;st.pile=pile;st.last=pile[1]}
+ if(scene==='win1'){st.pendingWin=n-1;st.hands[n-1]=[]}
+ if(scene==='reveal'){st.phase='reveal';st.turnSeat=null;st.reveal={lie:true,seat:n-1,caller:0,cards:['o6','c4','b11'],rank:6,taker:n-1,count:9,dropped:[]}}}
+S.broadcast();if(id==='mentiroso'&&(scene==='sel'||scene==='open')){g.ui.sel=[st.hands[0][0],st.hands[0][2]];g.render()}}'''
+    CKFIT = CHFIT.replace('return r.width>0&&r.height>0', 'return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"').replace(".cg-hand,.cg-pile,.cg-seat')", ".cg-hand,.cg-pile,.cg-seat,.cg-trick,.cg-stock,.mt-pile,.cg-center')").replace('.cg-chinchon', '.cg-full').replace('.ch-lastdraw,', '.ch-lastdraw,.cg-stock,.cg-trick,.cg-trump-chip,.mt-pile,.mt-info,')
+    CKSCN = {'brisca': [(2, 'play'), (4, 'play'), (2, 'arr'), (4, 'hand')], 'guinote': [(4, 'play'), (4, 'cante'), (4, 'arr'), (4, 'hand')], 'mentiroso': [(4, 'sel'), (4, 'open'), (3, 'big'), (2, 'win1'), (4, 'reveal')]}
+    for gid, scenes in CKSCN.items():
+        page.set_viewport_size({'width': 390, 'height': 844}); open_game(page, gid); page.evaluate(CKSC, [gid, 4, scenes[0][1]]); page.wait_for_timeout(200)
+        plate = page.evaluate("(() => { const e = document.querySelector('.cg-me'); return [!!e.querySelector('.avatar.frame-fr-gold'), !!e.querySelector('.nxp-bg'), e.querySelector('.nxp-title') && e.querySelector('.nxp-title').textContent, !!e.querySelector('.ch-pts b')]; })()")
+        check(plate == [True, True, 'Leyenda del bar', True], f'{gid}: la tarjeta lleva icono con marco, fondo, título y puntos {plate}')
+        check(page.evaluate("document.querySelectorAll('#cg-hand .pc.rich .pc-art').length") == {'brisca': 3, 'guinote': 6, 'mentiroso': 10}[gid], f'{gid}: mano con la baraja ilustrada')
+        page.click('.cg-top [data-top=side]'); page.wait_for_timeout(150); check(page.locator('.cg-score-card').is_visible(), f'{gid}: 🏆 abre el marcador')
+        page.click('.cg-side-x'); page.click('.cg-top [data-nav-open]'); page.wait_for_timeout(500)
+        check(page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), f'{gid}: ☰ abre la navegación')
+        page.mouse.click(380, 500); page.wait_for_timeout(500); malos = []
+        for vw, vh in ((390, 844), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375), (568, 320), (600, 600), (900, 880), (1100, 700), (1200, 700), (1366, 600), (1366, 768), (1920, 1080), (1200, 1500)):
+            page.set_viewport_size({'width': vw, 'height': vh}); page.wait_for_timeout(60)
+            for n, sc in scenes:
+                page.evaluate(CKSC, [gid, n, sc]); page.evaluate("document.querySelector('#cg-bubble').hidden = true"); page.wait_for_timeout(330 if sc in ('hand', 'reveal') else 110)
+                malos += [f'{vw}×{vh} {n} {sc}: {x}' for x in page.evaluate(CKFIT) if 'log-card' not in x]
+        check(not malos, f'{gid}: 15 tamaños sin nada cortado, pisado ni fuera {malos[:5]}')
+    page.set_viewport_size({'width': 390, 'height': 844})
+
     # ── Pac-Man / Snake ──
     open_game(page, 'pacman')
     page.click('[data-mode=classic]')

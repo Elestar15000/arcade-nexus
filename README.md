@@ -862,10 +862,13 @@ partidas completas entre bots.
 - **Guiñote**: para salir hacen falta **30 de cartas** (sin cantes; si las dos parejas los tienen, deciden las últimas); en las
   vueltas se declara **«¡Fuera!»** (mal declarado, se pierde; los bots lo hacen solos); se juega a **cotos** (3 partidas) y, con ⚙️
   «Canta la pareja», también canta el compañero de quien gana la baza.
-- **Chinchón, aspecto** (`assets/css/games/chinchon.css`): baraja ilustrada propia (`cardgames/spanish.js`: pintas, figuras y comodín en SVG; la usan
+- **Chinchón, aspecto** (`assets/css/games/card-table.css`): baraja ilustrada propia (`cardgames/spanish.js`: pintas, figuras y comodín en SVG; la usan
   los juegos con `rich: true`), mano en abanico, rivales arriba con sus cartas asomando y tapete con mazo, montón y hueco de cerrar (igual que el botón
   «Cerrar»). Las tarjetas llevan icono con marco, fondo, título y puntos con barra hasta el límite. El marcador es una suma: un sumando por ronda, la
   raya y el total. Por debajo de 1180 px (o ventana más alta que ancha) va a pantalla completa sin desplazar nada; 🏆 abre el marcador y ☰, la navegación.
+- **Brisca, Guiñote y Mentiroso, aspecto**: comparten la mesa del Chinchón (`SKIN[id].full` en `table.js` → clase `cg-full`): misma baraja ilustrada,
+  tarjetas y pantalla completa, con tapete propio (azul, granate y violeta: `--f1/--f2/--f3`). Mazo con la muestra debajo y baza en abanico; por parejas,
+  cada tarjeta dice «Compañero» o «Rival». En Mentiroso la mano va agrupada por números y `fitGroups()` busca el mayor tamaño de carta con el que cabe entera.
 - **Chinchón**: dos barajas + 2 comodines (82 cartas; cada carta exactamente 2 veces, la segunda copia con sufijo «z»). Mano en el
   orden que quiera el jugador (arrastrar u «Ordenar» puntual, sin agrupar solo); la carta robada sale resaltada, se ven las 3 últimas del
   montón y si cada rival robó del mazo o del montón. Cierres: normal (una carta suelta ≤ 5), −10 (7 combinadas), −25 (8 combinadas,

@@ -27,8 +27,13 @@ import { OnlineLobby } from '../shared/online.js';
     const P = () => playersMod;
     const Kit = kit;
     // Mesas con la cabecera y la piel de la identidad Nexus (assets/css/games/brand.css)
-    // full: a pantalla completa en móvil, tableta y ventanas estrechas (barra propia .cg-top; assets/css/games/chinchon.css)
-    const SKIN = { chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie', full: true } };
+    // full: a pantalla completa en móvil, tableta y ventanas estrechas (barra propia .cg-top; assets/css/games/card-table.css)
+    const SKIN = {
+        chinchon: { badge: 'Cartas', sub: 'Forma combinaciones y cierra la ronda antes que nadie', full: true },
+        brisca: { badge: 'Cartas', sub: 'Gana bazas, cuenta los puntos y llévate dos manos', full: true },
+        guinote: { badge: 'Cartas', sub: 'Cantes, arrastre y una pareja en la que confiar', full: true },
+        mentiroso: { badge: 'Cartas', sub: 'Miente con buena cara… y pilla a quien lo haga', full: true }
+    };
     const K = cardCore;
     const { suitOf, rankOf } = K;
 
@@ -486,7 +491,7 @@ import { OnlineLobby } from '../shared/online.js';
         build() {
             const s = this.spec;
             this.root.innerHTML = `
-            <div class="game ax-game cg cg-${s.id}${SKIN[s.id] ? ' nx-skin' : ''}" style="--ax-accent:${s.accent};--ol-a:${s.accent};--ol-b:#fbbf24">
+            <div class="game ax-game cg cg-${s.id}${SKIN[s.id] ? ' nx-skin' : ''}${SKIN[s.id] && SKIN[s.id].full ? ' cg-full' : ''}" style="--ax-accent:${s.accent};--ol-a:${s.accent};--ol-b:#fbbf24">
                 ${Kit.header({ emoji: Nexus.ui.icons.logo(s.id, s.emoji), title: s.name, hero: SKIN[s.id], pills: [
                     { id: 'turn', icon: '🎯', init: '–', title: 'Turno' },
                     { id: 'score', icon: '🏆', init: '–', title: 'Marcador' },
@@ -586,6 +591,7 @@ import { OnlineLobby } from '../shared/online.js';
             this.$('#cg-leave').addEventListener('click', () => { this.toggleSide(false); this.abandon(); });
             this.overlay.addEventListener('click', (e) => this.onOverlay(e));
             this.ui = {};
+            if (this.spec.groups && window.ResizeObserver) { this.handRo = new ResizeObserver(() => this.fitGroups()); this.handRo.observe(this.$('#cg-hand')); }
         }
 
         /** Panel del marcador (a pantalla completa va escondido; en ordenador siempre está a la vista). */
@@ -776,7 +782,7 @@ import { OnlineLobby } from '../shared/online.js';
         render() {
             const v = this.v; if (!v) return;
             const n = v.n, S = this.spec, root = this.$('.cg');
-            root.dataset.n = n; root.dataset.phase = v.phase;
+            root.dataset.n = n; root.dataset.phase = v.phase; root.style.setProperty('--hn', Math.max(2, v.hand.length));
             // Asientos
             const used = new Set(Array.from({ length: n }, (_, i) => this.posOf(i)));
             this.root.querySelectorAll('.cg-seat').forEach(el => { if (!used.has(el.dataset.pos)) { el.hidden = true; el.innerHTML = ''; } });
@@ -789,7 +795,7 @@ import { OnlineLobby } from '../shared/online.js';
                 el.classList.toggle('mate', !!v.teams && i !== v.me && i % 2 === v.me % 2);
                 const backs = pos === 'bottom' ? '' : `<span class="cg-backs">${Array.from({ length: Math.min(pl.count, 8) }, () => '<i></i>').join('')}</span>`;
                 P().paint(el, p, `<span class="cg-av">${P().av(p, S.avSize || 'sm')}</span>
-                    <span class="cg-name"><b>${esc(p.name)}${i === v.me ? ' <small>(tú)</small>' : ''}</b>${(S.showTitle || this.kind === 'online') && !p.bot ? P().tags(p, this.spec.id, { level: false, of: false, hideUnranked: true }) : ''}${S.seatPoints ? '' : `<small>${S.seatBadge(v, i)}</small>`}</span>${S.seatPoints ? S.seatPoints(v, i) : ''}${backs}
+                    <span class="cg-name"><b>${esc(p.name)}${i === v.me ? ' <small>(tú)</small>' : ''}</b>${(S.showTitle || this.kind === 'online') && !p.bot ? P().tags(p, this.spec.id, { level: false, of: false, hideUnranked: true }) : ''}${S.seatTag ? S.seatTag(v, i) : ''}${S.seatPoints ? '' : `<small>${S.seatBadge(v, i)}</small>`}</span>${S.seatPoints ? S.seatPoints(v, i) : ''}${backs}
                     ${v.turn === i && this.turnEnd ? '<span class="cg-timer text-center" data-timer aria-live="off"></span>' : ''}`);
             }
             // Centro
@@ -802,6 +808,7 @@ import { OnlineLobby } from '../shared/online.js';
                     : this.myHand(v).map(c => cardHtml(c, { rich: S.rich, cls: (this.spec.cardCls ? this.spec.cardCls(v, c, this) : (v.legal.includes(c) ? 'playable' : (myTurn && v.phase === 'play' ? 'dim' : ''))) + ' movable' })).join('');
             }
             this.$('#cg-hand').classList.toggle('my-turn', myTurn);
+            this.fitGroups();
             const tools = this.$('#cg-handtools');
             tools.hidden = !this.canReorder || !v.hand.length;
             tools.querySelectorAll('[data-sort]').forEach(b => {
@@ -818,6 +825,22 @@ import { OnlineLobby } from '../shared/online.js';
             this.$('#cg-log').innerHTML = v.log.map(l => `<li>${esc(l)}</li>`).join('');
             this.$('#cg-log').scrollTop = 1e6;
             this.updateHud();
+        }
+
+        /** Mano por grupos (Mentiroso): las cartas más grandes con las que todos los grupos caben en su hueco, en las filas que hagan falta. */
+        fitGroups() {
+            if (!this.spec.groups || !this.v) return;
+            const el = this.$('#cg-hand'), cs = getComputedStyle(el), gap = 6;
+            const W = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+            const sizes = [...el.querySelectorAll('.mt-group')].map(g => g.children.length);
+            if (!(W > 0 && H > 0) || !sizes.length) return;
+            const fits = (cw) => {
+                let rows = 1, x = 0;
+                for (const n of sizes) { const w = cw * (1 + 0.4 * (n - 1)) + 1; if (w > W) return false; if (x && x + gap + w > W) { rows++; x = w; } else x += (x ? gap : 0) + w; }
+                return rows * cw * 1.6 + (rows - 1) * gap <= H;
+            };
+            let cw = Math.min(130, Math.floor(H / 1.6)); while (cw > 20 && !fits(cw)) cw--;
+            el.style.setProperty('--cw', cw + 'px');
         }
 
         animateTrick(v) {
@@ -912,7 +935,7 @@ import { OnlineLobby } from '../shared/online.js';
             const resumable = this.state === 'playing' && this.kind === 'cpu';
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel text-center">
-                ${s.rich ? `<div class="ch-hero" aria-hidden="true">${['b10', 'e11', 'j1', 'c12', 'o1'].map(c => cardHtml(c, { rich: true })).join('')}</div>` : ''}
+                ${s.rich ? `<div class="ch-hero" aria-hidden="true">${(s.hero || ['b10', 'e11', 'j1', 'c12', 'o1']).map(c => (c === '?' ? cardHtml(null) : cardHtml(c, { rich: true }))).join('')}</div>` : ''}
                 <div class="cg-logo">${esc(Nexus.ui.icons.logo(s.id, s.emoji))} ${esc(s.title)}</div>
                 <p class="ax-sub">${esc(s.tagline)}</p>
                 <div class="ch-choices">
@@ -970,6 +993,7 @@ import { OnlineLobby } from '../shared/online.js';
 
         destroy() {
             clearInterval(this.timerIv);
+            if (this.handRo) this.handRo.disconnect();
             if (this.state === 'playing' && this.kind === 'online') this.quit();
             this.destroyed = true;
             if (this.session) this.session.destroy();

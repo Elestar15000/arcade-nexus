@@ -317,8 +317,8 @@ import { cardCore } from './core.js';
             const legal = legalCards(st, seat);
             const buttons = [];
             const sw = swapCard(st, seat);
-            if (sw) buttons.push({ label: `🔄 Cambiar ${K.cardName(sw)} por la muestra`, action: { type: 'swap' } });
-            for (const s of canteSuits(st, seat)) buttons.push({ label: `🎵 Cantar las ${s === st.trump ? 40 : 20} (${SUITW[s]})`, action: { type: 'cante', suit: s }, kind: 'primary' });
+            if (sw) buttons.push({ label: `🔄 Cambiar el ${rankOf(sw)} por la muestra`, action: { type: 'swap' } });
+            for (const s of canteSuits(st, seat)) buttons.push({ label: `🎵 Cantar ${s === st.trump ? 40 : 20} (${SUITW[s]})`, action: { type: 'cante', suit: s }, kind: 'primary' });
             if (validate(st, seat, { type: 'fuera' })) buttons.push({ label: '✋ ¡Fuera!', action: { type: 'fuera' }, kind: 'primary', title: 'Declara que tu pareja pasa de 50 buenas con 30 de cartas (si te equivocas, perdéis)' });
             const hide = !st.showScore && st.phase !== 'over';
             return {

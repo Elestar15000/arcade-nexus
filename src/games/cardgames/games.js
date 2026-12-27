@@ -21,11 +21,12 @@ export default (function () {
 
     // ── Común a los juegos de bazas ─────────────────────────
     function trickCenter(v, g) {
-        const trick = v.trick.map(t => cardHtml(t.c, { cls: 'cg-tc at-' + g.posOf(t.s) + (v.trickWinner === t.s ? ' win' : ''), attrs: `data-trick-seat="${t.s}"` })).join('');
+        const trick = v.trick.map(t => cardHtml(t.c, { rich: true, cls: 'cg-tc at-' + g.posOf(t.s) + (v.trickWinner === t.s ? ' win' : ''), attrs: `data-trick-seat="${t.s}"` })).join('');
         const stock = (v.deck > 0)
-            ? `<div class="cg-stock">${v.muestra ? cardHtml(v.muestra, { cls: 'cg-muestra' }) : ''}${v.deck > 1 ? `<span class="pc back cg-deck"><i></i><b>${v.deck - (v.muestra ? 1 : 0)}</b></span>` : ''}</div>`
+            ? `<div class="cg-stock">${v.muestra ? cardHtml(v.muestra, { rich: true, cls: 'cg-muestra' }) : ''}${v.deck > 1 ? `<span class="pc back cg-deck"><i></i><b>${v.deck - (v.muestra ? 1 : 0)}</b></span>` : ''}</div>`
             : `<div class="cg-stock empty"><span class="cg-trump-chip">${suitSvg(v.trump)} Triunfo: ${SUITW[v.trump]}</span></div>`;
-        return `${stock}<div class="cg-trick">${trick}</div>${v.arrastre && v.game === 'guinote' ? '<span class="cg-flag">⚠️ Arrastre</span>' : ''}`;
+        const chip = v.deck > 0 ? `<span class="cg-trump-chip">${suitSvg(v.trump)} ${SUITW[v.trump]}</span>` : '';
+        return `<div class="cg-trickrow"><div class="cg-stockbox">${stock}${chip}</div><div class="cg-trick">${trick}</div></div>${v.arrastre && v.game === 'guinote' ? '<span class="cg-flag">⚠️ Arrastre</span>' : ''}`;
     }
     const trickHelpCommon = [
         'Se juega con la baraja española de 40 cartas. La carta vuelta bajo el mazo (la <b>muestra</b>) marca el palo de <b>triunfo</b>.',
@@ -33,10 +34,19 @@ export default (function () {
         'Tras cada baza, quien la gana roba primero y sale en la siguiente.'
     ];
 
+    const IDLE = { handEnd: 'Fin de la mano', gameEnd: 'Fin de la partida', over: 'Fin' };
+    /** Etiqueta de pareja en la tarjeta de cada jugador. */
+    const teamTag = (v, i) => (v.teams ? `<span class="cg-pair p${'AB'[i % 2]}">${i === v.me ? `Pareja ${'AB'[i % 2]}` : i % 2 === v.me % 2 ? 'Compañero' : 'Rival'}</span>` : '');
+
     // ── Brisca ──────────────────────────────────────────────
     const brisca = {
         id: 'brisca', name: 'Brisca', title: 'BRISCA', emoji: '🂡', accent: '#f59e0b', rules: R.brisca,
-        seats: { min: 2, max: 4, default: 2 }, teams: false,
+        seats: { min: 2, max: 4, default: 2 }, teams: false, rich: true, showTitle: true, avSize: 'md', hero: ['c10', 'b11', 'o3', 'e12', 'o1'], seatTag: teamTag,
+        // En la tarjeta, las bazas de la mano y un punto por cada mano ganada (al mejor de 3)
+        seatPoints: (v, i) => { const sd = v.players[i].side; return `<span class="ch-pts"><b>${v.tricks[sd]}</b><small>${v.tricks[sd] === 1 ? 'baza' : 'bazas'}</small></span>
+            <i class="cg-wins" title="Manos ganadas: ${v.games[sd]} de 2">${[0, 1].map(k => `<i class="${v.games[sd] > k ? 'on' : ''}"></i>`).join('')}</i>`; },
+        info: (v) => { const m = v.players[v.me].side; return `Mano ${v.handNo} · vais ${v.games[m]}–${v.games[1 - m]}`.replace('vais', v.teams ? 'vais' : 'vas'); },
+        idleText: (v) => IDLE[v.phase] || 'Baza terminada',
         tagline: 'El clásico de baraja española: mano a mano o por parejas, al mejor de 3.',
         cpuText: 'Mano a mano o 2 contra 2 con bots', seatsText: 'Mesa de 2 (mano a mano) o de 4 (por parejas: tu compañero enfrente).',
         help: [...trickHelpCommon,
@@ -90,7 +100,11 @@ export default (function () {
     }
     const guinote = {
         id: 'guinote', name: 'Guiñote', title: 'GUIÑOTE', emoji: '🃏', accent: '#ef4444', rules: R.guinote,
-        seats: { min: 4, max: 4, default: 4 }, teams: true,
+        seats: { min: 4, max: 4, default: 4 }, teams: true, rich: true, showTitle: true, avSize: 'md', hero: ['b7', 'c12', 'e10', 'o3', 'e1'], seatTag: teamTag,
+        // En la tarjeta, lo que lleva su pareja en malas o buenas
+        seatPoints: (v, i) => { const t = v.score[i % 2], x = mb(t, v.malas); return `<span class="ch-pts"><b class="gu-${x.k}">${x.n}</b><small>${x.k}</small></span>${mbBar(t, v.malas)}`; },
+        info: (v) => `${v.vueltas ? 'Vueltas' : 'Idas'} · coto ${v.games[v.mySide]}–${v.games[1 - v.mySide]}`,
+        idleText: (v) => IDLE[v.phase] || 'Baza terminada',
         tagline: 'Dos parejas, cantes y arrastre. Pasa las 50 malas y gana la primera pareja que supere las 50 buenas.',
         cpuText: 'Tú y un bot compañero contra dos bots', seatsText: 'Mesa de 4 en dos parejas (2 contra 2).',
         help: [...trickHelpCommon,

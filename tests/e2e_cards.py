@@ -109,7 +109,10 @@ try:
         A.evaluate('__autoOn(true)')
         wait_over(A, 240000)
         sc = A.evaluate('__g.v.score'); w = A.evaluate('__g.v.over.winners[0] % 2')
-        check(sc[w] > 100 and f'{sc[w] - 50} buenas' in A.evaluate('__g.v.over.text') and sc[w] <= 250, f'guiñote: la pareja ganadora pasa de 50 buenas y el marcador coincide ({sc})')
+        txt = A.evaluate('__g.v.over.text')
+        # el jugador automático pulsa al azar: puede declarar «¡Fuera!» antes de tiempo, y entonces gana la otra pareja sin llegar a 50
+        if 'mal declarado' in txt: check(f"Gana la pareja {'AB'[w]}" in txt, f'guiñote: «¡Fuera!» mal declarado, gana la otra pareja ({txt})')
+        else: check(sc[w] > 100 and f'{sc[w] - 50} buenas' in txt and sc[w] <= 250, f'guiñote: la pareja ganadora pasa de 50 buenas y el marcador coincide ({sc})')
         A.wait_for_selector('.modal', timeout=6000)
         A.screenshot(path=str(SHOTS / 'cards_guinote_end_cpu.png'))
         check('buenas' in A.inner_text('#cg-score').lower(), 'guiñote: el marcador muestra las buenas')
