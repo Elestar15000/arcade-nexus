@@ -48,6 +48,8 @@ with sync_playwright() as p:
     check(page.locator('.ax-mode').count() == 6, 'Tetris: 6 modos (con Normal y Sprint puro)')
     check(page.evaluate('__tetris.mode.id') == 'normal', 'Tetris: abre en modo Normal')
     page.click('[data-do=start]'); page.wait_for_timeout(300)
+    gap = page.evaluate("document.querySelector('.tt-next-card').getBoundingClientRect().left - document.querySelector('#tt-wrap').getBoundingClientRect().right")
+    check(abs(gap) <= 1, f'Tetris: las siguientes van pegadas al tablero ({gap})')
     check(page.locator('#tt-energy-card').is_hidden() and all(it is None or it.get('pw') is None for it in page.evaluate('__tetris.queue')), 'Tetris Normal: sin energía ni bloques de poder')
     speeds = page.evaluate("[1, 5, 10].map(l => { const o = __tetris.level; __tetris.level = l; const g = __tetris.gravityInterval(); __tetris.level = o; return g; })")
     check(abs(speeds[0] - 1) < 0.01 and 0.3 < speeds[1] < 0.4 and 0.05 < speeds[2] < 0.08, f'Tetris: curva de caída de la guía {[round(x, 3) for x in speeds]}')

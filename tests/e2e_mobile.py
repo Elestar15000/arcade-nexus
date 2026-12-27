@@ -82,7 +82,22 @@ with sync_playwright() as p:
     open_game(page, 'tetris')
     page.click('[data-do=start]'); page.wait_for_timeout(300)
     check(page.locator('#tt-touch [data-act=ccw]').is_visible(), 'tetris: botón de giro antihorario')
-    check(page.locator('.tt-mcol').is_visible(), 'tetris: reserva y siguientes junto al tablero')
+    near = "(() => { const b = document.querySelector('#tt-wrap').getBoundingClientRect(); return ['.tt-hold-card', '.tt-next-card'].every(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 40 && r.left - b.right >= 0 && r.left - b.right < 12; }); })()"
+    check(page.evaluate(near), 'tetris: reserva y siguientes junto al tablero')
+    TFIT = '''() => { const W = innerWidth, H = innerHeight, bad = []; for (const e of document.querySelectorAll('.tetris :is(.tt-top > *, .tt-touch button, .ax-card, #tt-stage)')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) bad.push(e.className || e.dataset.act); if (r.width && e.matches('.tt-game-card') && e.scrollHeight > e.clientHeight + 1) bad.push('datos cortados'); }
+        if (document.documentElement.scrollHeight > H + 1) bad.push('página desplazable'); const s = document.querySelector('#tt-stage').getBoundingClientRect(); if (Math.abs(s.height / s.width - 2) > .03) bad.push('tablero deformado'); return bad; }'''
+    for vw, vh in ((390, 844), (412, 915), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375)):
+        page.set_viewport_size({'width': vw, 'height': vh}); bad = []
+        for m in ('normal', 'fusion'):
+            page.evaluate('m => __g.newGame(m)', m); page.wait_for_timeout(200); bad += [m + ': ' + x for x in page.evaluate(TFIT)]
+        page.evaluate("__g.state = 'menu'; __g.showMenu()"); page.wait_for_timeout(80)
+        if page.evaluate("(() => { const e = document.querySelector('.tetris .ax-panel'); return e.scrollHeight > e.clientHeight + 1; })()"): bad.append('menú desplazable')
+        check(not bad, f'tetris {vw}×{vh}: todo a la vista y sin desplazar {bad}')
+    page.set_viewport_size({'width': 390, 'height': 844}); page.evaluate("__g.newGame('normal')"); page.wait_for_timeout(200)
+    page.click('.tt-top [data-tt=nav]'); page.wait_for_timeout(500)
+    check(page.evaluate("__g.state") == 'paused' and page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), 'tetris: ☰ pausa y abre la navegación')
+    page.mouse.click(380, 500); page.wait_for_timeout(500); page.click('[data-do=resume]')
+    page.tap('.tt-hold-card'); check(page.evaluate('!!__g.hold'), 'tetris: tocar la reserva guarda la pieza')
     r0 = page.evaluate('__g.piece.rot'); page.locator('#tt-touch [data-act=ccw]').tap(); page.wait_for_timeout(60)
     check(page.evaluate('__g.piece.rot') == (r0 + 3) % 4 or page.evaluate("__g.piece.type") == 'O', 'tetris: ⟲ gira al revés')
     st = page.locator('#tt-stage').bounding_box()

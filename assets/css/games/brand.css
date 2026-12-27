@@ -153,25 +153,6 @@
 .snake.nx-skin .sn-leg-icon { color: var(--nx-yellow); }
 @media (max-width: 900px) { .snake.nx-skin .ax-body { padding: 4px 10px 12px; } }
 
-/* ══ Tetris Fusion ═══════════════════════════════════════════ */
-.tetris.nx-skin .tt-body { padding: 4px 22px 18px; gap: 20px; }
-.tetris.nx-skin .tt-left { order: 0; flex: 0 0 250px; min-width: 220px; }
-.tetris.nx-skin #tt-wrap { order: 1; }
-.tetris.nx-skin .tt-right { order: 2; flex: 0 0 230px; min-width: 200px; }
-.tetris.nx-skin .tt-left .nx-mascot { margin-top: auto; }
-.tetris.nx-skin .tt-left .nx-bubble { right: auto; left: 52%; }
-.tetris.nx-skin .ax-stage { background: linear-gradient(#0b0f28, #0b0f28) padding-box, linear-gradient(140deg, #3de0f5, var(--nx-blue) 30%, var(--nx-violet) 55%, var(--nx-pink) 78%, var(--nx-yellow)) border-box; }
-.tetris.nx-skin .ax-btn-row .btn.ready { border-color: var(--nx-violet); box-shadow: 0 0 14px rgba(168, 121, 255, .5); }
-@media (max-width: 900px) {
-    .tetris.nx-skin .tt-body { padding: 4px 10px 12px; }
-    .tetris.nx-skin .tt-left, .tetris.nx-skin .tt-right { flex: 0 0 auto; min-width: 0; }
-    .tetris.nx-skin #tt-wrap { order: 0; }
-    .tetris.nx-skin .tt-left { order: 1; }
-    .tetris.nx-skin .tt-right { order: 2; }
-    .tetris.nx-skin .tt-hold-card, .tetris.nx-skin .tt-next-card { display: none; }
-    .tetris.nx-skin .tt-mcol canvas { background: rgba(23, 27, 48, .9); border-color: var(--nx-line); }
-}
-
 /* ══ Chinchón ═══════════════════════════════════════════════ */
 .cg-chinchon.nx-skin { --felt: #157a43; --felt2: #0d4f2c; }
 .cg-chinchon.nx-skin .cg-body { padding: 4px 22px 18px; gap: 20px; }

@@ -274,7 +274,10 @@ para estadísticas ni logros.
 
 - Tetris moderno (SRS con kicks, reserva, pieza fantasma, T-Spin, combos y back-to-back).
 - **Móvil**: botones ⟲/⟳ y gestos sobre el tablero (arrastrar = mover/bajar, toque = girar —en el tercio izquierdo, al revés—,
-  deslizar rápido abajo = caída directa, arriba = reserva). Reserva y siguientes en una columna estrecha junto al tablero.
+  deslizar rápido abajo = caída directa, arriba = reserva). Tocar la tarjeta de reserva también guarda la pieza.
+- **Distribución** (`assets/css/games/tetris.css`): `--u`, el lado de la casilla, es el mayor con el que cabe el tablero. En ordenador, las
+  siguientes van pegadas al tablero y la cabecera pasa a la columna izquierda para ganar altura. Por debajo de 1180 px, pantalla completa sin
+  desplazar nada: en vertical, tira con reserva, siguientes y datos junto al tablero; en horizontal, un mando a cada lado. ☰ abre la navegación.
 - **Bloques de poder** en las piezas: 💥 Bomba (5×5), ⚡ Rayo (columna), ❄️ Hielo (congela la caída) y ⭐ Estrella (×2); se activan
   al limpiar su línea y pueden encadenarse.
 - **Energía** que se carga limpiando líneas: ⏪ Rebobinar (deshace la última pieza) y 🧹 Purga (borra las 3 filas de abajo).

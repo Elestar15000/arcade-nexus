@@ -10,6 +10,9 @@
        reacciones en cadena multiplican la puntuación.
      · Modo Caos: eventos aleatorios (marea, espejo, prisa, lluvia…).
      · Modo Sprint: 40 líneas contra el reloj.
+   Distribución (tetris.css): el lado de la casilla (--u) sale del sitio
+   que hay, y el resto se coloca pegado al tablero. En móvil, tableta y
+   ventanas estrechas ocupa toda la pantalla sin desplazar nada.
    ============================================================ */
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
@@ -33,7 +36,7 @@ export default (function () {
         J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
         L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]]
     };
-    const COLORS = { I: '#22d3ee', O: '#fbbf24', T: '#a855f7', S: '#4ade80', Z: '#f87171', J: '#60a5fa', L: '#fb923c' };
+    const COLORS = { I: '#17d0f2', O: '#ffc928', T: '#a64dff', S: '#35d56a', Z: '#ff4d63', J: '#4a7bff', L: '#ff8a2a' };
     const BASE_COLORS = Object.assign({}, COLORS);
     const GARBAGE = '#5b5b7a';
     const TYPES = Object.keys(BASE);
@@ -90,6 +93,16 @@ export default (function () {
     const DAS = 0.16, ARR = 0.04, LOCK_DELAY = 0.5, MAX_RESETS = 15;
     const ENERGY_REWIND = 35, ENERGY_PURGE = 100;
 
+    // Salidas del menú y de la pausa (tapan la cabecera a pantalla completa)
+    const NAV = `<div class="ax-play-row tt-nav"><button class="btn btn-ghost" type="button" data-nav-open data-tt="nav">☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a><button class="btn btn-ghost" type="button" data-tt="settings">⚙️ Ajustes</button></div>`;
+
+    /** Silueta de una pieza para la tarjeta de recuento. */
+    const pieceSvg = (t) => {
+        const cells = []; BASE[t].forEach((row, r) => row.forEach((v, c) => { if (v) cells.push([c, r]); }));
+        const x0 = Math.min(...cells.map(k => k[0])), w = Math.max(...cells.map(k => k[0])) - x0 + 1, y0 = Math.min(...cells.map(k => k[1])), h = Math.max(...cells.map(k => k[1])) - y0 + 1;
+        return `<svg viewBox="${x0 - (4 - w) / 2} ${y0 - (2 - h) / 2} 4 2" aria-hidden="true">${cells.map(([x, y]) => `<rect x="${x + .05}" y="${y + .05}" width=".9" height=".9" rx=".16"/>`).join('')}</svg>`;
+    };
+
     const clonePiece = (p) => p && { type: p.type, pw: p.pw ? { ...p.pw } : null };
 
     class TetrisGame {
@@ -134,37 +147,43 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game tetris nx-skin" style="--ax-accent:#a855f7">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('tetris'), title: 'Tetris Fusion', hero: { badge: 'Clásico', sub: 'Coloca las piezas y completa líneas para conseguir la mejor puntuación' }, pills: [
+                <div class="tt-grid">
+                    <div class="tt-top">
+                        <button type="button" class="tt-ic" data-nav-open data-tt="nav" aria-label="Navegación" title="Navegación">☰</button>
+                        <div class="tt-stat"><small>Puntos</small><b data-pill="score">0</b></div>
+                        <div class="tt-stat"><small>Líneas</small><b data-pill="lines">0</b></div>
+                        <button type="button" class="tt-ic" data-tt="settings" aria-label="Ajustes" title="Ajustes">⚙️</button>
+                        <button type="button" class="tt-ic tt-ic-main" data-tt="pause" aria-label="Pausa" title="Pausa">⏸️</button>
+                    </div>
+                    <aside class="tt-left">
+                        ${Kit.header({ emoji: Nexus.ui.icons.logo('tetris'), title: 'Tetris Fusion', hero: { badge: 'Clásico', sub: 'Coloca las piezas y completa líneas para conseguir la mejor puntuación' }, pills: [
                     { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
                     { id: 'lines', icon: '📏', init: '0', title: 'Líneas' },
                     { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
-                <div class="ax-body tt-body">
-                    <aside class="ax-side tt-left">
-                        <div class="ax-card tt-hold-card"><h3>📥 Reserva <small>C</small></h3><canvas id="tt-hold" class="ax-mini" width="160" height="120"></canvas></div>
-                        <div class="ax-card">
-                            <h3>📊 Partida</h3>
-                            <div class="ax-rows">
-                                <div class="ax-row"><span>Nivel</span><b id="tt-level">1</b></div>
-                                <div class="ax-row"><span>Combo</span><b id="tt-combo">–</b></div>
-                                <div class="ax-row"><span>B2B</span><b id="tt-b2b">–</b></div>
-                                <div class="ax-row"><span>Mejor</span><b id="tt-best">0</b></div>
+                        <div class="tt-row">
+                            <div class="ax-card tt-game-card">
+                                <h3>📊 Partida</h3>
+                                <div class="tt-lvl"><span>Nivel</span><b id="tt-level">1</b></div>
+                                <div class="ax-bar overflow-hidden" title="Líneas para el siguiente nivel"><i id="tt-lvbar"></i></div>
+                                <div class="ax-rows">
+                                    <div class="ax-row tt-time"><span>Tiempo</span><b data-pill="time">00:00</b></div>
+                                    <div class="ax-row"><span>Combo</span><b id="tt-combo">–</b></div>
+                                    <div class="ax-row tt-extra"><span>B2B</span><b id="tt-b2b">–</b></div>
+                                    <div class="ax-row tt-extra"><span>Mejor</span><b id="tt-best">0</b></div>
+                                </div>
                             </div>
+                            <div class="ax-card tt-hold-card"><h3>📥 Reserva <small>C</small></h3><div class="tt-cv"><canvas id="tt-hold"></canvas></div></div>
                         </div>
                         ${Kit.mascot('¡Tú puedes! ¡Vamos!')}
                     </aside>
-                    <div class="ax-stage-wrap" id="tt-wrap">
+                    <div class="ax-stage-wrap tt-wrap" id="tt-wrap">
                         <div class="ax-stage overflow-hidden" id="tt-stage">
                             <canvas id="tt-canvas" aria-label="Tablero de Tetris Fusion"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="tt-toast" role="status"></div>
                         </div>
-                        <div class="tt-mcol" aria-hidden="true">
-                            <small>Reserva</small><canvas id="tt-hold-m" width="120" height="96"></canvas>
-                            <small>Siguen</small><canvas id="tt-next-m" width="120" height="300"></canvas>
-                        </div>
-                        <div class="ax-overlay overflow-y-auto" id="tt-overlay"></div>
                     </div>
-                    <aside class="ax-side tt-right">
-                        <div class="ax-card tt-next-card"><h3>⏭️ Siguientes</h3><canvas id="tt-next" class="ax-mini" width="160" height="432"></canvas></div>
+                    <div class="ax-card tt-next-card"><h3>⏭️ <span>Siguientes</span></h3><div class="tt-cv"><canvas id="tt-next"></canvas></div></div>
+                    <aside class="tt-right">
                         <div class="ax-card" id="tt-energy-card">
                             <h3>⚡ Energía</h3>
                             <div class="ax-bar overflow-hidden"><i id="tt-energy"></i></div>
@@ -174,19 +193,30 @@ export default (function () {
                             </div>
                             <div class="ax-chips" id="tt-effects"></div>
                         </div>
+                        <div class="ax-card tt-count-card"><h3>🧱 Piezas</h3><div class="tt-count">${TYPES.map(t => `<div style="--c:${COLORS[t]}">${pieceSvg(t)}<span class="ax-bar overflow-hidden"><i data-bar="${t}"></i></span><b data-count="${t}">0</b></div>`).join('')}</div></div>
+                        <div class="ax-card tt-keys-card"><h3>⌨️ Controles</h3><div class="tt-keys">
+                            <span><kbd>←</kbd><kbd>→</kbd></span><span>Mover</span><span><kbd>↑</kbd></span><span>Girar</span>
+                            <span><kbd>↓</kbd></span><span>Bajar</span><span><kbd>Z</kbd></span><span>Girar al revés</span>
+                            <span><kbd>Espacio</kbd></span><span>Soltar</span><span><kbd>C</kbd></span><span>Reserva</span></div></div>
+                        <button type="button" class="btn btn-primary tt-pause" data-tt="pause">⏸️ Pausa · P</button>
                     </aside>
+                    <div class="ax-touch tt-touch" id="tt-touch">
+                        <div class="tt-pad tt-pad-l">
+                            <button type="button" data-act="left" aria-label="Izquierda">◀</button>
+                            <button type="button" data-act="right" aria-label="Derecha">▶</button>
+                            <button type="button" data-act="down" aria-label="Bajar">▼</button>
+                        </div>
+                        <div class="tt-pad tt-pad-r">
+                            <button type="button" data-act="ccw" aria-label="Girar a la izquierda">⟲</button>
+                            <button type="button" data-act="cw" aria-label="Girar a la derecha">⟳</button>
+                            <button type="button" data-act="hold" aria-label="Reserva">📥</button>
+                            <button type="button" data-act="drop" aria-label="Caída directa">⏬</button>
+                            <button type="button" data-act="rewind" aria-label="Rebobinar">⏪</button>
+                            <button type="button" data-act="purge" aria-label="Purga">🧹</button>
+                        </div>
+                    </div>
                 </div>
-                <div class="ax-touch tt-touch" id="tt-touch">
-                    <button type="button" data-act="left" aria-label="Izquierda">◀</button>
-                    <button type="button" data-act="right" aria-label="Derecha">▶</button>
-                    <button type="button" data-act="down" aria-label="Bajar">▼</button>
-                    <button type="button" data-act="drop" aria-label="Caída directa">⏬</button>
-                    <button type="button" data-act="ccw" aria-label="Girar a la izquierda">⟲</button>
-                    <button type="button" data-act="cw" aria-label="Girar a la derecha">⟳</button>
-                    <button type="button" data-act="hold" aria-label="Reserva">📥</button>
-                    <button type="button" data-act="rewind" aria-label="Rebobinar">⏪</button>
-                    <button type="button" data-act="purge" aria-label="Purga">🧹</button>
-                </div>
+                <div class="ax-overlay overflow-y-auto" id="tt-overlay"></div>
             </div>`;
             this.$ = (s) => this.root.querySelector(s);
             this.canvas = this.$('#tt-canvas');
@@ -194,10 +224,8 @@ export default (function () {
             this.overlay = this.$('#tt-overlay');
             this.fit = Kit.canvas(this.canvas, this.$('#tt-wrap'), this.stage, COLS * CELL, VIS * CELL);
             this.ctx = this.fit.ctx;
-            this.holdCtx = this.$('#tt-hold').getContext('2d');
-            this.nextCtx = this.$('#tt-next').getContext('2d');
-            this.holdMCtx = this.$('#tt-hold-m').getContext('2d');
-            this.nextMCtx = this.$('#tt-next-m').getContext('2d');
+            // Las miniaturas se redibujan al cambiar de tamaño
+            if (window.ResizeObserver) { this.miniRo = new ResizeObserver(() => { if (!this.destroyed && this.queue) this.drawNext(); }); this.root.querySelectorAll('.tt-cv').forEach(e => this.miniRo.observe(e)); }
         }
 
         // ── Estado de partida ───────────────────────────────
@@ -215,6 +243,7 @@ export default (function () {
             this.fx = { freeze: 0, mirror: 0, rush: 0, calm: 0 };
             this.rainLeft = 0;
             this.piecesLocked = 0;
+            this.counts = {};              // piezas fijadas de cada tipo (sólo informativo)
             this.fall = 0; this.lockT = 0; this.resets = 0; this.lowest = 0;
             this.lastRot = false;
             this.snap = null;
@@ -364,7 +393,7 @@ export default (function () {
                 score: this.score, lines: this.lines, level: this.level, combo: this.combo, b2b: this.b2b,
                 star: this.star, piecesLocked: this.piecesLocked, stats: { ...this.stats },
                 // La cola y la bolsa de 7 también: tras rebobinar, la secuencia es la que se veía
-                queue: this.queue.map(clonePiece), bag: this.bag.slice()
+                queue: this.queue.map(clonePiece), bag: this.bag.slice(), counts: { ...this.counts }
             };
             const tspin = p.type === 'T' && this.lastRot ? this.isTSpin(p) : false;   // false | 'mini' | 'full'
             let allHidden = true;
@@ -376,6 +405,7 @@ export default (function () {
             }
             this.piece = null;
             this.piecesLocked++;
+            this.counts[p.type] = (this.counts[p.type] || 0) + 1;
             arcade.audio.play('axLock');
             if (allHidden) { this.gameOver(false, 'Bloqueo por encima del tablero'); return; }
             this.resolve(0, tspin);
@@ -540,6 +570,7 @@ export default (function () {
             const keepRewinds = this.stats.rewinds + 1;
             this.stats = { ...s.stats, rewinds: keepRewinds };
             this.energy = gained - ENERGY_REWIND;
+            if (s.counts) this.counts = s.counts;
             if (s.queue) { this.queue = s.queue; this.bag = s.bag; }
             else if (current) this.queue.unshift(current);
             this.snap = null;
@@ -676,6 +707,15 @@ export default (function () {
 
             Kit.touchButtons(this.$('#tt-touch'), (a) => this.act(a, true), (a) => this.act(a, false));
             this.bindGestures();
+            // Pausa, ajustes y navegación (también desde el menú): la partida se pausa antes de abrir nada
+            this.root.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-tt]');
+                if (!b) return;
+                if (b.dataset.tt === 'pause' && this.state === 'paused') { this.resume(); return; }
+                this.pause();
+                if (b.dataset.tt === 'settings') { const g = this.$('.game-settings-btn'); if (g) g.click(); }
+            });
+            this.$('.tt-hold-card').addEventListener('click', () => this.act('hold', true));
             this.$('#tt-btn-rewind').addEventListener('click', () => this.rewind());
             this.$('#tt-btn-purge').addEventListener('click', () => this.purge());
             this.overlay.addEventListener('click', (e) => {
@@ -796,8 +836,8 @@ export default (function () {
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
-                    <button class="btn btn-ghost" data-do="menu" type="button">☰ Menú</button>
-                </div></div>`;
+                    <button class="btn btn-ghost" data-do="menu" type="button">🎮 Cambiar modo</button>
+                </div>${NAV}</div>`;
         }
         resume() {
             if (this.state !== 'paused') return;
@@ -825,6 +865,7 @@ export default (function () {
                 </ul></details>
                 <div class="ax-best">${best}</div>
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="start" type="button">▶ Jugar · ${esc(this.mode.label)}</button></div>
+                ${NAV}
             </div>`;
         }
 
@@ -886,21 +927,35 @@ export default (function () {
         // ── Dibujo ──────────────────────────────────────────
         cellColor(t) { return t === 'G' ? GARBAGE : COLORS[t]; }
 
+        /** Bloque tallado: caras biseladas, frente con degradado y brillo. Se pinta una vez por color y tamaño y se reutiliza. */
+        sprite(color, px) {
+            const key = color + px; this._sprites = this._sprites || new Map();
+            let cv = this._sprites.get(key); if (cv) return cv;
+            if (this._sprites.size > 80) this._sprites.clear();
+            cv = document.createElement('canvas'); cv.width = cv.height = px;
+            const g = cv.getContext('2d'), a = px * 0.025, b = px - a, i = px * 0.17, k = px - i, L = (t) => Kit.mix(color, '#ffffff', t), D = (t) => Kit.mix(color, '#050818', t);
+            Kit.roundRect(g, a, a, b - a, b - a, px * 0.13); g.save(); g.clip();
+            const face = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+            face([[0, 0], [px, 0], [px, px], [0, px]], color);
+            face([[0, 0], [px, 0], [k, i], [i, i]], L(0.58)); face([[0, 0], [i, i], [i, k], [0, px]], L(0.24));
+            face([[px, 0], [px, px], [k, k], [k, i]], D(0.26)); face([[0, px], [i, k], [k, k], [px, px]], D(0.5));
+            const f = g.createLinearGradient(i, i, k, k); f.addColorStop(0, L(0.2)); f.addColorStop(0.5, color); f.addColorStop(1, D(0.16));
+            g.fillStyle = f; g.fillRect(i, i, k - i, k - i);
+            face([[i, i], [k, i], [i, k]], 'rgba(255,255,255,.13)');
+            g.restore();
+            g.strokeStyle = D(0.55); g.lineWidth = Math.max(1, px * 0.03); Kit.roundRect(g, a + g.lineWidth / 2, a + g.lineWidth / 2, b - a - g.lineWidth, b - a - g.lineWidth, px * 0.12); g.stroke();
+            this._sprites.set(key, cv);
+            return cv;
+        }
+
         drawCell(ctx, x, y, s, color, power, alpha = 1) {
             ctx.globalAlpha = alpha;
-            const pad = Math.max(1, s * 0.05);
-            Kit.roundRect(ctx, x + pad, y + pad, s - pad * 2, s - pad * 2, s * 0.16);
-            const g = ctx.createLinearGradient(x, y, x, y + s);
-            g.addColorStop(0, Kit.mix(color, '#ffffff', 0.28));
-            g.addColorStop(0.55, color);
-            g.addColorStop(1, Kit.mix(color, '#000000', 0.35));
-            ctx.fillStyle = g; ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.stroke();
+            ctx.drawImage(this.sprite(color, Math.max(4, Math.round(s * ctx.getTransform().a))), x, y, s, s);
             if (power) {
-                const pulse = 0.55 + 0.45 * Math.sin(this.t * 6);
-                ctx.strokeStyle = `rgba(255,255,255,${0.55 + pulse * 0.4})`; ctx.lineWidth = Math.max(1.5, s * 0.07);
-                Kit.roundRect(ctx, x + pad * 2, y + pad * 2, s - pad * 4, s - pad * 4, s * 0.12); ctx.stroke();
-                Nexus.ui.icons.draw(ctx, POWERS[power].icon, x + s / 2, y + s / 2, s * 0.58, '#ffffff');
+                const pulse = 0.55 + 0.45 * Math.sin(this.t * 6), m = s * 0.12;
+                ctx.fillStyle = 'rgba(8,10,34,.5)'; Kit.roundRect(ctx, x + m, y + m, s - m * 2, s - m * 2, s * 0.16); ctx.fill();
+                ctx.strokeStyle = `rgba(255,255,255,${0.55 + pulse * 0.4})`; ctx.lineWidth = Math.max(1, s * 0.06); ctx.stroke();
+                Nexus.ui.icons.draw(ctx, POWERS[power].icon, x + s / 2, y + s / 2, s * 0.6, '#ffffff');
             }
             ctx.globalAlpha = 1;
         }
@@ -912,13 +967,20 @@ export default (function () {
             if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 7, (Math.random() - 0.5) * this.shake * 7);
             // Fondo
             const bg = ctx.createLinearGradient(0, 0, 0, H);
-            bg.addColorStop(0, '#10143a'); bg.addColorStop(1, '#0b0f28');   // Nexus Night
+            bg.addColorStop(0, '#171c52'); bg.addColorStop(0.6, '#0f1338'); bg.addColorStop(1, '#0a0d28');   // Nexus Night
             ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
-            ctx.strokeStyle = 'rgba(140,150,255,.075)'; ctx.lineWidth = 1;
+            ctx.fillStyle = 'rgba(150,165,255,.045)';
+            for (let c = 0; c < COLS; c += 2) ctx.fillRect(c * CELL, 0, CELL, H);
+            ctx.strokeStyle = 'rgba(150,165,255,.11)'; ctx.lineWidth = 1;
             ctx.beginPath();
             for (let c = 1; c < COLS; c++) { ctx.moveTo(c * CELL, 0); ctx.lineTo(c * CELL, H); }
             for (let r = 1; r < VIS; r++) { ctx.moveTo(0, r * CELL); ctx.lineTo(W, r * CELL); }
             ctx.stroke();
+            // Aviso: la pila se acerca al borde de arriba
+            if (this.state !== 'menu' && this.board.slice(0, HIDDEN + 4).some(row => row.some(Boolean))) {
+                const d = ctx.createLinearGradient(0, 0, 0, CELL * 6); d.addColorStop(0, `rgba(255,60,90,${0.3 + 0.14 * Math.sin(this.t * 5)})`); d.addColorStop(1, 'rgba(255,60,90,0)');
+                ctx.fillStyle = d; ctx.fillRect(0, 0, W, CELL * 6);
+            }
 
             // Bloques fijados
             for (let r = HIDDEN; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -930,12 +992,20 @@ export default (function () {
                 // Fantasma
                 if (this.piece && arcade.settings.get('tetris.ghost')) {
                     const gy = this.ghostY();
+                    // Estela de luz desde la pieza hasta donde caerá
+                    const top = {}; for (const [y, x] of this.cellsOf(this.piece)) top[x] = Math.max(top[x] ?? 0, y);
+                    for (const x of Object.keys(top)) {
+                        const y0 = Math.max(0, top[x] - HIDDEN + 1) * CELL, y1 = (top[x] + gy - this.piece.y - HIDDEN) * CELL;
+                        if (y1 <= y0) continue;
+                        const l = ctx.createLinearGradient(0, y0, 0, y1); l.addColorStop(0, Kit.rgba(COLORS[this.piece.type], 0.2)); l.addColorStop(1, Kit.rgba(COLORS[this.piece.type], 0.03));
+                        ctx.fillStyle = l; ctx.fillRect(x * CELL, y0, CELL, y1 - y0);
+                    }
                     for (const [, x, r, c] of this.cellsOf(this.piece)) {
                         const y = gy + r;
                         if (y < HIDDEN) continue;
                         Kit.roundRect(ctx, x * CELL + 3, (y - HIDDEN) * CELL + 3, CELL - 6, CELL - 6, 5);
-                        ctx.strokeStyle = Kit.rgba(COLORS[this.piece.type], 0.55); ctx.lineWidth = 2; ctx.stroke();
-                        ctx.fillStyle = Kit.rgba(COLORS[this.piece.type], 0.08); ctx.fill();
+                        ctx.strokeStyle = Kit.rgba(COLORS[this.piece.type], 0.95); ctx.lineWidth = 2; ctx.stroke();
+                        ctx.fillStyle = Kit.rgba(COLORS[this.piece.type], 0.17); ctx.fill();
                     }
                 }
                 // Pieza activa
@@ -989,35 +1059,29 @@ export default (function () {
             ctx.restore();
         }
 
-        drawMini(ctx, items, cell, startY, step, w) {
-            ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-            items.forEach((it, i) => {
+        /** Miniaturas en columna: las que quepan (hasta max), del tamaño que tenga su hueco. */
+        drawMini(cv, list, max, dim) {
+            const box = cv.parentElement, w = box.clientWidth, h = box.clientHeight;
+            if (!w || !h) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w * dpr), H = Math.round(h * dpr);
+            if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+            const ctx = cv.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+            const n = clamp(Math.floor(h / (w * 0.62)), 1, max), step = h / n, cell = Math.min(w / 4.3, step / 2.7, 46);
+            list.slice(0, n).forEach((it, i) => {
                 if (!it) return;
-                const m = SHAPES[it.type][0];
-                let minC = 9, maxC = 0, minR = 9, maxR = 0;
-                m.forEach((row, r) => row.forEach((v, c) => { if (v) { minC = Math.min(minC, c); maxC = Math.max(maxC, c); minR = Math.min(minR, r); maxR = Math.max(maxR, r); } }));
-                const ox = (w - (maxC - minC + 1) * cell) / 2 - minC * cell;
-                const oy = startY + i * step + (step - (maxR - minR + 1) * cell) / 2 - minR * cell;
-                m.forEach((row, r) => row.forEach((v, c) => {
-                    if (!v) return;
-                    const pw = it.pw && it.pw.r === r && it.pw.c === c ? it.pw.kind : null;
-                    this.drawCell(ctx, ox + c * cell, oy + r * cell, cell, COLORS[it.type], pw);
-                }));
+                const cells = []; SHAPES[it.type][0].forEach((row, r) => row.forEach((v, c) => { if (v) cells.push([r, c]); }));
+                const R = cells.map(k => k[0]), C = cells.map(k => k[1]), r0 = Math.min(...R), c0 = Math.min(...C), rows = Math.max(...R) - r0 + 1, cols = Math.max(...C) - c0 + 1;
+                const ox = (w - cols * cell) / 2, oy = i * step + (step - rows * cell) / 2;
+                for (const [r, c] of cells) this.drawCell(ctx, ox + (c - c0) * cell, oy + (r - r0) * cell, cell, COLORS[it.type], it.pw && it.pw.r === r && it.pw.c === c ? it.pw.kind : null, dim ? 0.35 : 1);
             });
         }
-        drawHold() {
-            this.drawMini(this.holdCtx, [this.hold], 30, 0, 120, 160);
-            if (this.holdMCtx) this.drawMini(this.holdMCtx, [this.hold], 24, 0, 96, 120);   // columna de móvil
-        }
-        drawNext() {
-            this.drawMini(this.nextCtx, this.queue.slice(0, 4), 24, 0, 108, 160);
-            if (this.nextMCtx) this.drawMini(this.nextMCtx, this.queue.slice(0, 3), 22, 0, 100, 120);
-            this.drawHold();
-        }
+        drawHold() { this.drawMini(this.$('#tt-hold'), [this.hold], 1, !this.canHold); }
+        drawNext() { this.drawMini(this.$('#tt-next'), this.queue, 5); this.drawHold(); }
 
         // ── Panel / píldoras ────────────────────────────────
         updatePills() {
-            const set = (id, v) => { const el = this.root.querySelector(`[data-pill="${id}"]`); if (el) el.textContent = v; };
+            const set = (id, v) => { this.root.querySelectorAll(`[data-pill="${id}"]`).forEach(el => { if (el.textContent !== String(v)) el.textContent = v; }); };
             set('score', formatNumber(this.score));
             set('lines', this.mode.sprint ? `${this.lines}/${SPRINT_LINES}` : String(this.lines));
             set('time', Nexus.util.formatTime(this.time));
@@ -1025,6 +1089,10 @@ export default (function () {
         updateSide() {
             const plain = !!this.mode.plain;
             this.$('#tt-energy-card').hidden = plain;
+            this.$('.tetris').classList.toggle('tt-plain', plain);
+            this.$('#tt-lvbar').style.width = (this.lines % LINES_PER_LEVEL) / LINES_PER_LEVEL * 100 + '%';
+            const most = Math.max(5, ...TYPES.map(t => this.counts[t] || 0));
+            for (const t of TYPES) { this.$(`[data-count=${t}]`).textContent = this.counts[t] || 0; this.$(`[data-bar=${t}]`).style.width = (this.counts[t] || 0) / most * 100 + '%'; }
             this.root.querySelectorAll('#tt-touch [data-act="rewind"], #tt-touch [data-act="purge"]').forEach(b => { b.hidden = plain; });
             const set = (id, v) => { const el = this.$('#' + id); if (el) el.textContent = v; };
             set('tt-level', this.level);
@@ -1068,6 +1136,7 @@ export default (function () {
             this.destroyed = true;
             this.loop.destroy();
             this.fit.destroy();
+            if (this.miniRo) this.miniRo.disconnect();
             document.removeEventListener('keydown', this.onKeyDown);
             document.removeEventListener('keyup', this.onKeyUp);
             if (this.unsubProgress) this.unsubProgress();
