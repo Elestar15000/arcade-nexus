@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/shared/arcade-art.js
-   Dibujos a color propios de Pac-Man Nexus y Snake Neón (frutas,
+   Dibujos a color propios de Pacman y Snake (frutas,
    poderes y fantasmas). Cada uno es un SVG de 64 × 64 que sirve igual
    en las tarjetas (artHtml) y en el lienzo (drawArt).
    ============================================================ */

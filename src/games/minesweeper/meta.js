@@ -1,12 +1,12 @@
 /* ============================================================
    NEXUS ARCADE · games/minesweeper/meta.js
-   Ficha de Buscaminas Quantum (siempre cargada): datos para el catálogo, las
+   Ficha de Buscaminas (siempre cargada): datos para el catálogo, las
    páginas, los logros y el servidor. El código del juego
    (game.js) se descarga al abrirlo.
    ============================================================ */
 export const meta = {
     id: 'minesweeper',
-    name: 'Buscaminas Quantum',
+    name: 'Buscaminas',
     emoji: '💣',
     accent: '#6c5ce7',
     tagline: 'Poderes · Combos · Desafíos',

@@ -104,7 +104,7 @@
 
 /* Móvil en horizontal: la pista ocupa toda la pantalla */
 .volleyball.vb-full { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: #0c0d2c; }
-.vb-full .game-header, .vb-full .vb-side, .vb-full > .game-settings-btn { display: none; }
+.vb-full .vb-side { display: none; }
 .vb-full .vb-body { padding: 0; overflow: hidden; flex-direction: row; }
 .vb-full .ax-stage-wrap { flex: 1 1 auto; height: 100%; }
 .volleyball.vb-full .vb-stage { border: 0; border-radius: 0; box-shadow: none; }

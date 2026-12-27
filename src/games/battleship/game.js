@@ -322,7 +322,7 @@ export default (function () {
                 </div>`;
             this.root.innerHTML = `
             <div class="game ax-game battleship" style="--ax-accent:#38bdf8;--ol-a:#38bdf8;--ol-b:#f97316">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('battleship'), title: 'Hundir la flota', pills: [
+                ${Kit.header({ pills: [
                     { id: 'shots', icon: '🎯', init: '0', title: 'Disparos' },
                     { id: 'acc', icon: '💥', init: '–', title: 'Precisión' },
                     { id: 'clock', icon: '⏱', init: '–', title: 'Tiempo de turno (online)' },
@@ -682,7 +682,7 @@ export default (function () {
                 ] : [
                     { label: '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => this.startPlacement('cpu'), 50) },
                     { label: '☰ Cambiar nivel', kind: 'ghost', onClick: () => this.later(() => this.showCpu(), 50) },
-                    { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                    { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
                 ];
                 const rm = this.resultModal = Nexus.ui.modal.resultModal({
                     wide: true,

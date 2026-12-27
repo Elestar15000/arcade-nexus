@@ -1,12 +1,12 @@
 /* ============================================================
    NEXUS ARCADE · games/tetris/meta.js
-   Ficha de Tetris Fusion (siempre cargada): datos para el catálogo, las
+   Ficha de Tetris (siempre cargada): datos para el catálogo, las
    páginas, los logros y el servidor. El código del juego
    (game.js) se descarga al abrirlo.
    ============================================================ */
 export const meta = {
     id: 'tetris',
-    name: 'Tetris Fusion',
+    name: 'Tetris',
     emoji: '🧩',
     accent: '#a855f7',
     tagline: 'Poderes · Rebobinar · Cascadas',

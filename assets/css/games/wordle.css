@@ -1,5 +1,5 @@
 /* ============================================================
-   Wordle ES — estilos del juego
+   Wordle — estilos del juego
    ============================================================ */
 :root {
     --w-correct: #3f9b5b; --w-present: #c9a227; --w-absent: #3a3a5e; --w-empty: rgba(255,255,255,.14);

@@ -51,6 +51,7 @@ import './ui/avatar.js';
 import './ui/avatar-picker.js';
 import './ui/components.js';
 import './ui/game-settings.js';
+import './ui/game-bar.js';
 import './ui/launcher.js';
 import './ui/sidebar.js';
 import './ui/router.js';

@@ -49,7 +49,7 @@ with sync_playwright() as p:
     # ── Menú ──
     A.goto(URL + '#/game/pingpong'); A.wait_for_timeout(600)
     check(A.locator('.ax-mode').count() == 4 and A.locator('.tm-rules').count() == 1, 'menú: 4 niveles y reglas')
-    check(A.locator('.game-header .badge, .game-header [class*=badge]').filter(has_text='Deporte').count() >= 1 or 'Deporte' in A.inner_text('.page-game'), 'insignia «Deporte»')
+    check(A.inner_text('#topbar-game .tg-name') == 'Ping Pong' and A.locator('.game-header').is_hidden(), 'sin cabecera propia: el juego sale en la barra superior')
     A.screenshot(path=str(SHOTS / 'pingpong_menu.png'))
 
     # ── Partido contra la CPU ──

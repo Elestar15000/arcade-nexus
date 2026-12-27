@@ -1,12 +1,12 @@
 /* ============================================================
    NEXUS ARCADE · games/pong/meta.js
-   Ficha de Pong Turbo (siempre cargada): datos para el catálogo, las
+   Ficha de Pong (siempre cargada): datos para el catálogo, las
    páginas, los logros y el servidor. El código del juego
    (game.js) se descarga al abrirlo.
    ============================================================ */
 export const meta = {
     id: 'pong',
-    name: 'Pong Turbo',
+    name: 'Pong',
     emoji: '🏓',
     accent: '#22d3ee',
     tagline: 'Contra la máquina · Online 1 contra 1',

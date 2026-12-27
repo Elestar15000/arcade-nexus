@@ -6,6 +6,8 @@
    que se leen igual a 18 px. Cada icono es { d, h, t } o una lista de
    capas: d = silueta · h = huecos que se le recortan · t = lo que va
    dentro de un hueco.
+   Los usan la barra (navIcon) y, a través de ui/icons.js, el resto de
+   la web: fichas de juego, categorías, menús, rankings, logros…
    ============================================================ */
 const c = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
 const e = (x, y, a, b) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`;
@@ -81,14 +83,15 @@ export const NAV_ICONS = {
 };
 
 let seq = 0;
-/** SVG del icono (o '' si no existe). Cada uno lleva su propia máscara: puede repetirse en la página. */
-export function navIcon(name) {
-    const it = NAV_ICONS[name];
-    if (!it) return '';
-    const body = [].concat(it).map(l => {
-        if (!l.h) return `<g>${l.d}</g>`;
-        const id = 'nvi' + (++seq);
-        return `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0h24v24H0z" fill="#fff"/><g fill="#000">${l.h}</g></mask><g mask="url(#${id})">${l.d}</g>${l.t || ''}`;
+/** Interior del SVG (sin <svg>). `uid` distingue las máscaras cuando el mismo icono sale varias veces en la página. */
+export function navGlyph(name, uid = '') {
+    return [].concat(NAV_ICONS[name] || []).map((l, k) => {
+        if (!l.h) return `<g fill="currentColor" stroke="none">${l.d}</g>`;
+        const id = `nvi-${name}-${k}${uid}`;
+        return `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0h24v24H0z" fill="#fff" stroke="none"/><g fill="#000" stroke="none">${l.h}</g></mask><g mask="url(#${id})" fill="currentColor" stroke="none">${l.d}</g>${l.t ? `<g fill="currentColor" stroke="none">${l.t}</g>` : ''}`;
     }).join('');
-    return `<svg class="nav-svg d-block" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+/** SVG del icono (o '' si no existe). */
+export function navIcon(name) {
+    return NAV_ICONS[name] ? `<svg class="nav-svg d-block" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${navGlyph(name, '-' + (++seq))}</svg>` : '';
 }

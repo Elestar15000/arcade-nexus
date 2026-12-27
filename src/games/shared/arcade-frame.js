@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/shared/arcade-frame.js
-   Marco de Pac-Man y Snake: reparte la pantalla entre el tablero y las
+   Marco de Pacman y Snake: reparte la pantalla entre el tablero y las
    tarjetas para que TODO quede a la vista, sin desplazar, a cualquier
    tamaño. Estilos: assets/css/games/arcade-full.css (clase .af).
      · af-two   → una columna a cada lado del tablero.
@@ -20,7 +20,7 @@ export const frameTop = (stats) => `<div class="af-top">
     <button type="button" class="af-ic af-ic-main" data-af="pause" aria-label="Pausa" title="Pausa">⏸️</button>
 </div>`;
 /** Accesos del menú y de la pausa. */
-export const frameNav = `<div class="ax-play-row af-nav"><button class="btn btn-ghost" type="button" data-nav-open data-af="nav">☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a><button class="btn btn-ghost" type="button" data-af="settings">⚙️ Ajustes</button></div>`;
+export const frameNav = `<div class="ax-play-row af-nav"><button class="btn btn-ghost" type="button" data-nav-open data-af="nav">☰ Navegación</button><a class="btn btn-ghost" href="#/library">🗂️ Biblioteca</a><button class="btn btn-ghost" type="button" data-af="settings">⚙️ Ajustes</button></div>`;
 
 /**
  * @param {HTMLElement} el raíz .af del juego

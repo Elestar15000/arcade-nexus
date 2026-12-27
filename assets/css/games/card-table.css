@@ -90,7 +90,6 @@
 
 /* Ordenador con poca altura: cabecera en una línea para dejar sitio a la mesa */
 @media (min-width: 1181px) and (max-height: 780px) {
-    .cg-full.nx-skin .game-header.gh-hero { min-height: 0; padding: 7px 18px; } .cg-full .game-header :is(.gh-line, .gh-sub) { display: none; } .cg-full .game-header .gh-tile { width: 46px; height: 46px; font-size: 1.5rem; border-radius: 13px; } .cg-full .game-header .game-title { font-size: 1.5rem; }
     .cg-full .cg-main { --cw: min(16cqh, calc((100cqw - clamp(270px, 24vw, 380px) - 40px) / 8.2)); } .cg-full .cg-table .cg-seat { --bk: clamp(16px, 5cqh, 34px); }
 }
 
@@ -142,7 +141,7 @@
 /* ══ Móvil, tableta y ventanas estrechas: toda la pantalla ══ */
 @media (max-width: 1180px), (max-aspect-ratio: 9/10), (pointer: coarse) and (max-height: 560px) {
     .game.cg-full { position: fixed; inset: 0; z-index: 900; height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(120% 60% at 50% 0, #4a2a9c, transparent 72%), radial-gradient(90% 40% at 50% 104%, #3b1f8f, transparent), #150d3a; }
-    .cg-full.nx-skin::before, .cg-full.nx-skin .game-header { display: none; }
+    .cg-full.nx-skin::before { display: none; }
     html:has(.cg-full) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
     .cg-full .cg-top { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(5px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 5px calc(6px + env(safe-area-inset-left)); border-bottom: 1px solid rgba(255, 212, 59, .35); background: rgba(14, 8, 44, .6); }
     .cg-ic { flex: none; min-width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; border-radius: 13px; border: 1px solid var(--line, rgba(168, 150, 255, .38)); background: linear-gradient(165deg, #5140ad, #2b2266); color: #fff; font: 700 1.05rem/1 var(--font-title); text-decoration: none; cursor: pointer; }

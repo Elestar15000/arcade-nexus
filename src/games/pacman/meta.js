@@ -1,12 +1,12 @@
 /* ============================================================
    NEXUS ARCADE · games/pacman/meta.js
-   Ficha de Pac-Man Nexus (siempre cargada): datos para el catálogo, las
+   Ficha de Pacman (siempre cargada): datos para el catálogo, las
    páginas, los logros y el servidor. El código del juego
    (game.js) se descarga al abrirlo.
    ============================================================ */
 export const meta = {
     id: 'pacman',
-    name: 'Pac-Man Nexus',
+    name: 'Pacman',
     emoji: '🟡',
     accent: '#facc15',
     tagline: '8 enemigos · 7 poderes · 3 modos',

@@ -105,7 +105,7 @@ export async function build() {
             emoji: emojiOf(dir, g.id), col: C && C.of(g.id) ? C.of(g.id).id || '' : '', ...(modes.length ? { modeNames: Object.fromEntries(modes.map((m) => [String(m.id || m), String(m.label || m.id || m)])) } : {}),
             ...(k.ev.length ? { extra: k.ev } : {}), ...(k.st.length ? { statExtra: k.st } : {}) };
     }
-    const collections = C ? C.list.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji })) : [];
+    const collections = C ? C.list.map((c) => ({ id: c.id, name: c.name, emoji: c.mark })) : [];
     const achievements = {};
     const A = N.services.achievements;
     for (const a of A.all().slice().sort((x, y) => (x.id < y.id ? -1 : 1))) {

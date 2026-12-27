@@ -125,8 +125,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
                 <div class="game wordle">
-                    ${kit.heroHeader({ emoji: Nexus.ui.icons.logo('wordle'), title: 'Wordle ES', badge: 'Reto mental', sub: 'Adivina la palabra de cinco letras en seis intentos',
-                        stats: `<div class="pill"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" data-el="timer">00:00</span></span></div>
+                    ${kit.heroHeader({ stats: `<div class="pill"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" data-el="timer">00:00</span></span></div>
                             <div class="pill"><span class="pill-ico" aria-hidden="true">🎯</span><span class="pill-text"><small class="pill-label">Intento</small><span class="pill-value" data-el="attempt">1/${MAX_TRIES}</span></span></div>` })}
 
                     <div class="wordle-body overflow-y-auto">
@@ -609,12 +608,12 @@ export default (function () {
             if (this.mode === 'phrase') {
                 const pem = { correct: em.correct, known: '🟢', absent: em.absent };
                 const grid = st.guesses.map((g, r) => this.phraseRes(r).map(x => pem[x]).join('')).join('\n');
-                return `Nexus Wordle ES · Frase del día #${D().dailyNumber(st.date)} ${st.status === 'won' ? st.guesses.length : 'X'}/${MAX_TRIES}\n\n${grid}`;
+                return `Nexus Wordle · Frase del día #${D().dailyNumber(st.date)} ${st.status === 'won' ? st.guesses.length : 'X'}/${MAX_TRIES}\n\n${grid}`;
             }
             const tag = st.mode === 'daily' ? `Diaria #${D().dailyNumber(st.date)}` : 'Aleatoria';
             const score = st.status === 'won' ? st.guesses.length : 'X';
             const grid = st.guesses.map(g => evaluate(g, st.target).map(s => em[s]).join('')).join('\n');
-            return `Nexus Wordle ES · ${tag} ${score}/${MAX_TRIES}${st.hard ? '*' : ''}\n\n${grid}`;
+            return `Nexus Wordle · ${tag} ${score}/${MAX_TRIES}${st.hard ? '*' : ''}\n\n${grid}`;
         }
 
         async share() {

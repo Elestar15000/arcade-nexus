@@ -77,6 +77,7 @@ Nexus.controllers.game = {
             // Todos los juegos llevan la piel de la identidad (fondo, tarjetas, menús y botones)
             const g = root.querySelector('.game'); if (g) g.classList.add('nx-skin');
             Nexus.ui.gameSettings.attach(root, id);
+            Nexus.ui.gameBar.attach(root, id);           // nombre, cifras y ⚙️ en la barra superior
             this.current = { id, instance: inst };
         };
         const fail = (e) => {
@@ -95,6 +96,7 @@ Nexus.controllers.game = {
 
         return () => {
             closed = true;
+            if (!this.current || this.current.instance === inst) Nexus.ui.gameBar.detach();
             if (S.users) S.users.prepareGame(null);
             if (this.current && this.current.instance === inst) this.current = null;
             try { if (inst && inst.destroy) inst.destroy(); }

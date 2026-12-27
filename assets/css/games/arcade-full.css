@@ -1,5 +1,5 @@
 /* ============================================================
-   Pac-Man Nexus y Snake Neón: marco común (clase .af)
+   Pacman y Snake: marco común (clase .af)
    shared/arcade-frame.js mide la pantalla, da tamaño al tablero y pone
    una de estas clases: .af-two (columna a cada lado), .af-one (una sola
    columna) o .af-stack (datos debajo, sólo a pantalla completa).
@@ -35,17 +35,11 @@
 .t-cyan { --t: #3de0f5; } .t-violet { --t: #a879ff; } .t-gold { --t: #ffd43b; } .t-pink { --t: #ff6584; } .t-green { --t: #00c9a7; } .t-gold b { color: #ffd43b; }
 
 /* ── Cabecera dentro de la columna izquierda (ordenador) ── */
-.af .af-left .game-header.gh-hero { flex: none; min-height: 0; padding: 0; gap: 10px; flex-wrap: wrap; position: relative; }
-.af .af-left .gh-tile { width: 48px; height: 48px; font-size: 1.5rem; border-radius: 14px; }
-.af .af-left .btn-back { width: 44px; height: 44px; min-width: 0; }
-.af .af-left .gh-text { flex: 1 1 0; min-width: 0; padding-right: 50px; } .af .af-left :is(.gh-line, .gh-sub) { display: none; }
 .af .af-left { container: afl / inline-size; }
-.af .af-left .game-title { font-size: clamp(.95rem, calc((100cqi - 172px) / 6.6), 1.8rem); line-height: 1.1; }
-.af .af-left .game-header-stats { flex: 1 0 100%; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.af .af-left .game-header-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .af .af-left .game-header-stats .pill { min-width: 0; margin: 0; padding: 8px 12px; background: var(--card); border-color: var(--ln); }
 .af .af-left .game-header-stats .pill:first-child { grid-column: 1 / -1; background: linear-gradient(120deg, rgba(255, 212, 59, .34), rgba(74, 66, 180, .85) 60%); border-color: rgba(255, 212, 59, .6); }
 .af .af-left .game-header-stats .pill:first-child .pill-value { font-size: clamp(1.7rem, 2.4vw, 2.6rem); line-height: 1.1; color: #ffd43b; }
-.af .af-left .game-settings-btn { position: absolute; right: 0; top: 2px; width: 44px; min-height: 44px; height: 44px; }
 .af .af-left .nx-mascot { display: flex; flex: 1 0 120px; min-height: 0; align-items: center; justify-content: center; }
 .af .af-left .nx-mascot .nx-art { width: auto; height: clamp(100px, 17vh, 190px); } .af .af-left .nx-bubble { top: 0; right: 2%; font-size: .92rem; }
 
@@ -70,7 +64,7 @@
     html:has(.af) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
     .af .af-grid { gap: 6px; padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
     .af :is(.af-left, .af-right) { gap: 6px; touch-action: none; }
-    .af .af-left .game-header.gh-hero, .af kbd, .af .pm-keys { display: none !important; }
+    .af .af-left .game-header.gh-inline, .af kbd, .af .pm-keys { display: none !important; }
     .af .af-nav [data-nav-open] { display: inline-flex; } .af .af-nav { flex-wrap: nowrap; gap: 6px; } .af .af-nav .btn { padding: 11px 4px; font-size: .84rem; gap: 5px; }
     .af .af-top { grid-area: top; display: flex; align-items: stretch; gap: 6px; min-width: 0; }
     .af-ic { flex: none; width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0; border-radius: 13px; border: 1px solid var(--ln); background: linear-gradient(165deg, #5a50c8, #2c2874); color: #fff; font-size: 1.1rem; cursor: pointer; }
@@ -111,5 +105,4 @@
     .af-stat { min-height: 34px !important; } .af-stat b { font-size: 1rem; } .af.nx-skin .ax-card { padding: 7px 8px; gap: 5px; } .af .ax-chips { min-height: 24px; }
 }
 
-.af.pacman .af-left .game-title { font-size: clamp(.9rem, calc((100cqi - 172px) / 8), 1.7rem); }
 @media (max-height: 345px) { .af .ax-touch .ax-pad { grid-template-rows: repeat(2, 34px); gap: 4px; } .af:not(.af-stack) .af-stat { min-height: 24px !important; } .af:not(.af-stack) .af-stat small { display: none; } .af .ax-panel .ax-best { display: none; } .af.nx-skin .ax-panel { gap: 5px; } }

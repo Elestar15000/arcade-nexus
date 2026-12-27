@@ -8,19 +8,21 @@ import { Nexus } from '../core/namespace.js';
 (function () {
     'use strict';
 
+    /** Icono de la categoría: el de la barra lateral (el emoji, sólo donde no hay interfaz). */
+    const ic = (id, emoji) => (Nexus.ui && Nexus.ui.icons && typeof document !== 'undefined' ? Nexus.ui.icons.nav(id, emoji) : emoji);
     const COLLECTIONS = [
-        { id: 'clasicos', name: 'Clásicos', emoji: '🕹️', color: '#FF914D', desc: 'Los arcades de toda la vida, con un toque moderno.',
+        { id: 'clasicos', name: 'Clásicos', mark: '🕹️', get emoji() { return ic('clasicos', '🕹️'); }, color: '#FF914D', desc: 'Los arcades de toda la vida, con un toque moderno.',
             games: ['tetris', 'pacman', 'snake', 'minesweeper', 'pong', 'g2048'] },
-        { id: 'cartas', name: 'Cartas', emoji: '🃏', color: '#FF6584', desc: 'Baraja española y francesa: contra la máquina, con amigos online o en solitario.',
+        { id: 'cartas', name: 'Cartas', mark: '🃏', get emoji() { return ic('cartas', '🃏'); }, color: '#FF6584', desc: 'Baraja española y francesa: contra la máquina, con amigos online o en solitario.',
             games: ['guinote', 'brisca', 'chinchon', 'poker', 'mentiroso', 'solitaire'] },
-        { id: 'mentales', name: 'Retos mentales', emoji: '🧠', color: '#A879FF', desc: 'Palabras, lógica y acertijos. Muchos con reto diario.',
+        { id: 'mentales', name: 'Retos mentales', mark: '🧠', get emoji() { return ic('mentales', '🧠'); }, color: '#A879FF', desc: 'Palabras, lógica y acertijos. Muchos con reto diario.',
             games: ['wordle', 'pasapalabra', 'crossword', 'wordsearch', 'connections', 'sudoku'] },
-        { id: 'estrategia', name: 'Tablero y estrategia', emoji: '♟️', color: '#4B8DFF', desc: 'Piensa cada movimiento: contra la IA o contra otra persona.',
+        { id: 'estrategia', name: 'Tablero y estrategia', mark: '♟️', get emoji() { return ic('estrategia', '♟️'); }, color: '#4B8DFF', desc: 'Piensa cada movimiento: contra la IA o contra otra persona.',
             games: ['chess', 'checkers', 'battleship', 'parchis'] },
-        { id: 'deportes', name: 'Deportes', emoji: '🏅', color: '#22c55e', desc: 'Balón, mesa y reflejos: vóley playa, chapas, bolos, ping pong, futbolín y billar.',
+        { id: 'deportes', name: 'Deportes', mark: '🏅', get emoji() { return ic('deportes', '🏅'); }, color: '#22c55e', desc: 'Balón, mesa y reflejos: vóley playa, chapas, bolos, ping pong, futbolín y billar.',
             games: ['volleyball', 'chapas', 'bowling', 'pingpong', 'foosball', 'billiards'] }
     ];
-    const OTHER = { id: 'otros', name: 'Otros', emoji: '✨', color: '#94a3b8', desc: 'Más juegos de la colección.', games: [] };
+    const OTHER = { id: 'otros', name: 'Otros', mark: '✨', get emoji() { return ic('otros', '✨'); }, color: '#94a3b8', desc: 'Más juegos de la colección.', games: [] };
 
     /** Degradados de ficha de la marca (claro → oscuro). Cada juego tiene el suyo en Inicio y en la Biblioteca. */
     const PALETTE = {

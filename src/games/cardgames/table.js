@@ -492,7 +492,7 @@ import { OnlineLobby } from '../shared/online.js';
             const s = this.spec;
             this.root.innerHTML = `
             <div class="game ax-game cg cg-${s.id}${SKIN[s.id] ? ' nx-skin' : ''}${SKIN[s.id] && SKIN[s.id].full ? ' cg-full' : ''}" style="--ax-accent:${s.accent};--ol-a:${s.accent};--ol-b:#fbbf24">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo(s.id, s.emoji), title: s.name, hero: SKIN[s.id], pills: [
+                ${Kit.header({ pills: [
                     { id: 'turn', icon: '🎯', init: '–', title: 'Turno' },
                     { id: 'score', icon: '🏆', init: '–', title: 'Marcador' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -900,7 +900,7 @@ import { OnlineLobby } from '../shared/online.js';
                 { label: '🚪 Salir', kind: 'ghost', onClick: () => this.later(() => { this.lobby.leave(); this.lobby.show(); }, 50) }
             ] : [
                 { label: '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             this.later(() => {
                 if (this.destroyed) return;

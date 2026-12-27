@@ -71,7 +71,7 @@ import { kit } from './kit.js';
             const c = this.cfg, L = this.layout();
             this.root.innerHTML = `
             <div class="game ax-game pz pz-${c.id}" style="--ax-accent:${c.accent}">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo(c.id, c.emoji), title: c.name, pills: [{ id: 'time', icon: '⏱️', init: '0:00', title: 'Tiempo' }, ...(c.pills || [])] })}
+                ${Kit.header({ pills: [{ id: 'time', icon: '⏱️', init: '0:00', title: 'Tiempo' }, ...(c.pills || [])] })}
                 <div class="pz-body">
                     <div class="pz-main">${L.main}</div>
                     <aside class="pz-side">

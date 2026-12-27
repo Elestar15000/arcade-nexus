@@ -1,12 +1,12 @@
 /* ============================================================
    NEXUS ARCADE · games/snake/meta.js
-   Ficha de Snake Neón (siempre cargada): datos para el catálogo, las
+   Ficha de Snake (siempre cargada): datos para el catálogo, las
    páginas, los logros y el servidor. El código del juego
    (game.js) se descarga al abrirlo.
    ============================================================ */
 export const meta = {
     id: 'snake',
-    name: 'Snake Neón',
+    name: 'Snake',
     emoji: '🐍',
     accent: '#22c55e',
     tagline: 'Turbo · Salto · Portales · Rivales',

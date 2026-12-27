@@ -150,7 +150,7 @@ import { Nexus } from '../../core/namespace.js';
             const tabs = () => {
                 const n = RW().pendingClaims();
                 return `<nav class="ac-switch rw-tabs gap-2" aria-label="Logros y misiones">
-                    <a href="#/achievements" class="rw-tab${view === 'logros' ? ' active' : ''}"${view === 'logros' ? ' aria-current="page"' : ''}><span aria-hidden="true">🏆</span>Logros</a>
+                    <a href="#/achievements" class="rw-tab${view === 'logros' ? ' active' : ''}"${view === 'logros' ? ' aria-current="page"' : ''}><span aria-hidden="true">🏅</span>Logros</a>
                     <a href="#/achievements/misiones" class="rw-tab${view === 'misiones' ? ' active' : ''}"${view === 'misiones' ? ' aria-current="page"' : ''}><span aria-hidden="true">🎯</span>Misiones${n ? `<span class="rw-tab-new" title="${n} por reclamar">${n}</span>` : ''}</a></nav>`;
             };
 

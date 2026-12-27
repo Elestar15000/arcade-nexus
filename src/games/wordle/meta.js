@@ -1,12 +1,12 @@
 /* ============================================================
    NEXUS ARCADE · games/wordle/meta.js
-   Ficha de Wordle ES (siempre cargada): datos para el catálogo, las
+   Ficha de Wordle (siempre cargada): datos para el catálogo, las
    páginas, los logros y el servidor. El código del juego
    (game.js) se descarga al abrirlo.
    ============================================================ */
 export const meta = {
     id: 'wordle',
-    name: 'Wordle ES',
+    name: 'Wordle',
     emoji: '🔤',
     accent: '#00b894',
     tagline: 'Palabra de 5 letras · Diaria · Frase del día',

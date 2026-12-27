@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/shared/kit.js
-   Utilidades comunes de los juegos de canvas (Tetris, Pac-Man,
+   Utilidades comunes de los juegos de canvas (Tetris, Pacman,
    Snake): lienzo ajustado al contenedor con nitidez en pantallas
    HiDPI, bucle de animación, gestos táctiles, botones táctiles y
    pequeños generadores de HTML (cabecera, tarjetas de modo…).
@@ -14,55 +14,16 @@ import { arcade } from '../sdk.js';
 
     const Kit = {
         /**
-         * Cabecera estándar de juego (volver + título + píldoras de estadísticas).
-         * hero: { sub, badge } → cabecera grande de la identidad Nexus (icono en loseta, subtítulo, etiqueta de
-         * categoría y estadísticas como tarjetas con su nombre). Sólo cambia el aspecto: mismos data-pill.
+         * Datos de la partida (puntos, tiempo, turno…). El juego no tiene cabecera propia: este bloque no se ve, y
+         * ui/game-bar.js lo refleja en la barra superior común junto al ⚙️ del juego. Con `inline`, las cifras se
+         * quedan donde están (columna de Tetris, Pacman y Snake) y arriba sólo van el nombre y el ⚙️.
          */
-        header({ emoji, title, pills, hero }) {
-            // Todas las cabeceras con la identidad: colección como etiqueta y el lema del juego debajo del título
-            if (!hero) { const g = Kit.gameByTitle(title); if (g) hero = { badge: Kit.collectionOf(g), sub: g.tagline || '' }; }
-            if (hero) return Kit.heroHeader({ emoji, title, sub: hero.sub, badge: hero.badge, stats:
-                pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span class="pill-ico" aria-hidden="true">${p.icon}</span><span class="pill-text"><small class="pill-label">${esc(p.title || '')}</small><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></span></div>`).join('') });
-            return `
-                <header class="game-header">
-                    <a class="btn-back d-flex align-items-center gap-2 fw-bold" href="#/library"><span class="back-arrow lh-1">←</span><span>Biblioteca</span></a>
-                    <div class="game-title align-items-center gap-2"><span>${esc(emoji)}</span> ${esc(title)}</div>
-                    <div class="game-header-stats">
-                        ${pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span aria-hidden="true">${p.icon}</span><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></div>`).join('')}
-                    </div>
-                </header>`;
+        header({ pills, inline }) {
+            return Kit.heroHeader({ inline, stats: pills.map(p => `<div class="pill"${p.title ? ` title="${esc(p.title)}"` : ''}><span class="pill-ico" aria-hidden="true">${p.icon}</span><span class="pill-text"><small class="pill-label">${esc(p.title || '')}</small><span class="pill-value" data-pill="${esc(p.id)}">${esc(p.init || '0')}</span></span></div>`).join('') });
         },
-
-        /** Cabecera grande (identidad Nexus). stats: HTML de las estadísticas (con sus ids de siempre). */
-        heroHeader({ emoji, title, sub, badge, stats }) {
-            // La ficha del juego con el mismo degradado que en Inicio y en la Biblioteca
-            const g = Kit.gameByTitle(title), C = Nexus.games.collections;
-            const tc = g && C && C.tileColors ? C.tileColors(g) : null;
-            return `
-                <header class="game-header gh-hero">
-                    <a class="btn-back d-flex align-items-center gap-2 fw-bold" href="#/library" title="Volver a la biblioteca"><span class="back-arrow lh-1" aria-hidden="true">←</span><span class="gh-sr overflow-hidden text-nowrap">Biblioteca</span></a>
-                    <div class="gh-tile" aria-hidden="true"${tc ? ` style="--ta:${esc(tc[0])};--tb:${esc(tc[1])}"` : ''}>${esc(emoji)}</div>
-                    <div class="gh-text">
-                        <div class="gh-line">${badge ? `<span class="gh-badge">${esc(badge)}</span>` : ''}</div>
-                        <div class="game-title align-items-center gap-2">${esc(title)}</div>
-                        ${sub ? `<p class="gh-sub m-0 text-body-secondary text-nowrap overflow-hidden">${esc(sub)}</p>` : ''}
-                    </div>
-                    <div class="game-header-stats">${stats || ''}</div>
-                </header>`;
-        },
-
-        /** El juego del registro con ese nombre (para la cabecera). */
-        gameByTitle(title) {
-            const R = Nexus.games.registry; if (!R || !title) return null;
-            const all = R.available ? R.available() : [];
-            const n = String(title).trim().toLowerCase();
-            return all.find(g => String(g.name).toLowerCase() === n) || null;
-        },
-        /** Nombre corto de la colección del juego para la etiqueta amarilla. */
-        collectionOf(g) {
-            const C = Nexus.games.collections, c = C && C.of ? C.of(g.id) : null;
-            const SHORT = { clasicos: 'Clásico', cartas: 'Cartas', mentales: 'Reto mental', estrategia: 'Estrategia', deportes: 'Deporte' };
-            return c ? (SHORT[c.id] || c.name) : '';
+        /** Lo mismo con las cifras ya en HTML (con sus ids de siempre). */
+        heroHeader({ stats, inline }) {
+            return `<div class="game-header${inline ? ' gh-inline' : ''}"><div class="game-header-stats">${stats || ''}</div></div>`;
         },
 
         /** Nexito decorativo (con lo que lleve puesto) y, si se quiere, un bocadillo. */
@@ -209,7 +170,7 @@ import { arcade } from '../sdk.js';
         /**
          * Gestos de deslizamiento. cb(dir) con 'up' | 'down' | 'left' | 'right' | 'tap'.
          * opts: número (umbral en px, por compatibilidad) u objeto { threshold = 22, chain = true }.
-         * chain: true  → encadena giros dentro del mismo gesto (Snake, Pac-Man)
+         * chain: true  → encadena giros dentro del mismo gesto (Snake, Pacman)
          * chain: false → un gesto = un movimiento (2048: un deslizamiento largo ya no hace 2–3 jugadas)
          */
         swipe(el, cb, opts) {
@@ -234,7 +195,7 @@ import { arcade } from '../sdk.js';
             el.addEventListener('touchcancel', () => { active = false; }, { passive: true });
         },
 
-        /** Controles táctiles flotantes sobre el tablero (Pac-Man, Snake). Por defecto «solo deslizar»: la cruceta se oculta
+        /** Controles táctiles flotantes sobre el tablero (Pacman, Snake). Por defecto «solo deslizar»: la cruceta se oculta
          *  y los botones de poder quedan pequeños en una esquina del tablero; con el ajuste `<juego>.dpad` la cruceta aparece
          *  semitransparente sobre el tablero. Devuelve una función para desuscribirse. */
         touchLayout(gameRoot, touchEl, wrapEl, settingKey) {

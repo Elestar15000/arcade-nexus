@@ -160,8 +160,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
                 <div class="game pasapalabra">
-                    ${kit.heroHeader({ emoji: Nexus.ui.icons.logo('pasapalabra'), title: 'Pasapalabra', badge: 'Reto mental', sub: 'Completa el rosco de la A a la Z antes de que se acabe el tiempo',
-                        stats: `<div class="pill" title="Aciertos"><span class="pill-ico" aria-hidden="true">✅</span><span class="pill-text"><small class="pill-label">Aciertos</small><span class="pill-value" data-el="hOk">0</span></span></div>
+                    ${kit.heroHeader({ stats: `<div class="pill" title="Aciertos"><span class="pill-ico" aria-hidden="true">✅</span><span class="pill-text"><small class="pill-label">Aciertos</small><span class="pill-value" data-el="hOk">0</span></span></div>
                             <div class="pill" title="Fallos"><span class="pill-ico" aria-hidden="true">❌</span><span class="pill-text"><small class="pill-label">Fallos</small><span class="pill-value" data-el="hBad">0</span></span></div>` })}
                     <div class="pp-body overflow-y-auto">
                         <div class="pp-toolbar flex-wrap justify-content-center">

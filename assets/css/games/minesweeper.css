@@ -1,5 +1,5 @@
 /* ============================================================
-   Buscaminas Quantum
+   Buscaminas
    Hierba en damero (verde claro y oscuro) sobre el suelo índigo de
    Nexus: al destapar se ve el suelo, con los números de colores. Las
    casillas miden --cell-size (lo calcula fitBoard para que el
@@ -146,7 +146,7 @@
     .game.minesweeper { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: radial-gradient(120% 60% at 50% 0, #1d2560, transparent 70%), #080b1c; }
     .minesweeper.nx-skin::before { display: none; }
     html:has(.minesweeper) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
-    .minesweeper.nx-skin .game-header, .minesweeper .panel-right, .minesweeper .difficulty-selector, .minesweeper .board-actions, .minesweeper .ms-tip, .minesweeper .panel-heading, .minesweeper .combo-bar-wrap, .minesweeper .combo-label { display: none; }
+    .minesweeper .panel-right, .minesweeper .difficulty-selector, .minesweeper .board-actions, .minesweeper .ms-tip, .minesweeper .panel-heading, .minesweeper .combo-bar-wrap, .minesweeper .combo-label { display: none; }
     .ms-top { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(5px + env(safe-area-inset-top)) 6px 5px; }
     .ms-diff { flex: 1 1 0; min-width: 0; height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 12px; border-radius: 13px; border: 1px solid var(--g1); background: linear-gradient(170deg, #3d8a26, #245f17); color: #fff; font: 700 .95rem/1 var(--font-title); cursor: pointer; }
     .ms-diff b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

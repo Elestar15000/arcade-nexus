@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/snake/game.js
-   Snake Neón: la serpiente de siempre con mecánicas propias.
+   Snake: la serpiente de siempre con mecánicas propias.
      · Energía: mantén Espacio para el ⚡ Turbo (más rápido, puntos ×1,5)
        y usa 🦘 Salto para saltar 3 casillas por encima de tu propio
        cuerpo, rocas o rivales.
@@ -117,7 +117,7 @@ export default (function () {
                 <div class="af-grid">
                     ${frameTop([{ id: 'score', label: 'Puntos' }, { id: 'length', label: 'Longitud' }, { id: 'time', label: 'Tiempo' }])}
                     <aside class="af-left">
-                        ${Kit.header({ emoji: Nexus.ui.icons.logo('snake'), title: 'Snake Neón', hero: { badge: 'Clásico' }, pills: [
+                        ${Kit.header({ inline: true, pills: [
                             { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
                             { id: 'length', icon: '📏', init: '3', title: 'Longitud' },
                             { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
@@ -135,7 +135,7 @@ export default (function () {
                     </aside>
                     <div class="ax-stage-wrap" id="sn-wrap">
                         <div class="ax-stage overflow-hidden" id="sn-stage">
-                            <canvas id="sn-canvas" aria-label="Tablero de Snake Neón"></canvas>
+                            <canvas id="sn-canvas" aria-label="Tablero de Snake"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="sn-toast" role="status"></div>
                         </div>
                     </div>
@@ -873,7 +873,7 @@ export default (function () {
             this.updateModeUI();
             this.overlay.innerHTML = `<div class="ax-panel text-center">
                 <div class="af-hero" aria-hidden="true">${['apple', 'gold', 'shroom', 'magnet', 'bomb'].map(artHtml).join('')}</div>
-                <h2 class="ax-big m-0">SNAKE NEÓN</h2>
+                <h2 class="ax-big m-0">SNAKE</h2>
                 <p class="ax-sub">La serpiente de siempre, con energía, poderes, portales y rivales</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
                 <details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>
@@ -938,7 +938,7 @@ export default (function () {
                     actions: [
                         { label: '🔄 Otra partida', kind: 'primary', onClick: () => { this.later(() => this.newGame(), 50); } },
                         { label: '☰ Cambiar modo', kind: 'ghost', onClick: () => { this.later(() => { this.state = 'menu'; this.showMenu(); }, 50); } },
-                        { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                        { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
                     ]
                 });
             };

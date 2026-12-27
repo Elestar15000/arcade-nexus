@@ -103,7 +103,7 @@ export default (function () {
                 <button class="vb-key vb-jump" type="button" data-jump="${i}" aria-label="Saltar">▲</button></div>`;
             this.root.innerHTML = `
             <div class="game ax-game volleyball" style="--ax-accent:${ACCENT}">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('volleyball'), title: 'Vóley Playa', pills: [
+                ${Kit.header({ pills: [
                     { id: 'score', icon: '🏐', init: '0 – 0', title: 'Marcador' },
                     { id: 'time', icon: '⏱️', init: '0:00', title: 'Tiempo de partido' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -489,7 +489,7 @@ export default (function () {
             ] : [
                 { label: '🔄 Otro partido', kind: 'primary', onClick: () => this.later(() => (local ? this.startLocal() : this.startCpu()), 50) },
                 { label: '☰ Menú', kind: 'ghost', onClick: () => this.later(() => this.showHome(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             const sub = reason === 'forfeit' ? `Tu rival abandonó el partido · ${gf} – ${ga}` : reason === 'resign' ? `Te has rendido · contra ${foe}` : local ? `Izquierda ${st.score[0]} – ${st.score[1]} Derecha` : `${gf} – ${ga} contra ${foe}`;
             this.later(() => {
@@ -552,7 +552,7 @@ export default (function () {
                         <li>Dos jugadores: <b>izquierda</b> A D y W · <b>derecha</b> ← → y ↑.</li>
                     </ul></details>
                 <div class="ax-play-row">
-                    <button class="btn btn-ghost vb-only-full" data-nav-open type="button">☰ Navegación</button><a class="btn btn-ghost vb-only-full" href="#/library">🏠 Biblioteca</a>
+                    <button class="btn btn-ghost vb-only-full" data-nav-open type="button">☰ Navegación</button><a class="btn btn-ghost vb-only-full" href="#/library">🗂️ Biblioteca</a>
                     ${playing ? '<button class="btn btn-primary" data-do="resume" type="button">▶ Volver al partido</button>' : ''}
                 </div>
             </div>`;

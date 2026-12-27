@@ -1,4 +1,4 @@
-/* Pac-Man Nexus (el marco y las tarjetas comunes, en arcade-full.css) */
+/* Pacman (el marco y las tarjetas comunes, en arcade-full.css) */
 .pm-progress { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; font-size: .9rem; color: #dcd8ff; } .pm-progress b { font-family: var(--font-title); color: #fff; } .pm-progress .ax-bar { grid-column: 1 / -1; }
 .pacman.nx-skin .pm-progress .ax-bar > i { background: linear-gradient(90deg, #ffe066, #ff914d, #ff6584); box-shadow: 0 0 12px rgba(255, 180, 60, .6); }
 .pacman.pm-plain .pm-used { display: none; }

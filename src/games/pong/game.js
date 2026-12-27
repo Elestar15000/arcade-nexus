@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/pong/game.js
-   Pong Turbo: el clásico de dos palas con estética neón.
+   Pong: el clásico de dos palas con estética neón.
      · Modo único "Turbo": la bola acelera con cada golpe; el punto
        de contacto decide el ángulo y el movimiento de la pala le
        da efecto. Cada devolución carga el ⚡ Turbo: cuando está
@@ -118,14 +118,14 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game pong" style="--ax-accent:#22d3ee">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('pong'), title: 'Pong Turbo', pills: [
+                ${Kit.header({ pills: [
                     { id: 'score', icon: '🏓', init: '0 – 0', title: 'Marcador' },
                     { id: 'rally', icon: '🔥', init: '0', title: 'Peloteo' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
                 <div class="ax-body">
                     <div class="ax-stage-wrap" id="pg-wrap">
                         <div class="ax-stage overflow-hidden" id="pg-stage">
-                            <canvas id="pg-canvas" aria-label="Pista de Pong Turbo"></canvas>
+                            <canvas id="pg-canvas" aria-label="Pista de Pong"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="pg-toast" role="status"></div>
                         </div>
                         <div class="ax-overlay overflow-y-auto" id="pg-overlay"></div>
@@ -642,7 +642,7 @@ export default (function () {
             if (!this.sim.demo) this.sim = this.newSim(true);
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel text-center pg-panel">
-                <div class="pg-logo user-select-none"><span class="pg-logo-a">PONG</span><span class="pg-logo-b">TURBO</span></div>
+                <div class="pg-logo user-select-none"><span class="pg-logo-a">PONG</span></div>
                 <p class="ax-sub">La bola acelera con cada golpe. Carga el ⚡ Turbo y remata. Gana quien llegue a ${target()} con 2 de ventaja (⚙️ para jugar a 7, 11 o 21).</p>
                 <div class="pg-choices">
                     <button type="button" class="pg-choice" data-do="go-cpu">
@@ -1163,7 +1163,7 @@ export default (function () {
             ] : [
                 { label: '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
                 { label: '☰ Cambiar nivel', kind: 'ghost', onClick: () => this.later(() => { this.state = 'menu'; this.sim = this.newSim(true); this.showCpu(); }, 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             if (online && this.net && d.forfeit !== 'peer') { this.later(() => { if (this.state === 'over' && this.net && !this.resultModal) this.showRoom(); }, 400); }
             const open = () => {

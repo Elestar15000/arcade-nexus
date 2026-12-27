@@ -132,7 +132,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game checkers" style="--ax-accent:#fb923c;--ol-a:#fde68a;--ol-b:#fb923c">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('checkers'), title: 'Damas', pills: [
+                ${Kit.header({ pills: [
                     { id: 'turn', icon: '⚪', init: 'Blancas', title: 'Turno' },
                     { id: 'move', icon: '#', init: '1', title: 'Jugada' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -608,7 +608,7 @@ export default (function () {
             ] : [
                 { label: '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
                 { label: '☰ Cambiar nivel', kind: 'ghost', onClick: () => this.later(() => this.showCpu(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             this.later(() => {
                 if (this.destroyed) return;

@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/minesweeper/game.js
-   Buscaminas Quantum: buscaminas con poderes, orbes y combos.
+   Buscaminas con poderes, orbes y combos.
    Adaptado a Nexus Arcade: se monta en un contenedor, usa el
    audio/modal/progreso compartidos y registra sus logros.
    Correcciones respecto a la versión original:
@@ -523,7 +523,7 @@ export default (function () {
                     result,
                     actions: [
                         { label: '🔄 Reintentar', kind: 'primary', onClick: () => { this.later(() => this.newGame(), 50); } },
-                        { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                        { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
                     ]
                 });
             };
@@ -1265,8 +1265,7 @@ export default (function () {
         buildTemplate() {
             this.root.innerHTML = `
                 <div class="game minesweeper nx-skin">
-                    ${kit.heroHeader({ emoji: Nexus.ui.icons.logo('minesweeper'), title: 'Buscaminas Quantum', badge: 'Clásico',
-                        sub: 'Encuentra todas las minas, activa tus poderes y mantén tu racha.', stats: `
+                    ${kit.heroHeader({ stats: `
                             <div class="pill stat-score" title="Puntos"><span class="pill-ico" aria-hidden="true">💎</span><span class="pill-text"><small class="pill-label">Puntos</small><span class="pill-value" id="display-score">0</span></span></div>
                             <div class="pill stat-timer" title="Tiempo"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" id="display-timer">00:00</span></span></div>
                             <button type="button" class="pill stat-mines" aria-pressed="false" title="Minas restantes · toca para el modo bandera"><span class="pill-ico" aria-hidden="true">🚩</span><span class="pill-text"><small class="pill-label">Minas</small><span class="pill-value" id="display-mines">0</span></span></button>` })}
@@ -1358,7 +1357,7 @@ export default (function () {
                             <div><small>Victorias</small><b data-copy="info-wins">0</b></div><div><small>Casillas</small><b data-copy="info-cells">0</b></div>
                         </div>
                         <button type="button" class="btn btn-primary btn-glow" data-ms="close">▶ Volver al tablero</button>
-                        <div class="ms-menu-row"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a></div>
+                        <div class="ms-menu-row"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🗂️ Biblioteca</a></div>
                     </div></div>
                 </div>`;
             this.timers = new Set();

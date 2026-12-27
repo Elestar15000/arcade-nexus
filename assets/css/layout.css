@@ -174,6 +174,21 @@ body.in-game .main-wrap::before { opacity: .6; }
 .topbar-search input { font-size: .95em; }
 .topbar-search kbd { font: 600 .72em var(--font-body); padding: 2px 8px; border-radius: 6px; background: var(--bg-dark); border: 1px solid var(--panel-border); color: var(--text-muted); }
 body.in-game .topbar-search { display: none; }
+/* La partida en la barra común: nombre, cifras y ⚙️ (ui/game-bar.js) */
+.topbar-game { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; container: tgame / inline-size; } .topbar-game[hidden] { display: none; }
+.tg-tile { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: linear-gradient(150deg, var(--ta), var(--tb)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); } .tg-tile .nav-svg { width: 24px; height: 24px; }
+.tg-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 1.15rem/1.2 var(--font-title); color: #fff; }
+.tg-stats { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.tg-pill { flex: 0 1 auto; min-width: 0; height: 44px; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 12px 0 10px; border-radius: 13px; border: 1px solid var(--panel-border); background: var(--panel); color: #fff; font: inherit; text-align: left; } .tg-pill[hidden] { display: none; }
+button.tg-pill { cursor: pointer; } button.tg-pill:hover { border-color: var(--primary); } button.tg-pill[aria-pressed="true"] { border-color: var(--primary); background: rgba(var(--primary-rgb), .2); }
+.tg-pill .pill-ico { flex: none; font-size: 1.15rem; line-height: 1; color: var(--primary); } .tg-pill .pill-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
+.tg-pill .pill-label { font: 600 .68rem/1.2 var(--font-body); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tg-pill .pill-value { min-width: 0; text-align: left; font: 800 1rem/1.15 var(--font-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.topbar-game .game-settings-btn { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 13px; border: 1px solid var(--panel-border); background: var(--panel); color: #fff; font-size: 1.15rem; cursor: pointer; } .topbar-game .game-settings-btn:hover { border-color: var(--primary); color: var(--primary); } .topbar-game .tg-stats:empty { display: none; } .topbar-game .tg-stats:empty + .game-settings-btn { margin-left: auto; }
+@container tgame (max-width: 700px) { .tg-name { display: none; } }
+@container tgame (max-width: 520px) { .tg-pill { padding: 0 8px; gap: 6px; } .tg-stats { gap: 5px; } .tg-pill .pill-value { font-size: .92rem; } }
+@container tgame (max-width: 430px) { .tg-tile { display: none; } .tg-stats { flex: 1; margin: 0; } .tg-pill { flex: 1 1 auto; justify-content: center; } .tg-pill .pill-ico { display: none; } .tg-pill .pill-label { max-width: 100%; font-size: .62rem; } .tg-pill .pill-text { align-items: center; max-width: 100%; } }
+@media (max-width: 1240px) { body.in-game :is(.topbar-rombos, .topbar-level, .topbar-sep) { display: none; } }
+@media (max-width: 900px) { body.in-game .topbar-right { display: none !important; } }
 .topbar-right { gap: 14px; }
 .topbar-btn { gap: 7px; height: 42px; padding: 0 14px; background: var(--panel); border: 1px solid var(--panel-border); color: var(--text-dim); font: inherit; font-size: .88em; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .topbar-btn:hover, .topbar-btn[aria-expanded="true"] { background: var(--panel-hover); color: var(--text); border-color: var(--text-muted); }

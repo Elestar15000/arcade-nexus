@@ -1,5 +1,5 @@
 /* ============================================================
-   Tetris Fusion
+   Tetris
    --u es el lado de una casilla: el mayor con el que el tablero
    (10 × 20) cabe en el sitio que hay. Todo lo demás se coloca pegado
    al tablero y rellena lo que sobra. Distribuciones:
@@ -35,17 +35,10 @@
 .tetris #tt-energy { background: linear-gradient(90deg, #3de0f5, #a879ff, #ff6584); }
 
 /* Cabecera dentro de la columna izquierda: título, puntos, líneas y tiempo */
-.tetris .tt-left .game-header.gh-hero { flex: none; min-height: 0; padding: 0; gap: 10px; flex-wrap: wrap; position: relative; }
-.tetris .tt-left :is(.btn-back, .game-settings-btn) { z-index: 6; } .tetris .tt-left .btn-back { position: relative; }
-.tetris .tt-left .gh-tile { width: 48px; height: 48px; font-size: 1.5rem; border-radius: 14px; }
-.tetris .tt-left .btn-back { width: 44px; height: 44px; min-width: 0; }
-.tetris .tt-left .gh-text { flex: 1 1 0; min-width: 0; padding-right: 50px; } .tetris .tt-left :is(.gh-line, .gh-sub) { display: none; }
-.tetris .tt-left .game-title { font-size: clamp(.95rem, calc((100cqi - 172px) / 6.9), 1.9rem); line-height: 1.1; }
-.tetris .tt-left .game-header-stats { flex: 1 0 100%; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tetris .tt-left .game-header-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tetris .tt-left .game-header-stats .pill { min-width: 0; margin: 0; padding: 8px 12px; background: linear-gradient(165deg, rgba(62, 64, 158, .82), rgba(27, 31, 76, .92)); border-color: rgba(168, 150, 255, .36); }
 .tetris .tt-left .game-header-stats .pill:first-child { grid-column: 1 / -1; background: linear-gradient(120deg, rgba(255, 212, 59, .26), rgba(62, 64, 158, .8) 60%); border-color: rgba(255, 212, 59, .55); }
 .tetris .tt-left .game-header-stats .pill:first-child .pill-value { font-size: clamp(1.7rem, 2.5vw, 2.7rem); line-height: 1.1; color: #ffd43b; }
-.tetris .tt-left .game-settings-btn { position: absolute; right: 0; top: 2px; width: 44px; min-height: 44px; height: 44px; }
 
 .tetris .tt-row { flex: 1 1 0; min-height: 190px; max-height: 330px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .tetris .tt-lvl { display: flex; align-items: baseline; justify-content: space-between; color: #c3c9f5; } .tetris .tt-lvl b { font: 900 1.9rem/1 var(--font-title); color: #fff; }
@@ -94,7 +87,7 @@
     .game.tetris { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: radial-gradient(130% 60% at 50% 0, #30308a, transparent 70%), radial-gradient(90% 45% at 100% 100%, rgba(168, 121, 255, .3), transparent), #0b0e2a; }
     .tetris.nx-skin::before { display: none; }
     html:has(.tetris) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
-    .tetris .tt-left .game-header.gh-hero, .tetris .tt-left .nx-mascot, .tetris .tt-keys-card, .tetris .tt-pause, .tetris #tt-energy-card .ax-btn-row, .tetris .tt-hold-card h3 small, .tetris.nx-skin .tt-game-card h3, .tetris #tt-effects .ax-hint { display: none; }
+    .tetris .tt-left .game-header.gh-inline, .tetris .tt-left .nx-mascot, .tetris .tt-keys-card, .tetris .tt-pause, .tetris #tt-energy-card .ax-btn-row, .tetris .tt-hold-card h3 small, .tetris.nx-skin .tt-game-card h3, .tetris #tt-effects .ax-hint { display: none; }
     .tetris .tt-time { display: flex; }
     .tetris .tt-nav [data-nav-open] { display: inline-flex; }
     .tetris .tt-top { grid-area: top; display: flex; align-items: stretch; gap: 6px; min-width: 0; }

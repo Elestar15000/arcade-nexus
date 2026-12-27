@@ -87,7 +87,7 @@ import { Nexus } from '../core/namespace.js';
         return m;
     }
 
-    /** Añade el botón ⚙️ a la cabecera del juego (si el juego tiene ajustes propios). */
+    /** Añade el botón ⚙️ a los datos del juego (si tiene ajustes propios); ui/game-bar.js lo enseña en la barra superior. */
     function attach(root, gameId) {
         if (!DEFS[gameId]) return;
         const header = root.querySelector('.game-header');

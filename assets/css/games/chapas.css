@@ -97,7 +97,7 @@
 /* ── Pantalla completa: móvil (vertical y horizontal). Nada se desplaza: marcador, campo y barra ── */
 .chapas.fc-full { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: #060817; }
 html:has(.chapas.fc-full) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
-.fc-full .game-header, .fc-full .fc-side { display: none; }
+.fc-full .fc-side { display: none; }
 .fc-full .fc-body { padding: 0; overflow: hidden; display: flex; }
 .fc-full .fc-main { flex: 1 1 auto; gap: 0; height: 100%; overflow: hidden; }
 /* El campo llega a los bordes (Kit.canvas deja 4 px por lado) y los menús tapan toda la pantalla */

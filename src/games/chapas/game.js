@@ -108,7 +108,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game chapas" style="--ax-accent:${ACCENT}">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('chapas'), title: 'Fútbol chapas', pills: [
+                ${Kit.header({ pills: [
                     { id: 'score', icon: '⚽', init: '0 – 0', title: 'Marcador' },
                     { id: 'turn', icon: '👟', init: '–', title: 'Turno' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -547,7 +547,7 @@ export default (function () {
             ] : [
                 { label: '🔄 Otro partido', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
                 { label: '☰ Menú', kind: 'ghost', onClick: () => this.later(() => this.showHome(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             this.later(() => {
                 if (this.destroyed) return;
@@ -629,7 +629,7 @@ export default (function () {
                         <li>Gana quien llega antes a ${this.target()} goles (cámbialo en los ajustes del juego: 2, 3 o 5).</li>
                         <li>Mientras ruedan las chapas, mantén pulsado sobre el campo para acelerar.</li>
                     </ul></details>
-                <div class="ax-play-row fc-home-row${playing ? ' on' : ''}"><button class="btn btn-ghost fc-only-full" data-nav-open type="button">☰ Navegación</button><a class="btn btn-ghost fc-only-full" href="#/library">🏠 Biblioteca</a>${playing ? '<button class="btn btn-primary" data-do="close" type="button">▶ Volver al partido</button>' : ''}</div>
+                <div class="ax-play-row fc-home-row${playing ? ' on' : ''}"><button class="btn btn-ghost fc-only-full" data-nav-open type="button">☰ Navegación</button><a class="btn btn-ghost fc-only-full" href="#/library">🗂️ Biblioteca</a>${playing ? '<button class="btn btn-primary" data-do="close" type="button">▶ Volver al partido</button>' : ''}</div>
             </div>`;
         }
         showCpu() {

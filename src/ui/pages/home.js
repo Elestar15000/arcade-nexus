@@ -21,7 +21,6 @@ import { Nexus } from '../../core/namespace.js';
     /** Juegos destacados (el color de cada ficha sale de games/collections.js: tileColors). */
     const FEATURED = ['chess', 'solitaire', 'snake', 'minesweeper', 'g2048', 'tetris', 'poker', 'wordle', 'pacman', 'battleship', 'sudoku', 'pong'];
     /** Color de cada categoría (secundarios de la marca). */
-    const CAT = { clasicos: ['#FF914D', '🕹️'], cartas: ['#FF6584', '🃏'], mentales: ['#A879FF', '🧩'], estrategia: ['#4B8DFF', '♟️'], deportes: ['#22c55e', '🏅'] };
 
     function greeting() {
         const h = new Date().getHours();
@@ -207,9 +206,9 @@ import { Nexus } from '../../core/namespace.js';
 
                     <section class="nh-sec">
                         ${head('🗂️', 'Categorías', '#/library', 'Biblioteca')}
-                        <div class="nh-cats d-grid">${CO().withGames().map(c => { const [col, emo] = CAT[c.id] || [c.color, c.emoji]; return `
-                            <a class="nh-cat" href="#/library" data-col="${esc(c.id)}" style="--c:${esc(col)}">
-                                <span class="nh-cat-ic d-grid" aria-hidden="true">${esc(emo)}</span>
+                        <div class="nh-cats d-grid">${CO().withGames().map(c => { return `
+                            <a class="nh-cat" href="#/library" data-col="${esc(c.id)}" style="--c:${esc(c.color)}">
+                                <span class="nh-cat-ic d-grid" aria-hidden="true">${esc(c.emoji)}</span>
                                 <span class="nh-cat-txt d-flex flex-column"><b>${esc(c.name)}</b><small>${c.list.length} juego${c.list.length === 1 ? '' : 's'}</small></span>
                                 <span class="nh-cat-peek d-flex" aria-hidden="true">${c.list.slice(0, 3).map(g => `<i>${esc(g.emoji)}</i>`).join('')}</span>
                                 ${B().icon('chevronRight', 20, 'nh-cat-go')}

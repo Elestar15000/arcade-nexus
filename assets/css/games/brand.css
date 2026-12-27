@@ -33,53 +33,12 @@
 }
 @media (max-width: 900px) { .nx-skin::before { opacity: .35; } }
 
-/* ── Cabecera grande ──────────────────────────────────────── */
-.nx-skin .game-header.gh-hero {
-    height: auto; min-height: 92px; flex-shrink: 0; padding: 14px 22px 8px; gap: 16px; justify-content: flex-start;
-    background: none; backdrop-filter: none; border-bottom: 0;
-}
-.gh-hero .btn-back { width: 44px; height: 44px; padding: 0; justify-content: center; flex: none; border-radius: 14px; color: var(--nx-white);
-    background: rgba(36, 42, 66, .55); border: 1px solid var(--nx-line); }
-.gh-hero .btn-back:hover { background: rgba(36, 42, 66, .9); border-color: var(--nx-yellow); color: var(--nx-yellow); }
-.gh-hero .back-arrow { font-size: 1.35em; }
-.gh-sr { position: absolute; width: 1px; height: 1px; clip: rect(0 0 0 0); }
-.gh-tile { flex: none; width: 66px; height: 66px; border-radius: 20px; display: grid; place-items: center; font-size: 34px; color: #fff;
-    background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, .3), transparent 55%), linear-gradient(150deg, var(--ta, var(--ax-accent, #7b4dff)), var(--tb, color-mix(in srgb, var(--ax-accent, #7b4dff) 45%, #10123a)));
-    border: 1px solid rgba(255, 255, 255, .22);
-    box-shadow: 0 10px 28px color-mix(in srgb, var(--ta, var(--ax-accent, #7b4dff)) 42%, transparent), inset 0 2px 0 rgba(255, 255, 255, .28), inset 0 -4px 0 rgba(0, 0, 0, .18); }
-.gh-tile svg, .gh-tile .ic { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
-.gh-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.gh-line:empty { display: none; }
-.gh-badge { display: inline-block; padding: 3px 11px; border-radius: 99px; font: 700 .72rem/1.3 var(--font-body); color: #1b1503;
-    background: var(--nx-yellow); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25) inset, 0 4px 12px rgba(255, 212, 59, .3); }
-.gh-hero .game-title { font-family: var(--font-title); font-size: clamp(1.35rem, 2.1vw, 1.95rem); font-weight: 800; line-height: 1.05; letter-spacing: -.01em; color: #fff; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gh-sub { font-size: .9rem; text-overflow: ellipsis; }
-.gh-hero .game-header-stats { margin-left: auto; gap: 10px; align-items: stretch; flex-wrap: nowrap; }
-.gh-hero .pill { min-height: 54px; padding: 8px 16px 8px 12px; gap: 10px; border-radius: 16px; background: var(--nx-card); border: 1px solid var(--nx-line);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 22px rgba(4, 6, 20, .3); }
-.gh-hero .pill-ico { font-size: 1.45em; line-height: 1; color: var(--nx-yellow); filter: drop-shadow(0 0 8px rgba(255, 212, 59, .45)); }
-.gh-hero .pill-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
-.gh-hero .pill-label { font: 600 .72rem/1.2 var(--font-body); color: var(--text-dim); white-space: nowrap; }
-.gh-hero .pill-value { font-family: var(--font-title); font-size: 1.32rem; font-weight: 800; color: #fff; text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gh-hero .game-settings-btn { width: 54px; min-height: 54px; border-radius: 16px; background: var(--nx-card); border: 1px solid var(--nx-line); font-size: 1.25em; }
-.gh-hero .game-settings-btn:hover { border-color: var(--nx-yellow); }
-@media (max-width: 1100px) { .gh-sub { display: none; } .gh-hero .pill { padding: 6px 12px 6px 10px; } .gh-hero .pill-value { font-size: 1.12rem; } }
-@media (max-width: 760px) {
-    .nx-skin .game-header.gh-hero { flex-wrap: wrap; min-height: 0; padding: 10px 10px 4px; gap: 8px 10px; }
-    .gh-tile { width: 44px; height: 44px; border-radius: 14px; font-size: 22px; }
-    .gh-hero .btn-back { width: 40px; height: 40px; border-radius: 12px; }
-    .gh-hero .game-title { display: block; font-size: 1.2rem; }
-    .gh-badge { font-size: .64rem; padding: 2px 9px; }
-    .gh-text { flex: 1 1 0; }
-    .gh-hero .game-header-stats { order: 5; flex: 1 1 100%; margin: 0; display: flex; gap: 6px; }
-    .gh-hero .game-header-stats > .pill { flex: 1 1 0; min-width: 0; }
-    .gh-hero .game-header-stats > .game-settings-btn { flex: none; }
-    .gh-hero .pill { min-height: 44px; padding: 5px 8px; gap: 6px; border-radius: 12px; }
-    .gh-hero .pill-ico { font-size: 1.15em; }
-    .gh-hero .pill-label { font-size: .62rem; }
-    .gh-hero .pill-value { font-size: 1rem; }
-    .gh-hero .game-settings-btn { width: 46px; min-height: 44px; border-radius: 12px; }
-}
+/* ── Cifras de la partida dentro de una columna (Tetris, Pacman y Snake) ── */
+.gh-inline .pill { min-height: 54px; gap: 10px; border-radius: 16px; background: var(--nx-card); border: 1px solid var(--nx-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 22px rgba(4, 6, 20, .3); }
+.gh-inline .pill-ico { font-size: 1.45em; line-height: 1; color: var(--nx-yellow); }
+.gh-inline .pill-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+.gh-inline .pill-label { font: 600 .72rem/1.2 var(--font-body); color: var(--text-dim); white-space: nowrap; }
+.gh-inline .pill-value { font-family: var(--font-title); font-size: 1.32rem; font-weight: 800; color: #fff; text-align: left; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Tarjetas, paneles y textos ───────────────────────────── */
 .nx-skin .ax-card {
@@ -172,14 +131,8 @@
 
 /* Cabecera compacta en móvil apaisado (todas las pieles) */
 @media (max-height: 520px) and (orientation: landscape) {
-    .nx-skin .game-header.gh-hero { min-height: 0; padding: 6px 12px 2px; gap: 10px; }
-    .gh-tile { width: 36px; height: 36px; border-radius: 11px; font-size: 18px; }
-    .gh-hero .btn-back { width: 36px; height: 36px; }
-    .gh-sub, .gh-line { display: none; }
-    .gh-hero .game-title { font-size: 1.05rem; }
-    .gh-hero .pill { min-height: 36px; padding: 3px 10px 3px 8px; }
-    .gh-hero .pill-label { display: none; }
-    .gh-hero .pill-value { font-size: .95rem; }
-    .gh-hero .game-settings-btn { min-height: 36px; width: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .nx-mascot .nx-art { animation: none; } }
+
+/* Icono junto al título del menú: el título lleva degradado (texto transparente), el icono va en el amarillo de la marca */
+:is(.ch-logo, .bw-logo, .cg-logo, .pz-logo) nx-ic { color: var(--nx-yellow); -webkit-text-fill-color: currentColor; }

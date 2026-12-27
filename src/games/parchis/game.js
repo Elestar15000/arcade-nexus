@@ -302,7 +302,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game parchis nx-skin" style="--ax-accent:${ACCENT};--ol-a:${ACCENT};--ol-b:#ef4444">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('parchis'), title: 'Parchís', hero: { badge: 'Tablero', sub: 'Saca con un 5, come y cuenta 20, y mete tus cuatro fichas en la meta' }, pills: [
+                ${Kit.header({ pills: [
                     { id: 'turn', icon: '🎯', init: '–', title: 'Turno' },
                     { id: 'meta', icon: '🏁', init: '0/4', title: 'En la meta' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -844,7 +844,7 @@ export default (function () {
             ] : [
                 { label: '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
                 { label: '⚙️ Cambiar mesa', kind: 'ghost', onClick: () => this.later(() => this.showCpu(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             const wName = this.pub[v.winner] ? this.pub[v.winner].name : '';
             this.later(() => {

@@ -51,7 +51,7 @@ import { Nexus } from '../../core/namespace.js';
                             <div class="ginfo-actions d-flex flex-wrap mt-2">
                                 <a class="btn btn-primary btn-lg" href="#/game/${esc(g.id)}">▶ Jugar</a>
                                 ${dailyState && !dailyState.done ? `<a class="btn btn-ghost" href="${esc(dailyState.href)}">📅 ${esc(dailyState.label)}</a>` : ''}
-                                <a class="btn btn-ghost" href="#/rankings" data-rank="${esc(g.id)}">🏆 Rankings</a>
+                                <a class="btn btn-ghost" href="#/rankings" data-rank="${esc(g.id)}">${Nexus.ui.icons.nav('rankings')} Rankings</a>
                                 <button type="button" class="btn btn-ghost ginfo-fav ${fav ? 'on' : ''}" data-fav="${esc(g.id)}" aria-pressed="${fav}">${fav ? '★ Favorito' : '☆ Favorito'}</button>
                             </div>
                         </div>

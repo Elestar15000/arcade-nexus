@@ -1,4 +1,4 @@
-"""Tetris Fusion, Pac-Man Nexus y Snake Neón: biblioteca, partida por teclado, fin de partida,
+"""Tetris, Pacman y Snake: biblioteca, partida por teclado, fin de partida,
 guardado de récord/logros, ajustes y vista móvil.
 python3 tests/e2e_arcade.py"""
 import pathlib, sys

@@ -13,7 +13,7 @@ los módulos ES necesitan un servidor.
   y el progreso viven en GitHub, **una carpeta por usuario** (`players/<id>/` con `account`, `progress`, `stats`, `achievements`,
   `history`, `settings` y `saves`), y los **rankings son globales**. Sólo se puede iniciar sesión con cuentas existentes en ese
   repositorio. Para desarrollar en local se arranca el Worker de verdad con `node tools/dev/server.mjs` (ver «Desarrollo en local»).
-- **Sesión local y partidas persistentes**: al recargar sigues dentro de tu cuenta y las partidas de Tetris, Pac-Man y Snake
+- **Sesión local y partidas persistentes**: al recargar sigues dentro de tu cuenta y las partidas de Tetris, Pacman y Snake
   (y las de Wordle y Pasapalabra) se restauran en pausa con «Continuar». El progreso se guarda al instante en local y se sincroniza en
   segundo plano (se reintenta solo si no hay conexión; indicador de estado junto al avatar).
 - **Progreso por usuario**: XP, niveles y rangos, estadísticas por juego y modo, historial y la racha diaria de **Nexito**, la mascota. No hay exportación de datos.
@@ -31,8 +31,8 @@ los módulos ES necesitan un servidor.
 - **Política de privacidad y Términos y condiciones** (`src/ui/legal.js`, `#/privacy` y `#/terms`): enlazados desde el acceso
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
-- **Juegos**: Buscaminas Quantum, **Wordle ES**, **Pasapalabra**, **Tetris Fusion**, **Pac-Man Nexus**, **Snake Neón**, los puzles **Sudoku**, **Crucigrama**,
-  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Vóley Playa** con tu Nexito, el **Fútbol chapas**, los **Bolos**, y los multijugador online sin servidor propio: **Pong Turbo**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
+- **Juegos**: Buscaminas, **Wordle**, **Pasapalabra**, **Tetris**, **Pacman**, **Snake**, los puzles **Sudoku**, **Crucigrama**,
+  **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Vóley Playa** con tu Nexito, el **Fútbol chapas**, los **Bolos**, y los multijugador online sin servidor propio: **Pong**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
 ## Iconos
@@ -44,6 +44,13 @@ salas, logros…): un observador del DOM los cambia al vuelo por `<nx-ic>`, que 
 `<canvas>` dibujan los iconos con `Nexus.ui.icons.draw()` / `fillRich()`, y cada juego tiene su logotipo propio
 (`LOGOS`). Los textos para compartir (p. ej. la cuadrícula de Wordle) conservan sus emojis porque se pegan fuera de la web.
 Para un icono nuevo: dibújalo en `GLYPHS` y apúntalo en `EMOJI`.
+
+**Secciones, categorías y juegos** usan una sola familia de siluetas sólidas: `src/ui/nav-icons.js`. De ahí salen la barra lateral
+(`navIcon`) y, por `icons.logo(juego)` / `icons.nav(sección)` o sus emojis (🏠 🗂️ 🏅 💛 💎 👤 ⚙️ 🎮), las fichas, los menús, los rankings y los
+logros. Un juego nuevo sólo tiene que añadir ahí su dibujo con su id.
+
+**Los juegos no tienen cabecera propia.** `Kit.header({ pills })` deja un bloque oculto con las cifras y `src/ui/game-bar.js` las refleja en la
+barra superior común, con el nombre y el ⚙️ del juego.
 
 ## Avatares
 
@@ -195,7 +202,7 @@ logros y actualiza el ranking; cambiar los datos desde la consola del navegador 
 enseña el resultado al momento con las mismas reglas y después adopta lo que responde el servidor; sin conexión, las
 partidas esperan en una cola y se envían al volver.
 
-## Buscaminas Quantum
+## Buscaminas
 
 - 4 poderes **limitados**, sin recarga durante la partida (los orbes del tablero sólo dan puntos): 🛡️ Escudo (×1: se activa y
   destapa la casilla que elijas sin riesgo; si es mina, no explota), 🔍 Scanner (×2, área 3×3), 🎯 Francotirador (×3, casilla
@@ -212,7 +219,7 @@ partidas esperan en una cola y se envían al volver.
 
 La página **Ajustes** sólo tiene el sonido y los modos BETA. Las opciones de cada juego (pieza fantasma,
 modo difícil y alto contraste de Wordle, cuadrícula de Snake, jugadas legales del ajedrez, salas públicas…) están dentro del
-propio juego, en el botón ⚙️ de su cabecera (`src/ui/game-settings.js`). Los juegos ya no tienen un «modo inicial» configurable:
+propio juego, en su botón ⚙️ de la barra superior (`src/ui/game-settings.js`). Los juegos ya no tienen un «modo inicial» configurable:
 siempre abren en su modo por defecto.
 
 ### Modos BETA
@@ -232,7 +239,7 @@ La recomendación se elige en la tarjeta «🎓 Entrenamiento» o en el ⚙️ d
 jugadas futuras (medias jugadas); sólo puede haber una activa. Se deshace de una en una, se puede reiniciar el tablero y no cuenta
 para estadísticas ni logros.
 
-## Wordle ES
+## Wordle
 
 - Palabras de 5 letras en español; la **Ñ** es una letra propia y las tildes se ignoran al escribir.
 - Se puede **escribir o corregir en cualquier casilla** de la fila: tócala (o usa ← → / Inicio / Fin) y escribe encima;
@@ -272,13 +279,13 @@ para estadísticas ni logros.
 - Rosco superado con 20 aciertos en Básico, 18 en Medio y en la Diaria, 16 en Difícil y 14 en Profesional. Modo **Concurso** (⚙️):
   180 s de reloj que se para 3 s mientras se lee cada definición.
 
-## Tetris Fusion
+## Tetris
 
 - Tetris moderno (SRS con kicks, reserva, pieza fantasma, T-Spin, combos y back-to-back).
 - **Móvil**: botones ⟲/⟳ y gestos sobre el tablero (arrastrar = mover/bajar, toque = girar —en el tercio izquierdo, al revés—,
   deslizar rápido abajo = caída directa, arriba = reserva). Tocar la tarjeta de reserva también guarda la pieza.
 - **Distribución** (`assets/css/games/tetris.css`): `--u`, el lado de la casilla, es el mayor con el que cabe el tablero. En ordenador, las
-  siguientes van pegadas al tablero y la cabecera pasa a la columna izquierda para ganar altura. Si la ventana es casi cuadrada, los datos van en
+  siguientes van pegadas al tablero y las cifras van en la columna izquierda para ganar altura. Si la ventana es casi cuadrada, los datos van en
   una sola columna (`.tt-two`, lo decide `layout()`). Por debajo de 1180 px, pantalla completa sin
   desplazar nada: en vertical, tira con reserva, siguientes y datos junto al tablero; en horizontal, un mando a cada lado. ☰ abre la navegación.
 - **Bloques de poder** en las piezas: 💥 Bomba (5×5), ⚡ Rayo (columna), ❄️ Hielo (congela la caída) y ⭐ Estrella (×2); se activan
@@ -293,7 +300,7 @@ para estadísticas ni logros.
   líneas sin poderes (y **Sprint Fusión** aparte, con su propio récord); T-Spin **Mini** por la regla de las esquinas frontales
   (100/200/400) frente al completo (400/800/1.200/1.600); tabla de Perfect Clear 800/1.200/1.800/2.000 (3.200 Tetris B2B).
 
-## Pac-Man Nexus
+## Pacman
 
 - **8 enemigos** con IA propia: Cazador, Emboscador, Flanqueador y Errático (los clásicos) más Espectro (casi invisible),
   Saltarín (se teletransporta), Sombra (sigue tu rastro) y Blindado (inmune a las píldoras de poder).
@@ -305,11 +312,11 @@ para estadísticas ni logros.
   columna o datos debajo) y se queda con el que da el tablero más grande; si a las tarjetas les falta sitio, aplica `steps` (primero se va lo
   decorativo). Nada se desplaza. Las frutas, los poderes y los fantasmas son SVG propios (`shared/arcade-art.js`), los mismos en tarjetas y lienzo.
 - **Clásico** fiel al original: laberinto de 28×31 (244 pastillas), fruta a las 70 y 170 pastillas (cereza 100 … llave 5.000, las
-  últimas comidas en el panel), tablas de velocidad por nivel (Pac-Man acelera con los fantasmas asustados y se frena al comer),
+  últimas comidas en el panel), tablas de velocidad por nivel (Pacman acelera con los fantasmas asustados y se frena al comer),
   duración del susto por nivel (0 desde el 19), salida de la casa por contador de pastillas (4 s de respaldo), sin bonus por limpiar
   y pantalla de «Nivel N» con su fruta. Nexus y Horda alternan tres laberintos distintos.
 
-## Snake Neón
+## Snake
 
 - **Energía**: mantén `Espacio` para el ⚡ Turbo (el doble de rápido y puntos ×1,5) y usa 🦘 **Salto** (`Z`) para saltar 3 casillas
   por encima de tu cuerpo, rocas o rivales (el aterrizaje debe estar libre).
@@ -323,7 +330,7 @@ para estadísticas ni logros.
 - **En vertical** el tablero se ve girado (19 × 25): `view()` / `viewDir()` cambian sólo el dibujo y la entrada; casillas, reglas y partidas
   guardadas son las mismas. Al girar el móvil con la partida en marcha queda en pausa.
 
-## Pong Turbo
+## Pong
 
 - Modo único **Turbo**: la bola acelera un 5 % con cada golpe; el punto de contacto decide el ángulo y mover la pala al golpear le da
   efecto. Cada devolución carga un 25 % el **⚡ Turbo**; lleno, `Espacio` lo arma y el siguiente golpe es un remate ×1,55. Gana quien llegue a 7.
@@ -929,7 +936,7 @@ src/
               <juego>/meta.js (ficha y logros) + <juego>/game.js (código, bajo demanda)
               minesweeper/ · wordle/{dictionary,phrases,game}.js
               pasapalabra/{bank,game}.js
-              shared/kit.js (canvas, bucle, táctil) · shared/{arcade-frame,arcade-art}.js (Pac-Man y Snake) · shared/online.js (vestíbulo online) · shared/players.js (fichas de jugador)
+              shared/kit.js (canvas, bucle, táctil) · shared/{arcade-frame,arcade-art}.js (Pacman y Snake) · shared/online.js (vestíbulo online) · shared/players.js (fichas de jugador)
               tetris/ · pacman/ · snake/ · pong/ · chess/{engine,game}.js · battleship/
               cardgames/{core,rules-tricks,rules-chinchon,table,games}.js
               shared/puzzle.js · sudoku/ · crossword/ · wordsearch/ · connections/{bank,game}.js · g2048/
@@ -982,14 +989,14 @@ python3 tests/e2e_pasapalabra.py  # rosco diario, dificultades, marca de tiempo,
 python3 tests/e2e_wordle_phrase.py  # Frase del día: frase oculta, letras reveladas, 6 intentos, logros
 node tests/wordle_phrases_test.mjs  # valida que todas las frases se pueden resolver
 node tests/pasapalabra_bank_test.mjs  # valida el banco de definiciones
-python3 tests/e2e_arcade.py       # Tetris, Pac-Man y Snake
+python3 tests/e2e_arcade.py       # Tetris, Pacman y Snake
 python3 tests/e2e_pong.py         # Pong: CPU y online entre navegadores (P2P, retransmisión, sala llena, abandono…)
 python3 tests/e2e_turnbased.py    # Ajedrez y Hundir la flota: CPU y online (sincronía, tablas, revancha, anti-trampas, abandono)
 python3 tests/e2e_chess_beta.py   # Modos BETA del ajedrez: códigos, casillas peligrosas y jugada recomendada (CPU y online)
 python3 tests/e2e_cards.py        # Brisca, Guiñote y Chinchón: CPU y online con 2 y 3 navegadores + bot, sustitución, vuelta a la mesa
 python3 tests/e2e_cards_more.py   # Póker y Mentiroso (CPU y online) y Solitario (tocar, arrastrar, deshacer, pista, terminar, diario)
-python3 tests/e2e_mobile.py       # interfaz móvil: Buscaminas girado, Tetris, Pac-Man, Pasapalabra, mini-mapa de la flota, puzles
-python3 tests/e2e_rules.py        # reglas reales: Tetris (guía, Sprint puro, T-Spin Mini, Perfect Clear), Pong, 2048, Pac-Man clásico
+python3 tests/e2e_mobile.py       # interfaz móvil: Buscaminas girado, Tetris, Pacman, Pasapalabra, mini-mapa de la flota, puzles
+python3 tests/e2e_rules.py        # reglas reales: Tetris (guía, Sprint puro, T-Spin Mini, Perfect Clear), Pong, 2048, Pacman clásico
 python3 tests/e2e_timers.py       # tiempo de turno online: cartas (jugada automática, bot tras 3), reloj de ajedrez, disparo automático
 python3 tests/e2e_audit.py        # correcciones de la auditoría de juegos (fases 1 y 2)
                                   # (las tres anteriores arrancan brokers MQTT locales: tests/mqtt_test_broker.mjs; sin Internet)

@@ -83,7 +83,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game bowling" style="--ax-accent:${ACCENT}">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('bowling'), title: 'Bolos', pills: [
+                ${Kit.header({ pills: [
                     { id: 'frame', icon: '🎳', init: '–', title: 'Cuadro' },
                     { id: 'score', icon: '★', init: '0', title: 'Tu puntuación' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -526,7 +526,7 @@ export default (function () {
             this.overlay.hidden = false;
             const best = arcade.stats('bowling');
             this.overlay.innerHTML = `<div class="ax-panel text-center">
-                <div class="bw-logo lh-1 justify-content-center"><span aria-hidden="true">🎳</span> BOLOS</div>
+                <div class="bw-logo lh-1 justify-content-center"><span aria-hidden="true">${Nexus.ui.icons.logo('bowling')}</span> BOLOS</div>
                 <p class="ax-sub">10 cuadros, plenos y semiplenos: tira la bola y derriba los 10 bolos.</p>
                 <div class="bw-choices">
                     <button type="button" class="bw-choice" data-do="solo"><span>🎯</span><strong>Solo</strong><small>Tu mejor partida (de 0 a 300)</small></button>

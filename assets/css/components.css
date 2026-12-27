@@ -80,24 +80,14 @@
 
 /* ── Cabecera de juego y píldoras (compartido) ────────────── */
 .game { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.game-header { height: 56px; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; background: color-mix(in srgb, var(--bg-surface) 80%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--panel-border); }
-.btn-back { padding: 8px 14px; border-radius: 10px; color: var(--text-dim); font-size: .92em; transition: all var(--transition); }
-.btn-back:hover { background: var(--panel-hover); color: var(--text); }
-.back-arrow { font-size: 1.3em; }
-.game-title { font-family: var(--font-title); font-weight: 800; font-size: 1.1em; display: flex; white-space: nowrap; }
-.game-header-stats { display: flex; gap: 10px; }
+/* Datos de la partida: no se ven aquí, los enseña la barra superior (ui/game-bar.js); .gh-inline = cifras dentro de una columna */
+.game-header { display: none; }
+.game-header.gh-inline { display: block; flex: none; } .gh-inline .game-settings-btn { display: none; }
 .pill { display: flex; align-items: center; gap: 6px; background: var(--panel); padding: 6px 14px; border-radius: 10px; border: 1px solid var(--panel-border); }
 .pill-label { font-size: .76em; color: var(--text-muted); }
 .pill-value { font-family: var(--font-title); font-weight: 800; min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) {
-    .game-title { display: none; }
-    .game-header { padding: 0 8px; }
     .pill { padding: 5px 9px; } .pill-value { min-width: 36px; font-size: .88em; }
-}
-@media (max-width: 520px) {
-    .btn-back span:last-child { display: none; }
-    .btn-back { padding: 8px 10px; }
-    .game-header-stats { gap: 6px; }
 }
 
 /* ── Tarjetas de juego (biblioteca y «próximamente») ──────── */

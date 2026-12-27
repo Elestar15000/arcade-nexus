@@ -67,7 +67,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game pingpong" style="--ax-accent:${ACCENT}">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('pingpong'), title: 'Ping Pong', pills: [
+                ${Kit.header({ pills: [
                     { id: 'score', icon: '🏓', init: '0 – 0', title: 'Puntos' },
                     { id: 'games', icon: '🏆', init: '0 – 0', title: 'Juegos' },
                     { id: 'rally', icon: '🔁', init: '0', title: 'Golpes del punto' }] })}
@@ -251,7 +251,7 @@ export default (function () {
                     result, actions: [
                         { label: '🔄 Otro partido', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
                         { label: '☰ Menú', kind: 'ghost', onClick: () => this.later(() => this.showHome(), 50) },
-                        { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                        { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
                     ]
                 });
             }, 1000);

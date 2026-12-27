@@ -163,7 +163,7 @@ export function compile(id, rule, h = {}) {
 
 /**
  * Explicación en castellano. names: { game(id), mode(juego, id), col(id), extra(juego, clave) } (opcionales).
- * Ej.: «Gana una partida de Tetris Fusion (modo Sprint) con duración como máximo 150 s · 3 veces».
+ * Ej.: «Gana una partida de Tetris (modo Sprint) con duración como máximo 150 s · 3 veces».
  */
 export function describe(rule, names = {}) {
     rule = sanitizeRule(rule);

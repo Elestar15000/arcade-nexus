@@ -62,7 +62,7 @@ try:
         check(sorted(v['colors']) == [0, 2, 4], f'con pocos jugadores los colores se reparten alrededor del tablero ({v["colors"]})')
         check(A.evaluate("!!__pa.session.state.opening && __pa.session.state.opening.length >= 1") and A.locator('#pa-opening .pa-open-p').count() >= 3, 'tirada inicial: se ve el dado de cada jugador')
         check(A.evaluate("getComputedStyle(document.querySelector('[data-pill=ping]').closest('.pill')).display") == 'none', 'contra la máquina no se muestra la latencia')
-        check(A.locator('.parchis.nx-skin .gh-hero').count() == 1 and A.locator('.pa-player-tok').count() == 3, 'piel de marca: cabecera grande y fichas de color en los jugadores')
+        check(A.locator('.parchis.nx-skin').count() == 1 and A.locator('.pa-player-tok').count() == 3, 'piel de marca: fichas de color en los jugadores')
         check(A.locator('#pa-static .pa-safe-mark').count() == 18, 'los seguros se marcan con estrella (18 en el tablero de 6)')
         check(A.locator('#pa-tokens .pa-tok-n.g').count() == 8, 'las fichas rivales llevan la inicial de su color')
         fast0 = A.evaluate("!!Nexus.services.settings.get('parchis.fast')")

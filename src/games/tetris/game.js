@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/tetris/game.js
-   Tetris Fusion: tetris moderno (SRS, hold, fantasma, T-spin) con
+   Tetris: tetris moderno (SRS, hold, fantasma, T-spin) con
    mecánicas propias:
      · Bloques de poder 💥 ⚡ ❄️ ⭐ que se activan al limpiar su línea
        (y pueden encadenarse entre sí).
@@ -94,7 +94,7 @@ export default (function () {
     const ENERGY_REWIND = 35, ENERGY_PURGE = 100;
 
     // Salidas del menú y de la pausa (tapan la cabecera a pantalla completa)
-    const NAV = `<div class="ax-play-row tt-nav"><button class="btn btn-ghost" type="button" data-nav-open data-tt="nav">☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a><button class="btn btn-ghost" type="button" data-tt="settings">⚙️ Ajustes</button></div>`;
+    const NAV = `<div class="ax-play-row tt-nav"><button class="btn btn-ghost" type="button" data-nav-open data-tt="nav">☰ Navegación</button><a class="btn btn-ghost" href="#/library">🗂️ Biblioteca</a><button class="btn btn-ghost" type="button" data-tt="settings">⚙️ Ajustes</button></div>`;
 
     /** Silueta de una pieza para la tarjeta de recuento. */
     const pieceSvg = (t) => {
@@ -156,7 +156,7 @@ export default (function () {
                         <button type="button" class="tt-ic tt-ic-main" data-tt="pause" aria-label="Pausa" title="Pausa">⏸️</button>
                     </div>
                     <aside class="tt-left">
-                        ${Kit.header({ emoji: Nexus.ui.icons.logo('tetris'), title: 'Tetris Fusion', hero: { badge: 'Clásico', sub: 'Coloca las piezas y completa líneas para conseguir la mejor puntuación' }, pills: [
+                        ${Kit.header({ inline: true, pills: [
                     { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
                     { id: 'lines', icon: '📏', init: '0', title: 'Líneas' },
                     { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
@@ -178,7 +178,7 @@ export default (function () {
                     </aside>
                     <div class="ax-stage-wrap tt-wrap" id="tt-wrap">
                         <div class="ax-stage overflow-hidden" id="tt-stage">
-                            <canvas id="tt-canvas" aria-label="Tablero de Tetris Fusion"></canvas>
+                            <canvas id="tt-canvas" aria-label="Tablero de Tetris"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="tt-toast" role="status"></div>
                         </div>
                     </div>
@@ -859,7 +859,7 @@ export default (function () {
             const ms = gs.byMode[this.mode.id];
             const best = ms ? (this.mode.sprint && ms.bestTime !== null ? `Mejor: <b>${Nexus.util.formatTime(ms.bestTime)}</b>` : `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts`) : 'Aún sin récord';
             this.overlay.innerHTML = `<div class="ax-panel text-center">
-                <h2 class="ax-big m-0">TETRIS FUSION</h2>
+                <h2 class="ax-big m-0">TETRIS</h2>
                 <p class="ax-sub">${esc(this.mode.desc)}</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
                 <details class="ax-help text-start"><summary>📖 Cómo se juega</summary><ul>
@@ -908,7 +908,7 @@ export default (function () {
                     actions: [
                         { label: '🔄 Otra partida', kind: 'primary', onClick: () => { this.later(() => this.newGame(), 50); } },
                         { label: '☰ Cambiar modo', kind: 'ghost', onClick: () => { this.later(() => { this.state = 'menu'; this.showMenu(); }, 50); } },
-                        { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                        { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
                     ]
                 });
             };

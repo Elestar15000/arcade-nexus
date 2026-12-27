@@ -172,7 +172,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game chess" style="--ax-accent:#a78bfa;--ol-a:#e2e8f0;--ol-b:#a78bfa">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('chess'), title: 'Ajedrez', pills: [
+                ${Kit.header({ pills: [
                     { id: 'turn', icon: '⚪', init: 'Blancas', title: 'Turno' },
                     { id: 'move', icon: '#', init: '1', title: 'Jugada' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -873,7 +873,7 @@ export default (function () {
             ] : [
                 { label: '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => this.startCpu(), 50) },
                 { label: '☰ Cambiar nivel', kind: 'ghost', onClick: () => this.later(() => this.showCpu(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             this.later(() => {
                 if (this.destroyed) return;
@@ -918,7 +918,7 @@ export default (function () {
             this.state = this.state === 'playing' ? 'playing' : 'menu';
             this.overlay.hidden = false;
             this.overlay.innerHTML = `<div class="ax-panel text-center">
-                <div class="ch-logo lh-1"><span>♞</span> AJEDREZ</div>
+                <div class="ch-logo lh-1"><span>${Nexus.ui.icons.logo('chess')}</span> AJEDREZ</div>
                 <p class="ax-sub">Jaque mate al rey rival. Contra la máquina, contra otra persona online o entrenando con los dos colores.</p>
                 <div class="ch-choices">
                     <button type="button" class="ch-choice" data-do="go-cpu"><span>🤖</span><strong>Contra la máquina</strong><small>4 niveles, de Fácil a Maestro</small></button>

@@ -1,4 +1,4 @@
-"""Pong Turbo: modo contra la máquina (4 niveles) y multijugador online entre dos navegadores
+"""Pong: modo contra la máquina (4 niveles) y multijugador online entre dos navegadores
 (sala pública desde el buscador, sala privada por código, enlace, sala llena, retransmisión, abandono).
 Arranca dos brokers MQTT locales (tests/mqtt_test_broker.mjs), así que no necesita Internet.
 python3 tests/e2e_pong.py"""
@@ -180,7 +180,7 @@ try:
         D.goto(URL + '#/settings'); D.wait_for_timeout(300)
         check(D.locator('[data-choice="pong.defaultLevel"]').count() == 0, 'Ajustes: sin nivel inicial de Pong')
         D.goto(URL + '#/rankings'); D.wait_for_timeout(500)
-        check('Pong' in D.inner_text('#view'), 'Rankings incluyen Pong Turbo')
+        check('Pong' in D.inner_text('#view'), 'Rankings incluyen Pong')
 
         M = player(b, 'Movil', errs, mobile=True)
         open_pong(M); M.click('[data-do=go-cpu]'); M.click('[data-do=start]'); M.wait_for_timeout(300)

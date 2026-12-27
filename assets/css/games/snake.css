@@ -1,4 +1,4 @@
-/* Snake Neón (el marco y las tarjetas comunes, en arcade-full.css) */
+/* Snake (el marco y las tarjetas comunes, en arcade-full.css) */
 .snake.sn-plain .sn-pow { display: none; }
 .snake.nx-skin #sn-energy { background: linear-gradient(90deg, #ffd43b, #6dff9a 45%, #3de0f5); }
 .sn-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

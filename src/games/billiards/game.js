@@ -84,7 +84,7 @@ export default (function () {
         build() {
             this.root.innerHTML = `
             <div class="game ax-game billiards" style="--ax-accent:${ACCENT}">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('billiards'), title: 'Billar', pills: [
+                ${Kit.header({ pills: [
                     { id: 'turn', icon: '🎱', init: '–', title: 'Turno' },
                     { id: 'shots', icon: '#', init: '0', title: 'Tiros' },
                     { id: 'ping', icon: '📶', init: '–', title: 'Latencia' }] })}
@@ -597,7 +597,7 @@ export default (function () {
             ] : [
                 { label: practice ? '🔄 Otra mesa' : '🔄 Otra partida', kind: 'primary', onClick: () => this.later(() => (practice ? this.startPractice() : this.startCpu()), 50) },
                 { label: '☰ Menú', kind: 'ghost', onClick: () => this.later(() => this.showHome(), 50) },
-                { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
             ];
             this.later(() => {
                 if (this.destroyed) return;

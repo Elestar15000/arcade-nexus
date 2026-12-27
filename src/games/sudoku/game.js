@@ -147,7 +147,7 @@ export default (function () {
         }
         /** Los datos de la cabecera también van en la barra del móvil. */
         pill(id, v) { super.pill(id, v); const el = this.root.querySelector(`[data-top-v="${id}"]`); if (el && el.textContent !== String(v)) el.textContent = v; }
-        menuExtra() { return '<div class="sd-exit"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a></div>'; }
+        menuExtra() { return '<div class="sd-exit"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🗂️ Biblioteca</a></div>'; }
         bindGame() {
             this.$('.sd-top').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-top]'); if (!b) return;

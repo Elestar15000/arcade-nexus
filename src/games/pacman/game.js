@@ -1,6 +1,6 @@
 /* ============================================================
    NEXUS ARCADE · games/pacman/game.js
-   Pac-Man Nexus: el clásico laberinto con
+   Pacman: el clásico laberinto con
      · 8 tipos de enemigos, cada uno con su propia IA y habilidad
        (Cazador, Emboscador, Flanqueador, Errático, Espectro,
         Saltarín, Sombra y Blindado);
@@ -131,9 +131,9 @@ export default (function () {
     let SLOTS = [{ x: 8, y: 9 }, { x: 10, y: 9 }, { x: 9, y: 9 }];
     const T = 24;
 
-    // ── Tablas del Pac-Man original (modo Clásico) ─────────
+    // ── Tablas del Pacman original (modo Clásico) ─────────
     const MAX_SPEED = 9.47;            // casillas/s al 100 %
-    /** [Pac-Man, Pac-Man con fantasmas asustados, fantasma, fantasma asustado, fantasma en el túnel] (fracción de la máxima) */
+    /** [Pacman, Pacman con fantasmas asustados, fantasma, fantasma asustado, fantasma en el túnel] (fracción de la máxima) */
     const SPEEDS = (lv) => lv <= 1 ? [0.80, 0.90, 0.75, 0.50, 0.40] : lv <= 4 ? [0.90, 0.95, 0.85, 0.55, 0.45] : lv <= 20 ? [1, 1, 0.95, 0.60, 0.50] : [0.90, 0.90, 0.95, 0.95, 0.50];
     const FRIGHT = [6, 5, 4, 3, 2, 5, 2, 2, 1, 5, 2, 1, 1, 3, 1, 1, 0, 1, 0];       // segundos por nivel (luego 0: sólo se giran)
     const FRUITS = [
@@ -230,7 +230,7 @@ export default (function () {
                 <div class="af-grid">
                     ${frameTop([{ id: 'score', label: 'Puntos' }, { id: 'lives', label: 'Vidas' }, { id: 'level', label: 'Nivel' }])}
                     <aside class="af-left">
-                        ${Kit.header({ emoji: Nexus.ui.icons.logo('pacman'), title: 'Pac-Man Nexus', pills: [
+                        ${Kit.header({ inline: true, pills: [
                             { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
                             { id: 'lives', icon: '❤️', init: '3', title: 'Vidas' },
                             { id: 'level', icon: '🏁', init: '1', title: 'Nivel' }] })}
@@ -248,7 +248,7 @@ export default (function () {
                     </aside>
                     <div class="ax-stage-wrap" id="pm-wrap">
                         <div class="ax-stage overflow-hidden" id="pm-stage">
-                            <canvas id="pm-canvas" aria-label="Laberinto de Pac-Man Nexus"></canvas>
+                            <canvas id="pm-canvas" aria-label="Laberinto de Pacman"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="pm-toast" role="status"></div>
                         </div>
                     </div>
@@ -357,7 +357,7 @@ export default (function () {
         }
 
         resetActors(full) {
-            // Pac-Man
+            // Pacman
             const start = { x: 9, y: 15 };
             const P = this.maze ? this.maze.rows.findIndex(r => r.includes('P')) : -1;
             if (P >= 0) { start.y = P; start.x = this.maze.rows[P].indexOf('P'); }
@@ -496,7 +496,7 @@ export default (function () {
             }
         }
 
-        // ── Pac-Man ─────────────────────────────────────────
+        // ── Pacman ─────────────────────────────────────────
         pacPick(e) {
             if (e.want && this.walkPac(e.tx + e.want.x, e.ty + e.want.y)) { e.face = e.want; return e.want; }
             if ((e.dx || e.dy) && this.walkPac(e.tx + e.dx, e.ty + e.dy)) return { x: e.dx, y: e.dy };
@@ -512,7 +512,7 @@ export default (function () {
             const scared = this.ghosts && this.ghosts.some(g => g.fright > 0);
             let s;
             if (this.classic()) { const t = SPEEDS(this.level); s = MAX_SPEED * (scared ? t[1] : t[0]); }
-            else s = scared ? 8.1 : 7.3;           // con fantasmas asustados Pac-Man acelera (también en Nexus y Horda)
+            else s = scared ? 8.1 : 7.3;           // con fantasmas asustados Pacman acelera (también en Nexus y Horda)
             if (this.pac.slow > 0) s *= 0.87;      // se frena un poco al comer pastillas
             if (this.pac.turbo > 0) s *= 1.45;
             return s;
@@ -849,7 +849,7 @@ export default (function () {
                 for (const g of this.ghosts) if (g.state === 'normal' && g.fright <= 0) this.flip(g);
             }
 
-            // Pac-Man: giro inmediato de 180º y avance
+            // Pacman: giro inmediato de 180º y avance
             if (pac.want && (pac.dx || pac.dy) && pac.want.x === -pac.dx && pac.want.y === -pac.dy && pac.p > 0) { this.flip(pac); pac.face = pac.want; }
             const moving = pac.dx || pac.dy;
             this.advance(pac, this.pacSpeed() * dt, (e) => this.pacPick(e), (e) => this.pacArrive(e));
@@ -1022,7 +1022,7 @@ export default (function () {
             const powers = Object.entries(POWERS).map(([k, p]) => `<li>${artHtml(k)}<span><b>${p.name}</b> — ${p.desc}</span></li>`).join('');
             this.overlay.innerHTML = `<div class="ax-panel text-center">
                 <div class="af-hero" aria-hidden="true">${['blinky', 'pinky', 'inky', 'clyde'].map(id => artHtml(ghostSvg(GHOSTS[id].color, id))).join('')}</div>
-                <h2 class="ax-big m-0">PAC-MAN NEXUS</h2>
+                <h2 class="ax-big m-0">PACMAN</h2>
                 <p class="ax-sub">Laberinto clásico con poderes y enemigos con personalidad</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
                 <details class="ax-help text-start"><summary>📖 Controles y reglas</summary><ul>
@@ -1069,7 +1069,7 @@ export default (function () {
                     actions: [
                         { label: '🔄 Otra partida', kind: 'primary', onClick: () => { this.later(() => this.newGame(), 50); } },
                         { label: '☰ Cambiar modo', kind: 'ghost', onClick: () => { this.later(() => { this.state = 'menu'; this.initRun(); this.loadLevel(1, true); this.showMenu(); }, 50); } },
-                        { label: '🏠 Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
+                        { label: '🗂️ Biblioteca', kind: 'ghost', onClick: () => { location.hash = '#/library'; } }
                     ]
                 });
             }, 500);
@@ -1133,7 +1133,7 @@ export default (function () {
                 ctx.beginPath(); ctx.arc((this.ring.x + 0.5) * T, (this.ring.y + 0.5) * T, 5 * T * k, 0, Math.PI * 2); ctx.stroke();
             }
 
-            // Fantasmas y Pac-Man
+            // Fantasmas y Pacman
             if (this.state !== 'menu' || true) {
                 for (const g of this.ghosts) this.drawGhost(ctx, g);
                 this.drawPac(ctx);

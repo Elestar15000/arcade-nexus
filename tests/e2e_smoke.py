@@ -34,6 +34,18 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     page.screenshot(path=str(OUT / '02_home.png'))
 
+    # Los juegos no tienen cabecera propia: nombre, cifras y ⚙️ en la barra superior común
+    page.goto('file://' + str(ROOT / 'index.html#/game/minesweeper')); page.wait_for_selector('.minesweeper'); page.wait_for_timeout(300)
+    check(page.locator('.game-header').is_hidden() and page.inner_text('#topbar-game .tg-name') == 'Buscaminas', 'juego sin cabecera: su nombre en la barra superior')
+    page.evaluate("document.querySelector('#display-score').textContent = '1.234'"); page.wait_for_timeout(120)
+    check('1.234' in page.inner_text('#topbar-game .tg-stats'), 'la barra superior refleja las cifras de la partida')
+    page.click('#topbar-game button.stat-mines'); page.wait_for_timeout(80)
+    check(page.evaluate("document.querySelector('.game-header .stat-mines').getAttribute('aria-pressed')") == 'true', 'el botón de la barra superior acciona el del juego (modo bandera)')
+    page.click('#topbar-game .game-settings-btn'); page.wait_for_timeout(300)
+    check(page.locator('.modal-overlay.active').count() == 1, 'el ⚙️ del juego funciona desde la barra superior')
+    page.evaluate('Nexus.ui.modal.closeAll()'); page.goto('file://' + str(ROOT / 'index.html#/home')); page.wait_for_timeout(400)
+    check(page.locator('#topbar-game').is_hidden(), 'al salir del juego la barra vuelve a la normal')
+
     # Iconos propios en toda la barra (secciones, categorías y juegos) y Perfil/Ajustes siempre enteros
     sin = page.evaluate("[...document.querySelectorAll('#sidebar-nav .nav-icon, #sidebar-nav .nav-col-emo')].filter(e => !e.querySelector('.nav-svg')).map(e => e.parentElement.textContent.trim())")
     check(not sin, f'barra: cada entrada tiene su icono {sin}')
