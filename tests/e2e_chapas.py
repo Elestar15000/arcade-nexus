@@ -4,7 +4,7 @@ gol, victoria registrada con logros, rendición, teclado, 2 jugadores (y reanuda
 python3 tests/e2e_chapas.py"""
 import pathlib, subprocess, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register, local_mode
+from helpers import register, local_mode, until
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -223,7 +223,7 @@ try:
         M.screenshot(path=str(SHOTS / 'fc_mobile_cpu.png'))
         M.click('[data-do=home]'); M.click('[data-do=close]')
         M.click('[data-bar=settings]'); M.wait_for_timeout(250)
-        check(M.locator('.modal-overlay.active [data-choice="chapas.goals"]').count() >= 1, 'móvil: los ajustes se abren desde la barra')
+        check(until(M, "!!document.querySelector('.modal-overlay.active [data-choice=\"chapas.goals\"]')"), 'móvil: los ajustes se abren desde la barra')
         M.keyboard.press('Escape'); M.wait_for_timeout(250)
         bw = M.evaluate("document.getElementById('fc-canvas').getBoundingClientRect().width")
         check(300 <= bw <= 390, f'móvil: el campo cabe a lo ancho ({bw:.0f}px)')

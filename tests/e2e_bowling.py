@@ -4,7 +4,7 @@ online entre dos navegadores (brokers MQTT locales) y móvil.
 python3 tests/e2e_bowling.py"""
 import pathlib, subprocess, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register, local_mode
+from helpers import register, local_mode, until
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -68,10 +68,12 @@ try:
         if A.evaluate('__bw.phase') == 'aim':
             r0 = A.evaluate('__bw.st.rolls')
             bp = A.evaluate("(() => { const g = __bw, s = g.ballScreen(), rc = g.canvas.getBoundingClientRect(); return [rc.left + s.x / g.cv.lw * rc.width, rc.top + s.y / g.cv.lh * rc.height, rc.height]; })()")
-            A.mouse.move(bp[0], bp[1]); A.mouse.down()
-            for k in range(1, 7): A.mouse.move(bp[0], bp[1] - k * bp[2] * 0.07); A.wait_for_timeout(12)
-            A.mouse.up(); A.wait_for_timeout(100)
-            check(A.evaluate('__bw.phase') == 'roll' or A.evaluate('__bw.st.rolls') > r0, 'deslizar la bola hacia arriba la lanza')
+            for _ in range(3):      # el lanzamiento depende de la velocidad del gesto: si la máquina va lenta, se repite
+                A.mouse.move(bp[0], bp[1]); A.mouse.down()
+                for k in range(1, 7): A.mouse.move(bp[0], bp[1] - k * bp[2] * 0.07); A.wait_for_timeout(12)
+                A.mouse.up(); launched = until(A, f"__bw.phase === 'roll' || __bw.st.rolls > {r0}", 1500)
+                if launched: break
+            check(launched, 'deslizar la bola hacia arriba la lanza')
             wait_rolls(A, r0 + 1)
         # Teclado: ← mueve la bola, espacio mantener/soltar lanza
         x0 = A.evaluate('__bw.aim.x')

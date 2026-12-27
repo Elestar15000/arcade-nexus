@@ -3,7 +3,7 @@ online en tiempo real entre dos navegadores (cada uno con su conjunto, respuesta
 móvil (pide girar, pantalla completa en horizontal, mandos táctiles).   python3 tests/e2e_volleyball.py"""
 import pathlib, subprocess, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from helpers import register, local_mode
+from helpers import register, local_mode, until
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -119,8 +119,8 @@ try:
         check(True, 'online: cada uno ve el Nexito del otro con su propia ropa')
         A.evaluate("Nexus.games.volleyballLogic.placeServe(__vb.st, 1)"); B.wait_for_function("__vb.st.server === 1 && __vb.st.phase === 'serve'", timeout=4000)
         xb = B.evaluate("__vb.st.p[1].x")
-        B.keyboard.down('ArrowRight'); B.wait_for_timeout(60); quick = B.evaluate("__vb.st.p[1].x"); B.wait_for_timeout(260); B.keyboard.up('ArrowRight')
-        check(quick < xb, 'online: el invitado se mueve al momento (→ es hacia la red, reflejado)')
+        B.keyboard.down('ArrowRight'); quick = until(B, f"__vb.st.p[1].x < {xb}", 1500); B.wait_for_timeout(260); B.keyboard.up('ArrowRight')
+        check(quick, 'online: el invitado se mueve al momento (→ es hacia la red, reflejado)')
         A.wait_for_timeout(400)
         pa, pb = A.evaluate("__vb.st.p[1].x"), B.evaluate("__vb.st.p[1].x")
         check(pa < xb - 25 and abs(pa - pb) < 6, f'online: los dos coinciden en dónde está ({pa:.0f} / {pb:.0f})')

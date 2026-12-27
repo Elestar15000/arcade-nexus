@@ -60,8 +60,8 @@ import { Nexus } from '../core/namespace.js';
             const u = Nexus.services.users;
             const data = u && u.data();
             if (!data) return;
-            const keep = data.settings['beta.unlocked'];   // restablecer no vuelve a bloquear los modos BETA
-            data.settings = keep ? { 'beta.unlocked': keep } : {};
+            // Restablecer no vuelve a bloquear los modos BETA ni olvida que se aceptaron los términos
+            data.settings = Object.fromEntries(['beta.unlocked', 'legal.accepted', 'legal.at'].filter(k => data.settings[k] !== undefined).map(k => [k, data.settings[k]]));
             u.saveData();
             this.apply();
             Nexus.bus.emit('settings:change', { key: '*', value: null });

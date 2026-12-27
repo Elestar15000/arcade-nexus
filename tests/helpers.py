@@ -21,6 +21,14 @@ def dismiss_recovery_code(page, timeout=4000):
     except Exception:
         return None
 
+def until(page, js, timeout=5000):
+    """¿Llega a cumplirse la condición? En vez de una espera fija, que en máquinas lentas (CI) se queda corta."""
+    try:
+        page.wait_for_function(js, timeout=timeout)
+        return True
+    except Exception:
+        return False
+
 def skip_avatar_onboarding(page):
     """Tras registrarse se enseña el código de recuperación y luego el selector de avatar de bienvenida: «Más tarde» lo cierra."""
     dismiss_recovery_code(page, 2500)

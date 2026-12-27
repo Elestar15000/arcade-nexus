@@ -24,7 +24,7 @@ with sync_playwright() as p:
 
     register(page, 'Lia', 'secreta1')
     page.wait_for_timeout(900)
-    check(page.locator('.legal-accept').count() == 0 and page.evaluate("Nexus.services.users.data().meta.legal") == page.evaluate("Nexus.ui.legal.VERSION"), 'registro: la aceptación queda guardada en la cuenta')
+    check(page.locator('.legal-accept').count() == 0 and page.evaluate("Nexus.services.users.data().settings['legal.accepted']") == page.evaluate("Nexus.ui.legal.VERSION"), 'registro: la aceptación queda guardada en la cuenta')
 
     for r, txt in [('privacy', 'Responsable del tratamiento'), ('terms', 'Tu cuenta')]:
         page.goto(URL + '#/' + r); page.wait_for_timeout(300)
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     check(page.locator('.legal-accept .modal-x').count() == 0, 'cuenta existente: aviso de privacidad y términos que no se puede cerrar sin decidir')
     page.screenshot(path=str(SHOTS / 'legal_accept.png'))
     page.click('.legal-accept .modal-buttons .btn-primary'); page.wait_for_timeout(300)
-    check(page.evaluate("Nexus.services.users.data().meta.legal") == page.evaluate("Nexus.ui.legal.VERSION"), 'cuenta existente: aceptado y guardado')
+    check(page.evaluate("Nexus.services.users.data().settings['legal.accepted']") == page.evaluate("Nexus.ui.legal.VERSION"), 'cuenta existente: aceptado y guardado')
 
     check(not errs, 'sin errores de JavaScript' + ('' if not errs else ': ' + ' | '.join(errs[:3])))
     b.close()

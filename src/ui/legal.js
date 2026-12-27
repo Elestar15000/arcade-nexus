@@ -6,7 +6,7 @@ import { Nexus } from '../core/namespace.js';
      · Ventana con el texto desde la pantalla de acceso
      · Aceptación: casilla obligatoria al crear la cuenta y aviso
        único para las cuentas existentes cuando cambia la versión
-       (se guarda en data.meta.legal = VERSION).
+       (se guarda en los ajustes de la cuenta: «legal.accepted» = VERSION).
    Los datos del responsable salen de config.js (NEXUS_CONFIG.LEGAL).
    ============================================================ */
 (function () {
@@ -107,10 +107,12 @@ import { Nexus } from '../core/namespace.js';
     Nexus.ui.pages.privacy = page('privacy');
     Nexus.ui.pages.terms = page('terms');
 
-    const accepted = () => { const d = Nexus.services.users.data(); return !!d && d.meta && d.meta.legal === VERSION; };
+    // Va en los ajustes porque es lo que se envía al servidor (meta la calcula él y no se le manda: antes la aceptación
+    // se perdía al cerrar sesión y el aviso salía en cada entrada)
+    const accepted = () => { const d = Nexus.services.users.data(); return !!d && ((d.settings || {})['legal.accepted'] === VERSION || (d.meta || {}).legal === VERSION); };
     function markAccepted() {
         const U = Nexus.services.users, d = U.data(); if (!d) return;
-        d.meta.legal = VERSION; d.meta.legalAt = Date.now(); U.saveData();
+        d.settings = d.settings || {}; d.settings['legal.accepted'] = VERSION; d.settings['legal.at'] = Date.now(); U.saveData();
     }
 
     /** Cuentas existentes: aviso único (hasta aceptarlo) cuando hay una versión nueva. */
