@@ -57,6 +57,13 @@ with sync_playwright() as p:
     code3 = dismiss_recovery_code(pg)
     ok(code3 and code3 not in (code, code2), 'perfil: genera un código nuevo')
     pg.screenshot(path='/tmp/rc_profile.png')
+    # Cuenta sin código: al entrar se avisa (a los 2,5 s) y desde el aviso se puede crear
+    pg.evaluate("() => { const U = Nexus.services.users; U.lastRecoveryCode = ''; U.current().recovery = false; Nexus.bus.emit('user:login', U.current()); }")
+    try: pg.wait_for_selector('text=Protege tu cuenta', timeout=6000); nag = True
+    except Exception: nag = False
+    ok(nag, 'cuenta sin código: sale el aviso «Protege tu cuenta»')
+    if nag:
+        pg.click('.modal-overlay.active .modal-buttons .btn-primary'); pg.wait_for_selector('#rc-pw'); ok(True, 'el aviso lleva a crear el código')
     ok(not errs, 'sin errores JS ' + str(errs[:2]))
     b.close()
 print('\nFALLOS: %d' % bad if bad else '\nRESULT: OK'); sys.exit(1 if bad else 0)

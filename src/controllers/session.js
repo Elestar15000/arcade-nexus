@@ -38,6 +38,7 @@ bus.on('user:leaving', () => { if (Nexus.ui.router) Nexus.ui.router.reset(); });
 Nexus.controllers.session = {
     get limits() { return users().limits; },
     get lastRecoveryCode() { return users().lastRecoveryCode; },
+    current: () => users().current(),
     lastUsername: () => users().lastUsername(),
     passwordStrength: (pw) => users().passwordStrength(pw),
     validateName: (name) => users().validateName(name),
