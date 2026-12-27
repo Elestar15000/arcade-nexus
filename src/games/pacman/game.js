@@ -14,6 +14,8 @@
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
 import { kit } from '../shared/kit.js';
+import { arcadeFrame, frameTop, frameNav } from '../shared/arcade-frame.js';
+import { artHtml, artOf, drawArt, ghostSvg } from '../shared/arcade-art.js';
 export default (function () {
     'use strict';
 
@@ -112,7 +114,15 @@ export default (function () {
     const small = (id, rows) => ({ id, rows, exit: { x: 9, y: 7 }, home: { x: 9, y: 9 }, slots: [{ x: 8, y: 9 }, { x: 10, y: 9 }, { x: 9, y: 9 }], tunnel: 9, fruit: { x: 9, y: 11 }, ready: 10.5 });
     const MAZES = [small('a', MAZE_A), small('b', MAZE_B), small('c', MAZE_C)];
     const CLASSIC_MAZE = { id: 'classic', rows: MAZE_CLASSIC, exit: { x: 13, y: 11 }, home: { x: 13, y: 14 }, slots: [{ x: 11, y: 14 }, { x: 16, y: 14 }, { x: 13, y: 14 }], tunnel: 14, fruit: { x: 13, y: 17 }, ready: 17.5 };
-    const THEMES = ['#3b82f6', '#a855f7', '#10b981', '#f43f5e', '#f59e0b'];
+    // Colores del laberinto por nivel: [borde arriba, borde abajo, relleno arriba, relleno abajo, suelo arriba, suelo abajo]
+    const THEMES = [
+        ['#3de0f5', '#7c6bff', '#2456c9', '#3a2a9e', '#10154a', '#0b0d30'],
+        ['#ff8ad8', '#a879ff', '#9a2f9e', '#4b2ba8', '#241046', '#130a30'],
+        ['#7dffb2', '#00c9a7', '#0f8f6b', '#0b5a78', '#07303c', '#071a30'],
+        ['#ffb36b', '#ff5d7d', '#c23a5c', '#7a2580', '#35102f', '#1a0a2c'],
+        ['#ffe066', '#ff914d', '#c2671b', '#8a2f5c', '#33161f', '#180b2a']
+    ];
+    const THEME_CLASSIC = ['#5fa8ff', '#5b5bff', '#1f3fd0', '#2a1f9c', '#0c1240', '#090a2a'];
 
     // Dimensiones del laberinto actual (cambian con él)
     let W = 19, H = 21;
@@ -216,56 +226,67 @@ export default (function () {
         // ── Plantilla ───────────────────────────────────────
         build() {
             this.root.innerHTML = `
-            <div class="game ax-game pacman" style="--ax-accent:#facc15">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('pacman'), title: 'Pac-Man Nexus', pills: [
-                    { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
-                    { id: 'lives', icon: '❤️', init: '3', title: 'Vidas' },
-                    { id: 'level', icon: '🏁', init: '1', title: 'Nivel' }] })}
-                <div class="ax-body">
+            <div class="game ax-game af pacman nx-skin" style="--ax-accent:#facc15">
+                <div class="af-grid">
+                    ${frameTop([{ id: 'score', label: 'Puntos' }, { id: 'lives', label: 'Vidas' }, { id: 'level', label: 'Nivel' }])}
+                    <aside class="af-left">
+                        ${Kit.header({ emoji: Nexus.ui.icons.logo('pacman'), title: 'Pac-Man Nexus', pills: [
+                            { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
+                            { id: 'lives', icon: '❤️', init: '3', title: 'Vidas' },
+                            { id: 'level', icon: '🏁', init: '1', title: 'Nivel' }] })}
+                        <div class="ax-card af-tiles-card">
+                            <h3>📊 Partida</h3>
+                            <div class="pm-progress"><span>Pastillas</span><b id="pm-left">0</b><div class="ax-bar overflow-hidden"><i id="pm-bar"></i></div></div>
+                            <div class="af-tiles">
+                                <div class="af-tile t-cyan"><small>Fantasmas</small><b id="pm-eaten">0</b></div>
+                                <div class="af-tile t-violet pm-used"><small>Poderes</small><b id="pm-used">0</b></div>
+                                <div class="af-tile t-gold"><small>Mejor</small><b id="pm-best">0</b></div>
+                            </div>
+                            <div class="pm-fruits" id="pm-fruit-row"><span>Frutas</span><b id="pm-fruits">–</b></div>
+                        </div>
+                        ${Kit.mascot('¡Cómetelas todas!')}
+                    </aside>
                     <div class="ax-stage-wrap" id="pm-wrap">
                         <div class="ax-stage overflow-hidden" id="pm-stage">
                             <canvas id="pm-canvas" aria-label="Laberinto de Pac-Man Nexus"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="pm-toast" role="status"></div>
                         </div>
-                        <div class="ax-overlay overflow-y-auto" id="pm-overlay"></div>
                     </div>
-                    <aside class="ax-side">
+                    <aside class="af-right">
                         <div class="ax-card" id="pm-powers-card">
-                            <h3>⚡ Poderes <span class="pm-keys">Espacio · 1 · 2</span></h3>
+                            <h3>⚡ Poderes <small class="pm-keys">Espacio · 2</small></h3>
                             <div class="pm-slots" id="pm-slots"></div>
                             <div class="ax-chips" id="pm-effects"></div>
                         </div>
-                        <div class="ax-card">
-                            <h3>👾 Enemigos de este nivel</h3>
+                        <div class="ax-card pm-enemies-card">
+                            <h3>👾 Enemigos</h3>
                             <div class="pm-bestiary" id="pm-bestiary"></div>
                         </div>
-                        <div class="ax-card">
-                            <h3>Partida</h3>
-                            <div class="ax-rows">
-                                <div class="ax-row"><span>Pastillas</span><b id="pm-left">0</b></div>
-                                <div class="ax-row"><span>Fantasmas comidos</span><b id="pm-eaten">0</b></div>
-                                <div class="ax-row"><span>Poderes usados</span><b id="pm-used">0</b></div>
-                                <div class="ax-row"><span>Mejor (modo)</span><b id="pm-best">0</b></div>
-                                <div class="ax-row" id="pm-fruit-row"><span>Frutas</span><b id="pm-fruits">–</b></div>
+                        <div class="ax-card pm-guide-card">
+                            <h3 id="pm-guide-title"></h3>
+                            <div class="pm-guide" id="pm-guide"></div>
+                        </div>
+                        <div class="ax-touch pm-touch" id="pm-touch">
+                            <div class="ax-pad">
+                                <button type="button" class="up" data-act="up" aria-label="Arriba">▲</button>
+                                <button type="button" class="left" data-act="left" aria-label="Izquierda">◀</button>
+                                <button type="button" class="down-b" data-act="down" aria-label="Abajo">▼</button>
+                                <button type="button" class="right" data-act="right" aria-label="Derecha">▶</button>
                             </div>
                         </div>
                     </aside>
                 </div>
-                <div class="ax-touch pm-touch" id="pm-touch">
-                    <div class="ax-pad">
-                        <button type="button" class="up" data-act="up" aria-label="Arriba">▲</button>
-                        <button type="button" class="left" data-act="left" aria-label="Izquierda">◀</button>
-                        <button type="button" class="down-b" data-act="down" aria-label="Abajo">▼</button>
-                        <button type="button" class="right" data-act="right" aria-label="Derecha">▶</button>
-                    </div>
-                    <button type="button" data-act="p0" id="pm-t0" aria-label="Poder 1">—</button>
-                    <button type="button" data-act="p1" id="pm-t1" aria-label="Poder 2">—</button>
-                </div>
+                <div class="ax-overlay overflow-y-auto" id="pm-overlay"></div>
             </div>`;
             this.$ = (s) => this.root.querySelector(s);
             this.canvas = this.$('#pm-canvas');
             this.stage = this.$('#pm-stage');
             this.overlay = this.$('#pm-overlay');
+            this._frame = arcadeFrame(this.$('.af'), {
+                game: this, dpad: 'pacman.dpad', ratio: () => W / H, low: (w, h) => (h < 700 ? 118 : w > 600 ? 190 : 150),
+                steps: [['.pm-guide', 'tight'], ['.pm-guide-card', 'af-off'], ['.nx-mascot', 'af-off'], ['.pm-bestiary', 'tight'], ['.pm-fruits', 'af-off'], ['.pm-enemies-card h3', 'af-off'], ['.pm-bestiary', 'icons'], ['.af-tiles-card h3', 'af-off'], ['.pm-progress', 'af-off'],
+                    ['.pm-enemies-card', 'af-off'], ['#pm-powers-card', 'low'], ['.af-tiles-card', 'af-off'], ['#pm-powers-card h3', 'af-off'], ['#pm-effects', 'af-off']]
+            });
             this.fit = Kit.canvas(this.canvas, this.$('#pm-wrap'), this.stage, W * T, H * T);
             this.ctx = this.fit.ctx;
         }
@@ -308,8 +329,8 @@ export default (function () {
             this.mazeIdx = this.maze.id;
             const rows = this.maze.rows;
             W = rows[0].length; H = rows.length; EXIT = this.maze.exit; HOME = this.maze.home; SLOTS = this.maze.slots;
-            if (this.fit && (this.fit.lw !== W * T || this.fit.lh !== H * T)) { this.fit.lw = W * T; this.fit.lh = H * T; this.fit.resize(); }
-            this.theme = this.classic() ? '#2121de' : THEMES[(level - 1) % THEMES.length];
+            if (this.fit && (this.fit.lw !== W * T || this.fit.lh !== H * T)) { this.fit.lw = W * T; this.fit.lh = H * T; this._frame.update(); this.fit.resize(); }
+            this.theme = this.classic() ? THEME_CLASSIC : THEMES[(level - 1) % THEMES.length];
             this.dotsEaten = 0; this.fruit = null; this.fruitsShown = 0; this.dotTimer = 0;
             this.cells = rows.map(r => r.split(''));
             this.pelletsLeft = 0;
@@ -388,37 +409,59 @@ export default (function () {
             return { toExit: mk(EXIT.x, EXIT.y), toHome: mk(HOME.x, HOME.y) };
         }
 
-        renderWalls(rows, color) {
-            const key = this.mazeIdx + color + W;
+        /** Dibujo fijo del laberinto: suelo con rombos, muros redondeados de neón, puerta y bocas del túnel. */
+        renderWalls(rows, theme) {
+            const key = this.mazeIdx + theme[0] + W;
             this._wallCache = this._wallCache || {};
             if (this._wallCache[key]) return this._wallCache[key];
-            const S = 3, off = document.createElement('canvas');
-            off.width = W * T * S; off.height = H * T * S;
+            const S = 3, off = document.createElement('canvas'), CW = W * T, CH = H * T;
+            off.width = CW * S; off.height = CH * S;
             const c = off.getContext('2d');
             c.scale(S, S);
+            const grad = (a, b) => { const g = c.createLinearGradient(0, 0, CW * 0.35, CH); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+            c.fillStyle = grad(theme[4], theme[5]); c.fillRect(0, 0, CW, CH);
+            const glow = c.createRadialGradient(CW / 2, CH * 0.45, 10, CW / 2, CH * 0.45, CH * 0.6);
+            glow.addColorStop(0, Kit.rgba(theme[1], 0.3)); glow.addColorStop(1, Kit.rgba(theme[1], 0));
+            c.fillStyle = glow; c.fillRect(0, 0, CW, CH);
             const wall = (x, y) => y >= 0 && y < H && x >= 0 && x < W && rows[y][x] === '#';
-            const open = (x, y) => y >= 0 && y < H && x >= 0 && x < W && rows[y][x] !== '#';
+            // Muros: trazos gruesos que unen los centros de las casillas; al repetirlos cada vez más finos salen borde, relleno y brillo
+            const pass = (w, dy, style) => {
+                c.lineWidth = w; c.strokeStyle = style; c.fillStyle = style; c.lineCap = 'round'; c.lineJoin = 'round';
+                c.beginPath();
+                for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                    if (!wall(x, y)) continue;
+                    const X = (x + 0.5) * T, Y = (y + 0.5) * T + dy;
+                    c.moveTo(X, Y); c.lineTo(X + 0.01, Y);
+                    if (wall(x + 1, y)) { c.moveTo(X, Y); c.lineTo(X + T, Y); }
+                    if (wall(x, y + 1)) { c.moveTo(X, Y); c.lineTo(X, Y + T); }
+                    // los muros que tocan el borde llegan hasta él
+                    if (x === 0 && y && y < H - 1 && !wall(x, y - 1) !== !wall(x, y + 1)) { c.moveTo(X, Y); c.lineTo(X - T, Y); }
+                    if (x === W - 1 && y && y < H - 1 && !wall(x, y - 1) !== !wall(x, y + 1)) { c.moveTo(X, Y); c.lineTo(X + T, Y); }
+                }
+                c.stroke();
+                for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++)
+                    if (wall(x, y) && wall(x + 1, y) && wall(x, y + 1) && wall(x + 1, y + 1)) c.fillRect((x + 0.5) * T, (y + 0.5) * T + dy, T, T);
+            };
+            c.save(); c.shadowColor = theme[1]; c.shadowBlur = 26; pass(T * 0.7, 0, grad(theme[0], theme[1])); c.restore();
+            pass(T * 0.7, 2.4, 'rgba(4,4,24,.55)');
+            pass(T * 0.7, 0, grad(theme[0], theme[1]));
+            pass(T * 0.7 - 4.4, 0, grad(theme[2], theme[3]));
+            // Brillo: sólo en el canto de arriba y en los tramos verticales sueltos (no dentro de los bloques)
+            c.lineWidth = T * 0.14; c.strokeStyle = 'rgba(255,255,255,.2)'; c.beginPath();
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
                 if (!wall(x, y)) continue;
-                let adj = false;
-                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (open(x + dx, y + dy)) adj = true;
-                if (adj) { c.fillStyle = Kit.rgba(color, 0.13); c.fillRect(x * T, y * T, T, T); }
-            }
-            c.lineCap = 'round'; c.lineWidth = 2.2; c.strokeStyle = color; c.shadowColor = color; c.shadowBlur = 7;
-            c.beginPath();
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-                if (!wall(x, y)) continue;
-                const X = x * T, Y = y * T;
-                if (open(x, y - 1)) { c.moveTo(X, Y); c.lineTo(X + T, Y); }
-                if (open(x, y + 1)) { c.moveTo(X, Y + T); c.lineTo(X + T, Y + T); }
-                if (open(x - 1, y)) { c.moveTo(X, Y); c.lineTo(X, Y + T); }
-                if (open(x + 1, y)) { c.moveTo(X + T, Y); c.lineTo(X + T, Y + T); }
+                const X = (x + 0.5) * T, Y = (y + 0.5) * T - T * 0.14;
+                if (wall(x + 1, y) && !(wall(x, y - 1) && wall(x + 1, y - 1))) { c.moveTo(X, Y); c.lineTo(X + T, Y); }
+                if (wall(x, y + 1) && !(wall(x - 1, y) && wall(x - 1, y + 1)) && !(wall(x + 1, y) && wall(x + 1, y + 1))) { c.moveTo(X, Y); c.lineTo(X, Y + T); }
             }
             c.stroke();
-            c.strokeStyle = '#f9a8d4'; c.shadowColor = '#f9a8d4'; c.lineWidth = 3;
-            c.beginPath();
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (rows[y][x] === '-') { c.moveTo(x * T + 2, y * T + T / 2); c.lineTo(x * T + T - 2, y * T + T / 2); }
-            c.stroke();
+            // Puerta de la casa
+            c.lineCap = 'round'; c.strokeStyle = '#ff8ad8'; c.shadowColor = '#ff5fae'; c.shadowBlur = 22; c.lineWidth = 4.5;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (rows[y][x] === '-') { c.beginPath(); c.moveTo(x * T + 1, y * T + T / 2); c.lineTo(x * T + T - 1, y * T + T / 2); c.stroke(); }
+            c.shadowBlur = 0;
+            // Bocas del túnel
+            const ty = this.maze.tunnel * T;
+            for (const [x0, x1] of [[0, T * 1.7], [CW, CW - T * 1.7]]) { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, 'rgba(255,212,59,.65)'); g.addColorStop(1, 'rgba(255,212,59,0)'); c.fillStyle = g; c.fillRect(Math.min(x0, x1), ty + 3, T * 1.7, T - 6); }
             this._wallCache[key] = off;
             return off;
         }
@@ -918,11 +961,8 @@ export default (function () {
                 if (k === '2') { this.usePower(1); e.preventDefault(); }
             };
             document.addEventListener('keydown', this.onKeyDown);
-            Kit.swipe(this.stage, (d) => { if (d !== 'tap') this.setDir(d); });
-            this.unsubTouch = Kit.touchLayout(this.root.querySelector('.ax-game'), this.$('#pm-touch'), this.stage, 'pacman.dpad');
-            Kit.touchButtons(this.$('#pm-touch'), (a) => {
-                if (a === 'p0') this.usePower(0); else if (a === 'p1') this.usePower(1); else this.setDir(a);
-            });
+            Kit.swipe(this.$('.af-grid'), (d) => { if (d !== 'tap') this.setDir(d); });     // se desliza en cualquier parte de la pantalla
+            Kit.touchButtons(this.$('#pm-touch'), (a) => this.setDir(a));
             this.$('#pm-slots').addEventListener('click', (e) => {
                 const b = e.target.closest('[data-slot]');
                 if (b) this.usePower(parseInt(b.dataset.slot, 10));
@@ -953,16 +993,23 @@ export default (function () {
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
-                    <button class="btn btn-ghost" data-do="menu" type="button">☰ Menú</button>
-                </div></div>`;
+                    <button class="btn btn-ghost" data-do="menu" type="button">🎮 Modos</button>
+                </div>${frameNav}</div>`;
         }
         resume() { if (this.state !== 'paused') return; this.state = 'playing'; this.overlay.hidden = true; }
 
         /** En Clásico no hay poderes: se ocultan sus ranuras (antes salían vacías «—»). */
         syncModeUi() {
-            const none = !this.mode.items;
-            const card = this.$('#pm-powers-card'); if (card) card.hidden = none;
-            ['#pm-t0', '#pm-t1'].forEach(s => { const b = this.$(s); if (b) b.hidden = none; });
+            this.root.querySelector('.af').classList.toggle('pm-plain', !this.mode.items);
+            const card = this.$('#pm-powers-card'); if (card) card.hidden = !this.mode.items;
+            // Guía: qué puede salir en el mapa (poderes, o las frutas del Clásico con sus puntos)
+            const gd = this.$('#pm-guide'), kind = this.mode.items ? 'p' : 'f';
+            if (gd && gd.dataset.kind !== kind) {
+                gd.dataset.kind = kind; this.$('#pm-guide-title').textContent = kind === 'p' ? '🎁 En el mapa' : '🍒 Frutas';
+                gd.innerHTML = kind === 'p' ? Object.entries(POWERS).map(([k, p]) => `<div class="pm-g" title="${esc(p.desc)}">${artHtml(k)}<b>${p.name}</b><small>${esc(p.desc)}</small></div>`).join('')
+                    : FRUITS.map(f => `<div class="pm-g" title="Desde el nivel ${f.from}">${artHtml(artOf(f.emoji))}<b>${formatNumber(f.pts)}</b><small>${f.name} · desde el nivel ${f.from}</small></div>`).join('');
+            }
+            if (this._frame) this._frame.fit();
         }
 
         showMenu() {
@@ -971,9 +1018,10 @@ export default (function () {
             const gs = arcade.stats('pacman');
             const ms = gs.byMode[this.mode.id];
             const best = ms ? `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts` : 'Aún sin récord';
-            const bestiary = ORDER.map(id => `<li><span class="pm-dot" style="background:${GHOSTS[id].color}"></span><b>${GHOSTS[id].name}</b> — ${GHOSTS[id].desc}</li>`).join('');
-            const powers = Object.values(POWERS).map(p => `<li>${p.icon} <b>${p.name}</b> — ${p.desc}</li>`).join('');
+            const bestiary = ORDER.map(id => `<li>${artHtml(ghostSvg(GHOSTS[id].color, id))}<span><b>${GHOSTS[id].name}</b> — ${GHOSTS[id].desc}</span></li>`).join('');
+            const powers = Object.entries(POWERS).map(([k, p]) => `<li>${artHtml(k)}<span><b>${p.name}</b> — ${p.desc}</span></li>`).join('');
             this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="af-hero" aria-hidden="true">${['blinky', 'pinky', 'inky', 'clyde'].map(id => artHtml(ghostSvg(GHOSTS[id].color, id))).join('')}</div>
                 <h2 class="ax-big m-0">PAC-MAN NEXUS</h2>
                 <p class="ax-sub">Laberinto clásico con poderes y enemigos con personalidad</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
@@ -983,10 +1031,11 @@ export default (function () {
                     <li>Los <b>poderes</b> aparecen en el mapa (modos Nexus y Horda) y se guardan en 2 ranuras; con las dos llenas, el nuevo se activa al instante. Caducan si no los recoges.</li>
                     <li>Vida extra cada 10.000 puntos.</li>
                 </ul></details>
-                <details class="ax-help text-start"><summary>👾 Bestiario (8 enemigos)</summary><ul>${bestiary}</ul></details>
-                <details class="ax-help text-start"><summary>⚡ Poderes (7)</summary><ul>${powers}</ul></details>
+                <details class="ax-help text-start"><summary>👾 Bestiario (8 enemigos)</summary><ul class="af-list">${bestiary}</ul></details>
+                <details class="ax-help text-start"><summary>⚡ Poderes (7)</summary><ul class="af-list">${powers}</ul></details>
                 <div class="ax-best">${best}</div>
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="start" type="button">▶ Jugar · ${esc(this.mode.label)}</button></div>
+                ${frameNav}
             </div>`;
         }
 
@@ -1045,38 +1094,29 @@ export default (function () {
         draw() {
             const ctx = this.ctx, CW = W * T, CH = H * T;
             ctx.clearRect(0, 0, CW, CH);
-            ctx.fillStyle = '#05050d'; ctx.fillRect(0, 0, CW, CH);
-            const flash = this.state === 'clear' && Math.floor(this.t * 6) % 2 === 0;
-            ctx.globalAlpha = flash ? 0.35 : 1;
             if (this.wallImg) ctx.drawImage(this.wallImg, 0, 0, CW, CH);
-            ctx.globalAlpha = 1;
+            if (this.state === 'clear' && Math.floor(this.t * 6) % 2 === 0) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.6; ctx.drawImage(this.wallImg, 0, 0, CW, CH); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
 
-            // Pastillas
+            // Pastillas (las grandes son el rombo de la marca)
+            const P = this.pelletArt();
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
                 const c = this.cells[y][x];
-                if (c === '.') { ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc((x + 0.5) * T, (y + 0.5) * T, 2.2, 0, Math.PI * 2); ctx.fill(); }
-                else if (c === 'o') {
-                    const r = 5.2 + Math.sin(this.t * 7) * 1.4;
-                    ctx.fillStyle = '#fff7c2'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10;
-                    ctx.beginPath(); ctx.arc((x + 0.5) * T, (y + 0.5) * T, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-                }
+                if (c === '.') ctx.drawImage(P.dot, (x + 0.5) * T - 8, (y + 0.5) * T - 8, 16, 16);
+                else if (c === 'o') { const s = 34 + Math.sin(this.t * 6 + x) * 4; ctx.drawImage(P.big, (x + 0.5) * T - s / 2, (y + 0.5) * T - s / 2, s, s); }
             }
 
             // Objetos de poder
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             for (const it of this.items) {
                 if (it.life < 3 && Math.floor(this.t * 8) % 2) continue;
-                const x = (it.tx + 0.5) * T, y = (it.ty + 0.5) * T + Math.sin(this.t * 4 + it.tx) * 1.5;
-                ctx.fillStyle = 'rgba(250,204,21,.18)'; ctx.beginPath(); ctx.arc(x, y, 11 + Math.sin(this.t * 5) * 1.5, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5; ctx.stroke();
-                Nexus.ui.icons.draw(ctx, POWERS[it.kind].icon, x, y, 14, '#fde047');
+                const x = (it.tx + 0.5) * T, y = (it.ty + 0.5) * T + Math.sin(this.t * 4 + it.tx) * 1.5, g = ctx.createRadialGradient(x, y, 3, x, y, 19);
+                g.addColorStop(0, 'rgba(255,240,170,.75)'); g.addColorStop(1, 'rgba(255,212,59,0)');
+                ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 19, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 14.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, it.life / 13)); ctx.stroke();
+                drawArt(ctx, it.kind, x, y, 23);
             }
             // Fruta del nivel (Clásico)
-            if (this.fruit && !(this.fruit.life < 2 && Math.floor(this.t * 8) % 2)) {
-                const x = (this.fruit.x + 0.5) * T, y = (this.fruit.y + 0.5) * T;
-                ctx.font = `${T * 0.9}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText(this.fruit.emoji, x, y + 1);
-            }
+            if (this.fruit && !(this.fruit.life < 2 && Math.floor(this.t * 8) % 2)) drawArt(ctx, artOf(this.fruit.emoji), (this.fruit.x + 0.5) * T, (this.fruit.y + 0.5) * T + Math.sin(this.t * 4) * 1.2, 28);
 
             // Telegrafía del Saltarín
             for (const g of this.ghosts) if (g.dest && g.tele > 0) {
@@ -1100,7 +1140,7 @@ export default (function () {
             }
 
             // Partículas y textos
-            for (const p of this.particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+            for (const p of this.particles) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * 0.65, 0, 7); ctx.fill(); }
             ctx.globalAlpha = 1;
             ctx.font = '800 13px Orbitron, system-ui, sans-serif';
             for (const f of this.floaters) {
@@ -1113,10 +1153,10 @@ export default (function () {
                 ctx.font = '800 20px Orbitron, system-ui, sans-serif';
                 const ry = ((this.maze && this.maze.ready) || 10.5) * T + 2;
                 ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText('¡LISTO!', CW / 2, ry);
-                ctx.fillStyle = '#facc15'; ctx.fillText('¡LISTO!', CW / 2, ry);
+                ctx.fillStyle = '#ffd43b'; ctx.fillText('¡LISTO!', CW / 2, ry);
                 if (this.banner) {
                     ctx.save(); ctx.globalAlpha = Math.min(1, this.banner.t * 2);
-                    ctx.fillStyle = 'rgba(5,5,14,.78)'; ctx.fillRect(0, CH / 2 - 52, CW, 104);
+                    const bn = ctx.createLinearGradient(0, 0, CW, 0); bn.addColorStop(0, 'rgba(88,66,214,0)'); bn.addColorStop(0.5, 'rgba(60,40,170,.96)'); bn.addColorStop(1, 'rgba(88,66,214,0)'); ctx.fillStyle = bn; ctx.fillRect(0, CH / 2 - 52, CW, 104);
                     ctx.font = '800 34px Orbitron, system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                     ctx.fillText(this.banner.text, CW / 2, CH / 2 - (this.banner.sub ? 14 : 0));
                     if (this.banner.sub) { ctx.font = '600 16px Inter, system-ui, sans-serif'; ctx.fillStyle = '#fde047'; ctx.fillText(this.banner.sub, CW / 2, CH / 2 + 22); }
@@ -1127,7 +1167,7 @@ export default (function () {
 
         drawPac(ctx) {
             const pac = this.pac, pp = this.pacPos();
-            const x = (pp.x + 0.5) * T, y = (pp.y + 0.5) * T, r = T * 0.42;
+            const x = (pp.x + 0.5) * T, y = (pp.y + 0.5) * T, r = T * 0.52;
             let ang = Math.atan2(pac.face.y, pac.face.x);
             let open = (pac.dx || pac.dy) ? Math.abs(Math.sin(pac.mouth)) * 0.85 : 0.18;
             let alpha = 1;
@@ -1143,12 +1183,19 @@ export default (function () {
             ctx.globalAlpha = alpha;
             if (pac.turbo > 0) { ctx.strokeStyle = 'rgba(250,204,21,.5)'; ctx.lineWidth = 2; for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(x - pac.face.x * (r + i * 5), y - pac.face.y * (r + i * 5) - 4); ctx.lineTo(x - pac.face.x * (r + i * 5 + 6), y - pac.face.y * (r + i * 5 + 6) - 4); ctx.stroke(); } }
             if (pac.magnet > 0) { ctx.strokeStyle = 'rgba(244,114,182,.35)'; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(x, y, 3 * T, this.t, this.t + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-            ctx.fillStyle = '#facc15'; ctx.shadowColor = '#facc15'; ctx.shadowBlur = 10;
+            const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
+            body.addColorStop(0, '#fff6b0'); body.addColorStop(0.45, '#ffd93b'); body.addColorStop(1, '#ff9f1a');
+            ctx.fillStyle = body; ctx.shadowColor = '#ffd43b'; ctx.shadowBlur = 16;
             ctx.beginPath();
-            ctx.moveTo(x, y);
+            ctx.moveTo(x - Math.cos(ang) * r * 0.12, y - Math.sin(ang) * r * 0.12);
             ctx.arc(x, y, r, ang + open * 0.5, ang + Math.PI * 2 - open * 0.5);
             ctx.closePath(); ctx.fill();
-            ctx.shadowBlur = 0;
+            ctx.shadowBlur = 0; ctx.lineJoin = 'round'; ctx.strokeStyle = '#8a3d00'; ctx.lineWidth = 1.3; ctx.stroke();
+            if (this.state !== 'dying') {      // ojo: siempre hacia arriba, también al ir a la izquierda
+                const up = Math.cos(ang) < -0.5 ? 1 : -1, ea = ang + up * 1.12, ex = x + Math.cos(ea) * r * 0.55, ey = y + Math.sin(ea) * r * 0.55;
+                ctx.fillStyle = '#2a1238'; ctx.beginPath(); ctx.arc(ex, ey, r * 0.17, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + r * 0.05, ey - r * 0.06, r * 0.065, 0, Math.PI * 2); ctx.fill();
+            }
             if (pac.shield > 0) {
                 ctx.strokeStyle = `rgba(103,232,249,${0.55 + 0.35 * Math.sin(this.t * 8)})`; ctx.lineWidth = 2.5;
                 ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.stroke();
@@ -1161,7 +1208,7 @@ export default (function () {
             const x = (gp.x + 0.5) * T + (g.state === 'house' && g.i > 3 ? (g.i - 3) * 3 : 0), y = (gp.y + 0.5) * T;
             const info = GHOSTS[g.id];
             const big = g.id === 'brute' ? 1.1 : 1;
-            const r = T * 0.44 * big;
+            const r = T * 0.52 * big;
             let color = info.color, alpha = this.ghostVisible(g);
             const fr = g.fright > 0 && g.id !== 'brute' && g.state !== 'eyes';
             if (fr) color = (g.fright < 2 && Math.floor(this.t * 8) % 2) ? '#f8fafc' : '#2f3dff';
@@ -1169,7 +1216,9 @@ export default (function () {
             ctx.save();
             ctx.globalAlpha = (this.pac.phase > 0 && g.state !== 'eyes') ? Math.min(alpha, 0.55) : alpha;
             if (g.state !== 'eyes') {
-                ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = g.id === 'specter' ? 14 : 8;
+                const gr = ctx.createLinearGradient(x - r, y - r, x + r * 0.6, y + r);
+                gr.addColorStop(0, Kit.mix(color, '#ffffff', 0.45)); gr.addColorStop(0.45, color); gr.addColorStop(1, Kit.mix(color, '#2a0f5e', 0.38));
+                ctx.fillStyle = gr; ctx.shadowColor = color; ctx.shadowBlur = g.id === 'specter' ? 20 : 13;
                 ctx.beginPath();
                 ctx.arc(x, y - r * 0.1, r, Math.PI, 0);
                 ctx.lineTo(x + r, y + r * 0.85);
@@ -1180,7 +1229,9 @@ export default (function () {
                     ctx.quadraticCurveTo(sx - w * 0.75, y + r * 1.15, sx - w, y + r * 0.85);
                 }
                 ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
-                if (g.id === 'brute') { ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2; ctx.stroke(); }
+                ctx.strokeStyle = 'rgba(20,10,50,.75)'; ctx.lineWidth = 1.2; ctx.stroke();
+                ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y - r * 0.1, r * 0.72, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
+                if (!fr) this.drawTrait(ctx, g.id, x, y, r);
             }
             // Ojos
             const look = fr ? { x: 0, y: 0 } : { x: g.dx, y: g.dy };
@@ -1196,38 +1247,60 @@ export default (function () {
                     ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.arc(x + s * r * 0.38 + look.x * r * 0.13, y - r * 0.2 + look.y * r * 0.15, r * 0.14, 0, Math.PI * 2); ctx.fill();
                 }
             }
-            // Marcas de tipo
-            if (g.state !== 'eyes' && !fr) {
-                ctx.font = `${Math.floor(r * 0.7)}px system-ui, "Segoe UI Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                if (g.stun > 0) Nexus.ui.icons.draw(ctx, 'snowflake', x, y - r * 1.15, r * 0.9, '#7dd3fc');
-                else if (g.id === 'jumper') ctx.fillText('✦', x, y + r * 0.3);
-                else if (g.id === 'shadow') { ctx.fillStyle = 'rgba(15,23,42,.55)'; ctx.fillRect(x - r * 0.55, y + r * 0.2, r * 1.1, r * 0.22); }
-            }
+            if (g.stun > 0 && g.state !== 'eyes') drawArt(ctx, 'freeze', x, y - r * 1.05, r * 1.1);
             ctx.restore();
+        }
+
+        /** Rasgo de cada fantasma: gorra, lazo, casco… para reconocerlos también sin el color. */
+        drawTrait(ctx, id, x, y, r) {
+            const top = y - r * 1.02;
+            if (id === 'pinky') { ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x - r * 0.5, top - r * 0.28); ctx.lineTo(x - r * 0.5, top + r * 0.28); ctx.closePath(); ctx.moveTo(x, top); ctx.lineTo(x + r * 0.5, top - r * 0.28); ctx.lineTo(x + r * 0.5, top + r * 0.28); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ff914d'; ctx.beginPath(); ctx.arc(x, top, r * 0.17, 0, 7); ctx.fill(); }
+            else if (id === 'clyde') { ctx.fillStyle = '#4b8dff'; ctx.beginPath(); ctx.arc(x, y - r * 0.62, r * 0.62, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.fillRect(x + r * 0.2, y - r * 0.72, r * 0.8, r * 0.16); }
+            else if (id === 'brute' || id === 'shadow') { ctx.fillStyle = id === 'brute' ? '#ffd43b' : '#27304f'; ctx.beginPath(); ctx.arc(x, y - r * 0.12, r, Math.PI * 1.08, Math.PI * 1.92); ctx.closePath(); ctx.fill(); if (id === 'brute') { ctx.fillStyle = '#b9770b'; ctx.fillRect(x - r * 0.09, y - r * 1.12, r * 0.18, r * 0.62); } }
+            else if (id === 'jumper') { ctx.fillStyle = '#fff6bf'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = r * (i % 2 ? 0.13 : 0.32); ctx.lineTo(x + Math.cos(a) * q, y + r * 0.48 + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
+            else if (id === 'blinky') { ctx.strokeStyle = '#5c0b16'; ctx.lineWidth = r * 0.17; ctx.beginPath(); ctx.moveTo(x - r * 0.68, y - r * 0.72); ctx.lineTo(x - r * 0.16, y - r * 0.48); ctx.moveTo(x + r * 0.68, y - r * 0.72); ctx.lineTo(x + r * 0.16, y - r * 0.48); ctx.stroke(); }
+        }
+
+        /** Pastilla y píldora ya dibujadas (se pintan cientos por fotograma). */
+        pelletArt() {
+            if (this._pellets) return this._pellets;
+            const mk = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n * 4; const x = c.getContext('2d'); x.scale(4, 4); x.translate(n / 2, n / 2); f(x); return c; };
+            this._pellets = {
+                dot: mk(16, (c) => { c.shadowColor = '#ffb51f'; c.shadowBlur = 14; c.fillStyle = '#ffe9a3'; c.beginPath(); c.arc(0, 0, 2.7, 0, 7); c.fill(); }),
+                big: mk(34, (c) => {
+                    c.rotate(Math.PI / 4); c.shadowColor = '#ffd43b'; c.shadowBlur = 34;
+                    const g = c.createLinearGradient(-7, -7, 7, 7); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffd43b'); g.addColorStop(1, '#ff914d');
+                    c.fillStyle = g; Kit.roundRect(c, -7, -7, 14, 14, 3.6); c.fill(); c.shadowBlur = 0;
+                    c.fillStyle = '#7a4bff'; Kit.roundRect(c, -2.6, -2.6, 5.2, 5.2, 1.4); c.fill();
+                })
+            };
+            return this._pellets;
         }
 
         // ── Panel / píldoras ────────────────────────────────
         updateAll() { this.updatePills(); this.updateSide(); this.updateSlots(); this.updateEffects(); }
         updatePills() {
-            const set = (id, v) => { const el = this.root.querySelector(`[data-pill="${id}"]`); if (el) el.textContent = v; };
+            const set = (id, v) => { this.root.querySelectorAll(`[data-pill="${id}"]`).forEach(el => { el.textContent = v; }); };
             set('score', formatNumber(this.score)); set('lives', this.lives); set('level', this.level);
         }
         updateSide() {
             const set = (id, v) => { const el = this.$('#' + id); if (el) el.textContent = v; };
             set('pm-left', `${this.pelletsLeft} / ${this.pelletsTotal}`);
+            const bar = this.$('#pm-bar'); if (bar) bar.style.width = (100 - 100 * this.pelletsLeft / Math.max(1, this.pelletsTotal)) + '%';
             set('pm-eaten', this.stats.eaten);
             set('pm-used', this.stats.powersUsed);
             // Últimas frutas comidas (como en el marcador del original)
             const fr = this.$('#pm-fruit-row'); if (fr) fr.hidden = !this.classic();
-            set('pm-fruits', (this.eatenFruits || []).join(' ') || '–');
+            const fe = this.$('#pm-fruits'), fh = (this.eatenFruits || []).map(f => artHtml(artOf(f))).join('') || '–';
+            if (fe && this._fh !== fh) { this._fh = fh; fe.innerHTML = fh; }
         }
         updateSlots() {
             const el = this.$('#pm-slots');
             if (!el) return;
+            const key = (i) => `<kbd>${i === 0 ? 'Espacio' : '2'}</kbd>`;
             el.innerHTML = this.slots.map((k, i) => k
-                ? `<button type="button" class="pm-slot on" data-slot="${i}" title="${esc(POWERS[k].desc)}"><span class="pm-slot-icon">${POWERS[k].icon}</span><span class="pm-slot-name fw-bold">${esc(POWERS[k].name)}</span><kbd>${i === 0 ? 'Espacio' : '2'}</kbd></button>`
-                : `<button type="button" class="pm-slot" data-slot="${i}" disabled><span class="pm-slot-icon">·</span><span class="pm-slot-name fw-bold">Vacía</span><kbd>${i === 0 ? 'Espacio' : '2'}</kbd></button>`).join('');
-            this.slots.forEach((k, i) => { const b = this.$('#pm-t' + i); if (b) { b.textContent = k ? POWERS[k].icon : '·'; b.classList.toggle('empty', !k); } });
+                ? `<button type="button" class="pm-slot on" data-slot="${i}" title="${esc(POWERS[k].desc)}">${artHtml(k)}<span class="pm-slot-name fw-bold">${esc(POWERS[k].name)}</span>${key(i)}</button>`
+                : `<button type="button" class="pm-slot" data-slot="${i}" disabled><span class="pm-slot-q">${i + 1}</span><span class="pm-slot-name fw-bold">Vacía</span>${key(i)}</button>`).join('');
         }
         updateEffects() {
             const pac = this.pac, chips = [];
@@ -1245,7 +1318,9 @@ export default (function () {
         updateBestiary() {
             const el = this.$('#pm-bestiary');
             if (!el) return;
-            el.innerHTML = this.roster.map(id => `<div class="pm-enemy" title="${esc(GHOSTS[id].desc)}"><span class="pm-dot" style="background:${GHOSTS[id].color}"></span><b>${GHOSTS[id].name}</b><small>${esc(GHOSTS[id].desc)}</small></div>`).join('');
+            el.innerHTML = this.roster.map(id => `<div class="pm-enemy" title="${esc(GHOSTS[id].desc)}">${artHtml(ghostSvg(GHOSTS[id].color, id))}<b>${GHOSTS[id].name}</b><small>${esc(GHOSTS[id].desc)}</small></div>`).join('');
+            el.style.setProperty('--n', this.roster.length);
+            if (this._frame) this._frame.fit();
         }
         updateRecords() {
             const ms = arcade.stats('pacman').byMode[this.mode.id];
@@ -1260,7 +1335,7 @@ export default (function () {
         }
 
         destroy() {
-            if (this.unsubTouch) this.unsubTouch();
+            this._frame.destroy();
             if (this.run) this.run.stop();
             this.destroyed = true;
             this.loop.destroy();

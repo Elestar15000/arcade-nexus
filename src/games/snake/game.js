@@ -13,10 +13,14 @@
        que compiten por la comida y se pueden cazar) y Zona (la arena se
        llena de lava y se encoge).
    Movimiento por casillas con interpolación suave.
+   En vertical el tablero se ve girado (19 × 25): sólo cambia el dibujo y
+   la entrada (view / viewDir); las casillas y las reglas son las mismas.
    ============================================================ */
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
 import { kit } from '../shared/kit.js';
+import { arcadeFrame, frameTop, frameNav } from '../shared/arcade-frame.js';
+import { artHtml, drawArt } from '../shared/arcade-art.js';
 export default (function () {
     'use strict';
 
@@ -26,6 +30,7 @@ export default (function () {
     // ── Datos ───────────────────────────────────────────────
     const GW = 25, GH = 19, CELL = 28;
     const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+    const FLIP = { up: 'left', left: 'up', down: 'right', right: 'down' };      // direcciones con el tablero girado
     const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
     const DIR_NAMES = ['up', 'right', 'down', 'left'];
 
@@ -58,8 +63,11 @@ export default (function () {
             base: 0.13, min: 0.075, apples: 1, powers: true, skills: true, zone: true }
     ];
 
-    const PLAYER_COLORS = ['#4ade80', '#0f766e'];
-    const RIVAL_COLORS = [['#fb923c', '#9a3412'], ['#e879f9', '#701a75'], ['#38bdf8', '#075985']];
+    // [cabeza, cola, dibujo del lomo]
+    const PLAYER_COLORS = ['#6dff9a', '#00b8c4', '#fff27a'];
+    const RIVAL_COLORS = [['#ffa04d', '#e0336b', '#ffe066'], ['#ff7ae0', '#7a3df0', '#ffd0f5'], ['#ffd43b', '#ff5d3b', '#fff6bf']];
+    // Suelo de cada modo: [casilla A, casilla B, luz]
+    const FLOORS = { classic: ['#143a5c', '#174468', '#3de0f5'], evolve: ['#26236b', '#2d2a7c', '#a879ff'], rival: ['#3a1f63', '#432573', '#ff6bc8'], zone: ['#432048', '#4d2652', '#ff914d'] };
 
     const key = (x, y) => x + ',' + y;
     const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -105,64 +113,79 @@ export default (function () {
         // ── Plantilla ───────────────────────────────────────
         build() {
             this.root.innerHTML = `
-            <div class="game ax-game snake nx-skin" style="--ax-accent:#22c55e">
-                ${Kit.header({ emoji: Nexus.ui.icons.logo('snake'), title: 'Snake Neón', hero: { badge: 'Clásico', sub: 'Desliza, esquiva y consigue la mejor puntuación' }, pills: [
-                    { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
-                    { id: 'length', icon: '📏', init: '3', title: 'Longitud' },
-                    { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
-                <div class="ax-body">
+            <div class="game ax-game af snake nx-skin" style="--ax-accent:#22c55e">
+                <div class="af-grid">
+                    ${frameTop([{ id: 'score', label: 'Puntos' }, { id: 'length', label: 'Longitud' }, { id: 'time', label: 'Tiempo' }])}
+                    <aside class="af-left">
+                        ${Kit.header({ emoji: Nexus.ui.icons.logo('snake'), title: 'Snake Neón', hero: { badge: 'Clásico' }, pills: [
+                            { id: 'score', icon: '💎', init: '0', title: 'Puntos' },
+                            { id: 'length', icon: '📏', init: '3', title: 'Longitud' },
+                            { id: 'time', icon: '⏱️', init: '00:00', title: 'Tiempo' }] })}
+                        <div class="ax-card af-tiles-card">
+                            <h3>📊 Partida</h3>
+                            <div class="af-tiles">
+                                <div class="af-tile t-pink sn-pow"><small>Racha</small><b id="sn-combo">–</b></div>
+                                <div class="af-tile t-violet sn-pow"><small>Multi</small><b id="sn-mult">×1</b></div>
+                                <div class="af-tile t-green"><small>Frutas</small><b id="sn-apples">0</b></div>
+                                <div class="af-tile t-cyan" id="sn-extra-row"><small id="sn-extra-label">Rivales</small><b id="sn-extra">0</b></div>
+                                <div class="af-tile t-gold"><small>Mejor</small><b id="sn-best">0</b></div>
+                            </div>
+                        </div>
+                        ${Kit.mascot('¡A por el récord!')}
+                    </aside>
                     <div class="ax-stage-wrap" id="sn-wrap">
                         <div class="ax-stage overflow-hidden" id="sn-stage">
                             <canvas id="sn-canvas" aria-label="Tablero de Snake Neón"></canvas>
                             <div class="ax-toast fw-bold text-nowrap overflow-hidden" id="sn-toast" role="status"></div>
                         </div>
-                        <div class="ax-overlay overflow-y-auto" id="sn-overlay"></div>
                     </div>
-                    <aside class="ax-side">
-                        ${Kit.mascot('¡A por el récord!')}
-                        <div class="ax-card">
-                            <h3>📊 Partida</h3>
-                            <div class="ax-rows">
-                                <div class="ax-row"><span>Racha</span><b id="sn-combo">–</b></div>
-                                <div class="ax-row"><span>Multiplicador</span><b id="sn-mult">×1</b></div>
-                                <div class="ax-row"><span>Frutas</span><b id="sn-apples">0</b></div>
-                                <div class="ax-row" id="sn-extra-row"><span id="sn-extra-label">Rivales cazados</span><b id="sn-extra">0</b></div>
-                                <div class="ax-row"><span>Mejor</span><b id="sn-best">0</b></div>
-                            </div>
-                        </div>
+                    <aside class="af-right" id="sn-touch">
                         <div class="ax-card" id="sn-skill-card">
                             <h3>⚡ Energía</h3>
                             <div class="ax-bar overflow-hidden"><i id="sn-energy"></i></div>
-                            <div class="ax-btn-row">
-                                <button class="btn btn-ghost" id="sn-btn-hop" type="button" title="Salta 3 casillas por encima de lo que haya (Z)">🦘 Salto · ${HOP_COST}</button>
+                            <div class="sn-acts">
+                                <button class="sn-act sn-turbo" data-act="turbo" type="button" title="Mantén pulsado: el doble de rápido y puntos ×1,5">${artHtml('turbo')}<span><b>Turbo</b><small>Mantén</small></span><kbd>Espacio</kbd></button>
+                                <button class="sn-act sn-hop" data-act="hop" id="sn-btn-hop" type="button" title="Salta 3 casillas por encima de lo que haya">${artHtml('hop')}<span><b>Salto</b><small>${HOP_COST} de energía</small></span><kbd>Z</kbd></button>
                             </div>
-                            <p class="ax-hint"><kbd>Espacio</kbd> mantenido = ⚡ Turbo (puntos ×1,5).</p>
                             <div class="ax-chips" id="sn-effects"></div>
                         </div>
-                        <details class="ax-card sn-legend-card" id="sn-legend-card">
-                            <summary><h3>🍽️ Frutas y poderes</h3></summary>
+                        <div class="ax-touch"><div class="ax-pad">
+                            <button type="button" class="up" data-act="up" aria-label="Arriba">▲</button>
+                            <button type="button" class="left" data-act="left" aria-label="Izquierda">◀</button>
+                            <button type="button" class="down-b" data-act="down" aria-label="Abajo">▼</button>
+                            <button type="button" class="right" data-act="right" aria-label="Derecha">▶</button>
+                        </div></div>
+                        <div class="ax-card sn-legend-card" id="sn-legend-card">
+                            <h3>🍽️ Frutas y poderes</h3>
                             <div class="sn-legend" id="sn-legend"></div>
-                        </details>
+                        </div>
                     </aside>
                 </div>
-                <div class="ax-touch sn-touch" id="sn-touch">
-                    <div class="ax-pad">
-                        <button type="button" class="up" data-act="up" aria-label="Arriba">▲</button>
-                        <button type="button" class="left" data-act="left" aria-label="Izquierda">◀</button>
-                        <button type="button" class="down-b" data-act="down" aria-label="Abajo">▼</button>
-                        <button type="button" class="right" data-act="right" aria-label="Derecha">▶</button>
-                    </div>
-                    <button type="button" data-act="turbo" aria-label="Turbo">⚡</button>
-                    <button type="button" data-act="hop" aria-label="Salto">🦘</button>
-                </div>
+                <div class="ax-overlay overflow-y-auto" id="sn-overlay"></div>
             </div>`;
             this.$ = (s) => this.root.querySelector(s);
             this.canvas = this.$('#sn-canvas');
             this.stage = this.$('#sn-stage');
             this.overlay = this.$('#sn-overlay');
-            this.fit = Kit.canvas(this.canvas, this.$('#sn-wrap'), this.stage, GW * CELL, GH * CELL);
+            this._frame = arcadeFrame(this.$('.af'), {
+                game: this, dpad: 'snake.dpad', ratio: () => GW / GH, rotate: (on) => this.rotate(on), low: (w, h) => (h < 700 ? 90 : w > 600 ? 200 : 128),
+                steps: [['.nx-mascot', 'af-off'], ['.sn-legend', 'tight'], ['.sn-legend', 'icons'], ['.sn-legend-card h3', 'af-off'], ['.sn-legend-card', 'af-off'], ['.af-tiles-card h3', 'af-off'],
+                    ['#sn-skill-card h3', 'af-off'], ['.af-tiles-card', 'af-off'], ['#sn-skill-card', 'low'], ['#sn-effects', 'af-off']]
+            });
+            this.fit = Kit.canvas(this.canvas, this.$('#sn-wrap'), this.stage, this._rot ? GH * CELL : GW * CELL, this._rot ? GW * CELL : GH * CELL);
             this.ctx = this.fit.ctx;
         }
+
+        /** Gira la vista del tablero (vertical ↔ horizontal). Con una partida en marcha, la deja en pausa. */
+        rotate(on) {
+            if (this._rot === on) return;
+            this._rot = on; this._floor = null;
+            this.particles = []; this.floaters = [];
+            if (this.fit) { this.fit.lw = (on ? GH : GW) * CELL; this.fit.lh = (on ? GW : GH) * CELL; this.fit.resize(); if (!this.waiting) this.pause(); }
+        }
+        /** Casilla de la partida → casilla en pantalla. */
+        view(c) { return this._rot ? { x: c.y, y: c.x } : c; }
+        viewDir(d) { return DIRS[this._rot ? FLIP[d] : d]; }
 
         // ── Estado de partida ───────────────────────────────
         resetGame() {
@@ -320,7 +343,7 @@ export default (function () {
                 if (this.turboOn) {
                     this.energy = Math.max(0, this.energy - TURBO_DRAIN * dt);
                     this.stats.turboTime += dt;
-                    if (Math.random() < 0.6) { const h = this.snake[0]; this.spark((h.x + 0.5) * CELL, (h.y + 0.5) * CELL, '#fde047', 1, 40); }
+                    if (Math.random() < 0.6) { const h = this.snake[0]; this.burst(h.x, h.y, '#fde047', 1, 40); }
                 } else this.energy = Math.min(ENERGY_MAX, this.energy + ENERGY_REGEN * dt);
             }
 
@@ -461,7 +484,7 @@ export default (function () {
             const def = FOODS[f.type];
             this.foods = this.foods.filter(x => x !== f);
             const h = this.snake[0];
-            const cx = (f.x + 0.5) * CELL, cy = (f.y + 0.5) * CELL;
+            const fv = this.view(f), cx = (fv.x + 0.5) * CELL, cy = (fv.y + 0.5) * CELL;
             this.spark(cx, cy, def.color, 14, 130);
             if (def.power) { this.usePower(f.type); this.ensureApples(); return; }
 
@@ -551,9 +574,10 @@ export default (function () {
                     if (idx === 0) this.killRival(r, true);
                     else if (idx > 0) this.cutRival(r, idx);
                 }
+                const hv = this.view(h);
                 for (let i = 0; i < 28; i++) {
                     const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 260;
-                    this.particles.push({ x: (h.x + 0.5) * CELL, y: (h.y + 0.5) * CELL, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7, max: 0.7, color: '#fb923c', s: 4 });
+                    this.particles.push({ x: (hv.x + 0.5) * CELL, y: (hv.y + 0.5) * CELL, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7, max: 0.7, color: '#fb923c', s: 4 });
                 }
                 this.shake = 1;
                 arcade.audio.play('explosion');
@@ -579,7 +603,7 @@ export default (function () {
             for (const c of cells) {
                 this.snake.unshift({ x: c.x, y: c.y });
                 if (this.grow > 0) this.grow--; else this.snake.pop();
-                this.spark((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, '#86efac', 6, 90);
+                this.burst(c.x, c.y, '#86efac', 6, 90);
             }
             this.prev = this.snake.map(s => ({ ...s }));
             this.acc = 0;
@@ -669,7 +693,7 @@ export default (function () {
                 if (!def.power && f.type !== 'shroom') {
                     this.foods = this.foods.filter(x => x !== f);
                     if (r.body.length < 22) r.grow += def.grow;
-                    this.spark((nx + 0.5) * CELL, (ny + 0.5) * CELL, r.color[0], 8, 90);
+                    this.burst(nx, ny, r.color[0], 8, 90);
                     this.ensureApples();
                 }
             }
@@ -773,10 +797,8 @@ export default (function () {
             document.addEventListener('keyup', this.onKeyUp);
 
             Kit.touchButtons(this.$('#sn-touch'), (a) => this.act(a, true), (a) => this.act(a, false));
-            Kit.swipe(this.stage, (d) => { if (d !== 'tap') this.turn(d); });
-            this.unsubTouch = Kit.touchLayout(this.root.querySelector('.ax-game'), this.$('#sn-touch'), this.stage, 'snake.dpad');
-            const hopBtn = this.$('#sn-btn-hop');
-            hopBtn.addEventListener('click', () => this.hop());
+            Kit.swipe(this.$('.af-grid'), (d) => { if (d !== 'tap') this.turn(d); });
+            this.$('#sn-btn-hop').addEventListener('click', (e) => { if (e.detail === 0) this.hop(); });     // con el teclado (el toque ya lo atiende touchButtons)
             this.overlay.addEventListener('click', (e) => {
                 const m = e.target.closest('[data-mode]');
                 if (m) { this.mode = MODES.find(x => x.id === m.dataset.mode); this.showMenu(); this.updateRecords(); arcade.audio.play('click'); return; }
@@ -811,6 +833,7 @@ export default (function () {
 
         turn(dir) {
             if (this.state !== 'playing') return;
+            if (this._rot) dir = FLIP[dir];
             if (this.fx.confuse > 0) dir = OPP[dir];
             if (this.waiting) {
                 if (dir === OPP[this.dir]) return;
@@ -833,8 +856,8 @@ export default (function () {
                 <div class="ax-play-row">
                     <button class="btn btn-primary" data-do="resume" type="button">▶ Continuar</button>
                     <button class="btn btn-ghost" data-do="restart" type="button">🔄 Reiniciar</button>
-                    <button class="btn btn-ghost" data-do="menu" type="button">☰ Menú</button>
-                </div></div>`;
+                    <button class="btn btn-ghost" data-do="menu" type="button">🎮 Modos</button>
+                </div>${frameNav}</div>`;
         }
         resume() {
             if (this.state !== 'paused') return;
@@ -849,6 +872,7 @@ export default (function () {
             const best = ms ? `Mejor: <b>${formatNumber(ms.bestScore)}</b> pts` : 'Aún sin récord';
             this.updateModeUI();
             this.overlay.innerHTML = `<div class="ax-panel text-center">
+                <div class="af-hero" aria-hidden="true">${['apple', 'gold', 'shroom', 'magnet', 'bomb'].map(artHtml).join('')}</div>
                 <h2 class="ax-big m-0">SNAKE NEÓN</h2>
                 <p class="ax-sub">La serpiente de siempre, con energía, poderes, portales y rivales</p>
                 ${Kit.modeCards(MODES, this.mode.id)}
@@ -863,6 +887,7 @@ export default (function () {
                 </ul></details>
                 <div class="ax-best">${best}</div>
                 <div class="ax-play-row"><button class="btn btn-primary btn-glow" data-do="start" type="button">▶ Jugar · ${esc(this.mode.label)}</button></div>
+                ${frameNav}
             </div>`;
         }
 
@@ -870,12 +895,13 @@ export default (function () {
             const m = this.mode;
             this.$('#sn-skill-card').hidden = !m.skills;
             this.$('#sn-legend-card').hidden = !m.powers;
-            this.$('#sn-touch').classList.toggle('no-skills', !m.skills);
+            this.root.querySelector('.af').classList.toggle('sn-plain', !m.skills);
             const extraRow = this.$('#sn-extra-row');
             extraRow.hidden = !(m.rivals || m.zone);
-            this.$('#sn-extra-label').textContent = m.zone ? 'Zona' : 'Rivales cazados';
-            this.$('#sn-legend').innerHTML = Object.entries(FOODS).map(([, d]) =>
-                `<div class="sn-leg"><span class="sn-leg-icon">${d.emoji}</span><span><b>${d.name}</b><small>${d.desc}</small></span></div>`).join('');
+            this.$('#sn-extra-label').textContent = m.zone ? 'Zona' : 'Rivales';
+            const lg = this.$('#sn-legend');
+            if (!lg.firstChild) lg.innerHTML = Object.entries(FOODS).map(([k, d]) => `<div class="sn-leg" title="${esc(d.desc)}">${artHtml(k)}<b>${d.name}</b><small>${esc(d.desc)}</small></div>`).join('');
+            this._frame.fit();
         }
 
         die(reason, won = false) {
@@ -920,7 +946,7 @@ export default (function () {
         }
 
         // ── Efectos visuales ────────────────────────────────
-        burst(c, r, color, n) { this.spark((c + 0.5) * CELL, (r + 0.5) * CELL, color, n, 170); }
+        burst(c, r, color, n, speed = 170) { const v = this.view({ x: c, y: r }); this.spark((v.x + 0.5) * CELL, (v.y + 0.5) * CELL, color, n, speed); }
         spark(x, y, color, n, speed) {
             for (let i = 0; i < n; i++) {
                 const a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random() * 0.9);
@@ -929,8 +955,8 @@ export default (function () {
         }
         floatText(text, color, x, y) { this.floaters.push({ text, color, x, y, life: 1.1 }); }
         pop(text, color) {
-            const h = this.snake[0];
-            this.floatText(text, color, clamp((h.x + 0.5) * CELL, 90, GW * CELL - 90), clamp((h.y - 0.6) * CELL, 24, GH * CELL));
+            const h = this.view(this.snake[0]);
+            this.floatText(text, color, clamp((h.x + 0.5) * CELL, 90, this.fit.lw - 90), clamp((h.y - 0.6) * CELL, 24, this.fit.lh));
             this.toast(text);
         }
         toast(text) {
@@ -940,41 +966,34 @@ export default (function () {
 
         // ── Dibujo ──────────────────────────────────────────
         draw() {
-            const ctx = this.ctx, W = GW * CELL, H = GH * CELL, b = this.bounds();
+            const ctx = this.ctx, W = this.fit.lw, H = this.fit.lh, C = W / CELL, R = H / CELL;
+            const lb = this.bounds(), b = this._rot ? { x0: lb.y0, x1: lb.y1, y0: lb.x0, y1: lb.x1 } : lb;
             ctx.save();
             ctx.clearRect(0, 0, W, H);
             if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake * 8, (Math.random() - 0.5) * this.shake * 8);
-            const bg = ctx.createLinearGradient(0, 0, 0, H);
-            bg.addColorStop(0, '#0e1230'); bg.addColorStop(1, '#0b0f26');   // Nexus Night
-            ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
-
-            if (arcade.settings.get('snake.grid')) {
-                ctx.strokeStyle = 'rgba(140,150,255,.075)'; ctx.lineWidth = 1;
-                ctx.beginPath();
-                for (let c = 1; c < GW; c++) { ctx.moveTo(c * CELL, 0); ctx.lineTo(c * CELL, H); }
-                for (let r = 1; r < GH; r++) { ctx.moveTo(0, r * CELL); ctx.lineTo(W, r * CELL); }
-                ctx.stroke();
-            }
+            ctx.drawImage(this.floor(), 0, 0, W, H);
 
             // Lava y aviso de zona
             if (this.mode.zone) {
                 const pulse = 0.5 + 0.5 * Math.sin(this.t * 4);
-                for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
-                    if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) continue;
-                    ctx.fillStyle = `rgba(${200 + pulse * 40 | 0},${50 + pulse * 30 | 0},20,${0.55 + pulse * 0.15})`;
-                    ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+                const inner = () => ctx.rect(b.x0 * CELL, b.y0 * CELL, (b.x1 - b.x0 + 1) * CELL, (b.y1 - b.y0 + 1) * CELL);
+                if (this.zone.level) {
+                    ctx.save(); ctx.beginPath(); ctx.rect(-10, -10, W + 20, H + 20); inner(); ctx.clip('evenodd');
+                    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ff5d3b'); g.addColorStop(0.5, '#d61f4a'); g.addColorStop(1, '#ff8a1f');
+                    ctx.fillStyle = g; ctx.fillRect(-10, -10, W + 20, H + 20);
+                    ctx.lineWidth = 5; ctx.lineCap = 'round';
+                    for (let y = 0; y <= R; y++) { ctx.strokeStyle = `rgba(255,${190 + (y % 3) * 20},80,${0.35 + 0.2 * Math.sin(this.t * 2 + y)})`; ctx.beginPath(); for (let x = -1; x <= C + 1; x++) ctx.lineTo(x * CELL, (y + 0.5) * CELL + Math.sin(x * 0.9 + this.t * 1.6 + y * 1.7) * 6); ctx.stroke(); }
+                    for (let i = 0; i < 26; i++) { const k = (this.t * 0.5 + i * 0.37) % 1; ctx.fillStyle = `rgba(255,236,140,${0.75 * (1 - k)})`; ctx.beginPath(); ctx.arc(((i * 97) % (C * 10)) / 10 * CELL, ((i * 53) % (R * 10)) / 10 * CELL, 2 + k * 7, 0, 7); ctx.fill(); }
+                    ctx.restore();
                 }
                 if (this.zoneWarn()) {
-                    const z = this.zone;
-                    ctx.fillStyle = `rgba(251,146,60,${0.18 + pulse * 0.3})`;
-                    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) {
-                        const edgeX = z.l < ZONE_MAX_X && (x === b.x0 || x === b.x1);
-                        const edgeY = z.t < ZONE_MAX_Y && z.level % 4 !== 3 && (y === b.y0 || y === b.y1);
-                        if (edgeX || edgeY) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
-                    }
+                    const z = this.zone, eH = z.l < ZONE_MAX_X, eV = z.t < ZONE_MAX_Y && z.level % 4 !== 3, eX = this._rot ? eV : eH, eY = this._rot ? eH : eV;
+                    ctx.fillStyle = `rgba(255,120,50,${0.25 + pulse * 0.35})`;
+                    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++)
+                        if ((eX && (x === b.x0 || x === b.x1)) || (eY && (y === b.y0 || y === b.y1))) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
                 }
-                ctx.strokeStyle = 'rgba(251,146,60,.8)'; ctx.lineWidth = 2;
-                ctx.strokeRect(b.x0 * CELL + 1, b.y0 * CELL + 1, (b.x1 - b.x0 + 1) * CELL - 2, (b.y1 - b.y0 + 1) * CELL - 2);
+                ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.shadowColor = '#ff914d'; ctx.shadowBlur = 14;
+                ctx.beginPath(); inner(); ctx.stroke(); ctx.shadowBlur = 0;
             }
 
             // Portales
@@ -984,13 +1003,13 @@ export default (function () {
             }
             // Rocas
             for (const r of this.rocks) {
-                const x = r.x * CELL, y = r.y * CELL;
-                Kit.roundRect(ctx, x + 2, y + 2, CELL - 4, CELL - 4, 7);
-                const g = ctx.createLinearGradient(x, y, x, y + CELL);
-                g.addColorStop(0, '#64748b'); g.addColorStop(1, '#334155');
-                ctx.fillStyle = g; ctx.fill();
-                ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.stroke();
-                ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x + 7, y + 7, 6, 3);
+                const v = this.view(r), x = v.x * CELL, y = v.y * CELL, q = (r.x * 7 + r.y * 13) % 4;
+                ctx.fillStyle = 'rgba(5,4,30,.4)'; ctx.beginPath(); ctx.ellipse(x + 14, y + 24, 12, 4, 0, 0, 7); ctx.fill();
+                // Roca tallada: silueta y tres caras
+                const p = [[4, 19], [6 + q, 7], [15, 3], [24 - q, 8], [25, 20], [15, 25]].map(([a, c]) => [x + a, y + c]), m = [x + 14, y + 13];
+                const poly = (l, f) => { ctx.fillStyle = f; ctx.beginPath(); l.forEach(t => ctx.lineTo(t[0], t[1])); ctx.closePath(); ctx.fill(); };
+                poly(p, '#7f86c9'); poly([p[1], p[2], p[3], m], '#c3c9ff'); poly([p[3], p[4], p[5], m], '#5a5fa6');
+                ctx.strokeStyle = '#1a1440'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); p.forEach(t => ctx.lineTo(t[0], t[1])); ctx.closePath(); ctx.stroke();
             }
             // Comida
             for (const f of this.foods) this.drawFood(f);
@@ -1000,7 +1019,7 @@ export default (function () {
             if (this.state !== 'menu') {
                 const ghost = this.fx.ghost > 0;
                 if (this.fx.magnet > 0) {
-                    const h = this.pos(this.snake, this.prev, this.alpha, 0);
+                    const h = this.view(this.pos(this.snake, this.prev, this.alpha, 0));
                     ctx.strokeStyle = `rgba(96,165,250,${0.25 + 0.15 * Math.sin(this.t * 6)})`; ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc((h.x + 0.5) * CELL, (h.y + 0.5) * CELL, CELL * 5.5, 0, Math.PI * 2); ctx.stroke();
                 }
@@ -1014,7 +1033,7 @@ export default (function () {
 
             for (const p of this.particles) {
                 ctx.globalAlpha = Math.max(0, p.life / p.max);
-                ctx.fillStyle = p.color; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+                ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * 0.7, 0, 7); ctx.fill();
             }
             ctx.globalAlpha = 1;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1026,12 +1045,12 @@ export default (function () {
             ctx.globalAlpha = 1;
             if (this.state === 'playing' && this.waiting) {
                 // Aviso en una píldora (identidad Nexus)
-                ctx.font = '600 16px Inter, system-ui, sans-serif';
-                const msg = 'Pulsa una flecha (o desliza) para empezar', tw = ctx.measureText(msg).width + 44;
+                ctx.font = '700 18px Outfit, Inter, system-ui, sans-serif';
+                const msg = this._frame && this.$('.af').classList.contains('af-full') ? 'Desliza para empezar' : 'Pulsa una flecha para empezar', tw = ctx.measureText(msg).width + 44;
                 Kit.roundRect(ctx, W / 2 - tw / 2, H / 2 + 42, tw, 40, 20);
-                ctx.fillStyle = 'rgba(23,27,48,.86)'; ctx.fill();
-                ctx.strokeStyle = 'rgba(168,121,255,.55)'; ctx.lineWidth = 1.5; ctx.stroke();
-                ctx.fillStyle = '#e8ecf7';
+                ctx.fillStyle = '#ffd43b'; ctx.fill();
+                ctx.strokeStyle = '#fff3b8'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#1b1503';
                 ctx.fillText(msg, W / 2, H / 2 + 62);
             }
             ctx.restore();
@@ -1043,75 +1062,94 @@ export default (function () {
             return { x: p.x + (c.x - p.x) * alpha, y: p.y + (c.y - p.y) * alpha };
         }
 
+        /** Suelo de casillas (se guarda ya dibujado). Con el ajuste de cuadrícula apagado, liso. */
+        floor() {
+            const grid = !!arcade.settings.get('snake.grid'), W = this.fit.lw, H = this.fit.lh, id = [this.mode.id, grid, W].join();
+            if (this._floor && this._floor.id === id) return this._floor.img;
+            const [a, b, light] = FLOORS[this.mode.id] || FLOORS.classic, img = document.createElement('canvas'); img.width = W * 2; img.height = H * 2;
+            const c = img.getContext('2d'); c.scale(2, 2);
+            c.fillStyle = a; c.fillRect(0, 0, W, H);
+            if (grid) { c.fillStyle = b; for (let y = 0; y < H / CELL; y++) for (let x = y % 2; x < W / CELL; x += 2) { Kit.roundRect(c, x * CELL + 0.5, y * CELL + 0.5, CELL - 1, CELL - 1, 6); c.fill(); } }
+            const spot = (x, y, r, col, o) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, Kit.rgba(col, o)); g.addColorStop(1, Kit.rgba(col, 0)); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+            spot(W * 0.2, H * 0.12, W * 0.8, light, 0.3); spot(W * 0.9, H * 0.95, W * 0.8, '#5b5bff', 0.32);
+            const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); v.addColorStop(0, 'rgba(6,5,34,0)'); v.addColorStop(1, 'rgba(6,5,34,.55)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+            this._floor = { id, img };
+            return img;
+        }
+
         drawSnake(body, prev, alpha, colors, dir, isRival, opacity) {
             const ctx = this.ctx, n = body.length;
             ctx.save();
             ctx.globalAlpha = opacity;
             ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            const pts = body.map((_, i) => this.pos(body, prev, alpha, i));
-            for (let i = n - 1; i >= 1; i--) {
-                const a = pts[i], b = pts[i - 1];
-                const t = i / Math.max(1, n - 1);
-                const far = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1.2;
-                const w = CELL * (0.82 - 0.3 * t);
-                ctx.strokeStyle = Kit.mix(colors[0], colors[1], t);
-                ctx.lineWidth = w;
-                ctx.shadowColor = colors[0]; ctx.shadowBlur = 8 * (1 - t);
-                ctx.beginPath();
-                ctx.moveTo((a.x + 0.5) * CELL, (a.y + 0.5) * CELL);
-                if (far) ctx.lineTo((a.x + 0.5) * CELL, (a.y + 0.5) * CELL); else ctx.lineTo((b.x + 0.5) * CELL, (b.y + 0.5) * CELL);
+            const pts = body.map((_, i) => { const v = this.view(this.pos(body, prev, alpha, i)); return { x: (v.x + 0.5) * CELL, y: (v.y + 0.5) * CELL }; });
+            const wide = (i) => CELL * (0.8 - 0.42 * Math.pow(i / Math.max(2, n - 1), 2.2));
+            const seg = (i, w, style, dy = 0) => {
+                const a = pts[i], q = pts[i - 1], far = Math.abs(a.x - q.x) + Math.abs(a.y - q.y) > CELL * 1.5;
+                ctx.strokeStyle = style; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y + dy);
+                if (far) ctx.lineTo(a.x + 0.01, a.y + dy); else ctx.lineTo(q.x, q.y + dy);
                 ctx.stroke();
-                // franja clara sobre el lomo
-                ctx.shadowBlur = 0;
-                ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = w * 0.3;
-                ctx.stroke();
+            };
+            const line = isRival ? '#2a0b34' : '#06303d';
+            // sombra, contorno, cuerpo, luz y dibujo del lomo: cada capa entera antes de la siguiente
+            if (opacity === 1) for (let i = n - 1; i >= 1; i--) seg(i, wide(i), 'rgba(4,3,26,.32)', 4);
+            for (let i = n - 1; i >= 1; i--) seg(i, wide(i) + 4, line);
+            for (let i = n - 1; i >= 1; i--) seg(i, wide(i), Kit.mix(colors[0], colors[1], i / Math.max(1, n - 1)));
+            for (let i = n - 1; i >= 1; i--) seg(i, wide(i) * 0.3, 'rgba(255,255,255,.28)', -wide(i) * 0.2);
+            ctx.fillStyle = colors[2];
+            for (let i = 1; i < n; i++) { const a = pts[i], q = wide(i) * 0.2; ctx.beginPath(); ctx.moveTo(a.x, a.y - q); ctx.lineTo(a.x + q, a.y); ctx.lineTo(a.x, a.y + q); ctx.lineTo(a.x - q, a.y); ctx.closePath(); ctx.fill(); }
+
+            // Cabeza (dibujada mirando a la derecha y girada)
+            const h = pts[0], d = this.viewDir(dir), R = CELL * 0.56, lc = body[0];
+            const near = this.foods.some(f => Math.abs(f.x - lc.x) + Math.abs(f.y - lc.y) <= 2), mouth = near ? 0.42 + 0.14 * Math.sin(this.t * 14) : 0;
+            ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(d.y, d.x));
+            if (!mouth && (this.t * 0.9 + (isRival ? 0.5 : 0)) % 1 < 0.28) {
+                ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(R * 0.9, 0); ctx.lineTo(R * 1.45, 0); ctx.moveTo(R * 1.75, -3.5); ctx.lineTo(R * 1.45, 0); ctx.lineTo(R * 1.75, 3.5); ctx.stroke();
             }
-            ctx.shadowBlur = 0;
-            // Cabeza
-            const h = pts[0], hx = (h.x + 0.5) * CELL, hy = (h.y + 0.5) * CELL, d = DIRS[dir];
-            ctx.fillStyle = colors[0];
-            ctx.shadowColor = colors[0]; ctx.shadowBlur = 14;
-            ctx.beginPath(); ctx.arc(hx, hy, CELL * 0.46, 0, Math.PI * 2); ctx.fill();
-            ctx.shadowBlur = 0;
-            const px = -d.y, py = d.x;
-            for (const s of [-1, 1]) {
-                const ex = hx + d.x * CELL * 0.12 + px * s * CELL * 0.2, ey = hy + d.y * CELL * 0.12 + py * s * CELL * 0.2;
-                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, CELL * 0.12, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = isRival ? '#dc2626' : '#0f172a';
-                ctx.beginPath(); ctx.arc(ex + d.x * CELL * 0.04, ey + d.y * CELL * 0.04, CELL * 0.065, 0, Math.PI * 2); ctx.fill();
-            }
-            if (!isRival && this.fx.confuse > 0) {
-                Nexus.ui.icons.draw(ctx, 'dizzy', hx, hy - CELL * 0.8, CELL * 0.75, '#f9a8d4');
+            const g = ctx.createRadialGradient(-R * 0.1, -R * 0.3, 1, 0, 0, R * 1.25); g.addColorStop(0, Kit.mix(colors[0], '#ffffff', 0.55)); g.addColorStop(0.5, colors[0]); g.addColorStop(1, Kit.mix(colors[0], colors[1], 0.7));
+            ctx.fillStyle = g; ctx.strokeStyle = line; ctx.lineWidth = 2.2; ctx.shadowColor = colors[0]; ctx.shadowBlur = 18;
+            ctx.beginPath();
+            if (mouth) { ctx.moveTo(R * 0.15, 0); ctx.lineTo(Math.cos(mouth) * R * 1.15, Math.sin(mouth) * R * 1.05); ctx.ellipse(0, 0, R * 1.15, R * 1.02, 0, mouth, Math.PI * 2 - mouth); }
+            else ctx.ellipse(0, 0, R * 1.15, R * 1.02, 0, 0, Math.PI * 2);
+            ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+            const dead = this.state === 'over' && !isRival;
+            for (const k of [-1, 1]) {
+                const ex = R * 0.12, ey = k * R * 0.52;
+                if (dead) { ctx.strokeStyle = '#1a1440'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(ex - 3, ey - 3); ctx.lineTo(ex + 3, ey + 3); ctx.moveTo(ex + 3, ey - 3); ctx.lineTo(ex - 3, ey + 3); ctx.stroke(); continue; }
+                ctx.fillStyle = '#fff'; ctx.strokeStyle = line; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(ex, ey, R * 0.37, 0, 7); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = isRival ? '#c4163a' : '#1a1440'; ctx.beginPath(); ctx.arc(ex + R * 0.12, ey, R * 0.21, 0, 7); ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + R * 0.2, ey - R * 0.08, R * 0.075, 0, 7); ctx.fill();
+                if (isRival) { ctx.strokeStyle = line; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex + R * 0.42, ey - k * R * 0.1); ctx.lineTo(ex - R * 0.2, ey - k * R * 0.42); ctx.stroke(); }
             }
             ctx.restore();
+            if (!isRival && this.fx.confuse > 0) Nexus.ui.icons.draw(ctx, 'dizzy', h.x, h.y - CELL * 0.95, CELL * 0.8, '#ffb3dc');
         }
 
         drawFood(f) {
-            const ctx = this.ctx, def = FOODS[f.type];
-            const cx = (f.x + 0.5) * CELL, cy = (f.y + 0.5) * CELL;
-            const age = this.t - f.born;
-            const blink = f.ttl !== null && f.ttl < 3 && Math.floor(this.t * 6) % 2 === 0;
-            if (blink) ctx.globalAlpha = 0.35;
-            const pulse = 1 + 0.08 * Math.sin(this.t * 5 + f.x);
-            const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, CELL * 0.8);
-            glow.addColorStop(0, Kit.rgba(def.color, 0.45)); glow.addColorStop(1, Kit.rgba(def.color, 0));
+            const ctx = this.ctx, def = FOODS[f.type], v = this.view(f);
+            const cx = (v.x + 0.5) * CELL, cy = (v.y + 0.5) * CELL;
+            const age = this.t - f.born, bob = Math.sin(this.t * 4 + f.x) * 1.6;
+            if (f.ttl !== null && f.ttl < 3 && Math.floor(this.t * 6) % 2 === 0) ctx.globalAlpha = 0.35;
+            const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, CELL);
+            glow.addColorStop(0, Kit.rgba(def.color, 0.6)); glow.addColorStop(1, Kit.rgba(def.color, 0));
             ctx.fillStyle = glow; ctx.fillRect(cx - CELL, cy - CELL, CELL * 2, CELL * 2);
-            Nexus.ui.icons.draw(ctx, def.emoji, cx, cy, Math.floor(CELL * 0.74 * pulse * Math.min(1, age * 5 + 0.3)), Kit.mix(def.color, '#ffffff', 0.25));
-            if (f.max) {
-                ctx.strokeStyle = Kit.rgba(def.color, 0.9); ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, f.ttl / f.max)); ctx.stroke();
+            ctx.fillStyle = 'rgba(5,4,30,.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + CELL * 0.44, CELL * 0.28, 3, 0, 0, 7); ctx.fill();
+            drawArt(ctx, f.type, cx, cy - 1 + bob, CELL * (f.type === 'bit' ? 0.66 : 1.06) * Math.min(1, age * 5 + 0.3));
+            if (f.max && f.type !== 'bit') {
+                ctx.strokeStyle = Kit.rgba(def.color, 0.95); ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.64, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, f.ttl / f.max)); ctx.stroke();
             }
             ctx.globalAlpha = 1;
         }
 
         drawPortal(p, color, spin) {
-            const ctx = this.ctx, cx = (p.x + 0.5) * CELL, cy = (p.y + 0.5) * CELL;
-            const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, CELL * 0.75);
-            g.addColorStop(0, Kit.rgba(color, 0.05)); g.addColorStop(0.7, Kit.rgba(color, 0.35)); g.addColorStop(1, Kit.rgba(color, 0));
+            const ctx = this.ctx, v = this.view(p), cx = (v.x + 0.5) * CELL, cy = (v.y + 0.5) * CELL;
+            const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, CELL * 1.05);
+            g.addColorStop(0, '#fff'); g.addColorStop(0.25, Kit.rgba(color, 0.9)); g.addColorStop(0.6, Kit.rgba(color, 0.45)); g.addColorStop(1, Kit.rgba(color, 0));
             ctx.fillStyle = g; ctx.fillRect(cx - CELL, cy - CELL, CELL * 2, CELL * 2);
             ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
             for (let i = 0; i < 3; i++) {
-                const a = this.t * 3 * spin + i * (Math.PI * 2 / 3), r = CELL * (0.42 - i * 0.08);
+                const a = this.t * 3 * spin + i * (Math.PI * 2 / 3), r = CELL * (0.62 - i * 0.12);
                 ctx.beginPath(); ctx.arc(cx, cy, r, a, a + 1.6); ctx.stroke();
             }
             if (this.portals && this.portals.ttl < 4 && Math.floor(this.t * 6) % 2 === 0) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(cx - CELL / 2, cy - CELL / 2, CELL, CELL); }
@@ -1119,7 +1157,7 @@ export default (function () {
 
         // ── Panel / píldoras ────────────────────────────────
         updatePills() {
-            const set = (id, v) => { const el = this.root.querySelector(`[data-pill="${id}"]`); if (el) el.textContent = v; };
+            const set = (id, v) => { this.root.querySelectorAll(`[data-pill="${id}"]`).forEach(el => { el.textContent = v; }); };
             set('score', formatNumber(Math.round(this.score)));
             set('length', String(this.snake.length));
             set('time', Nexus.util.formatTime(this.time));
@@ -1135,6 +1173,7 @@ export default (function () {
             const hop = this.$('#sn-btn-hop');
             hop.disabled = this.energy < HOP_COST || !this.mode.skills;
             hop.classList.toggle('ready', !hop.disabled);
+            this.$('.sn-turbo').classList.toggle('on', this.turboOn);
             this.updateEffects();
         }
         updateEffects() {
@@ -1164,7 +1203,7 @@ export default (function () {
         }
 
         destroy() {
-            if (this.unsubTouch) this.unsubTouch();
+            this._frame.destroy();
             if (this.run) this.run.stop();
             this.destroyed = true;
             this.loop.destroy();

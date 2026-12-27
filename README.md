@@ -299,8 +299,11 @@ para estadísticas ni logros.
   Saltarín (se teletransporta), Sombra (sigue tu rastro) y Blindado (inmune a las píldoras de poder).
 - **7 poderes** que se recogen en el mapa y se guardan en 2 ranuras: ⚡ Turbo, 🧲 Imán, 👻 Fase, ❄️ Hielo, 🛡️ Escudo, 💥 Onda y 🌀 Salto.
 - Modos: **Clásico** (4 fantasmas, sin poderes), **Nexus** (poderes y enemigos nuevos nivel a nivel) y **Horda** (los 8 desde el inicio).
-- **Móvil** (también Snake): por defecto se juega deslizando; ⚙️ «Cruceta en pantalla» la muestra semitransparente sobre el tablero.
-  Los botones de poder flotan en una esquina. En Clásico no se muestran ranuras de poder.
+- **Móvil** (también Snake): por defecto se juega deslizando; ⚙️ «Cruceta en pantalla» la muestra debajo (o al lado) del tablero.
+  Se desliza en cualquier parte de la pantalla. En Clásico no se muestran ranuras de poder.
+- **Aspecto** (también Snake): `shared/arcade-frame.js` + `arcade-full.css` (clase `.af`). Prueba tres repartos (columna a cada lado, una sola
+  columna o datos debajo) y se queda con el que da el tablero más grande; si a las tarjetas les falta sitio, aplica `steps` (primero se va lo
+  decorativo). Nada se desplaza. Las frutas, los poderes y los fantasmas son SVG propios (`shared/arcade-art.js`), los mismos en tarjetas y lienzo.
 - **Clásico** fiel al original: laberinto de 28×31 (244 pastillas), fruta a las 70 y 170 pastillas (cereza 100 … llave 5.000, las
   últimas comidas en el panel), tablas de velocidad por nivel (Pac-Man acelera con los fantasmas asustados y se frena al comer),
   duración del susto por nivel (0 desde el 19), salida de la casa por contador de pastillas (4 s de respaldo), sin bonus por limpiar
@@ -317,6 +320,8 @@ para estadísticas ni logros.
   si chocan con tu cuerpo, mueren y sueltan fragmentos; cara a cara gana la más larga) y **Zona** (la lava avanza desde los bordes y
   quema la cola; se avisa antes).
 - Controles: flechas/WASD, deslizar en móvil, botones táctiles.
+- **En vertical** el tablero se ve girado (19 × 25): `view()` / `viewDir()` cambian sólo el dibujo y la entrada; casillas, reglas y partidas
+  guardadas son las mismas. Al girar el móvil con la partida en marcha queda en pausa.
 
 ## Pong Turbo
 
@@ -924,7 +929,7 @@ src/
               <juego>/meta.js (ficha y logros) + <juego>/game.js (código, bajo demanda)
               minesweeper/ · wordle/{dictionary,phrases,game}.js
               pasapalabra/{bank,game}.js
-              shared/kit.js (canvas, bucle, táctil) · shared/online.js (vestíbulo online) · shared/players.js (fichas de jugador)
+              shared/kit.js (canvas, bucle, táctil) · shared/{arcade-frame,arcade-art}.js (Pac-Man y Snake) · shared/online.js (vestíbulo online) · shared/players.js (fichas de jugador)
               tetris/ · pacman/ · snake/ · pong/ · chess/{engine,game}.js · battleship/
               cardgames/{core,rules-tricks,rules-chinchon,table,games}.js
               shared/puzzle.js · sudoku/ · crossword/ · wordsearch/ · connections/{bank,game}.js · g2048/

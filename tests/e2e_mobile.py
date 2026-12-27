@@ -204,15 +204,51 @@ S.broadcast();if(id==='mentiroso'&&(scene==='sel'||scene==='open')){g.ui.sel=[st
         check(not malos, f'{gid}: 15 tamaños sin nada cortado, pisado ni fuera {malos[:5]}')
     page.set_viewport_size({'width': 390, 'height': 844})
 
-    # ── Pac-Man / Snake ──
+    # ── Pac-Man / Snake: pantalla completa, sin desplazar ──
+    AFIT = '''()=>{const W=innerWidth,H=innerHeight,bad=[],R=e=>e.getBoundingClientRect(),V=e=>{const r=R(e);return r.width>0&&r.height>0};
+const q=[...document.querySelectorAll('.af :is(.af-top>*,.ax-card,.ax-pad button,.ax-stage,.pill,.gh-tile,.game-title,.game-settings-btn,.pm-slot,.sn-act,.af-tile,.af-tile>*,.af-stat>b,.pm-enemy,.sn-leg,.nx-mascot,.pm-g)')].filter(V);
+const nm=e=>(e.className||e.tagName)+'';
+for(const e of q){const r=R(e);if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)bad.push('fuera '+nm(e)+Math.round(r.right-W)+','+Math.round(r.bottom-H));if(!e.matches('.ax-stage,.nx-mascot')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+3)&&!e.matches('b,small,.game-title'))bad.push('corta '+nm(e)+(e.scrollWidth-e.clientWidth)+','+(e.scrollHeight-e.clientHeight));if(e.matches('b,small,.game-title')&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline')bad.push('texto '+nm(e)+e.textContent)}
+const t=q.filter(e=>e.matches('.af-top>*,.ax-card,.ax-pad button,.ax-stage,.pill,.nx-mascot'));
+for(let i=0;i<t.length;i++)for(let j=i+1;j<t.length;j++){if(t[i].contains(t[j])||t[j].contains(t[i]))continue;const a=R(t[i]),b=R(t[j]);if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)bad.push('pisa '+nm(t[i])+'|'+nm(t[j]))}
+if(document.documentElement.scrollHeight>H+1)bad.push('desplaza');return [...new Set(bad)]}'''
+    AF = {'pacman': ('nexus', 'classic', 'horde'), 'snake': ('rival', 'classic', 'zone')}
+    for gid, modes in AF.items():
+        page.set_viewport_size({'width': 390, 'height': 844}); open_game(page, gid); malos = []
+        for vw, vh in ((390, 844), (412, 915), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375), (568, 320), (600, 600), (900, 880), (1024, 768), (1100, 700), (1200, 700), (1366, 600), (1366, 768), (1920, 1080), (1200, 1500)):
+            page.set_viewport_size({'width': vw, 'height': vh})
+            for dp in (False, True):
+                page.evaluate('([k, v]) => Nexus.services.settings.set(k, v)', [gid + '.dpad', dp])
+                for m in modes:
+                    page.evaluate("m => { __g.newGame(m); __g.score = 1234567; __g.updatePills(); }", m); page.wait_for_timeout(110)
+                    malos += [f'{vw}×{vh} {m}{" cruceta" if dp else ""}: {x}' for x in page.evaluate(AFIT)]
+            page.evaluate("__g.state = 'menu'; __g.showMenu()"); page.wait_for_timeout(50)
+            if page.evaluate("(() => { const e = document.querySelector('.af .ax-panel'); return e.scrollHeight > e.clientHeight + 1; })()"): malos.append(f'{vw}×{vh} menú desplazable')
+        page.evaluate('k => Nexus.services.settings.set(k, false)', gid + '.dpad')
+        check(not malos, f'{gid}: 17 tamaños, con y sin cruceta, sin nada cortado, pisado ni fuera {malos[:5]}')
+        page.set_viewport_size({'width': 390, 'height': 844}); page.evaluate('m => __g.newGame(m)', modes[0]); page.wait_for_timeout(200)
+        w = page.locator('.ax-stage').bounding_box()['width']; check(w > 370, f'{gid}: en vertical el tablero ocupa todo el ancho ({w:.0f} px)')
+        page.click('.af-top [data-af=nav]'); page.wait_for_timeout(500)
+        check(page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), f'{gid}: ☰ abre la navegación')
+        page.mouse.click(380, 500); page.wait_for_timeout(500)
+    # Snake: en vertical el tablero se ve girado y los controles van con lo que se ve
+    page.evaluate("__g.newGame('classic')")
+    check(page.evaluate('__g._rot') is True and page.evaluate('[__g.fit.lw, __g.fit.lh]') == [19 * 28, 25 * 28], 'snake: tablero girado (19 × 25) en vertical')
+    page.evaluate("__g.act('right', true)"); head = page.evaluate('__g.view(__g.snake[0])'); page.wait_for_timeout(420); now = page.evaluate('__g.view(__g.snake[0])')
+    check(now['x'] > head['x'] and now['y'] == head['y'], f'snake: pulsar → avanza hacia la derecha de la pantalla ({head} → {now})')
+    page.set_viewport_size({'width': 844, 'height': 390}); page.wait_for_timeout(250)
+    check(page.evaluate('__g._rot') is False and page.evaluate('__g.state') == 'paused', 'snake: al girar el móvil el tablero se recoloca y la partida queda en pausa')
+    page.set_viewport_size({'width': 390, 'height': 844})
     open_game(page, 'pacman')
     page.click('[data-mode=classic]')
     check(page.locator('#pm-powers-card').is_hidden(), 'pac-man clásico: sin ranuras de poder')
     page.click('[data-do=start]'); page.wait_for_timeout(200)
     check(not page.locator('#pm-touch .ax-pad').is_visible(), 'pac-man: por defecto solo deslizar (sin cruceta)')
-    page.evaluate("Nexus.services.settings.set('pacman.dpad', true)"); page.wait_for_timeout(60)
-    check(page.locator('#pm-touch .ax-pad').is_visible(), 'pac-man: el ajuste muestra la cruceta sobre el tablero')
-    page.evaluate("Nexus.services.settings.set('pacman.dpad', false)")
+    page.evaluate("Nexus.services.settings.set('pacman.dpad', true)"); page.wait_for_timeout(100)
+    pb = page.locator('#pm-touch .ax-pad').bounding_box(); sb = page.locator('.ax-stage').bounding_box()
+    check(pb and pb['y'] >= sb['y'] + sb['height'] and pb['width'] > 250, 'pac-man: el ajuste muestra la cruceta debajo del tablero')
+    page.evaluate("Nexus.services.settings.set('pacman.dpad', false)"); page.evaluate("__g.newGame('nexus'); __g.state = 'playing'; __g.slots = ['shield', null]; __g.updateSlots()")
+    page.tap('.pm-slot.on'); check(page.evaluate('__g.pac.shield') > 0, 'pac-man: tocar la ranura usa el poder')
 
     # ── Pasapalabra ──
     open_game(page, 'pasapalabra')

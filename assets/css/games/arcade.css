@@ -77,12 +77,6 @@
 .ax-dpad-on .ax-touch.ax-float .ax-pad { display: grid; }
 .ax-touch.ax-float:has(.ax-pad) { flex-wrap: nowrap; }
 .ax-touch.ax-float > button.empty { opacity: .4; }
-.sn-legend-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
-.sn-legend-card > summary::-webkit-details-marker { display: none; }
-.sn-legend-card > summary::after { content: '▾'; color: var(--text-muted); transition: transform .2s; }
-.sn-legend-card[open] > summary::after { transform: rotate(180deg); }
-.sn-legend-card > summary h3 { margin: 0; }
-.sn-legend-card[open] > summary { margin-bottom: 10px; }
 /* Menú de modos compacto en móvil: sólo el modo elegido muestra su descripción */
 @media (max-width: 600px) {
     .ax-modes { gap: 6px; }

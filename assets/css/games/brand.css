@@ -145,13 +145,6 @@
 @keyframes nx-bob { 50% { transform: translateY(-6px); } }
 @media (max-width: 900px) { .nx-skin .nx-mascot { display: none; } }
 
-/* ══ Snake Neón ══════════════════════════════════════════════ */
-.snake.nx-skin .ax-body { padding: 4px 22px 18px; gap: 20px; }
-.snake.nx-skin .ax-side { flex-basis: 300px; padding-top: 2px; }
-.snake.nx-skin .nx-mascot { margin: -6px 0 -18px; z-index: 1; }
-.snake.nx-skin .ax-btn-row .btn.ready { border-color: var(--nx-green); box-shadow: 0 0 14px rgba(0, 201, 167, .45); }
-.snake.nx-skin .sn-leg-icon { color: var(--nx-yellow); }
-@media (max-width: 900px) { .snake.nx-skin .ax-body { padding: 4px 10px 12px; } }
 
 /* ══ Parchís ═════════════════════════════════════════════════ */
 .parchis.nx-skin .pa-body { padding: 4px 22px 18px; gap: 20px; }
