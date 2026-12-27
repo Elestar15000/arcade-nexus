@@ -198,9 +198,13 @@ partidas esperan en una cola y se envían al volver.
 - 4 poderes **limitados**, sin recarga durante la partida (los orbes del tablero sólo dan puntos): 🛡️ Escudo (×1: se activa y
   destapa la casilla que elijas sin riesgo; si es mina, no explota), 🔍 Scanner (×2, área 3×3), 🎯 Francotirador (×3, casilla
   segura) y ⚡ EMP (×1, marca minas).
-- **Móvil**: los tableros apaisados (16×30, 20×30) se muestran girados en vertical; si las casillas quedan por debajo de 30 px aparece
-  la lupa (🔍 Acercar a 32 px y arrastrar / 🔎 Ver todo). Los poderes son una barra de iconos bajo el tablero y el contador 🚩 de la
-  cabecera es el interruptor del modo bandera. El poder armado se ve en el borde del tablero.
+- **Aspecto**: hierba en damero verde claro/oscuro (clase `alt`) sobre suelo índigo; todo en `assets/css/games/minesweeper.css`. Las casillas
+  miden `--cell-size`, que calcula `fitBoard()` para que el tablero quepa siempre entero.
+- **Móvil, tableta y ventanas de menos de 1180 px**: pantalla completa sin desplazar nada (`FULL` en `game.js`, la misma condición que en la hoja).
+  Los tableros apaisados se giran si así salen casillas más grandes. Con tableros cuadrados sobra alto (`.roomy`): se ven las dificultades y el
+  nombre de los poderes. ☰ abre la navegación y el botón verde, el menú del juego.
+- **Tocar una casilla tapada** no la destapa: abre un menú (`openPick`) con pala (descubrir), bandera (marcar/quitar) y ✕. Con un poder armado,
+  el modo bandera o la pulsación larga se actúa directamente. Con ratón en escritorio, clic destapa y clic derecho marca.
 
 ## Ajustes de cada juego
 

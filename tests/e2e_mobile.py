@@ -31,11 +31,46 @@ with sync_playwright() as p:
     check(page.evaluate('__g.rotated') is True, 'buscaminas: 16×30 se gira en vertical')
     first = page.evaluate("[...document.querySelectorAll('#board .cell')].slice(0, 2).map(c => c.dataset.row + ',' + c.dataset.col)")
     check(first == ['0,0', '1,0'], f'buscaminas: girado, la primera fila visual es la columna 0 ({first})')
-    check(page.evaluate('__g.cellSize') >= 30 and page.locator('#btn-zoom').is_visible(), 'buscaminas: lupa visible y casillas de 32 px al acercar')
-    page.click('#btn-zoom'); page.wait_for_timeout(100)
-    check(page.evaluate('__g.cellSize') < 30, 'buscaminas: «Ver todo» encoge el tablero')
-    page.click('.stat-mines'); check(page.evaluate('__g.flagMode') is True, 'buscaminas: el contador 🚩 activa el modo bandera')
-    page.click('.stat-mines')
+    FIT = '''() => { const W = innerWidth, H = innerHeight, bad = []; for (const e of document.querySelectorAll('.minesweeper :is(.ms-top > *, .power-btn, #btn-new-small, .board-wrapper, #board, .ms-mini, .diff-btn)')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) bad.push(e.className || e.id); }
+        const w = document.querySelector('#board-wrapper'); if (w.scrollWidth > w.clientWidth + 1 || w.scrollHeight > w.clientHeight + 1) bad.push('tablero desplazable'); if (document.documentElement.scrollHeight > H + 1) bad.push('página desplazable'); return bad; }'''
+    for vw, vh in ((390, 844), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375)):
+        page.set_viewport_size({'width': vw, 'height': vh}); bad = []
+        for d in ('easy', 'medium', 'hard', 'nightmare'):
+            page.evaluate('d => __g.newGame(d)', d); page.wait_for_timeout(120); bad += [d + ': ' + x for x in page.evaluate(FIT)]
+        check(not bad, f'buscaminas {vw}×{vh}: los 4 tableros enteros y sin desplazar {bad}')
+        page.screenshot(path=str(SHOTS / f'mobile_minesweeper_{vw}.png'))
+    page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(150); page.evaluate("__g.newGame('hard')"); page.wait_for_timeout(150)
+
+    # Tocar una casilla tapada pregunta: descubrir, marcar o cancelar
+    cell = lambda r, c: f'.cell[data-row="{r}"][data-col="{c}"]'
+    has = lambda r, c, k: page.evaluate('([s, k]) => document.querySelector(s).classList.contains(k)', [cell(r, c), k])
+    page.tap(cell(8, 15)); page.wait_for_timeout(250)
+    check(page.locator('#ms-pick').is_visible() and page.evaluate('__g.firstClick') is True, 'buscaminas: tocar abre el menú y no destapa')
+    page.tap('[data-pick=close]'); check(page.locator('#ms-pick').is_hidden() and page.evaluate('__g.cellsRevealed') == 0, 'buscaminas: ✕ cancela')
+    page.tap(cell(8, 15)); page.tap('[data-pick=flag]'); check(has(8, 15, 'flagged'), 'buscaminas: la bandera del menú marca')
+    page.tap(cell(8, 15)); check(page.locator('[data-pick=dig]').is_hidden(), 'buscaminas: con bandera no se ofrece descubrir')
+    page.tap('[data-pick=flag]'); check(not has(8, 15, 'flagged'), 'buscaminas: y se quita desde el menú')
+    page.tap(cell(8, 15)); page.tap('[data-pick=dig]'); page.wait_for_timeout(150)
+    check(has(8, 15, 'revealed') and page.evaluate('__g.cellsRevealed') > 0, 'buscaminas: la pala destapa')
+    for d, R, C in (('easy', 9, 9), ('nightmare', 20, 30)):
+        page.evaluate('d => __g.newGame(d)', d); page.wait_for_timeout(120); out = []
+        for r, c in ((0, 0), (0, C - 1), (R - 1, 0), (R - 1, C - 1)):
+            page.evaluate('([r, c]) => __g.openPick(r, c)', [r, c]); page.wait_for_timeout(230)
+            out += page.evaluate("[...document.querySelectorAll('.ms-pk')].map(e => e.getBoundingClientRect()).filter(r => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).length ? [1] : []")
+        page.evaluate('__g.closePick()'); check(not out, f'buscaminas: el menú cabe en las esquinas ({d})')
+    # Pulsación larga: bandera directa, sin menú
+    page.evaluate("__g.newGame('easy')"); page.wait_for_timeout(120)
+    page.evaluate("document.querySelector('#board').children[0].dispatchEvent(new Event('touchstart', { bubbles: true }))"); page.wait_for_timeout(520)
+    check(has(0, 0, 'flagged') and page.locator('#ms-pick').is_hidden(), 'buscaminas: pulsación larga = bandera')
+    # Navegación y menú propios
+    page.click('.ms-top [data-nav-open]'); page.wait_for_timeout(500)
+    check(page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), 'buscaminas: ☰ abre la navegación')
+    page.mouse.click(380, 500); page.wait_for_timeout(500)
+    page.click('.ms-diff'); page.click('#ms-menu [data-diff=hard]'); page.wait_for_timeout(200)
+    if page.evaluate("__g.currentDifficulty") != 'hard': page.click('.modal-buttons .btn-primary'); page.wait_for_timeout(300)
+    check(page.evaluate("__g.currentDifficulty") == 'hard' and page.locator('#ms-menu').is_hidden(), 'buscaminas: el menú cambia la dificultad')
+    page.click('.ms-top .stat-mines'); check(page.evaluate('__g.flagMode') is True, 'buscaminas: el contador 🚩 activa el modo bandera')
+    page.click('.ms-top .stat-mines')
     page.evaluate("__g.handleCellClick(5, 5)"); page.wait_for_timeout(100)
     box = page.locator('#powers-container').bounding_box(); bb = page.locator('#board-wrapper').bounding_box()
     check(box['y'] > bb['y'] + bb['height'] - 2, 'buscaminas: los poderes quedan en una barra bajo el tablero')

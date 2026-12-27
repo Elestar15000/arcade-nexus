@@ -13,12 +13,24 @@
      · un "acorde" no sigue revelando tras explotar,
      · barajado Fisher-Yates y tablero que se ajusta a la pantalla,
      · pulsación larga / modo bandera para pantallas táctiles.
+   Móvil (FULL): ocupa toda la pantalla sin desplazar nada y el tablero
+   se ve siempre entero (los apaisados, girados si así salen casillas
+   más grandes). Al tocar una casilla tapada no se destapa: se abre un
+   menú junto a ella para descubrirla o marcarla (openPick).
+   La hierba clara y oscura es la clase «alt» de cada casilla.
    ============================================================ */
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
 import { kit } from '../shared/kit.js';
 export default (function () {
     'use strict';
+
+    // Móvil, tableta y ventanas estrechas: a pantalla completa (la misma condición que en minesweeper.css)
+    const FULL = '(max-width: 1180px), (pointer: coarse) and (max-height: 560px)';
+    const isFull = () => !!(window.matchMedia && matchMedia(FULL).matches);
+    // Dibujos propios del menú de la casilla
+    const SHOVEL = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M40 5.5 27.5 21" stroke="#5b2f1d" stroke-width="7.5" stroke-linecap="round"/><path d="M39.5 6 27.5 21" stroke="#b9713f" stroke-width="4.5" stroke-linecap="round"/><path d="M17.5 17.5 32 30.500c-1.5 8-9.5 13.5-22.5 13-1.3 0-2-.7-2-2C6.8 29 10.5 20 17.5 17.500Z" fill="#dfe6f7" stroke="#5d6a94" stroke-width="2" stroke-linejoin="round"/><path d="M17.5 21.500c-4.5 3-6.5 9-6.5 16.5" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M26 23.5 17 35" stroke="#8c99c2" stroke-width="2.6" stroke-linecap="round"/></svg>';
+    const FLAG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 43h11" stroke="#7a1022" stroke-width="5" stroke-linecap="round"/><path d="M18 6v36" stroke="#fff3d6" stroke-width="4.5" stroke-linecap="round"/><path d="M20 6.5 41 16.5 20 27Z" fill="#ff4058" stroke="#ffd1d8" stroke-width="1.8" stroke-linejoin="round"/><path d="M20 19.5 34 20 20 27Z" fill="#c81e3c" opacity=".55"/></svg>';
 
     class MinesweeperGame {
         constructor(root) {
@@ -28,10 +40,10 @@ export default (function () {
             this.buildTemplate();
             // ── Difficulty Configs ──
             this.difficulties = {
-                easy:      { rows: 9,  cols: 9,  mines: 10,  cellSize: 42 },
-                medium:    { rows: 16, cols: 16, mines: 40,  cellSize: 34 },
-                hard:      { rows: 16, cols: 30, mines: 99,  cellSize: 28 },
-                nightmare: { rows: 20, cols: 30, mines: 145, cellSize: 24 }
+                easy:      { rows: 9,  cols: 9,  mines: 10 },
+                medium:    { rows: 16, cols: 16, mines: 40 },
+                hard:      { rows: 16, cols: 30, mines: 99 },
+                nightmare: { rows: 20, cols: 30, mines: 145 }
             };
 
             // ── Power Definitions ──
@@ -99,13 +111,13 @@ export default (function () {
         // ============================================
 
         newGame(difficulty) {
+            this.closePick(); this.toggleMenu(false);
             if (difficulty) this.currentDifficulty = difficulty;
             if (this.boardEl) this.later(() => this.updateRecords(), 0);   // récords de la dificultad elegida
             const cfg = this.difficulties[this.currentDifficulty];
             this.rows = cfg.rows;
             this.cols = cfg.cols;
             this.mineCount = cfg.mines;
-            this.cellSize = cfg.cellSize;
 
             // Reset state
             this.board = [];
@@ -147,6 +159,8 @@ export default (function () {
             this.root.querySelectorAll('.diff-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.diff === this.currentDifficulty);
             });
+            const cur = this.root.querySelector(`.difficulty-selector [data-diff="${this.currentDifficulty}"]`), lb = this.byId('ms-diff-label');
+            if (cur && lb) lb.textContent = cur.querySelector('.diff-name').textContent;
 
             if (this.resultModal) { this.resultModal.close(); this.resultModal = null; }
             this.flagMode = false;
@@ -434,6 +448,7 @@ export default (function () {
         }
 
         endGame(won) {
+            this.closePick();
             this.gameOver = true;
             this.gameWon = won;
             this.gameStarted = false;
@@ -554,6 +569,7 @@ export default (function () {
         }
 
         togglePower(powerId) {
+            this.closePick();
             if (this.firstClick) {
                 Nexus.ui.toast('Revela primero una casilla para usar poderes.', { icon: '⚡' });
                 return;
@@ -589,9 +605,9 @@ export default (function () {
         syncPowerMode() {
             if (!this.boardEl) return;
             ['shield', 'scanner', 'emp'].forEach(id => this.boardEl.classList.toggle('pw-' + id, this.activePower === id));
-            const flag = this.byId('btn-flag-mode'), pill = this.root.querySelector('.stat-mines');
+            const flag = this.byId('btn-flag-mode');
             if (flag) { flag.classList.toggle('active', !!this.flagMode); flag.setAttribute('aria-pressed', String(!!this.flagMode)); }
-            if (pill) { pill.classList.toggle('active', !!this.flagMode); pill.setAttribute('aria-pressed', String(!!this.flagMode)); }
+            this.root.querySelectorAll('.stat-mines').forEach(pill => { pill.classList.toggle('active', !!this.flagMode); pill.setAttribute('aria-pressed', String(!!this.flagMode)); });
             this.boardEl.classList.toggle('flag-mode', !!this.flagMode);
         }
 
@@ -858,6 +874,7 @@ export default (function () {
 
             const scoreEl = this.byId('display-score');
             if (scoreEl) scoreEl.textContent = this.score.toLocaleString();
+            this.syncTop();
 
             if (this.onScoreUpdate) this.onScoreUpdate(this.score);
         }
@@ -869,6 +886,7 @@ export default (function () {
                 this.timer++;
                 const timerEl = this.byId('display-timer');
                 if (timerEl) timerEl.textContent = this.formatTime(this.timer);
+                this.syncTop();
             }, 1000);
         }
 
@@ -898,7 +916,7 @@ export default (function () {
             for (let r = 0; r < this.rows; r++) {
                 for (let c = 0; c < this.cols; c++) {
                     const cell = document.createElement('div');
-                    cell.className = 'cell';
+                    cell.className = (r + c) % 2 ? 'cell alt' : 'cell';
                     cell.dataset.row = r;
                     cell.dataset.col = c;
                     this.boardEl.appendChild(cell);
@@ -909,11 +927,12 @@ export default (function () {
             this.syncPowerMode();
         }
 
-        /** En móvil vertical los tableros apaisados (16×30, 20×30) se muestran girados: 30 filas de 16/20 casillas.
+        /** A pantalla completa, los tableros apaisados (16×30, 20×30) se muestran girados si así salen casillas más grandes.
          *  Sólo cambia el orden visual: cada casilla conserva su fila/columna lógica en data-row/data-col. */
         orientBoard() {
             if (!this.boardEl) return;
-            const want = window.innerWidth <= 700 && window.innerHeight > window.innerWidth && this.cols > this.rows;
+            const { w, h } = this.stageSize(), side = (cols, rows) => Math.min(w / cols, h / rows);
+            const want = isFull() && side(this.rows, this.cols) > side(this.cols, this.rows) * 1.01;
             if (want !== !!this.rotated) {
                 const key = (el) => { const r = +el.dataset.row, c = +el.dataset.col; return want ? c * this.rows + r : r * this.cols + c; };
                 [...this.boardEl.children].sort((a, b) => key(a) - key(b)).forEach(el => this.boardEl.appendChild(el));
@@ -932,6 +951,7 @@ export default (function () {
 
             if (scoreEl) scoreEl.textContent = this.score.toLocaleString();
             if (minesEl) minesEl.textContent = this.mineCount - this.flagsPlaced;
+            this.syncTop();
             if (cellsEl) cellsEl.textContent = `${this.cellsRevealed} / ${this.totalSafeCells}`;
             if (powersEl) powersEl.textContent = this.powersUsed;
             if (flagsEl) flagsEl.textContent = this.flagsPlaced;
@@ -941,9 +961,8 @@ export default (function () {
             if (!this.fxCanvas) return;
             const wrapper = this.fxCanvas.parentElement;
             if (wrapper) {
-                // Con el tablero ampliado el contenedor se desplaza: el lienzo cubre todo el contenido
-                this.fxCanvas.width = Math.max(wrapper.offsetWidth, wrapper.scrollWidth);
-                this.fxCanvas.height = Math.max(wrapper.offsetHeight, wrapper.scrollHeight);
+                this.fxCanvas.width = wrapper.clientWidth;
+                this.fxCanvas.height = wrapper.clientHeight;
             }
         }
 
@@ -959,11 +978,14 @@ export default (function () {
                     if (!cell) return;
                     const row = parseInt(cell.dataset.row);
                     const col = parseInt(cell.dataset.col);
+                    if (this.wantsPick(row, col)) { this.openPick(row, col); return; }
+                    this.closePick();
                     this.handleCellClick(row, col);
                 });
 
                 this.boardEl.addEventListener('contextmenu', (e) => {
                     e.preventDefault();
+                    if (this.touch) return;          // con el dedo manda la pulsación larga (si no, pondría y quitaría la bandera)
                     const cell = e.target.closest('.cell');
                     if (!cell) return;
                     const row = parseInt(cell.dataset.row);
@@ -995,12 +1017,13 @@ export default (function () {
 
             // Keyboard
             this.onKeyDown = (e) => {
+                if (e.key === 'Escape' && this.pick) { this.closePick(); return; }
                 if (e.key === 'Escape' && this.activePower) this.deactivatePower();
             };
             document.addEventListener('keydown', this.onKeyDown);
 
             // Reajuste al cambiar el tamaño de ventana o al plegar/desplegar la barra lateral
-            this.onLayout = Nexus.util.debounce(() => this.fitBoard(), 60);
+            this.onLayout = Nexus.util.debounce(() => { this.closePick(); this.fitBoard(); }, 60);
             window.addEventListener('resize', this.onLayout);
             this.unsubLayout = arcade.on('layout:change', this.onLayout);
 
@@ -1008,10 +1031,31 @@ export default (function () {
             const toggleFlag = () => { this.flagMode = !this.flagMode; this.syncPowerMode(); arcade.audio.play('click'); };
             const fm = this.byId('btn-flag-mode');
             if (fm) fm.addEventListener('click', toggleFlag);
-            const pill = this.root.querySelector('.stat-mines');
-            if (pill) pill.addEventListener('click', toggleFlag);
-            const zb = this.byId('btn-zoom');
-            if (zb) zb.addEventListener('click', () => { this.zoomed = !this.zoomed; this.fitBoard(); });
+            this.root.querySelectorAll('.stat-mines').forEach(b => b.addEventListener('click', () => { this.closePick(); toggleFlag(); }));
+
+            // Con qué se ha tocado (dedo o ratón) y cierre del menú de la casilla al tocar fuera
+            this.onPointer = (e) => { this.touch = e.pointerType === 'touch'; if (this.pick && !e.target.closest('.ms-pick, #board')) this.closePick(); };
+            document.addEventListener('pointerdown', this.onPointer, true);
+            this.byId('ms-pick').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-pick]'); if (!b || !this.pick) return;
+                const { row, col } = this.pick; this.closePick();
+                if (b.dataset.pick === 'dig') this.handleCellClick(row, col);
+                else if (b.dataset.pick === 'flag') this.handleCellRightClick(row, col);
+                else arcade.audio.play('click');
+            });
+            // Barra y menú del móvil
+            this.root.querySelector('.ms-top').addEventListener('click', (e) => {
+                const b = e.target.closest('[data-ms]'); if (!b) return;
+                this.closePick();
+                if (b.dataset.ms === 'menu') this.toggleMenu();
+                else { const s = this.root.querySelector('.game-settings-btn'); if (s) s.click(); }
+            });
+            this.byId('ms-menu').addEventListener('click', (e) => {
+                if (e.target.closest('[data-ms=close]') || e.target.id === 'ms-menu') this.toggleMenu(false);
+                else if (e.target.closest('[data-ms=new]')) this.newGame();
+                else if (e.target.closest('.diff-btn.active') && this.firstClick) this.toggleMenu(false);
+            });
+            this.byId('btn-new-small').addEventListener('click', () => this.askNewGame());
 
             // Pulsación larga = bandera (pantallas táctiles)
             if (this.boardEl) {
@@ -1022,7 +1066,7 @@ export default (function () {
                     if (!cell) return;
                     fired = false;
                     timer = setTimeout(() => {
-                        fired = true;
+                        fired = true; this.closePick();
                         this.handleCellRightClick(parseInt(cell.dataset.row), parseInt(cell.dataset.col));
                         if (navigator.vibrate) navigator.vibrate(30);
                     }, 450);
@@ -1227,6 +1271,13 @@ export default (function () {
                             <div class="pill stat-timer" title="Tiempo"><span class="pill-ico" aria-hidden="true">⏱️</span><span class="pill-text"><small class="pill-label">Tiempo</small><span class="pill-value" id="display-timer">00:00</span></span></div>
                             <button type="button" class="pill stat-mines" aria-pressed="false" title="Minas restantes · toca para el modo bandera"><span class="pill-ico" aria-hidden="true">🚩</span><span class="pill-text"><small class="pill-label">Minas</small><span class="pill-value" id="display-mines">0</span></span></button>` })}
 
+                    <div class="ms-top">
+                        <button type="button" class="ms-ic" data-nav-open aria-label="Navegación" title="Navegación">☰</button>
+                        <button type="button" class="ms-diff" data-ms="menu" title="Dificultad y menú del juego"><b id="ms-diff-label">Recluta</b><span aria-hidden="true">▾</span></button>
+                        <button type="button" class="ms-chip stat-mines" aria-pressed="false" title="Minas restantes · toca para el modo bandera"><span aria-hidden="true">🚩</span><b data-top="mines">0</b></button>
+                        <span class="ms-chip ms-time" title="Tiempo"><span aria-hidden="true">⏱️</span><b data-top="time">00:00</b></span>
+                        <button type="button" class="ms-ic" data-ms="settings" aria-label="Ajustes" title="Ajustes">⚙️</button>
+                    </div>
                     <div class="game-body">
                         <aside class="panel panel-left">
                             <div class="panel-section">
@@ -1241,6 +1292,8 @@ export default (function () {
                                     <div class="combo-label" id="combo-label">Sin combo</div>
                                 </div>
                             </div>
+                            <div class="ms-mini"><small>Puntos</small><b data-top="score">0</b></div>
+                            <button type="button" class="ms-ic" id="btn-new-small" aria-label="Nueva partida" title="Nueva partida">🔄</button>
                             <div class="panel-section ms-tip" aria-hidden="true">
                                 <p><b>💡 Consejo:</b> usa tus poderes con estrategia para alcanzar la victoria.</p>
                                 ${kit.mascot()}
@@ -1255,11 +1308,10 @@ export default (function () {
                                 <button class="diff-btn" data-diff="nightmare"><span class="diff-emoji">💀</span><span class="diff-name">Pesadilla</span><span class="diff-detail">20×30 · 145💣</span></button>
                             </div>
 
-                            <button type="button" class="ms-zoom" id="btn-zoom" hidden aria-pressed="false">🔍 Acercar</button>
-                            <div class="board-wrapper" id="board-wrapper">
+                            <div class="ms-stage" id="ms-stage"><div class="board-wrapper" id="board-wrapper">
                                 <div class="board" id="board" role="grid" aria-label="Campo de minas"></div>
                                 <canvas id="fx-canvas"></canvas>
-                            </div>
+                            </div></div>
 
                             <div class="board-actions">
                                 <button class="btn btn-primary btn-glow" id="btn-new-game" type="button">🔄 Nueva Partida</button>
@@ -1288,6 +1340,26 @@ export default (function () {
                             </div>
                         </aside>
                     </div>
+                    <div class="ms-pick" id="ms-pick" role="menu" aria-label="Qué hacer con la casilla" hidden>
+                        <button type="button" role="menuitem" class="ms-pk ms-pk-x" data-pick="close" aria-label="Cancelar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 14l20 20M34 14 14 34" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg></button>
+                        <button type="button" role="menuitem" class="ms-pk" data-pick="flag" aria-label="Marcar como mina">${FLAG}</button>
+                        <button type="button" role="menuitem" class="ms-pk" data-pick="dig" aria-label="Descubrir">${SHOVEL}</button>
+                    </div>
+                    <div class="ms-menu" id="ms-menu" hidden><div class="ms-menu-card">
+                        <h2>BUSCAMINAS <span>QUANTUM</span></h2>
+                            <div class="ms-menu-diffs">
+                                <button class="diff-btn" data-diff="easy"><span class="diff-emoji">🌱</span><span class="diff-name">Recluta</span><span class="diff-detail">9×9 · 10💣</span></button>
+                                <button class="diff-btn" data-diff="medium"><span class="diff-emoji">⚔️</span><span class="diff-name">Soldado</span><span class="diff-detail">16×16 · 40💣</span></button>
+                                <button class="diff-btn" data-diff="hard"><span class="diff-emoji">🔥</span><span class="diff-name">Veterano</span><span class="diff-detail">16×30 · 99💣</span></button>
+                                <button class="diff-btn" data-diff="nightmare"><span class="diff-emoji">💀</span><span class="diff-name">Pesadilla</span><span class="diff-detail">20×30 · 145💣</span></button>
+                            </div>
+                        <div class="ms-menu-rec">
+                            <div><small>Mejor puntuación</small><b data-copy="info-best-score">0</b></div><div><small>Mejor tiempo</small><b data-copy="info-best-time">--:--</b></div>
+                            <div><small>Victorias</small><b data-copy="info-wins">0</b></div><div><small>Casillas</small><b data-copy="info-cells">0</b></div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-glow" data-ms="close">▶ Volver al tablero</button>
+                        <div class="ms-menu-row"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🏠 Biblioteca</a></div>
+                    </div></div>
                 </div>`;
             this.timers = new Set();
         }
@@ -1300,34 +1372,72 @@ export default (function () {
             return id;
         }
 
-        /** Ajusta el tamaño de celda al espacio disponible (ancho y alto). */
+        /** Sitio que hay para las casillas (sin el marco del tablero). */
+        stageSize() {
+            const st = this.byId('ms-stage'), wr = this.byId('board-wrapper'), cs = getComputedStyle(wr);
+            const fx = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+            const fy = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+            return { w: Math.max(80, st.clientWidth - fx), h: Math.max(80, st.clientHeight - fy) };
+        }
+        /** Las casillas más grandes con las que el tablero cabe entero: nunca hay que desplazarlo. */
         fitBoard() {
-            if (this.destroyed || !this.boardEl) return;
-            // En móvil .board-area es «display: contents» (sin caja): se mide el cuerpo del juego
-            const area = window.innerWidth <= 700 ? this.root.querySelector('.game-body') : this.root.querySelector('.board-area');
-            if (!area || !area.clientWidth) return;
-            const cfg = this.difficulties[this.currentDifficulty];
+            if (this.destroyed || !this.boardEl || !this.byId('ms-stage').clientWidth) return;
+            // Si a pantalla completa sobra alto (tableros cuadrados en vertical), se aprovecha: dificultades a la vista y poderes con nombre
+            const el = this.root.querySelector('.minesweeper'), W = el.clientWidth, H = el.clientHeight;
+            el.classList.toggle('roomy', isFull() && H > W && H - 120 - Math.min(W, 96 * this.cols) * Math.max(this.rows / this.cols, this.cols / this.rows) > 190);
             this.orientBoard();
-            const small = window.innerWidth <= 700;
+            const { w, h } = this.stageSize(), dpr = window.devicePixelRatio || 1;
             const dc = this.rotated ? this.rows : this.cols, dr = this.rotated ? this.cols : this.rows;
-            const availW = area.clientWidth - (small ? 32 : 24 + 32);
-            // En móvil se deja crecer en alto (la página se desplaza); en escritorio cabe entero
-            const availH = small ? Infinity : window.innerHeight - 64 - 60 - 220;
-            const byW = Math.floor((availW - (dc - 1) * 2) / dc);
-            const byH = Math.floor((availH - (dr - 1) * 2) / dr);
-            const fit = Math.min(byW, byH, cfg.cellSize);
-            // Casillas de menos de 30 px cuestan de tocar: lupa para acercar a 32 px y arrastrar el tablero
-            const needZoom = small && fit < 30;
-            if (!needZoom) this.zoomed = false;
-            else if (this.zoomFor !== this.currentDifficulty) this.zoomed = fit < 24;   // muy pequeño: empieza acercado
-            this.zoomFor = this.currentDifficulty;
-            const size = needZoom && this.zoomed ? 32 : Nexus.util.clamp(fit, 14, cfg.cellSize);
+            // En píxeles reales enteros, para que no queden rendijas entre casillas
+            const size = Math.floor(Math.min(w / dc, h / dr, isFull() ? 96 : 66) * dpr) / dpr;
             this.cellSize = size;
             this.boardEl.style.setProperty('--cell-size', size + 'px');
-            const wrap = this.byId('board-wrapper'), zb = this.byId('btn-zoom');
-            if (wrap) wrap.classList.toggle('zoomed', needZoom && this.zoomed);
-            if (zb) { zb.hidden = !needZoom; zb.setAttribute('aria-pressed', String(!!this.zoomed)); zb.textContent = this.zoomed ? '🔎 Ver todo' : '🔍 Acercar'; }
             this.resizeFxCanvas();
+        }
+
+        // ── Menú de la casilla (táctil) ─────────────────────
+        /** ¿Hay que preguntar antes de tocar esta casilla? Sólo en móvil o con el dedo, y si está tapada. */
+        wantsPick(row, col) {
+            return (isFull() || this.touch) && !this.gameOver && !this.flagMode && !this.activePower && !this.revealed[row][col] && !this.defused.has(row + ',' + col);
+        }
+        /** Abre, junto a la casilla, descubrir (arriba), bandera (al lado) y cancelar (en la esquina); hacia el otro lado si no caben. */
+        openPick(row, col) {
+            const again = this.pick && this.pick.row === row && this.pick.col === col;
+            this.closePick();
+            if (again) return;                               // tocar otra vez la misma casilla lo cierra
+            const cell = this.getCellElement(row, col), el = this.byId('ms-pick'), box = this.root.querySelector('.minesweeper').getBoundingClientRect();
+            const r = cell.getBoundingClientRect(), cx = r.left + r.width / 2 - box.left, cy = r.top + r.height / 2 - box.top;
+            const flagged = this.flagged[row][col], B = 60, d = r.width / 2 + B / 2 + 5, dx = Math.max(d, 54) + 1;
+            const sx = cx - dx - 26 < 0 ? 1 : -1, sy = cy - dx - 26 < 0 ? 1 : -1;
+            const put = (k, x, y) => { const b = el.querySelector(`[data-pick=${k}]`); b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.setProperty('--fx', cx - x + 'px'); b.style.setProperty('--fy', cy - y + 'px'); };
+            // En las casillas pegadas al borde, el grupo entero se corre hacia dentro lo justo
+            const ox = Nexus.util.clamp(cx, 33, box.width - 33) - cx, oy = Nexus.util.clamp(cy, 33, box.height - 33) - cy;
+            put('dig', cx + ox, cy + sy * d + oy); put('flag', cx + sx * d + ox, cy + oy); put('close', cx + sx * dx + ox, cy + sy * dx + oy);
+            el.querySelector('[data-pick=dig]').hidden = flagged;           // con bandera, primero hay que quitarla
+            const fb = el.querySelector('[data-pick=flag]'); fb.classList.toggle('off', flagged); fb.setAttribute('aria-label', flagged ? 'Quitar la bandera' : 'Marcar como mina');
+            cell.classList.add('picking');
+            this.pick = { row, col, cell }; el.hidden = false;
+            arcade.audio.play('click');
+        }
+        closePick() {
+            if (!this.pick) return;
+            this.pick.cell.classList.remove('picking'); this.pick = null; this.byId('ms-pick').hidden = true;
+        }
+
+        // ── Barra y menú del móvil ──────────────────────────
+        syncTop() {
+            const set = (k, v) => { const e = this.root.querySelector(`[data-top="${k}"]`); if (e && e.textContent !== String(v)) e.textContent = v; };
+            set('mines', this.mineCount - this.flagsPlaced); set('time', this.formatTime(this.timer)); set('score', this.score.toLocaleString('es-ES'));
+        }
+        toggleMenu(on) {
+            const m = this.byId('ms-menu'); if (!m) return;
+            m.hidden = on === undefined ? !m.hidden : !on;
+            if (!m.hidden) for (const e of m.querySelectorAll('[data-copy]')) e.textContent = this.byId(e.dataset.copy).textContent;
+        }
+        askNewGame() {
+            this.closePick();
+            if (this.firstClick || this.gameOver) { this.newGame(); return; }
+            Nexus.ui.modal.confirm({ title: '¿Empezar de nuevo?', message: 'Se perderá la partida en curso.', confirmLabel: 'Empezar', icon: '💣' }).then(ok => { if (ok && !this.destroyed) this.newGame(); });
         }
 
         /** Récords del usuario en el panel derecho. */
@@ -1346,6 +1456,7 @@ export default (function () {
             this.stopTimer();
             if (this.comboTimer) clearTimeout(this.comboTimer);
             document.removeEventListener('keydown', this.onKeyDown);
+            document.removeEventListener('pointerdown', this.onPointer, true);
             window.removeEventListener('resize', this.onLayout);
             if (this.unsubLayout) this.unsubLayout();
             if (this.unsubProgress) this.unsubProgress();
