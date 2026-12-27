@@ -34,10 +34,17 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     page.screenshot(path=str(OUT / '02_home.png'))
 
+    # Iconos propios en toda la barra (secciones, categorías y juegos) y Perfil/Ajustes siempre enteros
+    sin = page.evaluate("[...document.querySelectorAll('#sidebar-nav .nav-icon, #sidebar-nav .nav-col-emo')].filter(e => !e.querySelector('.nav-svg')).map(e => e.parentElement.textContent.trim())")
+    check(not sin, f'barra: cada entrada tiene su icono {sin}')
+    check(page.evaluate("(() => { const n = document.querySelector('#sidebar-nav').getBoundingClientRect(), s = document.querySelector('.nav-item[data-route=settings]').getBoundingClientRect(); return s.bottom <= n.bottom + 1; })()"), 'barra: «Ajustes» se ve entero')
+
     # Sidebar plegable
     w0 = page.evaluate("document.getElementById('sidebar').offsetWidth")
     page.click('#sidebar-toggle'); page.wait_for_timeout(450)
     w1 = page.evaluate("document.getElementById('sidebar').offsetWidth")
+    xs = page.evaluate("[...document.querySelectorAll('#sidebar-nav .nav-main .nav-icon, #sidebar-nav .nav-col-emo')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; })")
+    check(max(xs) - min(xs) < 1, 'barra plegada: todos los iconos centrados en la misma línea')
     check(w0 > 200 and w1 < 100, f'sidebar se pliega ({w0}->{w1})')
     page.screenshot(path=str(OUT / '03_sidebar_collapsed.png'))
     page.keyboard.press('Control+b'); page.wait_for_timeout(450)

@@ -924,7 +924,7 @@ src/
   services/   settings, users, avatars, progress, achievements, rewards (Rombos, misiones, temporada, tienda), pet (Nexito), leaderboard, notices
   model/      store.js (almacén observable) · stores.js (session, progress, wallet)
   controllers/ session.js · game-session.js
-  ui/         icons, avatar, avatar-picker, toast, celebrate, art, nexito, modal, fx, particles, components, sidebar, router, auth, pages/*
+  ui/         icons, avatar, avatar-picker, toast, celebrate, art, nexito, modal, fx, particles, components, sidebar, nav-icons (iconos de la barra: uno por sección, categoría y juego), router, auth, pages/*
   games/      sdk.js (contrato y contexto) · registry.js · catalog.js (fichas + import() de cada juego) · collections.js
               <juego>/meta.js (ficha y logros) + <juego>/game.js (código, bajo demanda)
               minesweeper/ · wordle/{dictionary,phrases,game}.js
