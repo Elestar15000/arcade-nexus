@@ -2,15 +2,21 @@
    Tetris Fusion
    --u es el lado de una casilla: el mayor con el que el tablero
    (10 × 20) cabe en el sitio que hay. Todo lo demás se coloca pegado
-   al tablero y rellena lo que sobra. Tres distribuciones:
+   al tablero y rellena lo que sobra. Distribuciones:
      · Ordenador: datos | tablero + siguientes (pegadas) | más datos.
-     · Pantalla completa en vertical: tablero + tira lateral y mandos.
+     · Ordenador con ventana casi cuadrada (.tt-two, lo pone layout()):
+       una sola columna con todos los datos | tablero + siguientes.
+     · Pantalla completa en vertical o casi cuadrada: tablero + tira
+       lateral y mandos (desde 600 px, una columna a cada lado).
      · Pantalla completa en horizontal: un mando a cada lado.
    ============================================================ */
 .tetris { position: relative; height: 100%; min-height: 0; container-type: size; }
 .tetris .tt-grid { --u: calc((100cqh - 24px) / 20); --edge: linear-gradient(150deg, #3de0f5, #4b8dff 28%, #a879ff 55%, #ff6584 80%, #ffd43b);
     box-sizing: border-box; height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: 12px; padding: 8px 14px; }
 .tetris :is(.tt-left, .tt-right) { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.tetris .tt-left { container-type: inline-size; container-name: ttl; }
+@container ttl (max-width: 330px) { .tetris .tt-hold-card h3 small { display: none; } .tetris .tt-row { gap: 8px; } .tetris.nx-skin .tt-row .ax-card { padding-inline: 10px; } .tetris .tt-left .ax-rows { font-size: .84rem; } }
 
 /* ── Tablero y siguientes: una sola pieza con el mismo marco ── */
 .tetris .tt-wrap { flex: none; width: calc(var(--u) * 10 + 8px); height: calc(var(--u) * 20 + 8px); border-radius: 16px 0 0 16px; background: var(--edge); box-shadow: 0 0 34px rgba(75, 141, 255, .35), 0 22px 46px rgba(0, 0, 0, .45); }
@@ -24,7 +30,7 @@
 /* ── Tarjetas ── */
 .tetris.nx-skin .ax-card { padding: 12px 14px; border-radius: 18px; background: linear-gradient(165deg, rgba(62, 64, 158, .82), rgba(27, 31, 76, .92)); border: 1px solid rgba(168, 150, 255, .36); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
 .tetris.nx-skin .ax-card h3 { display: flex; align-items: center; gap: 7px; margin: 0; font: 700 .98rem/1.2 var(--font-title); letter-spacing: 0; text-transform: none; color: #fff; }
-.tetris .ax-bar { height: 10px; background: rgba(8, 10, 34, .6); }
+.tetris .ax-bar { flex-shrink: 0; height: 10px; background: rgba(8, 10, 34, .6); }
 .tetris #tt-lvbar { background: linear-gradient(90deg, #ffd43b, #ff914d); }
 .tetris #tt-energy { background: linear-gradient(90deg, #3de0f5, #a879ff, #ff6584); }
 
@@ -34,7 +40,7 @@
 .tetris .tt-left .gh-tile { width: 48px; height: 48px; font-size: 1.5rem; border-radius: 14px; }
 .tetris .tt-left .btn-back { width: 44px; height: 44px; min-width: 0; }
 .tetris .tt-left .gh-text { flex: 1 1 0; min-width: 0; padding-right: 50px; } .tetris .tt-left :is(.gh-line, .gh-sub) { display: none; }
-.tetris .tt-left .game-title { font-size: clamp(1.2rem, 1.7vw, 1.9rem); line-height: 1.1; }
+.tetris .tt-left .game-title { font-size: clamp(.95rem, calc((100cqi - 172px) / 6.9), 1.9rem); line-height: 1.1; }
 .tetris .tt-left .game-header-stats { flex: 1 0 100%; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tetris .tt-left .game-header-stats .pill { min-width: 0; margin: 0; padding: 8px 12px; background: linear-gradient(165deg, rgba(62, 64, 158, .82), rgba(27, 31, 76, .92)); border-color: rgba(168, 150, 255, .36); }
 .tetris .tt-left .game-header-stats .pill:first-child { grid-column: 1 / -1; background: linear-gradient(120deg, rgba(255, 212, 59, .26), rgba(62, 64, 158, .8) 60%); border-color: rgba(255, 212, 59, .55); }
@@ -56,12 +62,22 @@
 .tt-count { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
 .tt-count > div { flex: 0 1 62px; min-height: 0; display: flex; align-items: center; gap: 12px; }
 .tt-count svg { height: min(76%, 40px); aspect-ratio: 2; fill: var(--c); stroke: rgba(255, 255, 255, .35); stroke-width: .05; } .tt-count .ax-bar { flex: 1; } .tetris .tt-count .ax-bar i { background: var(--c); } .tt-count b { min-width: 1.7em; text-align: right; font: 800 1.1rem/1 var(--font-title); color: #fff; }
-.tt-keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 7px 9px; align-items: center; font-size: .86rem; line-height: 1.15; color: #c3c9f5; } .tt-keys span { white-space: nowrap; } .tt-keys span:nth-child(even) { white-space: normal; }
+.tt-keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 7px 9px; align-items: center; font-size: .86rem; line-height: 1.15; color: #c3c9f5; } .tt-keys span { white-space: nowrap; min-width: 0; } .tt-keys span:nth-child(even) { white-space: normal; }
 .tt-keys kbd { display: inline-block; min-width: 1.9em; margin-right: 3px; padding: 4px 6px; text-align: center; border-radius: 7px; font: 700 .82rem/1.1 var(--font-title); color: #fff; background: rgba(8, 10, 34, .6); border: 1px solid rgba(168, 150, 255, .45); border-bottom-width: 3px; }
 .tetris .tt-pause { flex: none; justify-content: center; padding: 11px; }
 /* Poca altura: primero se va lo decorativo */
 @container (max-height: 640px) { .tetris .tt-left .nx-mascot { display: none; } .tetris .tt-row { max-height: none; } .tetris:not(.tt-plain) .tt-keys-card { display: none; } }
 @container (max-height: 520px) { .tetris .tt-keys-card { display: none; } }
+
+/* ── Ventana casi cuadrada: los datos en una columna, para que ninguna quede aplastada ── */
+.tetris.tt-two .tt-grid { --u: min((100cqh - 24px) / 20, (100cqw - 40px - 285px) / 15); grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto auto; row-gap: 10px; }
+.tetris.tt-two .tt-left { grid-area: 1 / 1; } .tetris.tt-two .tt-right { grid-area: 2 / 1; }
+.tetris.tt-two .tt-wrap { grid-area: 1 / 2 / 3 / 3; align-self: center; } .tetris.tt-two .tt-next-card { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+.tetris.tt-two .tt-row { flex: none; min-height: 0; max-height: none; height: clamp(226px, 25cqh, 280px); grid-template-rows: minmax(0, 1fr); }
+.tetris.tt-two .tt-left .nx-mascot, .tetris.tt-two .tt-hold-card h3 small { display: none; }
+@container (max-height: 1000px) { .tetris.tt-two .tt-keys-card { display: none; } }
+@container (max-height: 800px) { .tetris.tt-two:not(.tt-plain) .tt-count-card { display: none; } .tetris.tt-two:not(.tt-plain) .tt-grid { grid-template-rows: minmax(0, 1fr) auto; } .tetris.tt-two:not(.tt-plain) .tt-row { flex: 1 1 0; height: auto; } }
+@container (max-height: 640px) { .tetris.tt-two .tt-count-card { display: none; } .tetris.tt-two .tt-extra { display: none; } .tetris.tt-two .tt-row { height: 130px; } }
 
 /* ── Menú y pausa ── */
 .tetris.nx-skin .ax-overlay { border-radius: 0; background: rgba(8, 10, 32, .74); z-index: 5; }
@@ -74,7 +90,7 @@
 .tt-top, .tetris .tt-touch { display: none; }
 
 /* ══ Móvil, tableta y ventanas estrechas: toda la pantalla ══ */
-@media (max-width: 1180px), (pointer: coarse) and (max-height: 560px) {
+@media (max-width: 1180px), (max-aspect-ratio: 9/10), (pointer: coarse) and (max-height: 560px) {
     .game.tetris { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: radial-gradient(130% 60% at 50% 0, #30308a, transparent 70%), radial-gradient(90% 45% at 100% 100%, rgba(168, 121, 255, .3), transparent), #0b0e2a; }
     .tetris.nx-skin::before { display: none; }
     html:has(.tetris) :is(.sidebar, .topbar, .sidebar-backdrop) { visibility: hidden; }
@@ -96,7 +112,7 @@
 }
 
 /* Vertical: tablero y, a su derecha, una tira con reserva, siguientes y datos. Debajo, los mandos en dos filas */
-@media (max-width: 1180px) and (orientation: portrait) {
+@media (max-width: 1180px) and (max-aspect-ratio: 3999/3000), (max-aspect-ratio: 9/10) {
     .tetris .tt-grid { --bar: clamp(42px, 6.6cqh, 60px); --key: clamp(40px, 6.4cqh, 58px); --pw: 28px; --side: 64px; --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom);
         --u: min((100cqh - var(--bar) - var(--key) * 2 - var(--pw) - 44px - var(--st) - var(--sb)) / 20, (100cqw - var(--side) - 26px) / 10);
         grid-template: "top top" var(--bar) "board hold" minmax(0, 3.6fr) "board next" minmax(0, 11fr) "board game" auto "power power" auto "touch touch" minmax(calc(var(--key) * 2 + 6px), 1fr) / auto minmax(0, 1fr); grid-template-rows: var(--bar) calc(var(--u) * 3.6) minmax(0, calc(var(--u) * 16.4 + 8px - 12px - var(--gh))) var(--gh) auto minmax(0, 1fr); --gh: 140px;
@@ -116,7 +132,7 @@
     .tetris.nx-skin.tt-plain .tt-touch button:is([data-act="down"], [data-act="hold"], [data-act="drop"]) { grid-column: span 20; }
 }
 /* Tableta en vertical: una columna a cada lado del tablero */
-@media (min-width: 600px) and (max-width: 1180px) and (orientation: portrait) {
+@media (min-width: 600px) and (max-width: 1180px) and (max-aspect-ratio: 3999/3000), (min-width: 600px) and (max-aspect-ratio: 9/10) {
     .tetris .tt-grid, .tetris.tt-plain .tt-grid { --pw: 0px; --side: 300px; grid-template: "top top top" var(--bar) "left board next" calc(var(--u) * 12) "left board right" calc(var(--u) * 8 + 2px) "touch touch touch" minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr); }
     .tetris .tt-left { grid-area: left; display: flex; } .tetris .tt-row { max-height: none; display: grid; grid-template: minmax(0, 1fr) minmax(0, 1.5fr) / minmax(0, 1fr); } .tetris .tt-row > * { grid-area: auto; } .tetris .tt-row .tt-hold-card { order: -1; }
     .tetris .tt-right { grid-area: right; display: flex; } .tetris .tt-count-card { display: flex; }
@@ -124,16 +140,19 @@
     .tetris.nx-skin #tt-energy-card { flex-direction: column; align-items: stretch; height: auto; padding: 10px 12px; border: 1px solid rgba(168, 150, 255, .36); background: linear-gradient(165deg, rgba(62, 64, 158, .82), rgba(27, 31, 76, .92)); } .tetris #tt-energy-card .ax-bar { flex: none; } .tetris #tt-effects { flex-wrap: wrap; }
     .tetris .tt-extra { display: flex; } .tetris :is(.tt-lvl, .ax-row) { flex-direction: row; justify-content: space-between; font-size: 1rem; } .tetris .tt-lvl b { font-size: 1.9rem; } .tetris .ax-row b { font-size: 1.1rem; } .tetris .tt-game-card .ax-bar { height: 10px; margin: 0; }
 }
-@media (max-width: 599px) and (orientation: portrait) {
+@media (min-width: 600px) and (max-width: 1180px) and (max-height: 800px) and (max-aspect-ratio: 3999/3000) { .tetris .tt-count-card { display: none; } .tetris.nx-skin.tt-plain .tt-next-card { grid-row: 2 / 4; } .tetris.nx-skin #tt-energy-card { flex: 1; justify-content: center; } }
+@media (min-width: 600px) and (max-width: 700px), (max-width: 1180px) and (max-height: 700px) and (min-aspect-ratio: 4/3) { .tetris:not(.tt-plain) .tt-count-card { display: none; } .tetris.nx-skin #tt-energy-card { flex: 1; justify-content: center; } }
+@media (max-width: 1180px) and (max-height: 960px) { .tt-count b { font-size: .92rem; } }
+@media (max-width: 599px) and (max-aspect-ratio: 3999/3000) {
     .tetris .ax-modes { grid-template-columns: 1fr 1fr; } .tetris .ax-mode { align-items: center; } .tetris .ax-mode .ax-mode-text small { display: none; }
     .tetris .ax-sub { min-height: 2.9em; }
 }
 
 /* Horizontal: mover a la izquierda, girar y soltar a la derecha */
-@media (max-width: 1180px) and (orientation: landscape), (pointer: coarse) and (max-height: 560px) and (orientation: landscape) {
+@media (max-width: 1180px) and (min-aspect-ratio: 4/3), (pointer: coarse) and (max-height: 560px) and (min-aspect-ratio: 4/3) {
     .tetris .tt-grid { --u: calc((100cqh - 20px - env(safe-area-inset-bottom)) / 20); --key: clamp(46px, 16cqh, 84px); gap: 6px; row-gap: 6px;
         grid-template: "top board next right" auto "left board next right" minmax(0, 1fr) "left board next padr" auto "padl board next padr" var(--key) / minmax(0, 1fr) auto max(76px, calc(var(--u) * 5)) minmax(0, 1fr); padding: 6px calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
-    .tetris .tt-top { flex-wrap: wrap; } .tetris .tt-top .tt-stat { order: 5; min-height: 38px; } .tetris .tt-top .tt-stat:nth-child(2) { flex-basis: 50%; } .tetris .tt-top [data-tt="settings"] { margin-left: auto; }
+    .tetris .tt-top { flex-wrap: wrap; } .tetris .tt-top .tt-stat { order: 5; min-height: 38px; } .tetris .tt-top .tt-stat:nth-child(2) { flex: 2 1 55%; } .tetris .tt-top .tt-stat:nth-child(3) { flex: 1 1 28%; } .tetris .tt-top [data-tt="settings"] { margin-left: auto; }
     .tetris .tt-left { grid-area: left; } .tetris .tt-right { grid-area: right; }
     .tetris .tt-row { min-height: 0; max-height: none; gap: 6px; } .tetris #tt-energy-card { flex: 1 1 auto; justify-content: center; } .tetris .tt-count-card { flex-grow: 2; }
     .tetris .tt-touch { display: contents; } .tetris .tt-pad { display: grid; gap: 6px; grid-auto-rows: var(--key); align-self: end; min-width: 0; }
@@ -142,7 +161,8 @@
     .tetris.nx-skin .ax-card { border-radius: 13px; }
     .tetris .ax-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-height: 480px) and (orientation: landscape) {
+@media (min-height: 481px) and (max-width: 1180px) and (min-aspect-ratio: 4/3) { .tetris .tt-row { grid-template: minmax(0, 1fr) minmax(0, 1.3fr) / minmax(0, 1fr); } .tetris .tt-row .tt-hold-card { order: -1; } .tetris .tt-top .tt-stat b { font-size: min(1.05rem, 2vw); } }
+@media (max-height: 480px) and (min-aspect-ratio: 4/3) {
     .tetris.nx-skin .ax-card { padding: 7px 8px; gap: 4px; } .tetris.nx-skin .ax-card h3 { font-size: .78rem; gap: 4px; } .tetris .tt-extra, .tetris:not(.tt-plain) .tt-count-card, .tetris .tt-count-card h3, .tetris .ax-big { display: none; } .tt-count b { font-size: .85rem; }
     .tetris .tt-lvl b { font-size: 1.3rem; } .tetris :is(.tt-lvl, .ax-rows) { font-size: .8rem; } .tetris .ax-chips { min-height: 0; }
     .tetris.nx-skin .ax-overlay { padding: 6px; } .tetris.nx-skin .ax-panel { padding: 10px 14px !important; gap: 7px; } .tetris .ax-mode { padding: 7px 10px; align-items: center; } .tetris .ax-mode .ax-mode-text small { display: none; }

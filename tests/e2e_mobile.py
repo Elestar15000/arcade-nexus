@@ -93,6 +93,19 @@ with sync_playwright() as p:
         page.evaluate("__g.state = 'menu'; __g.showMenu()"); page.wait_for_timeout(80)
         if page.evaluate("(() => { const e = document.querySelector('.tetris .ax-panel'); return e.scrollHeight > e.clientHeight + 1; })()"): bad.append('menú desplazable')
         check(not bad, f'tetris {vw}×{vh}: todo a la vista y sin desplazar {bad}')
+    # Tamaños intermedios (ventanas casi cuadradas, estrechas, enormes…): nada se aplasta, se corta ni se pisa
+    TSWEEP = '''()=>{const W=innerWidth,H=innerHeight,bad=[],R=e=>e.getBoundingClientRect(),V=e=>{const r=R(e);return r.width>0&&r.height>0};const q=[...document.querySelectorAll('.tt-top>*,.tt-touch button,.ax-card,.tt-pause,.tt-left .pill,.game-settings-btn,.gh-tile,#tt-stage')].filter(V);
+for(const e of q){const r=R(e),n=(e.className||e.id).split(' ').slice(0,3).join('.');if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)bad.push('fuera '+n);if(!e.id.includes('stage')&&(e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2))bad.push('corta '+n+(e.scrollWidth-e.clientWidth)+','+(e.scrollHeight-e.clientHeight))}
+for(let i=0;i<q.length;i++)for(let j=i+1;j<q.length;j++){const a=R(q[i]),b=R(q[j]);if(q[i].contains(q[j])||q[j].contains(q[i]))continue;if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)bad.push('pisa '+q[i].className+'|'+q[j].className)}
+for(const e of document.querySelectorAll('.tt-count>div'))if(V(e)&&R(e).height<15)bad.push('piezas apretadas');const t=document.querySelector('.tt-left .game-title');if(V(t)&&t.scrollWidth>t.clientWidth+1)bad.push('título');for(const b of document.querySelectorAll('.tt-left .pill-value,.ax-row b')){if(!V(b))continue;const c=R(b.closest('.pill,.ax-card'));if(R(b).right>c.right)bad.push('valor')}
+const s=R(document.querySelector('#tt-stage'));if(Math.abs(s.height/s.width-2)>.03)bad.push('ratio');return [...new Set(bad)]}'''
+    bad = []
+    for vw, vh in ((1360, 1330), (1190, 812), (1190, 1160), (1200, 700), (1280, 1024), (1440, 1200), (1920, 1080), (1200, 1500), (1180, 1100), (1100, 700), (1024, 600), (900, 880), (800, 600), (700, 700), (620, 900), (600, 600), (480, 800)):
+        page.set_viewport_size({'width': vw, 'height': vh}); page.wait_for_timeout(250)
+        for m in ('normal', 'fusion'):
+            page.evaluate("m => { __g.newGame(m); __g.score = 1234567; __g.updatePills(); document.querySelector('#tt-best').textContent = '1.234.567'; }", m); page.wait_for_timeout(100)
+            bad += [f'{vw}×{vh} {m}: {x}' for x in page.evaluate(TSWEEP)]
+    check(not bad, f'tetris: 17 tamaños intermedios sin nada aplastado, cortado ni pisado {bad[:6]}')
     page.set_viewport_size({'width': 390, 'height': 844}); page.evaluate("__g.newGame('normal')"); page.wait_for_timeout(200)
     page.click('.tt-top [data-tt=nav]'); page.wait_for_timeout(500)
     check(page.evaluate("__g.state") == 'paused' and page.evaluate("(() => { const e = document.elementFromPoint(60, 200); return !!(e && e.closest('.sidebar')); })()"), 'tetris: ☰ pausa y abre la navegación')

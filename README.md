@@ -276,7 +276,8 @@ para estadísticas ni logros.
 - **Móvil**: botones ⟲/⟳ y gestos sobre el tablero (arrastrar = mover/bajar, toque = girar —en el tercio izquierdo, al revés—,
   deslizar rápido abajo = caída directa, arriba = reserva). Tocar la tarjeta de reserva también guarda la pieza.
 - **Distribución** (`assets/css/games/tetris.css`): `--u`, el lado de la casilla, es el mayor con el que cabe el tablero. En ordenador, las
-  siguientes van pegadas al tablero y la cabecera pasa a la columna izquierda para ganar altura. Por debajo de 1180 px, pantalla completa sin
+  siguientes van pegadas al tablero y la cabecera pasa a la columna izquierda para ganar altura. Si la ventana es casi cuadrada, los datos van en
+  una sola columna (`.tt-two`, lo decide `layout()`). Por debajo de 1180 px, pantalla completa sin
   desplazar nada: en vertical, tira con reserva, siguientes y datos junto al tablero; en horizontal, un mando a cada lado. ☰ abre la navegación.
 - **Bloques de poder** en las piezas: 💥 Bomba (5×5), ⚡ Rayo (columna), ❄️ Hielo (congela la caída) y ⭐ Estrella (×2); se activan
   al limpiar su línea y pueden encadenarse.

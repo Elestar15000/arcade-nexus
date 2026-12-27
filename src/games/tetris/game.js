@@ -222,10 +222,18 @@ export default (function () {
             this.canvas = this.$('#tt-canvas');
             this.stage = this.$('#tt-stage');
             this.overlay = this.$('#tt-overlay');
+            this.layout();
             this.fit = Kit.canvas(this.canvas, this.$('#tt-wrap'), this.stage, COLS * CELL, VIS * CELL);
             this.ctx = this.fit.ctx;
+            if (window.ResizeObserver) { this.boxRo = new ResizeObserver(() => this.layout()); this.boxRo.observe(this.$('.tetris')); }
             // Las miniaturas se redibujan al cambiar de tamaño
             if (window.ResizeObserver) { this.miniRo = new ResizeObserver(() => { if (!this.destroyed && this.queue) this.drawNext(); }); this.root.querySelectorAll('.tt-cv').forEach(e => this.miniRo.observe(e)); }
+        }
+
+        /** Ordenador: si con el tablero a toda la altura no caben dos columnas de datos de 280 px, se juntan en una (.tt-two). */
+        layout() {
+            const el = this.$('.tetris'), W = el.clientWidth, H = el.clientHeight, full = getComputedStyle(el).position === 'fixed';
+            el.classList.toggle('tt-two', !full && W - 52 - (H - 24) * 0.75 < 560);
         }
 
         // ── Estado de partida ───────────────────────────────
@@ -1137,6 +1145,7 @@ export default (function () {
             this.loop.destroy();
             this.fit.destroy();
             if (this.miniRo) this.miniRo.disconnect();
+            if (this.boxRo) this.boxRo.disconnect();
             document.removeEventListener('keydown', this.onKeyDown);
             document.removeEventListener('keyup', this.onKeyUp);
             if (this.unsubProgress) this.unsubProgress();
