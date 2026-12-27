@@ -138,6 +138,8 @@ tiene el logro** (`achItems` en `controlRewards`, aunque sean de ruleta o exclus
   ruletas y los banners de Inicio se ven al día aunque el servidor esté bloqueado (comprar o guardar sigue necesitándolo).
 - **Sin pase de temporada**: se retiró. Sólo queda la **meta de comunidad** por periodos de 6 semanas: si entre todos se
   juegan 2.000 partidas, quien haya jugado en ese periodo recibe un fondo y 300 Rombos.
+- **Medidas de los marcos**: se diseñan sobre el icono grande (92 px) y, al inyectarlos, `scaleFrame` (`celebrate.js`) pasa sus px a proporción del
+  icono (cqw), así que el grosor encoge y crece con él. El panel hace lo mismo en sus vistas previas.
 - **Cosméticos**: solo dos familias. **Jugador**: marco, título, fondo de perfil e icono de perfil. **Nexito**: sombreros,
   accesorios, ropa y cúpulas (cada cúpula incluye su pedestal; p. ej. la de Navidad con nieve, abeto, muñeco de nieve y pedestal-regalo).
   No hay temas de página ni aspectos de juegos: los antiguos se cambian por su cúpula equivalente o se reembolsan en Rombos al iniciar sesión.

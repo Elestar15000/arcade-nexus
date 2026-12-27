@@ -241,17 +241,32 @@ import { Nexus } from '../core/namespace.js';
         if (/\brw-spin\b/.test(out)) out = out.replace(/\brw-spin\b/g, 'fr-turn').replace(/(repeating-)?conic-gradient\((?!\s*from\s+var)\s*(?:from\s+[-\d.]+deg\s*,?)?/g, (m, rep) => `${rep || ''}conic-gradient(from var(--fr-a),`);
         return out;
     }
+    /** Ancho interior (sin borde) del avatar con el que se dibujan los marcos: el grande, de 92 px. */
+    const FRAME_REF = 86;
+    /**
+     * Medidas proporcionales al avatar: los marcos se diseñan sobre el icono grande del perfil (86 px por dentro) y sus
+     * anillos van en píxeles; aquí cada px del ::before y del ::after pasa a cqw (1 % del ancho del avatar, que es su
+     * contenedor: .avatar.has-frame), para que grosor, vuelo y resplandor guarden la misma relación a cualquier tamaño.
+     * No toca lo que hay dentro de url(…) ni las reglas del propio avatar.
+     */
+    function scaleFrame(css) {
+        const keep = [], px = (t) => t.replace(/(-?(?:\d+\.?\d*|\.\d+))px\b/gi, (m, n) => `${+(n * 100 / FRAME_REF).toFixed(3)}cqw`);
+        const out = String(css || '').replace(/\/\*[\s\S]*?\*\/|url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/g, (m) => `\u0001${keep.push(m) - 1}\u0002`)
+            .replace(/([^{}]*)\{([^{}]*)\}/g, (m, sel, body) => (/::?(before|after)\b/.test(sel) || /^\s*(from|to|[\d.]+%)/.test(sel) ? `${sel}{${px(body)}}` : m));
+        return out.replace(/\u0001(\d+)\u0002/g, (m, i) => keep[i]);
+    }
     Nexus.ui.squareFrame = squareFrame;
+    Nexus.ui.scaleFrame = scaleFrame;
     function paintCatalog() {
         const RWs = Nexus.services.rewards; if (!RWs) return;
         const css = [], art = Nexus.ui.art && Nexus.ui.art.nexito.register ? Nexus.ui.art.nexito : null;
         if (art) art.clear();
         for (const it of RWs.CATALOG) {
             const c = (it.colors || []).filter(x => HEX.test(x)), id = String(it.id).replace(/[^a-z0-9-]/g, '');
-            if (it.kind === 'frame' && it.css) css.push(squareFrame(it.css));
+            if (it.kind === 'frame' && it.css) css.push(scaleFrame(squareFrame(it.css)));
             else if (it.kind === 'banner' && it.css) css.push(it.css);
             else if (it.kind === 'frame' && c.length >= 3) {
-                css.push(`.avatar.frame-${id}::after{inset:-6px;background:conic-gradient(from var(--fr-a),${c[0]},${c[1]},${c[2]},${c[0]});${RING(4)};filter:drop-shadow(0 0 6px ${c[0]}aa);animation:fr-turn 6s linear infinite}`);
+                css.push(scaleFrame(`.avatar.frame-${id}::after{inset:-6px;background:conic-gradient(from var(--fr-a),${c[0]},${c[1]},${c[2]},${c[0]});${RING(4)};filter:drop-shadow(0 0 6px ${c[0]}aa);animation:fr-turn 6s linear infinite}`));
             } else if (it.kind === 'banner' && c.length >= 2) {
                 const [a, b, d = c[1]] = c;
                 const bg = it.pattern === 'radial' ? `radial-gradient(circle at 30% 25%,${b},${a} 72%)`

@@ -267,6 +267,10 @@ with sync_playwright() as p:
             check(w <= 1, f'móvil {tab}: sin scroll horizontal')
     page.screenshot(path=str(OUT / 'rw_mobile.png'), full_page=True)
 
+    # Marcos: el anillo guarda la misma proporción con el icono a cualquier tamaño
+    prop = page.evaluate("""() => { const U = Nexus.ui, st = document.createElement('style'); st.textContent = U.scaleFrame('.avatar.frame-fr-prop::after{inset:-7px;padding:6px;background:url("x 6px")}.avatar.frame-fr-prop::before{content:"";inset:-22%}'); document.head.append(st);
+        return ['sm', 'md', 'lg', 'xl', 'xxl'].map(z => { const d = document.createElement('div'); d.innerHTML = U.avatar.user({ avatar: 'nx-nexo', frame: 'fr-prop' }, z); document.body.append(d); const e = d.firstElementChild, c = getComputedStyle(e, '::after'), r = [parseFloat(c.paddingTop) / e.clientWidth, -parseFloat(c.top) / e.clientWidth]; d.remove(); return r; }); }""")
+    check(all(abs(a - 6 / 86) < .002 and abs(b - 7 / 86) < .002 for a, b in prop), f'marcos: grosor y vuelo proporcionales al icono en todos los tamaños {[round(a, 3) for a, _ in prop]}')
     check(not errs, 'sin errores de JS: ' + ' | '.join(errs[:3]))
     b.close()
 

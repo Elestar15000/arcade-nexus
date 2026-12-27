@@ -103,10 +103,11 @@
 @media (prefers-reduced-motion: reduce) { .nh-wheel > b, .nx-news .nx-news-art span { animation: none; } }
 
 /* ── Marcos de avatar ─────────────────────────────────────── */
-.avatar.has-frame { overflow: visible; }
+/* El avatar es el contenedor del marco: sus medidas van en cqw (scaleFrame, en ui/celebrate.js) y encogen y crecen con él */
+.avatar.has-frame { overflow: visible; container-type: inline-size; }
 /* En los avatares diminutos la decoración del marco (::before) no cabe: sólo el anillo */
 .avatar-xs.has-frame::before { display: none !important; }
-.avatar.has-frame::after { content: ''; position: absolute; inset: -5px; border-radius: var(--av-radius, 28%); pointer-events: none; z-index: 2; box-sizing: border-box; }
+.avatar.has-frame::after { content: ''; position: absolute; inset: -5.8cqw; border-radius: var(--av-radius, 28%); pointer-events: none; z-index: 2; box-sizing: border-box; }
 /* Marcos con anillo de color que gira: el anillo sigue la forma del avatar (máscara de borde) y lo que gira es el color,
    no la pieza (una forma cuadrada girando se vería torcida). Ver Nexus.ui.squareFrame en ui/celebrate.js. */
 @property --fr-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
