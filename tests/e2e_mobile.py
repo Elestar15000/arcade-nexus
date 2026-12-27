@@ -274,8 +274,21 @@ if(document.documentElement.scrollHeight>H+1)bad.push('desplaza');return [...new
     open_game(page, 'sudoku'); page.click('[data-do=new]'); page.wait_for_timeout(300)
     ys = page.evaluate("[...document.querySelectorAll('.sd-tools .btn')].map(b => Math.round(b.getBoundingClientRect().top))")
     check(len(set(ys)) == 1, 'sudoku: herramientas en una sola fila')
-    open_game(page, 'connections'); page.click('[data-do=new]'); page.wait_for_timeout(300)
-    check(page.evaluate("[...document.querySelectorAll('.cx-tile')].every(t => t.scrollWidth <= t.clientWidth + 1)"), 'conexiones: ninguna palabra se sale de su casilla')
+    open_game(page, 'connections'); malos = []
+    CXFIT = '''()=>{const W=innerWidth,H=innerHeight,bad=[],R=e=>e.getBoundingClientRect(),V=e=>{const r=R(e);return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'},T=R(document.querySelector('.cx-table'));
+for(const e of document.querySelectorAll('.cx-table,.cx-top>*,.cx-tool,.cx-lives,.cx-slot,.cx-col,.cx-deck,.pz-connections .ax-card')){if(!V(e))continue;const r=R(e);if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)bad.push('fuera '+e.className);if(!e.matches('.cx-table,.cx-slot,.cx-col,.cx-deck')&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+2))bad.push('corta '+e.className+(e.scrollWidth-e.clientWidth)+','+(e.scrollHeight-e.clientHeight))}
+for(const c of document.querySelectorAll('.cx-card')){if(c.matches('.gone,.sel'))continue;const r=R(c);if(r.left<T.left-1||r.right>T.right+1||r.top<T.top-6||r.bottom>T.bottom+2)bad.push('carta fuera '+c.textContent+Math.round(r.bottom-T.bottom));if(!c.matches('.down,.peek')){const w=R(c.querySelector('.cx-word'));if(w.left<r.left+1||w.right>r.right-1||w.bottom>r.bottom)bad.push('palabra '+c.textContent)}}
+for(const t of document.querySelectorAll('.cx-tag'))if(t.scrollHeight>t.clientHeight+2||t.scrollWidth>t.clientWidth+1)bad.push('rótulo '+t.textContent);
+const s=[...document.querySelectorAll('.cx-slot,.cx-col,.cx-deck')].map(R);for(let i=0;i<s.length;i++)for(let j=i+1;j<s.length;j++)if(Math.min(s[i].right,s[j].right)-Math.max(s[i].left,s[j].left)>1&&Math.min(s[i].bottom,s[j].bottom)-Math.max(s[i].top,s[j].top)>1)bad.push('pisa '+i+'-'+j);
+if(document.documentElement.scrollHeight>H+1)bad.push('desplaza');return [...new Set(bad)]}'''
+    for vw, vh in ((390, 844), (412, 915), (360, 640), (320, 568), (768, 1024), (844, 390), (667, 375), (568, 320), (600, 600), (900, 880), (1024, 768), (1200, 700), (1366, 600), (1366, 768), (1920, 1080), (1200, 1500)):
+        page.set_viewport_size({'width': vw, 'height': vh}); page.wait_for_timeout(120)
+        for lv in ('facil', 'dificil'):
+            page.evaluate('m => __g.start(m)', lv); page.wait_for_timeout(420); malos += [f'{vw}×{vh} {lv}: {x}' for x in page.evaluate(CXFIT)]
+            page.evaluate("() => { const X = Nexus.games.connectionsLogic; for (let i = 0; i < 40; i++) { const h = X.hint(__g.st); if (!h) break; if (h.deck !== undefined) X.draw(__g.st); else __g.attempt(h.from, h.to); } }"); page.wait_for_timeout(420)
+            malos += [f'{vw}×{vh} {lv} a medias: {x}' for x in page.evaluate(CXFIT)]
+    check(not malos, f'conexiones: 16 tamaños sin nada cortado, pisado ni fuera {malos[:6]}')
+    page.set_viewport_size({'width': 390, 'height': 844}); page.evaluate("__g.start('facil')"); page.wait_for_timeout(300)
     page.screenshot(path=str(SHOTS / 'mobile_connections.png'))
 
     b.close()

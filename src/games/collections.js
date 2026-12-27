@@ -96,7 +96,7 @@ import { Nexus } from '../core/namespace.js';
         const pp = d.saves.pasapalabra && d.saves.pasapalabra.runs && d.saves.pasapalabra.runs.daily;
         if (R.get('pasapalabra')) { const done = !!(pp && pp.date === today && pp.status === 'over'); push('pasapalabra', { label: 'Rosco diario', done, text: done ? 'Jugado' : '25 definiciones; al final, tu marca de tiempo.' }); }
         for (const [gid, label, text] of [['sudoku', 'Sudoku diario', 'El mismo sudoku para todos.'], ['crossword', 'Crucigrama diario', 'Definiciones del Pasapalabra.'],
-            ['wordsearch', 'Sopa diaria', 'Tema y sopa iguales para todos.'], ['connections', 'Conexiones del día', '16 palabras, 4 grupos.'], ['g2048', '2048 diario', 'Mismas fichas, 150 movimientos.'], ['solitaire', 'Solitario diario', 'El mismo reparto para todos.']]) {
+            ['wordsearch', 'Sopa diaria', 'Tema y sopa iguales para todos.'], ['connections', 'Conexiones del día', '7 colecciones de 7 cartas.'], ['g2048', '2048 diario', 'Mismas fichas, 150 movimientos.'], ['solitaire', 'Solitario diario', 'El mismo reparto para todos.']]) {
             if (!R.get(gid)) continue;
             const rec = d.saves[gid] && d.saves[gid].daily && d.saves[gid].daily[today];
             const done = !!(rec && rec.won);

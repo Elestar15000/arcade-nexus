@@ -815,9 +815,13 @@ Los cinco comparten una base (`src/games/shared/puzzle.js`): menú de modos, rel
   (con Ñ), comprobar, revelar letra o palabra.
 - **Sopa de letras** — 24 temas. Fácil 10×10 (→ ↓), medio 12×12 (+ diagonales), difícil 14×14 (8 direcciones, también al revés)
   y sopa diaria. Arrastrar o tocar primera y última letra; cada palabra aparece una sola vez.
-- **Conexiones** — 16 palabras en 4 grupos (🟨 🟩 🟦 🟪) a partir de 71 categorías, con juegos de palabras en el morado
-  (esconden un número, un animal o un color; palíndromos; anagramas; «___ de mar», «media ___»…). El generador evita grupos que
-  compartan palabras o familia y comprueba las reglas de los juegos de palabras. Partida libre (4 fallos), difícil (2) y diario.
+- **Conexiones** — un solitario de temas: 49 cartas de **7 colecciones secretas de 7**, en 4 montones y un mazo que se repasa sin límite. Una carta en
+  un hueco vacío abre colección; encima (o sobre otra carta de un montón) sólo valen las de su tema, y si no lo son cuesta un fallo. Con 7, la
+  colección se descarta. Se pierde sin fallos o **sin espacio** (nada encaja y no quedan «Deshacer»). Fácil (4 huecos, 7 fallos, el tema se ve
+  con 2 cartas), Medio (3 huecos, 5 fallos, tema con 4), Difícil (3 huecos, 4 fallos, tema al completarla) y Diario (sólo colecciones F y M).
+  `logic.js` son las reglas puras con su solucionador (todo reparto se puede ganar; también da las pistas y detecta la falta de espacio) y
+  `bank.js`, las 231 colecciones (F/M/D). Para añadir una: `familias|nombre|palabras|vetadas`; dos con familia o palabra en común nunca salen
+  juntas, así que cada carta tiene un solo sitio posible.
 - **2048** — clásico 4×4, grande 5×5 (meta 4096), contrarreloj de 3 minutos y reto diario (misma secuencia de fichas para todos,
   150 movimientos). Deslizar o flechas/WASD, animaciones y 3 «deshacer» en los modos sin tiempo.
 - **2048**: la victoria se registra en cuanto llegas al objetivo; puedes seguir en modo infinito (el final cuenta como puntuación).

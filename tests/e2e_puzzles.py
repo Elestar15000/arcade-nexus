@@ -158,36 +158,46 @@ with sync_playwright() as p:
     win_modal(page, 'crucigrama: completar todas las casillas da la victoria')
 
     # ═════ CONEXIONES ═════
-    open_game(page, 'connections', 'libre')
-    check(page.locator('.cx-tile').count() == 16, 'conexiones: 16 palabras')
-    g0 = page.evaluate('__g.groups[0].words')
-    for w in g0: page.click(f'.cx-tile[data-w="{w}"]')
-    page.click('[data-c="submit"]'); page.wait_for_timeout(150)
-    check(page.locator('.cx-row.c-amarillo').count() == 1 and page.locator('.cx-tile').count() == 12, 'conexiones: acertar un grupo lo resuelve')
-    g1, g2 = page.evaluate('__g.groups[1].words'), page.evaluate('__g.groups[2].words')
-    for w in g1[:3] + g2[:1]: page.click(f'.cx-tile[data-w="{w}"]')
-    page.click('[data-c="submit"]'); page.wait_for_timeout(150)
-    check(page.evaluate('__g.misses') == 1 and 'A una' in page.inner_text('.pz-toast'), 'conexiones: tres de cuatro avisa «¡A una!» y resta una vida')
-    page.click('[data-c="submit"]'); page.wait_for_timeout(100)
-    check(page.evaluate('__g.misses') == 1, 'conexiones: repetir la misma combinación no penaliza')
-    page.screenshot(path=str(SHOTS / 'connections.png'))
-    page.click('[data-c="clear"]')
-    for gi in (1, 2, 3):
-        for w in page.evaluate(f'__g.groups[{gi}].words'): page.click(f'.cx-tile[data-w="{w}"]')
-        page.click('[data-c="submit"]'); page.wait_for_timeout(120)
-    win_modal(page, 'conexiones: resolver los 4 grupos da la victoria')
-    open_game(page, 'connections', 'dificil')
+    open_game(page, 'connections', 'medio'); page.wait_for_timeout(700)
+    check(page.locator('.cx-card').count() == 49 and page.locator('.cx-slot:not(.shut)').count() == 3 and page.evaluate("__g.st.cols.length") == 4, 'conexiones: 49 cartas, 4 montones y 3 huecos')
+    at = lambda q, dy=.5: (lambda r: (r['x'] + r['width'] / 2, r['y'] + r['height'] * dy))(page.locator(q).bounding_box())
+    top = lambda i: f".cx-card[data-id=\"{page.evaluate(f'__g.st.cols[{i}].up.slice(-1)[0]')}\"]"
+    # Arrastrar a un hueco vacío abre la colección y destapa la carta de debajo
+    c0 = top(0); x, y = at(c0); sx, sy = at('.cx-slot[data-i="0"]'); page.mouse.move(x, y); page.mouse.down(); page.mouse.move((x + sx) / 2, (y + sy) / 2, steps=4); page.mouse.move(sx, sy, steps=4); page.mouse.up(); page.wait_for_timeout(450)
+    check(page.evaluate("__g.st.slots[0] && __g.st.slots[0].ids.length") == 1 and page.evaluate("__g.st.cols[0].up.length") == 1, 'conexiones: arrastrar una carta a un hueco abre la colección y destapa la siguiente')
+    # Tocar carta y destino equivocado: fallo; repetir la misma unión no vuelve a penalizar
+    bad_col = page.evaluate("(() => { const s = __g.st, g = s.slots[0].g; return s.cols.findIndex(c => c.up.length && s.cards[c.up[0]].g !== g); })()")
     for k in range(2):
-        tiles = page.evaluate(f'__g.groups[0].words.slice(0, 2).concat(__g.groups[1].words.slice({k}, {k} + 2))')
-        for w in tiles: page.click(f'.cx-tile[data-w="{w}"]')
-        page.click('[data-c="submit"]'); page.wait_for_timeout(120)
-        page.click('[data-c="clear"]')
+        page.mouse.click(*at(top(bad_col))); page.wait_for_timeout(80); page.mouse.click(*at('.cx-slot[data-i="0"]')); page.wait_for_timeout(600)
+        check(page.evaluate('__g.misses') == 1, 'conexiones: una carta donde no es cuesta un fallo' if not k else 'conexiones: repetir la misma unión no penaliza')
+    n = page.evaluate('__g.st.deck.length'); page.mouse.click(*at('.cx-deck')); page.wait_for_timeout(350)
+    check(page.evaluate('[__g.st.deck.length, __g.st.waste.length]') == [n - 1, 1], 'conexiones: tocar el mazo roba una carta')
+    page.click('[data-c=undo]'); page.wait_for_timeout(200)
+    check(page.evaluate('__g.st.slots[0]') is None and page.evaluate('__g.misses') == 1, 'conexiones: deshacer devuelve la carta, pero no el fallo')
+    page.click('[data-c=hint]'); page.wait_for_timeout(100); check(page.locator('.tip').count() >= 1 and page.evaluate('__g.hinted') == 1, 'conexiones: la pista señala una jugada')
+    # Continuar tras salir
+    before = page.evaluate('JSON.stringify([__g.st.cols, __g.misses])'); page.goto(URL + '#/home'); page.goto(URL + '#/game/connections'); page.wait_for_timeout(400); page.click('.pz-overlay [data-do=resume]'); page.wait_for_timeout(300)
+    check(page.evaluate('JSON.stringify([__g.st.cols, __g.misses])') == before, 'conexiones: la partida a medias continúa igual')
+    page.screenshot(path=str(SHOTS / 'connections.png'))
+    PLAY = "() => { const X = Nexus.games.connectionsLogic, g = __g; let n = 0; while (!X.won(g.st) && n++ < 1500) { const h = X.hint(g.st); if (!h) return false; if (h.deck !== undefined) X.draw(g.st); else g.attempt(h.from, h.to); } return g.state; }"
+    check(page.evaluate(PLAY) == 'over', 'conexiones: con las 7 colecciones descartadas se gana'); win_modal(page, 'conexiones: ventana de victoria')
+    open_game(page, 'connections', 'dificil'); page.wait_for_timeout(200)
+    page.evaluate("""() => { const g = __g, X = Nexus.games.connectionsLogic, T = [{ t: 'waste' }, 0, 1, 2, 3].map((x) => (x.t ? x : { t: 'col', i: x })); let n = 0;
+        while (g.state === 'playing' && n++ < 200) { for (const a of T) for (const b of T) if (g.state === 'playing' && b.t === 'col' && X.check(g.st, a, b) === 'miss') g.attempt(a, b); X.draw(g.st); } }""")
     page.wait_for_selector('.modal-result', timeout=6000)
-    check('SIN VIDAS' in page.inner_text('.modal-result') and page.locator('.cx-row').count() == 4, 'conexiones difícil: 2 fallos y se revelan los grupos')
+    check('SIN FALLOS' in page.inner_text('.modal-result').upper() and page.evaluate('__g.misses') == 4 and page.locator('.cx-sum span').count() == 7, 'conexiones difícil: 4 fallos, se acaba y se descubren los temas')
+    page.evaluate("Nexus.ui.modal.closeAll && Nexus.ui.modal.closeAll()")
+    # Sin espacio: con los huecos llenos y nada que encaje se ofrece deshacer
+    open_game(page, 'connections', 'medio'); page.wait_for_timeout(200)
+    page.evaluate("""() => { const g = __g, s = g.st, of = (k) => s.cards.map((c, i) => i).filter(i => s.cards[i].g === k), G = [0, 1, 2, 3, 4, 5, 6].map(of);
+        s.deck = []; s.waste = []; s.slots = [0, 1, 2].map(k => ({ g: k, ids: [G[k][0]] })); g.color = { 0: 0, 1: 1, 2: 2 }; s.cols = [3, 4, 5, 6].map((k, i) => ({ up: k === 6 ? G[6].slice() : G[k].slice(0, 1), down: i < 3 ? G[i].slice(1).concat(G[k].slice(1)) : [] }));
+        g.past = [JSON.stringify({ cols: s.cols, deck: [], waste: [], slots: s.slots, done: [], color: g.color })]; g.render(); g.checkStuck(); }""")
+    check(page.locator('.cx-stuck').is_visible() and page.locator('[data-do=back]').is_visible(), 'conexiones: sin espacio, avisa y ofrece deshacer')
+    page.click('[data-do=end]'); page.wait_for_selector('.modal-result', timeout=6000); check('SIN ESPACIO' in page.inner_text('.modal-result').upper(), 'conexiones: terminar sin espacio pierde la partida')
     page.evaluate("Nexus.ui.modal.closeAll && Nexus.ui.modal.closeAll()")
 
     # ═════ Diarios iguales ═════
-    for gid, expr in [('sudoku', '__g.puzzle.join("")'), ('wordsearch', '__g.grid.flat().join("")'), ('crossword', '__g.cw.words.map(w => w.w).join()'), ('connections', '__g.order.join()')]:
+    for gid, expr in [('sudoku', '__g.puzzle.join("")'), ('wordsearch', '__g.grid.flat().join("")'), ('crossword', '__g.cw.words.map(w => w.w).join()'), ('connections', 'JSON.stringify([__g.st.cards, __g.st.cols])')]:
         open_game(page, gid, 'diario'); a = page.evaluate(expr)
         p2 = ctx.new_page(); p2.goto(URL); p2.evaluate(HOOK); open_game(p2, gid, 'diario')
         check(p2.evaluate(expr) == a, f'{gid}: el reto diario es el mismo en otra pestaña'); p2.close()
@@ -196,7 +206,7 @@ with sync_playwright() as p:
     m = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)
     mp = m.new_page(); mp.on('pageerror', lambda e: errs.append('móvil: ' + str(e)))
     mp.goto(URL); register(mp, 'Movil', 'secreta1'); mp.evaluate(HOOK)
-    for gid, mode in [('sudoku', 'facil'), ('g2048', 'clasico'), ('wordsearch', 'medio'), ('crossword', 'medio'), ('connections', 'libre')]:
+    for gid, mode in [('sudoku', 'facil'), ('g2048', 'clasico'), ('wordsearch', 'medio'), ('crossword', 'medio'), ('connections', 'facil')]:
         mp.goto(URL + '#/home'); mp.goto(URL + f'#/game/{gid}'); mp.wait_for_timeout(350)
         mp.tap(f'.pz-overlay [data-mode="{mode}"]'); mp.tap('.pz-overlay [data-do=new]'); mp.wait_for_timeout(300)
         mp.screenshot(path=str(SHOTS / f'{gid}_mobile.png'))

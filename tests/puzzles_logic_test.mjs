@@ -15,7 +15,7 @@ const ctx = {
 ctx.window = ctx;
 const load = (f) => vm.runInNewContext(asScript(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')), ctx, { filename: f });
 for (const f of ['src/games/shared/puzzle.js', 'src/games/pasapalabra/bank.js', 'src/games/sudoku/game.js', 'src/games/g2048/game.js',
-    'src/games/wordsearch/game.js', 'src/games/crossword/game.js', 'src/games/connections/bank.js', 'src/games/connections/game.js']) load(f);
+    'src/games/wordsearch/game.js', 'src/games/crossword/game.js', 'src/games/connections/bank.js', 'src/games/connections/logic.js']) load(f);
 const G = ctx.Nexus.games, rng = G.seed.rng;
 let bad = 0; const fail = (m) => { console.log('FAIL ' + m); bad++; };
 const ok = (c, m) => { if (!c) fail(m); };
@@ -101,22 +101,47 @@ const ok = (c, m) => { if (!c) fail(m); };
 }
 // ── Conexiones ──
 {
-    const X = G.connectionsLogic, B = G.connectionsBank;
-    for (let lv = 0; lv < 4; lv++) ok(B.CATS.filter(c => c.lv === lv).length >= 10, `conexiones: pocas categorías de nivel ${lv}`);
+    const X = G.connectionsLogic, B = G.connectionsBank, t = Date.now();
+    for (const [lv, n] of [['F', 60], ['M', 80], ['D', 70]]) ok(B.CATS.filter(c => c.lv === lv).length >= n, `conexiones: pocas colecciones de nivel ${lv}`);
     for (const c of B.CATS) {
-        ok(c.words.length >= 4, `conexiones: «${c.name}» tiene menos de 4 palabras`);
-        ok(new Set(c.keys).size === c.keys.length, `conexiones: «${c.name}» repite palabra`);
-        if (c.hides) ok(c.keys.every(k => c.hides.some(h => k.includes(h))), `conexiones: en «${c.name}» alguna palabra no esconde nada`);
-        if (c.palindrome) ok(c.keys.every(k => k === k.split('').reverse().join('')), `conexiones: «${c.name}» no son palíndromos`);
-        if (c.anagram) ok(c.keys.every(k => k.split('').sort().join('') === c.anagram.split('').sort().join('')), `conexiones: «${c.name}» no son anagramas`);
+        ok(c.words.length >= 7, `conexiones: «${c.name}» tiene menos de 7 cartas`);
+        ok(new Set(c.keys).size === c.keys.length, `conexiones: «${c.name}» repite carta`);
+        ok(!c.ban.some(k => c.keys.includes(k)), `conexiones: «${c.name}» veta una carta suya`);
+        ok(c.words.every(w => w === w.trim() && w.length > 1), `conexiones: «${c.name}» tiene una carta mal escrita`);
+        if (c.hides) ok(c.words.every(w => c.hides.some(h => B.plain(w).includes(h))), `conexiones: en «${c.name}» alguna palabra no esconde nada`);
+        if (c.palindrome) ok(c.words.every(B.isPal), `conexiones: «${c.name}» no son palíndromos`);
+        ok(B.CATS.filter(d => B.compatible(c, d)).length > 60, `conexiones: «${c.name}» casi no combina con otras`);
     }
     const seen = new Set();
-    for (let k = 0; k < 300; k++) {
-        const p = X.generate(rng('cx' + k));
-        ok(p.tiles.length === 16 && p.groups.length === 4, 'conexiones: 16 palabras en 4 grupos');
-        ok(p.groups.map(g => g.lv).join() === '0,1,2,3', 'conexiones: un grupo de cada color');
-        seen.add(p.groups.map(g => g.cat).join('-'));
+    for (const lv of Object.keys(X.LEVELS)) for (let k = 0; k < 60; k++) {
+        const st = X.deal(rng(lv + k), lv), L = X.LEVELS[lv], all = st.cols.flatMap(c => c.down.concat(c.up)).concat(st.deck);
+        ok(st.cards.length === 49 && new Set(all).size === 49, `conexiones ${lv}: 49 cartas, cada una en un sitio`);
+        ok(st.groups.length === 7 && st.groups.every((g, i) => st.cards.filter(c => c.g === i).length === 7), `conexiones ${lv}: 7 colecciones de 7`);
+        ok(new Set(st.cards.map(c => B.norm(c.w))).size === 49, `conexiones ${lv}: carta repetida`);
+        ok(st.groups.every(g => (L.mix[g.id[0]] || 0) > 0), `conexiones ${lv}: colección de otro nivel`);
+        if (lv === 'diario') ok(st.groups.every(g => g.id[0] !== 'D'), 'conexiones: el diario sólo usa fácil y medio');
+        seen.add(st.groups.map(g => g.id).sort().join());
+        // Se gana siguiendo las pistas, sin un solo fallo y sin perder cartas por el camino
+        let n = 0;
+        while (!X.won(st) && n++ < 1500) {
+            const h = X.hint(st); if (!h) break;
+            if (h.deck !== undefined) { X.draw(st); continue; }
+            ok(X.check(st, h.from, h.to) === 'ok', `conexiones ${lv}: pista imposible`); X.move(st, h.from, h.to);
+        }
+        ok(X.won(st), `conexiones ${lv}: las pistas no llevan a ganar (${st.done.length}/7)`);
+        ok(!st.deck.length && !st.waste.length && st.cols.every(c => !c.up.length && !c.down.length), `conexiones ${lv}: quedan cartas al ganar`);
     }
-    console.log(`conexiones: ${B.CATS.length} categorías · 300 tableros, ${seen.size} combinaciones distintas`);
+    // Fallos y falta de espacio
+    {
+        const cards = []; for (let g = 0; g < 7; g++) for (let i = 0; i < 7; i++) cards.push({ w: `${g}${i}`, g });
+        const id = (g, i) => g * 7 + i, st = { cards, groups: [], done: [], waste: [], deck: [], slots: [{ g: 0, ids: [id(0, 0)] }, { g: 1, ids: [id(1, 0)] }, { g: 2, ids: [id(2, 0)] }],
+            cols: [3, 4, 5, 6].map((g, k) => ({ up: [id(g, 0)], down: k < 3 ? [1, 2, 3, 4, 5, 6].map(i => id(k, i)) : [] })) };
+        ok(X.check(st, { t: 'col', i: 0 }, { t: 'slot', i: 0 }) === 'miss' && X.check(st, { t: 'col', i: 0 }, { t: 'col', i: 1 }) === 'miss', 'conexiones: otro tema es fallo');
+        ok(X.stuck(st) && !X.solve(st), 'conexiones: con los huecos llenos y nada que encaje, no queda espacio');
+        st.slots[2] = null; ok(!X.stuck(st) && X.check(st, { t: 'col', i: 0 }, { t: 'slot', i: 2 }) === 'ok', 'conexiones: un hueco libre da salida');
+        st.cols[3].up = [id(1, 1)]; ok(X.check(st, { t: 'col', i: 3 }, { t: 'slot', i: 2 }) === 'open', 'conexiones: no se abre dos veces el mismo tema');
+    }
+    ok(JSON.stringify(X.deal(rng('connections:2026-12-27'), 'diario')) === JSON.stringify(X.deal(rng('connections:2026-12-27'), 'diario')), 'conexiones: el diario es igual para todos');
+    console.log(`conexiones: ${B.CATS.length} colecciones, ${B.CATS.reduce((a, c) => a + c.words.length, 0)} cartas · 240 partidas, ${seen.size} combinaciones distintas · ${Date.now() - t} ms`);
 }
 console.log(bad ? `\nRESULT: ${bad} FALLOS` : '\nRESULT: OK'); process.exit(bad ? 1 : 0);
