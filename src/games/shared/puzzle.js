@@ -3,7 +3,7 @@ import { arcade } from '../sdk.js';
 import { kit } from './kit.js';
 /* ============================================================
    NEXUS ARCADE · games/shared/puzzle.js
-   Base común de los juegos de puzle (Sudoku, Crucigrama, Sopa de
+   Base común de los juegos de puzle (Sudoku, Acróstico, Sopa de
    letras, Conexiones y 2048):
      · Nexus.games.seed.rng(texto): azar con semilla (retos diarios
        iguales para todos ese día).

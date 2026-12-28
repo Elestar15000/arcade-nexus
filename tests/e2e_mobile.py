@@ -288,6 +288,25 @@ if(document.documentElement.scrollHeight>H+1)bad.push('desplaza');return [...new
             page.evaluate("() => { const X = Nexus.games.connectionsLogic; for (let i = 0; i < 40; i++) { const h = X.hint(__g.st); if (!h) break; if (h.deck !== undefined) X.draw(__g.st); else __g.attempt(h.from, h.to); } }"); page.wait_for_timeout(420)
             malos += [f'{vw}×{vh} {lv} a medias: {x}' for x in page.evaluate(CXFIT)]
     check(not malos, f'conexiones: 16 tamaños sin nada cortado, pisado ni fuera {malos[:6]}')
+    # ── Acróstico: todo a la vista en cualquier tamaño; sólo se desplazan las 20 líneas ──
+    ACFIT = '''()=>{const W=innerWidth,H=innerHeight,bad=[],R=e=>e.getBoundingClientRect(),V=e=>{const r=R(e);return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'},$=q=>[...document.querySelectorAll('.pz-crossword '+q)].filter(V);
+if(document.documentElement.scrollWidth>W+1||document.documentElement.scrollHeight>H+1)bad.push('la página se desplaza');
+const S=R($('.acr-scroll')[0]);if(S.height<H*.24||S.height<140)bad.push('líneas bajas '+Math.round(S.height));
+for(const e of $('.acr-c')){const r=R(e);if(r.left<S.left||r.right>S.right||Math.abs(r.width-r.height)>1||r.width<24){bad.push('casilla '+Math.round(r.width));break}}
+const B=[...$('.acr-scroll'),...$('.acr-strip'),...$('.acr-ic'),...$('.acr-clue'),...$('.acr-nav'),...$('.acr-tools button'),...$('.acr-kbd button'),...$('.acr-side-phrase'),...$('.acr-stats')];
+for(const e of B){const r=R(e);if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)bad.push('fuera '+e.className+e.textContent.slice(0,9))}
+for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=R(B[i]),b=R(B[j]);if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad.push('pisa '+B[i].className+'/'+B[j].className)}
+for(const e of [...$('.acr-clue'),...$('.acr-tools button'),...$('.acr-info'),...$('.acr-count'),...$('.acr-theme'),...$('.acr-rclue')])if(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1)bad.push('cortado '+e.className+' '+e.textContent.slice(0,30));
+for(const e of $('.acr-words i')){const r=R(e);if(r.width<9||r.height<14){bad.push('letra frase '+Math.round(r.width)+'x'+Math.round(r.height));break}}
+const cur=$('.acr-c.cur')[0];if(cur){const r=R(cur);if(r.top<S.top||r.bottom>S.bottom)bad.push('la casilla actual no se ve')}
+return bad}'''
+    page.evaluate("() => { const g = Nexus.games.registry.get('crossword'); if (g.__a) return; g.__a = 1; const m = g.mount; g.mount = (r, a) => (window.__g = m(r, a)); }")
+    open_game(page, 'crossword'); malos = []
+    for vw, vh in ((320, 568), (360, 640), (390, 844), (412, 915), (568, 320), (740, 360), (844, 390), (600, 600), (700, 500), (768, 1024), (900, 900), (1024, 600), (1180, 820), (1200, 1100), (1280, 720), (1920, 1080)):
+        page.set_viewport_size({'width': vw, 'height': vh}); page.wait_for_timeout(180)
+        for lv in ('facil', 'dificil'):
+            page.evaluate('m => __g.start(m)', lv); page.evaluate("__g.select('V', '18,4')" if lv == 'dificil' else '__g.select(12)'); page.wait_for_timeout(450); malos += [f'{vw}×{vh} {lv}: {x}' for x in page.evaluate(ACFIT)]
+    check(not malos and page.evaluate("(() => { const s = document.querySelector('.acr-scroll'); return s.scrollHeight > s.clientHeight; })()"), f'acróstico: 16 tamaños con todo a la vista y las líneas desplazables {malos[:6]}')
     page.set_viewport_size({'width': 390, 'height': 844}); page.evaluate("__g.start('facil')"); page.wait_for_timeout(300)
     page.screenshot(path=str(SHOTS / 'mobile_connections.png'))
 

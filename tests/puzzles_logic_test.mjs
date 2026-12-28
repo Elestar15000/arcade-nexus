@@ -1,4 +1,4 @@
-// Generadores de Sudoku, 2048, Sopa de letras, Crucigrama y Conexiones: node tests/puzzles_logic_test.mjs
+// Generadores de Sudoku, 2048, Sopa de letras, Acróstico y Conexiones: node tests/puzzles_logic_test.mjs
 import { readFileSync } from 'node:fs';
 import { asScript, gameStubs } from '../tools/lib/script.mjs';
 import vm from 'node:vm';
@@ -15,7 +15,7 @@ const ctx = {
 ctx.window = ctx;
 const load = (f) => vm.runInNewContext(asScript(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')), ctx, { filename: f });
 for (const f of ['src/games/shared/puzzle.js', 'src/games/pasapalabra/bank.js', 'src/games/sudoku/game.js', 'src/games/g2048/game.js',
-    'src/games/wordsearch/game.js', 'src/games/crossword/game.js', 'src/games/connections/bank.js', 'src/games/connections/logic.js']) load(f);
+    'src/games/wordsearch/game.js', 'src/games/crossword/bank.js', 'src/games/crossword/logic.js', 'src/games/connections/bank.js', 'src/games/connections/logic.js']) load(f);
 const G = ctx.Nexus.games, rng = G.seed.rng;
 let bad = 0; const fail = (m) => { console.log('FAIL ' + m); bad++; };
 const ok = (c, m) => { if (!c) fail(m); };
@@ -67,37 +67,29 @@ const ok = (c, m) => { if (!c) fail(m); };
     }
     console.log(`sopa: ${n} sopas OK (${W.THEMES.length} temas × 4 niveles)`);
 }
-// ── Crucigrama ──
+// ── Acróstico ──
 {
-    const C = G.crosswordLogic; const sizes = {}; let t = Date.now();
-    for (const lv of Object.keys(C.LV)) for (let k = 0; k < 12; k++) {
-        const cw = C.build(rng(`cw${lv}${k}`), lv);
-        let m; try { m = C.solutionMap(cw); } catch (e) { fail(`crucigrama ${lv}: ${e.message}`); continue; }
-        ok(cw.words.length >= C.LV[lv].count - 2, `crucigrama ${lv}: pocas palabras (${cw.words.length})`);
-        ok(cw.w <= C.LV[lv].size && cw.h <= C.LV[lv].size, `crucigrama ${lv}: tamaño ${cw.w}×${cw.h}`);
-        // Toda secuencia de 2+ letras en la cuadrícula debe ser exactamente una palabra
-        const runs = [];
-        for (const dir of ['A', 'D']) for (let a = 0; a < (dir === 'A' ? cw.h : cw.w); a++) {
-            let run = [];
-            const len = dir === 'A' ? cw.w : cw.h;
-            for (let b = 0; b <= len; b++) {
-                const [y, x] = dir === 'A' ? [a, b] : [b, a];
-                if (b < len && m.has(y + ',' + x)) run.push([y, x]);
-                else { if (run.length >= 2) runs.push({ dir, r: run[0][0], c: run[0][1], len: run.length }); run = []; }
-            }
-        }
-        const keyOf = (x) => `${x.dir}${x.r},${x.c}:${x.len || x.w.length}`;
-        const wordsK = new Set(cw.words.map(keyOf));
-        ok(runs.length === cw.words.length && runs.every(x => wordsK.has(keyOf(x))), `crucigrama ${lv}: hay letras sueltas que forman palabras no definidas`);
-        // Conectado
-        const seen = new Set(), all = [...m.keys()], stack = [all[0]];
-        while (stack.length) { const k = stack.pop(); if (seen.has(k)) continue; seen.add(k); const [y, x] = k.split(',').map(Number); for (const [dy, dx] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.has(`${y + dy},${x + dx}`)) stack.push(`${y + dy},${x + dx}`); }
-        ok(seen.size === all.length, `crucigrama ${lv}: no está todo conectado`);
-        ok(new Set(cw.words.map(w => w.w)).size === cw.words.length, 'crucigrama: palabra repetida');
-        ok(cw.words.every(w => w.clue && !G.seed.up(w.clue).replace(/[^A-ZÑ]/g, '').includes(w.w)), 'crucigrama: la definición contiene la respuesta');
-        sizes[lv] = (sizes[lv] || 0) + cw.words.length / 12;
+    const X = G.crosswordLogic, B = G.crosswordBank, t = Date.now(), lvs = ['F', 'M', 'D'];
+    const ph = lvs.flatMap(k => B.phrases[k]), raw = lvs.flatMap(k => B.words[k]);
+    ok(new Set(ph.map(p => p.key)).size === ph.length, 'acróstico: frase repetida');
+    for (const p of ph) { ok(p.key.length === X.N, `acróstico: «${p.text}» suma ${p.key.length} letras`); ok(p.theme && p.clue, `acróstico: «${p.text}» sin tema o pista`); }
+    for (const w of raw) { ok(w.w.length >= 4 && w.w.length <= X.COLS, `acróstico: «${w.label}» tiene ${w.w.length} letras`); ok(w.clue && !B.norm(w.clue).includes(w.w), `acróstico: la definición de «${w.label}» la contiene`); }
+    for (const k of lvs) for (const p of B.phrases[k]) for (const ch of p.key) ok((X.INDEX[k][ch] || []).length >= 4, `acróstico ${k}: pocas palabras con «${ch}» en el centro`);
+    const seen = new Set(); let n = 0;
+    for (const lv of Object.keys(X.LEVELS)) for (let k = 0; k < 150; k++, n++) {
+        const p = X.build(rng(`ac${lv}${k}`), lv), full = {};
+        ok(p.rows.length === X.N && new Set(p.rows.map(x => x.w)).size === X.N, `acróstico ${lv}: 20 líneas distintas`);
+        ok(p.rows.every((x, i) => x.w[X.C - x.o] === p.phrase.key[i] && x.o >= 0 && x.o + x.w.length <= X.COLS), `acróstico ${lv}: la columna forma la frase`);
+        const own = Object.keys(X.LEVELS[lv].words); ok(p.rows.every(x => own.some(q => X.POOL[q].some(y => y.w === x.w))), `acróstico ${lv}: palabras de su nivel`);
+        ok(X.LEVELS[lv].phrases.includes(p.phrase.id[0]), `acróstico ${lv}: frase de su nivel`);
+        ok(p.given.length === (X.LEVELS[lv].given ? X.N : 0) && p.given.every(g => X.answer(p, g) && +g.split(',')[1] !== X.C), `acróstico ${lv}: letras puestas`);
+        for (const l of [...p.rows.keys(), 'V']) for (const c of X.lineCells(p, l)) full[c] = X.answer(p, c);
+        ok([...p.rows.keys(), 'V'].every(l => X.check(p, full, l) === 'ok'), `acróstico ${lv}: la solución se da por buena`);
+        const c0 = X.lineCells(p, 3)[0]; ok(X.check(p, { ...full, [c0]: '?' }, 3) === 'bad' && X.check(p, { ...full, [c0]: '' }, 3) === '', `acróstico ${lv}: detecta fallo y línea a medias`);
+        ok(X.wordOf(p).length === X.N, 'acróstico: cortes de la frase'); seen.add(p.phrase.id);
     }
-    console.log('crucigrama: palabras medias', Object.entries(sizes).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · '), `· ${Date.now() - t} ms`);
+    const ids = B.phrases.F.map(p => p.id); ok(X.build(rng('z'), 'facil', ids.slice(1)).phrase.id === ids[0], 'acróstico: evita las frases recientes');
+    console.log(`acróstico: ${ph.length} frases (${lvs.map(k => B.phrases[k].length).join('/')}) y ${lvs.reduce((a, k) => a + X.POOL[k].length, 0)} palabras (${lvs.map(k => X.POOL[k].length).join('/')}), ${raw.length} propias · ${n} partidas, ${seen.size} frases vistas · ${Date.now() - t} ms`);
 }
 // ── Conexiones ──
 {

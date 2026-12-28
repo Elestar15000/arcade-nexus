@@ -1,4 +1,4 @@
-"""Sudoku, 2048, Sopa de letras, Crucigrama y Conexiones: partidas jugadas con la interfaz, retos diarios, continuar y móvil.
+"""Sudoku, 2048, Sopa de letras, Acróstico y Conexiones: partidas jugadas con la interfaz, retos diarios, continuar y móvil.
 python3 tests/e2e_puzzles.py"""
 import pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -127,35 +127,31 @@ with sync_playwright() as p:
     page.mouse.up()
     win_modal(page, 'sopa: seleccionar al revés también vale y se completa la sopa')
 
-    # ═════ CRUCIGRAMA ═════
-    open_game(page, 'crossword', 'facil')
-    words = page.evaluate('__g.cw.words.length')
-    check(words >= 8, f'crucigrama fácil: {words} palabras')
-    check(page.locator('#cw-across li').count() + page.locator('#cw-down li').count() == words, 'crucigrama: una definición por palabra')
-    page.click('#cw-across li >> nth=0'); page.wait_for_timeout(60)
-    w = page.evaluate('__g.curWord()')
-    for ch in w['w']: press_letter(page, ch); page.wait_for_timeout(15)
-    page.wait_for_timeout(80)
-    check(page.locator('#cw-across li.done').count() >= 1, 'crucigrama: escribir una palabra la completa')
+    # ═════ ACRÓSTICO ═════
+    open_game(page, 'crossword', 'medio')
+    check(page.locator('.acr-row').count() == 20 and page.evaluate("(() => { const x = [...document.querySelectorAll('.acr-c.g')].map(e => Math.round(e.getBoundingClientRect().left)); return x.length === 20 && new Set(x).size === 1; })()"), 'acróstico: 20 líneas cruzadas por una sola columna recta')
+    check(page.evaluate("[...document.querySelectorAll('.acr-rclue span')].every(e => e.textContent.length > 3 && e.offsetHeight)"), 'acróstico: en ordenador, cada línea con su definición al lado')
+    write = lambda w: [press_letter(page, ch) for ch in w]
+    row = lambda i: page.evaluate(f'__g.p.rows[{i}].w')
+    write(row(0)); page.wait_for_timeout(60)
+    check(page.evaluate('[__g.done(0), __g.line]') == [True, 1] and page.locator('.acr-row.ok').count() == 1, 'acróstico: al acabar una línea bien se marca sola y pasa a la siguiente')
+    page.click('.acr-c[data-k="0,4"]'); page.keyboard.press('q'); page.keyboard.press('Backspace')
+    check(page.evaluate('__g.done(0)'), 'acróstico: una línea correcta ya no se puede editar')
+    page.click('.acr-row[data-i="1"] .acr-rclue'); write('Q' * len(row(1))); page.wait_for_timeout(60)
+    check(page.evaluate('[__g.bad, __g.misses, __g.line]') == [[1], 1, 1] and page.locator('.acr-c.bad').count() == len(row(1)), 'acróstico: una respuesta mala se marca en rojo y cuenta un fallo')
+    write(row(1)); page.wait_for_timeout(60); check(page.evaluate('[__g.done(1), __g.misses, __g.bad.length]') == [True, 1, 0], 'acróstico: se corrige escribiendo encima')
+    page.click('.acr-tools [data-t="letter"]'); page.wait_for_timeout(40); check(page.evaluate('__g.reveals') == 1, 'acróstico: ayuda de una letra')
+    page.click('.acr-tools [data-t="word"]'); page.wait_for_timeout(40); check(page.evaluate('__g.done(2)') and page.evaluate('__g.reveals') == len(row(2)), 'acróstico: ayuda de la línea entera')
     page.screenshot(path=str(SHOTS / 'crossword.png'))
-    page.click('#cw-down li >> nth=0'); page.wait_for_timeout(60)
-    # El teclado en pantalla se esconde con ratón y pantalla ancha (puzzles.css: pointer: fine y > 900 px). Algunos
-    # Chromium sin pantalla (el de CI) no dicen que haya ratón: se comprueba lo que toca según lo que diga el navegador.
-    fine = page.evaluate("matchMedia('(pointer: fine) and (min-width: 901px)').matches")
-    check(page.locator('#cw-kbd').is_visible() != fine, f'crucigrama: teclado en pantalla sólo sin ratón o en pantalla estrecha (ratón: {fine})')
-    page.keyboard.press('q'); page.keyboard.press('q')
-    t0 = page.inner_text('#cw-clue'); page.click('.cw-nav[data-nav="1"]'); page.wait_for_timeout(60)
-    check(page.inner_text('#cw-clue') != t0, 'crucigrama: la flecha pasa a la definición siguiente')
-    page.click('.cw-nav[data-nav="-1"]'); page.wait_for_timeout(60)
-    page.click('.cw-tools [data-t="check"]'); page.wait_for_timeout(60)
-    check(page.locator('.cw-c.bad').count() >= 1 or page.evaluate("__g.curWord().w.startsWith('QQ')"), 'crucigrama: comprobar marca letras incorrectas')
-    page.click('.cw-tools [data-t="word"]'); page.wait_for_timeout(60)
-    check(page.evaluate('__g.reveals') >= 1, 'crucigrama: revelar palabra')
-    page.evaluate("(() => { const g = __g; let last = null; for (const [k, ch] of g.sol) { if (g.fill[k] !== ch) { if (!last) { last = k; continue; } g.fill[k] = ch; } } if (last) { delete g.fill[last]; g.cur = last.split(',').map(Number); g.fixDir(); } g.render(); window.__lastk = last; })()")
-    lk = page.evaluate('__lastk')
-    if lk:
-        press_letter(page, page.evaluate(f"__g.sol.get('{lk}')"))
-    win_modal(page, 'crucigrama: completar todas las casillas da la victoria')
+    before = page.evaluate('JSON.stringify([__g.p, __g.fill, __g.misses, __g.reveals])'); page.goto(URL + '#/home'); page.goto(URL + '#/game/crossword'); page.wait_for_timeout(400); page.click('.pz-overlay [data-do=resume]'); page.wait_for_timeout(200)
+    check(page.evaluate('JSON.stringify([__g.p, __g.fill, __g.misses, __g.reveals])') == before, 'acróstico: la partida a medias continúa igual')
+    page.click('.acr-tools [data-t="phrase"]'); write(page.evaluate("[...__g.p.phrase.key].filter((_, i) => !__g.fill[i + ',4']).join('')")); page.wait_for_timeout(60)
+    check(page.evaluate("__g.done('V') && __g.early") == 17 and page.locator('.acr-banner').is_visible(), 'acróstico: la frase se puede adivinar en vertical antes de tiempo')
+    for i in range(3, 20):
+        page.evaluate(f'__g.select({i})'); write(page.evaluate(f"[...__g.p.rows[{i}].w].filter((_, k) => !__g.fill['{i},' + (__g.p.rows[{i}].o + k)]).join('')"))
+    win_modal(page, 'acróstico: con las 20 líneas resueltas se gana')
+    open_game(page, 'crossword', 'facil'); check(page.evaluate('__g.p.given.length') == 20 and page.locator('.acr-c.fix').count() == 20, 'acróstico fácil: una letra puesta por línea')
+    open_game(page, 'crossword', 'dificil'); check('faltan 10' in page.inner_text('.acr-side-phrase .acr-theme'), 'acróstico difícil: el tema no se ve hasta la mitad')
 
     # ═════ CONEXIONES ═════
     open_game(page, 'connections', 'medio'); page.wait_for_timeout(700)
@@ -197,7 +193,7 @@ with sync_playwright() as p:
     page.evaluate("Nexus.ui.modal.closeAll && Nexus.ui.modal.closeAll()")
 
     # ═════ Diarios iguales ═════
-    for gid, expr in [('sudoku', '__g.puzzle.join("")'), ('wordsearch', '__g.grid.flat().join("")'), ('crossword', '__g.cw.words.map(w => w.w).join()'), ('connections', 'JSON.stringify([__g.st.cards, __g.st.cols])')]:
+    for gid, expr in [('sudoku', '__g.puzzle.join("")'), ('wordsearch', '__g.grid.flat().join("")'), ('crossword', 'JSON.stringify(__g.p)'), ('connections', 'JSON.stringify([__g.st.cards, __g.st.cols])')]:
         open_game(page, gid, 'diario'); a = page.evaluate(expr)
         p2 = ctx.new_page(); p2.goto(URL); p2.evaluate(HOOK); open_game(p2, gid, 'diario')
         check(p2.evaluate(expr) == a, f'{gid}: el reto diario es el mismo en otra pestaña'); p2.close()

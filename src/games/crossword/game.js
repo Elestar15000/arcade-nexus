@@ -1,297 +1,288 @@
 /* ============================================================
    NEXUS ARCADE · games/crossword/game.js
-   Crucigramas generados al momento con las 1.200 definiciones del
-   banco del Pasapalabra: fácil, medio, difícil y crucigrama diario.
+   Acróstico: 20 líneas paralelas con su definición y una columna que
+   las cruza y esconde una frase. Cada línea se comprueba al acabar de
+   escribirla; si está bien, queda fija. Fácil, medio, difícil y diario.
+   Las reglas están en logic.js y las frases y palabras en bank.js.
    ============================================================ */
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
-import { seed, PuzzleGame } from '../shared/puzzle.js';
-import { pasapalabraBank } from '../pasapalabra/bank.js';
+import { crosswordLogic } from './logic.js';
+import { PuzzleGame } from '../shared/puzzle.js';
 export default (function () {
     'use strict';
-
     const { esc, formatTime, formatNumber } = Nexus.util;
-    const up = (s) => seed.up(s);
+    const L = crosswordLogic, { N, C, COLS } = L;
+    const DATA_V = 2;           // versión de la partida guardada (la 1 era el crucigrama)
+    const COLORS = 7, INLINE = 620;     // desde este ancho, la definición va al lado de cada línea
 
-    // ── Generador ───────────────────────────────────────────
-    const LV = {
-        facil: { banks: ['basic'], count: 9, size: 13 },
-        medio: { banks: ['medium'], count: 11, size: 14 },
-        dificil: { banks: ['hard', 'pro'], count: 13, size: 15 },
-        diario: { banks: ['medium', 'hard'], count: 12, size: 15 }
-    };
-
-    function candidates(level) {
-        const B = pasapalabraBank.LEVELS;
-        const out = [], seen = new Set();
-        for (const k of LV[level].banks) for (const q of B[k]) {
-            const w = up(q.a);
-            if (!/^[A-ZÑ]{3,11}$/.test(w) || seen.has(w)) continue;
-            seen.add(w);
-            out.push({ w, clue: q.d, label: q.a });
-        }
-        return out;
-    }
-
-    /** Intenta construir un crucigrama: { w, h, words: [{w, clue, r, c, dir: 'A'|'D', n}] } */
-    function build(r, level) {
-        const { count, size } = LV[level];
-        const pool = candidates(level);
-        let best = null;
-        for (let attempt = 0; attempt < 24; attempt++) {
-            const words = r.shuffle(pool);
-            const grid = new Map();             // "r,c" → letra
-            const dirs = new Map();             // "r,c" → direcciones de las palabras que pasan por ahí
-            const placed = [];
-            const at = (y, x) => grid.get(y + ',' + x);
-            const fits = (w, y, x, dir) => {
-                const dy = dir === 'D' ? 1 : 0, dx = dir === 'A' ? 1 : 0;
-                if (at(y - dy, x - dx) || at(y + dy * w.length, x + dx * w.length)) return -1;
-                let cross = 0;
-                for (let k = 0; k < w.length; k++) {
-                    const yy = y + dy * k, xx = x + dx * k, ch = at(yy, xx);
-                    if (ch) { if (ch !== w[k] || (dirs.get(yy + ',' + xx) || '').includes(dir)) return -1; cross++; continue; }
-                    // las casillas nuevas no pueden tocar letras por los lados
-                    if (at(yy + dx, xx + dy) || at(yy - dx, xx - dy)) return -1;
-                }
-                return cross === w.length ? -1 : cross;
-            };
-            const bounds = () => {
-                let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity;
-                for (const k of grid.keys()) { const [y, x] = k.split(',').map(Number); y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
-                return { y0, y1, x0, x1 };
-            };
-            const put = (o, y, x, dir) => {
-                for (let k = 0; k < o.w.length; k++) { const key = dir === 'D' ? `${y + k},${x}` : `${y},${x + k}`; grid.set(key, o.w[k]); dirs.set(key, (dirs.get(key) || '') + dir); }
-                placed.push(Object.assign({}, o, { r: y, c: x, dir }));
-            };
-            const first = words.find(o => o.w.length >= 6 && o.w.length <= 9) || words[0];
-            put(first, 0, 0, r() < 0.5 ? 'A' : 'D');
-            for (const o of words) {
-                if (placed.length >= count) break;
-                if (placed.some(p => p.w === o.w)) continue;
-                const opts = [];
-                for (const [key, ch] of grid) {
-                    const [y, x] = key.split(',').map(Number);
-                    for (let k = 0; k < o.w.length; k++) {
-                        if (o.w[k] !== ch) continue;
-                        for (const dir of ['A', 'D']) {
-                            const sy = dir === 'D' ? y - k : y, sx = dir === 'A' ? x - k : x;
-                            const cr = fits(o.w, sy, sx, dir);
-                            if (cr < 1) continue;
-                            // Tamaño máximo
-                            const b = bounds();
-                            const ey = dir === 'D' ? sy + o.w.length - 1 : sy, ex = dir === 'A' ? sx + o.w.length - 1 : sx;
-                            if (Math.max(b.y1, ey) - Math.min(b.y0, sy) >= size || Math.max(b.x1, ex) - Math.min(b.x0, sx) >= size) continue;
-                            opts.push({ y: sy, x: sx, dir, cr });
-                        }
-                    }
-                }
-                if (!opts.length) continue;
-                const maxCr = Math.max(...opts.map(p => p.cr));
-                const o2 = r.pick(opts.filter(p => p.cr === maxCr));
-                put(o, o2.y, o2.x, o2.dir);
-            }
-            const b = bounds();
-            const area = (b.y1 - b.y0 + 1) * (b.x1 - b.x0 + 1);
-            const scoreL = placed.length * 1000 - area;
-            if (!best || scoreL > best.scoreL) best = { placed, b, scoreL };
-            if (placed.length >= count && attempt >= 3) break;
-        }
-        const { placed, b } = best;
-        const words = placed.map(p => ({ w: p.w, clue: p.clue, label: p.label, r: p.r - b.y0, c: p.c - b.x0, dir: p.dir }));
-        // Numeración: de arriba abajo y de izquierda a derecha
-        const starts = new Map();
-        words.slice().sort((a, z) => a.r - z.r || a.c - z.c).forEach(wd => { const k = wd.r + ',' + wd.c; if (!starts.has(k)) starts.set(k, starts.size + 1); wd.n = starts.get(k); });
-        words.forEach(wd => { wd.n = starts.get(wd.r + ',' + wd.c); });
-        return { w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1, words: words.sort((a, z) => a.n - z.n) };
-    }
-    function cellsOf(wd) { return Array.from({ length: wd.w.length }, (_, k) => wd.dir === 'A' ? [wd.r, wd.c + k] : [wd.r + k, wd.c]); }
-    /** Solución: mapa "r,c" → letra (comprueba que los cruces coinciden). */
-    function solutionMap(cw) {
-        const m = new Map();
-        for (const wd of cw.words) cellsOf(wd).forEach(([y, x], k) => {
-            const key = y + ',' + x;
-            if (m.has(key) && m.get(key) !== wd.w[k]) throw new Error('cruce incorrecto');
-            m.set(key, wd.w[k]);
-        });
-        return m;
-    }
-    Nexus.games.crosswordLogic = { build, cellsOf, solutionMap, candidates, LV };
-
-    // ── Juego ───────────────────────────────────────────────
     const MODES = [
-        { id: 'facil', label: 'Fácil', emoji: '🟢', desc: '9 palabras sencillas' },
-        { id: 'medio', label: 'Medio', emoji: '🟡', desc: '11 palabras de cultura general' },
-        { id: 'dificil', label: 'Difícil', emoji: '🔴', desc: '13 palabras cultas y raras' },
-        { id: 'diario', label: 'Crucigrama diario', emoji: '📅', desc: 'El mismo para todos hoy', daily: true }
+        { id: 'facil', label: 'Fácil', emoji: '🟢', desc: 'Palabras sencillas y una letra puesta por línea' },
+        { id: 'medio', label: 'Medio', emoji: '🟡', desc: 'Cultura general' },
+        { id: 'dificil', label: 'Difícil', emoji: '🔴', desc: 'Palabras cultas y el tema oculto hasta la mitad' },
+        { id: 'diario', label: 'Diario', emoji: '📅', desc: 'El mismo para todos', daily: true }
     ];
+    const BASE = { facil: 800, medio: 1500, dificil: 2500, diario: 1800 };
     const KEYS = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
 
-    class Crossword extends PuzzleGame {
+    class Acrostic extends PuzzleGame {
         constructor(root) {
             super(root, {
-                id: 'crossword', name: 'Crucigrama', emoji: '✏️', accent: '#a78bfa', modes: MODES,
-                tagline: 'Rellena la cuadrícula a partir de las definiciones.',
-                pills: [{ id: 'done', icon: '🧩', init: '0/0', title: 'Palabras completas' }],
-                help: ['Toca una casilla para elegir la palabra; tócala otra vez para cambiar entre horizontal y vertical. También puedes tocar una definición.',
-                    'Escribe con el teclado (o el de la pantalla). Las palabras van sin tildes; la Ñ cuenta como letra.',
-                    '<b>Comprobar</b> marca en rojo las letras incorrectas. <b>Letra</b> y <b>Palabra</b> te dan la solución, pero restan puntos.',
-                    'Las definiciones salen del banco de 1.200 preguntas del Pasapalabra.']
+                id: 'crossword', name: 'Acróstico', emoji: '✏️', accent: '#a78bfa', modes: MODES,
+                tagline: 'Resuelve las 20 líneas y descubre la frase que las cruza.',
+                pills: [{ id: 'done', icon: '🧩', init: `0/${N}`, title: 'Líneas resueltas' }, { id: 'misses', icon: '❌', init: '0', title: 'Fallos' }],
+                help: ['Cada línea tiene su definición. Al escribir la última letra <b>se comprueba sola</b>: si está bien, queda fija; si no, se marca en rojo.',
+                    'La <b>columna dorada</b> cruza las 20 líneas y, leída de arriba abajo, forma una frase. Su color cambia con cada palabra.',
+                    '¿Ya la has visto? Pulsa <b>Frase</b> (o toca dos veces una casilla dorada) y escríbela en vertical: cuantas más líneas te falten, más puntos.',
+                    'Para corregir una línea en rojo, vuelve a escribirla o toca la letra que quieras cambiar.',
+                    '<b>Letra</b> y <b>Línea</b> te dan la solución, pero restan puntos. Se escribe sin tildes; la Ñ cuenta como letra.']
             });
             this.bindGame();
             this.showMenu();
         }
+
+        // ── Plantilla ───────────────────────────────────────
         layout() {
             return {
-                main: `<div class="cw-cluebar"><button type="button" class="cw-nav" data-nav="-1" aria-label="Definición anterior">‹</button><div class="cw-clue" id="cw-clue">–</div><button type="button" class="cw-nav" data-nav="1" aria-label="Definición siguiente">›</button></div>
-                    <div class="cw-wrap"><div class="cw-grid" id="cw-grid"></div></div>
-                    <div class="cw-kbd" id="cw-kbd">${KEYS.map(row => `<div>${row.split('').map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}${row === 'ZXCVBNM' ? '<button type="button" data-k="DEL" class="wide">⌫</button>' : ''}</div>`).join('')}</div>`,
-                side: `<div class="ax-card cw-tools"><button type="button" class="btn btn-ghost" data-t="check">✔️ Comprobar</button><button type="button" class="btn btn-ghost" data-t="letter">🔡 Letra</button><button type="button" class="btn btn-ghost" data-t="word">🧾 Palabra</button></div>
-                    <div class="ax-card cw-clues-card flex-fill overflow-y-auto"><h3>Horizontales</h3><ol class="cw-clues" id="cw-across"></ol><h3>Verticales</h3><ol class="cw-clues" id="cw-down"></ol></div>`
+                main: `<div class="acr-top">
+                        <button type="button" class="acr-ic" data-nav-open data-top="nav" aria-label="Navegación" title="Navegación">☰</button>
+                        <div class="acr-info"><b data-v="mode">–</b><span data-v="time">0:00</span></div>
+                        <div class="acr-count"><small>Líneas</small><b data-v="done">0/${N}</b></div>
+                        <button type="button" class="acr-ic acr-ic-main" data-top="pause" aria-label="Pausa" title="Pausa">⏸️</button>
+                    </div>
+                    <div class="acr-strip acr-phrase"></div>
+                    <div class="acr-scroll" id="acr-scroll"><div class="acr-rows"></div></div>
+                    <div class="acr-panel">
+                        <div class="acr-cluebar"><button type="button" class="acr-nav" data-nav="-1" aria-label="Línea anterior">‹</button><div class="acr-clue" aria-live="polite"></div><button type="button" class="acr-nav" data-nav="1" aria-label="Línea siguiente">›</button></div>
+                        <div class="acr-tools"><button type="button" data-t="phrase"><span aria-hidden="true">↕</span>Frase</button><button type="button" data-t="letter"><span aria-hidden="true">🔡</span>Letra</button><button type="button" data-t="word"><span aria-hidden="true">🧾</span>Línea</button></div>
+                        <div class="acr-kbd">${KEYS.map(row => `<div>${row.split('').map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}${row === 'ZXCVBNM' ? '<button type="button" data-k="DEL" class="del" aria-label="Borrar">⌫</button>' : ''}</div>`).join('')}</div>
+                    </div>`,
+                side: `<div class="ax-card acr-side-phrase"><h3>Frase oculta</h3><div class="acr-phrase stack"></div></div>
+                    <div class="ax-card acr-stats"><div><small>Líneas</small><b data-v="done">0/${N}</b></div><div><small>Fallos</small><b data-v="misses">0</b></div><div><small>Ayudas</small><b data-v="reveals">0</b></div></div>`
             };
         }
+        pill(id, v) { super.pill(id, v); this.put(id, v); }
+        put(id, v) { this.$$(`[data-v="${id}"]`).forEach(e => { if (e.textContent !== String(v)) e.textContent = v; }); }
+        savedRun() { const r = super.savedRun(); return r && r.data.v === DATA_V && L.LEVELS[r.mode] ? r : null; }
+        showMenu() {
+            super.showMenu();
+            const logo = this.$('.pz-logo');
+            if (logo) logo.insertAdjacentHTML('beforebegin', `<div class="acr-hero" aria-hidden="true">${[['LUNA', 2], ['PIANO', 1], ['RELOJ', 3]].map(([w, k], i) => `<div style="--s:${3 - k}">${[...w].map((c, j) => `<i class="${j === k ? 'g' : ''}">${c}</i>`).join('')}</div>`).join('')}</div>`);
+        }
+        menuExtra() { return '<div class="acr-exit"><button type="button" class="btn btn-ghost" data-nav-open>☰ Navegación</button><a class="btn btn-ghost" href="#/library">🗂️ Biblioteca</a></div>'; }
+
+        // ── Partida ─────────────────────────────────────────
+        newGame(mode, r, daily) {
+            const s = this.saves(), recent = daily ? [] : s.recent || [];
+            this.p = L.build(r, mode.id, recent);
+            if (!daily) s.recent = recent.concat(this.p.phrase.id).slice(-30);
+            this.fill = {}; this.p.given.forEach(k => { this.fill[k] = L.answer(this.p, k); });
+            this.revealed = []; this.bad = []; this.misses = 0; this.reveals = 0; this.early = 0;
+            this.setup(); this.select(0);
+        }
+        serialize() { return { v: DATA_V, p: this.p, f: this.fill, rv: this.revealed, b: this.bad, m: this.misses, rc: this.reveals, e: this.early, l: this.line, c: this.cur }; }
+        restore(d) {
+            this.p = d.p; this.fill = d.f; this.revealed = d.rv; this.bad = d.b; this.misses = d.m; this.reveals = d.rc; this.early = d.e;
+            this.setup(); this.line = d.l; this.cur = d.c; this.fresh = true;
+            this.later(() => this.reveal(true), 60);
+        }
+
+        /** Crea las líneas y la frase una sola vez; render() sólo cambia clases y letras. */
+        setup() {
+            const p = this.p, W = L.wordOf(p);
+            this.words = W;
+            this.$('.acr-rows').innerHTML = p.rows.map((x, i) => `<div class="acr-row${i && W[i] !== W[i - 1] ? ' cut' : ''}${i < N - 1 && W[i] === W[i + 1] ? ' join' : ''}" data-i="${i}" style="--wc:var(--k${W[i] % COLORS})">
+                <div class="acr-line">${[...x.w].map((_, k) => `<button type="button" class="acr-c${x.o + k === C ? ' g' : ''}" data-k="${i},${x.o + k}" style="grid-column:${x.o + k + 1};--n:${k}" tabindex="-1">${k ? '' : `<sup>${i + 1}</sup>`}<b></b></button>`).join('')}</div>
+                <p class="acr-rclue"><span>${esc(x.clue)}</span><small></small></p></div>`).join('');
+            const words = p.phrase.text.split(' ').map((_, w) => W.map((q, i) => (q === w ? i : -1)).filter(i => i >= 0));
+            this.$$('.acr-phrase').forEach(e => { e.innerHTML = `<small class="acr-theme"></small><div class="acr-words">${words.map((is, w) => `<span style="--wc:var(--k${w % COLORS});--l:${is.length}">${is.map(i => `<i data-p="${i}"></i>`).join('')}</span>`).join('')}</div>`; });
+            this.cells = new Map(this.$$('.acr-c').map(e => [e.dataset.k, e]));
+            this.rows = this.$$('.acr-row');
+            this.$('#acr-scroll').scrollTop = 0;
+            this.measure();
+        }
+        measure() {
+            const S = this.$('#acr-scroll'), W = S.clientWidth - 12, H = S.clientHeight; if (W < 60 || !H) return;
+            const inline = W >= INLINE, w = inline ? Math.min(W * 0.55, W - 230) : W;
+            const cs = Math.floor(Math.max(24, Math.min((w - (COLS - 1) * 4) / COLS, inline ? 50 : 62, H / (inline ? 6 : 4.6))));
+            S.style.setProperty('--cs', cs + 'px'); S.classList.toggle('inline', inline); this.fitClue();
+        }
+
+        /** Las definiciones muy largas encogen la letra lo justo para caber enteras. */
+        fitClue() { const q = this.$('.acr-clue'); q.style.fontSize = ''; let f = parseFloat(getComputedStyle(q).fontSize); while (f > 10 && q.lastElementChild && q.lastElementChild.offsetHeight > q.clientHeight - 8) q.style.fontSize = (f -= 0.5) + 'px'; }
+
+        // ── Estado de las líneas ────────────────────────────
+        done(line) { return L.check(this.p, this.fill, line) === 'ok'; }
+        linesAt(key) { const [i, c] = key.split(',').map(Number); return c === C ? [i, 'V'] : [i]; }
+        locked(key) { return this.p.given.includes(key) || this.revealed.includes(key) || this.linesAt(key).some(l => this.done(l)); }
+        nDone() { return this.p.rows.reduce((n, _, i) => n + this.done(i), 0); }
+        firstEmpty(line) { const cs = L.lineCells(this.p, line); return cs.find(k => !this.fill[k]) || cs.find(k => !this.locked(k)) || cs[0]; }
+        /** Elige una línea (0 … 19 o 'V'); key: la casilla tocada, si la hay. */
+        select(line, key) {
+            this.line = line; this.cur = key || this.firstEmpty(line); this.fresh = !key;
+            this.render(); this.reveal();
+        }
+        /** Desplaza las líneas para que la actual quede a la vista, con alguna de alrededor. */
+        reveal(now) {
+            const S = this.$('#acr-scroll'), e = this.rows[+this.cur.split(',')[0]]; if (!e) return;
+            const top = e.offsetTop, h = e.offsetHeight, m = Math.min(h * 1.25, (S.clientHeight - h) / 2), y = S.scrollTop;
+            const to = top - m < y ? top - m : top + h + m > y + S.clientHeight ? top + h + m - S.clientHeight : y;
+            if (to !== y) S.scrollTo({ top: to, behavior: now === true || document.documentElement.dataset.motion === 'reduced' ? 'auto' : 'smooth' });
+        }
+        /** Línea sin resolver siguiente (d = 1) o anterior (−1). */
+        nextLine(d) {
+            const from = this.line === 'V' ? +this.cur.split(',')[0] - (d > 0 ? 1 : 0) : this.line;
+            for (let k = 1; k <= N; k++) { const i = (from + d * k + N * 2) % N; if (!this.done(i)) { this.select(i); return; } }
+        }
+        toggleV(key) {
+            if (this.line === 'V') { this.select(+this.cur.split(',')[0]); return; }
+            if (this.done('V')) { this.toast('La frase ya está resuelta'); return; }
+            this.select('V', key);
+        }
+
+        // ── Entrada ─────────────────────────────────────────
         bindGame() {
-            this.$('#cw-grid').addEventListener('click', (e) => {
-                const c = e.target.closest('[data-rc]'); if (!c || this.state !== 'playing') return;
-                const [y, x] = c.dataset.rc.split(',').map(Number);
-                if (this.cur && this.cur[0] === y && this.cur[1] === x) this.dir = this.dir === 'A' ? 'D' : 'A';
-                this.cur = [y, x]; this.fixDir(); this.render();
+            const on = (q, fn) => this.$$(q).forEach(e => e.addEventListener('click', (ev) => { if (this.state === 'playing') fn(ev); }));
+            on('.acr-rows', (e) => {
+                const c = e.target.closest('.acr-c'), r = e.target.closest('.acr-row'); if (!r) return;
+                arcade.audio.play('click');
+                if (!c) { this.select(+r.dataset.i); return; }
+                const k = c.dataset.k, gold = this.linesAt(k).length > 1;
+                if (gold && (k === this.cur || this.line === 'V')) { if (k === this.cur) this.toggleV(k); else this.select('V', k); } else this.select(+r.dataset.i, k);
             });
-            const clueClick = (e) => { const li = e.target.closest('[data-w]'); if (!li || this.state !== 'playing') return; const wd = this.cw.words[+li.dataset.w]; this.cur = [wd.r, wd.c]; this.dir = wd.dir; this.render(); };
-            this.$('#cw-across').addEventListener('click', clueClick);
-            this.$('#cw-down').addEventListener('click', clueClick);
-            this.$('#cw-kbd').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) this.key(b.dataset.k); });
-            this.root.querySelectorAll('.cw-nav').forEach(b => b.addEventListener('click', () => this.nextWord(+b.dataset.nav)));
-            this.$('.cw-tools').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) this.tool(b.dataset.t); });
+            on('.acr-phrase', (e) => { const i = e.target.closest('[data-p]'); if (this.done('V')) { if (i) this.select(+i.dataset.p); return; } this.select('V', i ? `${i.dataset.p},${C}` : undefined); });
+            on('.acr-kbd', (e) => { const b = e.target.closest('[data-k]'); if (b) this.key(b.dataset.k); });
+            on('.acr-nav', (e) => this.nextLine(+e.target.closest('.acr-nav').dataset.nav));
+            on('.acr-clue', () => this.reveal());
+            on('.acr-tools', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t === 'phrase') { arcade.audio.play('click'); this.toggleV(); } else this.help(b.dataset.t); });
+            this.$('.acr-top').addEventListener('click', (e) => { const b = e.target.closest('[data-top]'); if (b && this.state === 'playing') this.pause(); });
             this.onKey = (e) => {
-                if (this.state !== 'playing' || !this.overlay.hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea')) return;
+                if (this.state !== 'playing' || !this.overlay.hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea') || document.querySelector('.modal-overlay.active')) return;
                 const k = e.key;
-                if (/^[a-zA-ZñÑ]$/.test(k)) { e.preventDefault(); this.key(k.toUpperCase()); }
-                else if (k === 'Backspace') { e.preventDefault(); this.key('DEL'); }
-                else if (k.startsWith('Arrow')) {
-                    e.preventDefault();
-                    const d = { ArrowUp: [-1, 0, 'D'], ArrowDown: [1, 0, 'D'], ArrowLeft: [0, -1, 'A'], ArrowRight: [0, 1, 'A'] }[k];
-                    if (this.dir !== d[2] && this.wordAt(this.cur, d[2])) { this.dir = d[2]; this.render(); return; }
-                    this.step(d[0], d[1]);
-                } else if (k === 'Tab' || k === 'Enter') { e.preventDefault(); this.nextWord(e.shiftKey ? -1 : 1); }
+                if (/^[a-zñ]$/i.test(k)) this.key(k.toUpperCase());
+                else if (k === 'Backspace') this.key('DEL');
+                else if (k === 'Tab' || k === 'Enter') this.nextLine(e.shiftKey ? -1 : 1);
+                else if (k === ' ') this.toggleV();
+                else if (k.startsWith('Arrow')) this.arrow(k.slice(5));
+                else return;
+                e.preventDefault();
             };
             document.addEventListener('keydown', this.onKey);
+            if (window.ResizeObserver) { this.ro = new ResizeObserver(() => { if (!this.p) return; this.measure(); this.reveal(true); }); this.ro.observe(this.$('#acr-scroll')); }
         }
-        onDestroy() { document.removeEventListener('keydown', this.onKey); }
+        arrow(d) {
+            const [i, c] = this.cur.split(',').map(Number), V = this.line === 'V';
+            if (d === 'Up' || d === 'Down') { const j = i + (d === 'Up' ? -1 : 1); if (j < 0 || j >= N) return; if (V) this.select('V', `${j},${C}`); else this.select(j); return; }
+            const x = this.p.rows[i], n = c + (d === 'Left' ? -1 : 1);
+            if (n >= x.o && n < x.o + x.w.length) this.select(i, `${i},${n}`);
+        }
 
-        newGame(mode, r) {
-            this.cw = build(r, mode.id);
-            this.sol = solutionMap(this.cw);
-            this.fill = {}; this.bad = []; this.revealed = []; this.checks = 0; this.reveals = 0;
-            const w0 = this.cw.words[0]; this.cur = [w0.r, w0.c]; this.dir = w0.dir;
-        }
-        serialize() { return { cw: this.cw, f: this.fill, rv: this.revealed, ch: this.checks, rc: this.reveals, cur: this.cur, dir: this.dir }; }
-        restore(d) { this.cw = d.cw; this.sol = solutionMap(this.cw); this.fill = d.f; this.revealed = d.rv || []; this.bad = []; this.checks = d.ch; this.reveals = d.rc; this.cur = d.cur; this.dir = d.dir; }
-
-        wordAt(rc, dir) {
-            if (!rc) return null;
-            return this.cw.words.find(wd => wd.dir === dir && cellsOf(wd).some(([y, x]) => y === rc[0] && x === rc[1])) || null;
-        }
-        fixDir() { if (!this.wordAt(this.cur, this.dir)) this.dir = this.dir === 'A' ? 'D' : 'A'; }
-        curWord() { return this.wordAt(this.cur, this.dir); }
-        step(dy, dx) {
-            let [y, x] = this.cur;
-            for (let k = 0; k < Math.max(this.cw.w, this.cw.h); k++) {
-                y += dy; x += dx;
-                if (y < 0 || x < 0 || y >= this.cw.h || x >= this.cw.w) return;
-                if (this.sol.has(y + ',' + x)) { this.cur = [y, x]; this.fixDir(); this.render(); return; }
-            }
-        }
-        nextWord(d) {
-            const ws = this.cw.words, i = ws.indexOf(this.curWord());
-            const wd = ws[(i + d + ws.length) % ws.length];
-            this.cur = [wd.r, wd.c]; this.dir = wd.dir; this.render();
-        }
         key(k) {
-            if (this.state !== 'playing' || !this.cur) return;
-            const wd = this.curWord(); if (!wd) return;
-            const cells = cellsOf(wd);
-            const idx = cells.findIndex(([y, x]) => y === this.cur[0] && x === this.cur[1]);
-            const keyOf = (c) => c[0] + ',' + c[1];
+            const { line } = this; if (this.done(line)) return;
+            const cells = L.lineCells(this.p, line);
+            // Línea en rojo: al escribir encima se borra lo que estaba mal y se empieza de nuevo
+            if (k !== 'DEL' && this.fresh && this.bad.includes(line)) {
+                cells.forEach(c => { if (!this.locked(c) && (!this.lv.exact || this.fill[c] !== L.answer(this.p, c))) delete this.fill[c]; });
+                this.clean(cells); this.cur = this.firstEmpty(line);
+            }
+            let at = cells.indexOf(this.cur);
             if (k === 'DEL') {
-                const here = keyOf(this.cur);
-                if (this.fill[here] && !this.revealed.includes(here)) delete this.fill[here];
-                else if (idx > 0) { this.cur = cells[idx - 1]; const kk = keyOf(this.cur); if (!this.revealed.includes(kk)) delete this.fill[kk]; }
-                this.bad = this.bad.filter(b => this.fill[b]);
-                this.render(); return;
+                const free = (j) => j >= 0 && !this.locked(cells[j]);
+                if (!(free(at) && this.fill[cells[at]])) { let j = at - 1; while (j >= 0 && !(free(j) && this.fill[cells[j]])) j--; if (j < 0) return; at = j; }
+                delete this.fill[cells[at]]; this.clean([cells[at]]); this.cur = cells[at]; this.fresh = false;
+                arcade.audio.play('click'); this.render(); this.reveal(); this.saveRun(); return;
             }
-            const here = keyOf(this.cur);
-            if (!this.revealed.includes(here)) { this.fill[here] = k; this.bad = this.bad.filter(b => b !== here); }
-            arcade.audio.play('click');
-            // Avanza a la siguiente casilla vacía de la palabra (o la siguiente)
-            let next = null;
-            for (let j = idx + 1; j < cells.length; j++) if (!this.fill[keyOf(cells[j])]) { next = cells[j]; break; }
-            if (!next && idx + 1 < cells.length) next = cells[idx + 1];
-            if (next) this.cur = next;
+            if (this.locked(this.cur)) { const j = cells.findIndex((c, q) => q > at && !this.locked(c)); this.cur = j >= 0 ? cells[j] : this.firstEmpty(line); at = cells.indexOf(this.cur); if (this.locked(this.cur)) return; }
+            this.fill[this.cur] = k; this.clean([this.cur]);
+            const key = this.cur;
+            this.cur = cells.slice(at + 1).find(c => !this.fill[c]) || cells.find(c => !this.fill[c]) || key;
+            this.settle([key], line);
+        }
+        /** Quita la marca de error de las líneas que pasan por esas casillas. */
+        clean(keys) { const t = new Set(keys.flatMap(k => this.linesAt(k))); this.bad = this.bad.filter(l => !t.has(l)); }
+        get lv() { return L.LEVELS[this.mode.id]; }
+
+        /** Comprueba las líneas que se acaban de completar. */
+        settle(keys, active) {
+            const lines = [...new Set(keys.flatMap(k => this.linesAt(k)))], res = lines.map(l => [l, L.check(this.p, this.fill, l)]);
+            const ok = res.filter(x => x[1] === 'ok').map(x => x[0]), bad = res.filter(x => x[1] === 'bad').map(x => x[0]);
+            bad.forEach(l => { if (!this.bad.includes(l)) this.bad.push(l); });
+            if (bad.includes(active)) { this.misses++; this.fresh = true; }
+            const n = this.nDone(), guess = ok.includes('V') && active === 'V' && !this.wasV; if (guess && !this.revealedAll()) this.early = N - n;
             this.render();
-            this.checkDone();
+            bad.forEach(l => this.anim(l, 'shake', 460)); ok.forEach(l => this.anim(l, 'pop', 900));
+            if (n === N) { this.win(); return; }
+            this.saveRun();
+            if (guess) { arcade.audio.play('win'); this.banner(this.p.phrase.text); }
+            else if (ok.length) arcade.audio.play('correct'); else if (bad.includes(active)) { arcade.audio.play('error'); this.toast(this.lv.exact ? 'Hay letras que no son' : 'No es esa respuesta'); } else arcade.audio.play('click');
+            if (ok.includes(active)) { if (active === 'V') this.select(this.p.rows.findIndex((_, i) => !this.done(i))); else this.nextLine(1); } else this.reveal();
         }
-        tool(t) {
-            if (this.state !== 'playing') return;
-            if (t === 'check') {
-                this.checks++;
-                this.bad = Object.keys(this.fill).filter(k => this.fill[k] !== this.sol.get(k));
-                arcade.audio.play(this.bad.length ? 'error' : 'correct');
-                this.toast(this.bad.length ? `${this.bad.length} letra${this.bad.length === 1 ? '' : 's'} mal` : '¡Todo lo escrito es correcto!');
-                this.render(); return;
-            }
-            const wd = this.curWord(); if (!wd) return;
-            const cells = t === 'letter' ? [this.cur] : cellsOf(wd);
-            let n = 0;
-            for (const c of cells) {
-                const k = c[0] + ',' + c[1];
-                if (this.fill[k] === this.sol.get(k) && this.revealed.includes(k)) continue;
-                if (this.fill[k] !== this.sol.get(k)) n++;
-                this.fill[k] = this.sol.get(k); if (!this.revealed.includes(k)) this.revealed.push(k);
-            }
-            this.reveals += Math.max(1, n);
-            this.bad = this.bad.filter(b => this.fill[b] !== this.sol.get(b));
-            arcade.audio.play('powerActivate');
-            this.render(); this.checkDone();
-        }
-        checkDone() {
-            for (const [k, ch] of this.sol) if (this.fill[k] !== ch) { this.saveRun(); return; }
-            const score = Math.max(100, { facil: 700, medio: 1300, dificil: 2200, diario: 1800 }[this.mode.id] + Math.max(0, 1200 - this.elapsed) - this.reveals * 60 - this.checks * 30);
-            this.finish({ won: true, score, label: formatTime(this.elapsed), stats: [{ label: 'Tiempo', value: formatTime(this.elapsed) }, { label: 'Palabras', value: String(this.cw.words.length) }, { label: 'Letras reveladas', value: String(this.reveals) }, { label: 'Puntos', value: formatNumber(score) }],
-                extra: { reveals: this.reveals, checks: this.checks, level: this.mode.id }, updateExtra: (x) => { x.words = (x.words || 0) + this.cw.words.length; } });
+        revealedAll() { return this.p.rows.every((_, i) => this.revealed.includes(i + ',' + C)); }
+        anim(line, cls, ms) { L.lineCells(this.p, line).forEach((k, i) => { const e = this.cells.get(k); e.style.setProperty('--d', i * 35 + 'ms'); e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); this.later(() => e.classList.remove(cls), ms + i * 35); }); }
+        banner(text) {
+            const b = document.createElement('div'); b.className = 'acr-banner'; b.innerHTML = `<small>¡Frase descubierta!</small><b>${esc(text)}</b>`;
+            this.$('.pz-body').appendChild(b); this.later(() => b.remove(), 2200);
         }
 
-        render() {
-            if (!this.cw) return;
-            const { w, h } = this.cw;
-            const wd = this.curWord();
-            const inWord = new Set(wd ? cellsOf(wd).map(c => c[0] + ',' + c[1]) : []);
-            const nums = new Map(this.cw.words.map(x => [x.r + ',' + x.c, x.n]));
-            const bad = new Set(this.bad), rev = new Set(this.revealed);
-            const grid = this.$('#cw-grid');
-            grid.style.setProperty('--w', w); grid.style.setProperty('--h', h);
-            let html = '';
-            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-                const k = y + ',' + x;
-                if (!this.sol.has(k)) { html += '<i class="cw-x"></i>'; continue; }
-                const cls = ['cw-c'];
-                if (this.cur && this.cur[0] === y && this.cur[1] === x) cls.push('cur'); else if (inWord.has(k)) cls.push('word');
-                if (bad.has(k)) cls.push('bad'); if (rev.has(k)) cls.push('rev');
-                html += `<button type="button" class="${cls.join(' ')}" data-rc="${k}">${nums.has(k) ? `<sup>${nums.get(k)}</sup>` : ''}<b>${esc(this.fill[k] || '')}</b></button>`;
-            }
-            grid.innerHTML = html;
-            const done = (x) => cellsOf(x).every(([yy, xx]) => this.fill[yy + ',' + xx] === this.sol.get(yy + ',' + xx));
-            const li = (x, i) => `<li data-w="${i}" class="${x === wd ? 'on' : ''} ${done(x) ? 'done' : ''}"><b>${x.n}</b> ${esc(x.clue)} <small>(${x.w.length})</small></li>`;
-            this.$('#cw-across').innerHTML = this.cw.words.map((x, i) => x.dir === 'A' ? li(x, i) : '').join('');
-            this.$('#cw-down').innerHTML = this.cw.words.map((x, i) => x.dir === 'D' ? li(x, i) : '').join('');
-            const on = this.root.querySelector('.cw-clues li.on'); if (on && on.scrollIntoView && !matchMedia('(max-width: 900px)').matches) on.scrollIntoView({ block: 'nearest' });
-            this.$('#cw-clue').innerHTML = wd ? `<b>${wd.n} ${wd.dir === 'A' ? '→' : '↓'}</b> ${esc(wd.clue)} <small>(${wd.w.length} letras)</small>` : '–';
-            const nd = this.cw.words.filter(done).length;
-            this.pill('done', `${nd}/${this.cw.words.length}`);
+        help(t) {
+            const { line } = this; if (this.done(line)) return;
+            const wrong = (k) => this.fill[k] !== L.answer(this.p, k);
+            const cells = L.lineCells(this.p, line), keys = t === 'word' ? cells.filter(wrong) : [wrong(this.cur) ? this.cur : cells.find(wrong)];
+            this.clean(keys);
+            keys.forEach(k => { this.fill[k] = L.answer(this.p, k); this.revealed.push(k); }); this.reveals += keys.length;
+            this.cur = this.firstEmpty(line); this.fresh = true;
+            arcade.audio.play('powerActivate'); this.settle(keys, line);
         }
+
+        // ── Pintado ─────────────────────────────────────────
+        render() {
+            const { p } = this; if (!p) return;
+            const act = new Set(L.lineCells(p, this.line)), V = this.done('V'), ok = p.rows.map((_, i) => this.done(i)), n = ok.filter(Boolean).length;
+            const bad = new Set(this.bad.flatMap(l => L.lineCells(p, l).filter(k => !this.locked(k) && (!this.lv.exact || this.fill[k] !== L.answer(p, k)))));
+            for (const [k, e] of this.cells) {
+                const [i, c] = k.split(',').map(Number), ch = this.fill[k] || '', fix = p.given.includes(k) || this.revealed.includes(k);
+                const cls = { ok: ok[i], sure: c === C && V, on: act.has(k), cur: k === this.cur && !ok[i], bad: bad.has(k), fix, rev: this.revealed.includes(k) };
+                for (const q in cls) e.classList.toggle(q, !!cls[q]);
+                const b = e.lastElementChild; if (b.textContent !== ch) b.textContent = ch;
+                e.setAttribute('aria-label', `Línea ${i + 1}, ${ch || 'vacía'}`);
+            }
+            this.rows.forEach((e, i) => {
+                e.classList.toggle('ok', ok[i]); e.classList.toggle('on', this.line === i); e.classList.toggle('bad', this.bad.includes(i));
+                const s = e.querySelector('small'), x = p.rows[i], t = ok[i] ? x.label : this.size(x); if (s.textContent !== t) s.textContent = t;
+            });
+            this.$('.acr-rows').classList.toggle('vertical', this.line === 'V');
+            this.$$('[data-p]').forEach(e => { const i = +e.dataset.p, k = i + ',' + C, ch = this.fill[k] || ''; if (e.textContent !== ch) e.textContent = ch; e.className = `${ok[i] || V ? 'ok' : bad.has(k) ? 'bad' : ''}${this.line === 'V' && k === this.cur ? ' cur' : ''}`; });
+            const theme = n >= this.lv.theme || V ? p.phrase.theme : `Tema oculto: faltan ${this.lv.theme - n} líneas`;
+            this.$$('.acr-theme').forEach(e => { e.textContent = V ? `${p.phrase.theme} · resuelta` : theme; });
+            const x = this.line === 'V' ? null : p.rows[this.line], known = n >= this.lv.theme || V;
+            const html = x ? `<b>${this.line + 1}</b><span>${esc(x.clue)} <small>${ok[this.line] ? esc(x.label) : this.size(x)}</small></span>`
+                : `<b>↓</b><span>${known ? `${esc(p.phrase.theme)}: ${esc(p.phrase.clue)}` : 'Escribe la frase de la columna dorada'} <small>${p.phrase.text.split(' ').length} palabras</small></span>`;
+            const q = this.$('.acr-clue'); if (q._h !== html) { q._h = html; q.innerHTML = html; this.fitClue(); } q.classList.toggle('v', !x);
+            this.$('[data-t=phrase]').classList.toggle('on', this.line === 'V'); this.$('[data-t=phrase]').setAttribute('aria-pressed', this.line === 'V');
+            this.$$('.acr-tools button').forEach(b => { b.disabled = b.dataset.t === 'phrase' ? V : this.done(this.line); });
+            this.wasV = V;
+            this.pill('done', `${n}/${N}`); this.pill('misses', this.misses); this.put('reveals', this.reveals); this.put('mode', this.mode.label); this.put('time', formatTime(this.elapsed));
+        }
+        /** «5 letras», o «5 + 4 letras» si son dos palabras. */
+        size(x) { const w = x.label.split(/[ -]/).map(s => [...s].length); return `${w.join(' + ')} letras`; }
+
+        // ── Final ───────────────────────────────────────────
+        summary() { const { phrase: f } = this.p; return `<div class="acr-sum"><small>${esc(f.theme)}</small><p>${f.text.split(' ').map((w, i) => `<span style="--wc:var(--k${i % COLORS})">${esc(w)}</span>`).join(' ')}</p></div>`; }
+        extra() { return { reveals: this.reveals, misses: this.misses, early: this.early, lines: this.nDone() }; }
+        win() {
+            const score = Math.max(100, BASE[this.mode.id] + Math.max(0, 1500 - this.elapsed) + this.early * 40 - this.reveals * 40 - this.misses * 25);
+            this.finish({ won: true, score, emoji: '✏️', title: '¡FRASE COMPLETA!', label: formatTime(this.elapsed), delay: 1300, html: this.summary(), extra: this.extra(),
+                stats: [{ label: 'Puntos', value: formatNumber(score) }, { label: 'Tiempo', value: formatTime(this.elapsed) }, { label: 'Fallos', value: String(this.misses) }, { label: 'Letras reveladas', value: String(this.reveals) }],
+                updateExtra: (x) => { x.words = (x.words || 0) + N; } });
+        }
+        onGiveUp() {
+            const n = this.nDone();
+            this.finish({ won: false, score: 0, emoji: '✏️', title: 'TE HAS RENDIDO', html: this.summary(), extra: this.extra(), stats: [{ label: 'Líneas', value: `${n}/${N}` }, { label: 'Tiempo', value: formatTime(this.elapsed) }, { label: 'Fallos', value: String(this.misses) }],
+                updateExtra: (x) => { x.words = (x.words || 0) + n; } });
+        }
+        onDestroy() { document.removeEventListener('keydown', this.onKey); if (this.ro) this.ro.disconnect(); }
     }
 
-    const plugin = definePlugin({ crossword: (root) => new Crossword(root) });
+    const plugin = definePlugin({ crossword: (root) => new Acrostic(root) });
     return plugin;
 })();

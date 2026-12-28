@@ -11,7 +11,7 @@
     "R2 src/services/users.js → Nexus.ui",
     "R2 src/services/users.js → Nexus.ui.modal",
     "R2 src/services/users.js → Nexus.ui.toast",
-    "R4 src/games/crossword/game.js → src/games/pasapalabra/bank.js",
+    "R4 src/games/crossword/logic.js → src/games/pasapalabra/bank.js",
     "R4 src/games/parchis/game.js → src/games/cardgames/table.js",
     "R4 src/games/solitaire/game.js → src/games/cardgames/french.js"
   ]

@@ -31,7 +31,7 @@ los módulos ES necesitan un servidor.
 - **Política de privacidad y Términos y condiciones** (`src/ui/legal.js`, `#/privacy` y `#/terms`): enlazados desde el acceso
   y Ajustes, casilla obligatoria al crear la cuenta y aviso único para aceptar la versión vigente (se guarda en la cuenta).
   El responsable y el correo de contacto se configuran en `config.js` (`LEGAL`).
-- **Juegos**: Buscaminas, **Wordle**, **Pasapalabra**, **Tetris**, **Pacman**, **Snake**, los puzles **Sudoku**, **Crucigrama**,
+- **Juegos**: Buscaminas, **Wordle**, **Pasapalabra**, **Tetris**, **Pacman**, **Snake**, los puzles **Sudoku**, **Acróstico**,
   **Sopa de letras**, **Conexiones** y **2048**, el **Solitario**, el **Ping Pong** en 3D, el **Vóley Playa** con tu Nexito, el **Fútbol chapas**, los **Bolos**, y los multijugador online sin servidor propio: **Pong**, **Ajedrez**, **Damas**, **Hundir la flota**, **Billar**, **Futbolín**, **Parchís** y los de cartas **Brisca**,
   **Guiñote**, **Chinchón**, **Póker** y **Mentiroso**.
 
@@ -802,7 +802,7 @@ La interfaz funciona como un launcher de juegos:
   y más juegos de su colección.
 - Colecciones y retos diarios en `src/games/collections.js`; piezas comunes (portadas, filas, barra superior) en `src/ui/launcher.js`.
 
-## Puzles: Sudoku, Crucigrama, Sopa de letras, Conexiones y 2048
+## Puzles: Sudoku, Acróstico, Sopa de letras, Conexiones y 2048
 
 Los cinco comparten una base (`src/games/shared/puzzle.js`): menú de modos, reloj, pausa, **partida guardada para continuar**,
 **reto diario** generado con una semilla de la fecha (el mismo para todos ese día, con racha) y registro de resultados.
@@ -810,9 +810,12 @@ Los cinco comparten una base (`src/games/shared/puzzle.js`): menú de modos, rel
 - **Sudoku** — fácil (40 números), medio (32), difícil (27), experto (~24) y sudoku diario. Se generan al momento y siempre
   tienen **solución única** (se comprueba con un resolvedor). Notas, deshacer, pistas, resaltado de fila/columna/caja y de
   números iguales; con 3 errores se pierde. Teclado: 1–9, flechas, N (notas), Retroceso, Ctrl+Z.
-- **Crucigrama** — se construye en cada partida con las **1.200 definiciones del Pasapalabra**: fácil (9 palabras), medio (11),
-  difícil (13) y diario (12). Toda secuencia de letras de la cuadrícula es una palabra definida. Teclado físico o en pantalla
-  (con Ñ), comprobar, revelar letra o palabra.
+- **Acróstico** (antes Crucigrama; el id sigue siendo `crossword`) — **20 líneas paralelas**, cada una con su definición, y una columna que las cruza
+  y esconde una **frase de 20 letras**. Cada línea se comprueba al escribir la última letra: bien, queda fija; mal, en rojo y cuenta un fallo. La
+  frase se puede adivinar en vertical antes de tiempo (puntos extra). Fácil (una letra puesta por línea; al fallar señala cuáles), Medio, Difícil
+  (tema oculto hasta la línea 10) y Diario (sólo frases y palabras F y M). `logic.js` reparte y comprueba; `bank.js` guarda 140 frases
+  (`tema|frase|pista`, 20 letras justas) y 729 palabras propias (`respuesta|definición`, de 4 a 9 letras), a las que se suman las del Pasapalabra:
+  1.567 en juego. En pantalla (`assets/css/games/crossword.css`) sólo se desplazan las líneas.
 - **Sopa de letras** — 24 temas. Fácil 10×10 (→ ↓), medio 12×12 (+ diagonales), difícil 14×14 (8 direcciones, también al revés)
   y sopa diaria. Arrastrar o tocar primera y última letra; cada palabra aparece una sola vez.
 - **Conexiones** — un solitario de temas: 49 cartas de **7 colecciones secretas de 7**, en 4 montones y un mazo que se repasa sin límite. Una carta en
@@ -1024,8 +1027,8 @@ node tests/bowling_test.mjs       # bolos: puntuación, décimo cuadro, turnos, 
 python3 tests/e2e_bowling.py      # bolos: lanzar (botón, deslizar, teclado), hoja, final con récord y logros, CPU, 3 jugadores, online y móvil
 node tests/parchis_test.mjs       # parchís: casillas, salida con 5, comer, seguros, barreras, 6 que vale 7, tres 6, meta y bots
 python3 tests/e2e_parchis.py      # parchís: CPU en tablero de 6, guardado, victoria, sala online con colores y bots (3 navegadores) y móvil
-python3 tests/e2e_puzzles.py      # Sudoku, Crucigrama, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil
-node tests/puzzles_logic_test.mjs # generadores: sudoku único, crucigramas válidos, sopas, conexiones sin ambigüedad, lógica de 2048
+python3 tests/e2e_puzzles.py      # Sudoku, Acróstico, Sopa, Conexiones y 2048: partidas con la interfaz, diarios, continuar, móvil
+node tests/puzzles_logic_test.mjs # generadores: sudoku único, acrósticos válidos, sopas, conexiones sin ambigüedad, lógica de 2048
 node tests/cardgames_rules_test.mjs # reglas de Brisca, Guiñote y Chinchón con cientos de partidas entre bots
 node tests/cards_more_test.mjs     # Póker (manos, botes secundarios, partidas de bots), Mentiroso y lógica del Solitario
 node tests/worker_test.mjs        # API del Worker contra un GitHub falso en memoria (incluye el control de Rombos, cosméticos y racha)
