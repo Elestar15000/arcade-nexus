@@ -69,7 +69,7 @@ const ok = (c, m) => { if (!c) fail(m); };
 }
 // ── Acróstico ──
 {
-    const X = G.crosswordLogic, B = G.crosswordBank, t = Date.now(), lvs = ['F', 'M', 'D'];
+    const X = G.crosswordLogic, B = G.crosswordBank, t = Date.now(), lvs = ['F', 'M', 'D'], gave = {};
     const ph = lvs.flatMap(k => B.phrases[k]), raw = lvs.flatMap(k => B.words[k]);
     ok(new Set(ph.map(p => p.key)).size === ph.length, 'acróstico: frase repetida');
     for (const p of ph) { ok(p.key.length === X.N, `acróstico: «${p.text}» suma ${p.key.length} letras`); ok(p.theme && p.clue, `acróstico: «${p.text}» sin tema o pista`); }
@@ -86,10 +86,16 @@ const ok = (c, m) => { if (!c) fail(m); };
         for (const l of [...p.rows.keys(), 'V']) for (const c of X.lineCells(p, l)) full[c] = X.answer(p, c);
         ok([...p.rows.keys(), 'V'].every(l => X.check(p, full, l) === 'ok'), `acróstico ${lv}: la solución se da por buena`);
         const c0 = X.lineCells(p, 3)[0]; ok(X.check(p, { ...full, [c0]: '?' }, 3) === 'bad' && X.check(p, { ...full, [c0]: '' }, 3) === '', `acróstico ${lv}: detecta fallo y línea a medias`);
+        // Letras de regalo: resolviendo en orden, caen en casillas vacías, son las buenas y nunca terminan una línea ni la frase
+        { const fill = Object.fromEntries(p.given.map(g => [g, X.answer(p, g)])), fix = new Set(p.given); let tot = 0;
+            for (const i of p.rows.keys()) { X.lineCells(p, i).forEach(c => { fill[c] = X.answer(p, c); fix.add(c); }); const g = X.gifts(p, fill, c => fix.has(c), i, X.LEVELS[lv].gifts, rng(`g${k}${i}`)); tot += g.length;
+                ok(g.length <= X.LEVELS[lv].gifts && g.every(x => !fill[x.to] && X.answer(p, x.to) === X.answer(p, x.from) && x.from.startsWith(i + ',')), `acróstico ${lv}: regalos correctos`); g.forEach(x => { fill[x.to] = X.answer(p, x.to); fix.add(x.to); });
+                ok(p.rows.every((x, j) => j <= i || X.lineCells(p, j).filter(c => !fill[c]).length >= Math.ceil(x.w.length / 2)), `acróstico ${lv}: un regalo no deja una línea casi hecha`); }
+            ok(tot >= 12, `acróstico ${lv}: pocos regalos (${tot})`); gave[lv] = (gave[lv] || 0) + tot / 150; }
         ok(X.wordOf(p).length === X.N, 'acróstico: cortes de la frase'); seen.add(p.phrase.id);
     }
     const ids = B.phrases.F.map(p => p.id); ok(X.build(rng('z'), 'facil', ids.slice(1)).phrase.id === ids[0], 'acróstico: evita las frases recientes');
-    console.log(`acróstico: ${ph.length} frases (${lvs.map(k => B.phrases[k].length).join('/')}) y ${lvs.reduce((a, k) => a + X.POOL[k].length, 0)} palabras (${lvs.map(k => X.POOL[k].length).join('/')}), ${raw.length} propias · ${n} partidas, ${seen.size} frases vistas · ${Date.now() - t} ms`);
+    console.log(`acróstico: ${ph.length} frases (${lvs.map(k => B.phrases[k].length).join('/')}) y ${lvs.reduce((a, k) => a + X.POOL[k].length, 0)} palabras (${lvs.map(k => X.POOL[k].length).join('/')}), ${raw.length} propias · ${n} partidas, ${seen.size} frases vistas · regalos ${Object.entries(gave).map(([a, b]) => `${a} ${b.toFixed(0)}`).join(', ')} · ${Date.now() - t} ms`);
 }
 // ── Conexiones ──
 {

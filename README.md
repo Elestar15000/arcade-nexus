@@ -811,7 +811,8 @@ Los cinco comparten una base (`src/games/shared/puzzle.js`): menú de modos, rel
   tienen **solución única** (se comprueba con un resolvedor). Notas, deshacer, pistas, resaltado de fila/columna/caja y de
   números iguales; con 3 errores se pierde. Teclado: 1–9, flechas, N (notas), Retroceso, Ctrl+Z.
 - **Acróstico** (antes Crucigrama; el id sigue siendo `crossword`) — **20 líneas paralelas**, cada una con su definición, y una columna que las cruza
-  y esconde una **frase de 20 letras**. Cada línea se comprueba al escribir la última letra: bien, queda fija; mal, en rojo y cuenta un fallo. La
+  y esconde una **frase de 20 letras**. Cada línea se comprueba al escribir la última letra: bien, queda fija y **regala letras** a otras líneas donde encajan
+  (4 en Fácil, 3 en Medio y Diario, 2 en Difícil; quedan fijas y nunca pasan de media palabra); mal, en rojo y cuenta un fallo. La
   frase se puede adivinar en vertical antes de tiempo (puntos extra). Fácil (una letra puesta por línea; al fallar señala cuáles), Medio, Difícil
   (tema oculto hasta la línea 10) y Diario (sólo frases y palabras F y M). `logic.js` reparte y comprueba; `bank.js` guarda 140 frases
   (`tema|frase|pista`, 20 letras justas) y 729 palabras propias (`respuesta|definición`, de 4 a 9 letras), a las que se suman las del Pasapalabra:

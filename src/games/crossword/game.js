@@ -8,7 +8,7 @@
 import { Nexus } from '../../core/namespace.js';
 import { arcade, definePlugin } from '../sdk.js';
 import { crosswordLogic } from './logic.js';
-import { PuzzleGame } from '../shared/puzzle.js';
+import { PuzzleGame, seed } from '../shared/puzzle.js';
 export default (function () {
     'use strict';
     const { esc, formatTime, formatNumber } = Nexus.util;
@@ -32,6 +32,7 @@ export default (function () {
                 tagline: 'Resuelve las 20 líneas y descubre la frase que las cruza.',
                 pills: [{ id: 'done', icon: '🧩', init: `0/${N}`, title: 'Líneas resueltas' }, { id: 'misses', icon: '❌', init: '0', title: 'Fallos' }],
                 help: ['Cada línea tiene su definición. Al escribir la última letra <b>se comprueba sola</b>: si está bien, queda fija; si no, se marca en rojo.',
+                    'Cada palabra acertada <b>regala letras</b> a otras líneas: caen donde encajan y ya no se pueden cambiar.',
                     'La <b>columna dorada</b> cruza las 20 líneas y, leída de arriba abajo, forma una frase. Su color cambia con cada palabra.',
                     '¿Ya la has visto? Pulsa <b>Frase</b> (o toca dos veces una casilla dorada) y escríbela en vertical: cuantas más líneas te falten, más puntos.',
                     'Para corregir una línea en rojo, vuelve a escribirla o toca la letra que quieras cambiar.',
@@ -77,12 +78,12 @@ export default (function () {
             this.p = L.build(r, mode.id, recent);
             if (!daily) s.recent = recent.concat(this.p.phrase.id).slice(-30);
             this.fill = {}; this.p.given.forEach(k => { this.fill[k] = L.answer(this.p, k); });
-            this.revealed = []; this.bad = []; this.misses = 0; this.reveals = 0; this.early = 0;
+            this.revealed = []; this.gifts = []; this.bad = []; this.misses = 0; this.reveals = 0; this.early = 0;
             this.setup(); this.select(0);
         }
-        serialize() { return { v: DATA_V, p: this.p, f: this.fill, rv: this.revealed, b: this.bad, m: this.misses, rc: this.reveals, e: this.early, l: this.line, c: this.cur }; }
+        serialize() { return { v: DATA_V, p: this.p, f: this.fill, rv: this.revealed, g: this.gifts, b: this.bad, m: this.misses, rc: this.reveals, e: this.early, l: this.line, c: this.cur }; }
         restore(d) {
-            this.p = d.p; this.fill = d.f; this.revealed = d.rv; this.bad = d.b; this.misses = d.m; this.reveals = d.rc; this.early = d.e;
+            this.p = d.p; this.fill = d.f; this.revealed = d.rv; this.gifts = d.g || []; this.bad = d.b; this.misses = d.m; this.reveals = d.rc; this.early = d.e;
             this.setup(); this.line = d.l; this.cur = d.c; this.fresh = true;
             this.later(() => this.reveal(true), 60);
         }
@@ -114,11 +115,12 @@ export default (function () {
         // ── Estado de las líneas ────────────────────────────
         done(line) { return L.check(this.p, this.fill, line) === 'ok'; }
         linesAt(key) { const [i, c] = key.split(',').map(Number); return c === C ? [i, 'V'] : [i]; }
-        locked(key) { return this.p.given.includes(key) || this.revealed.includes(key) || this.linesAt(key).some(l => this.done(l)); }
+        locked(key) { return this.p.given.includes(key) || this.revealed.includes(key) || this.gifts.includes(key) || this.linesAt(key).some(l => this.done(l)); }
         nDone() { return this.p.rows.reduce((n, _, i) => n + this.done(i), 0); }
         firstEmpty(line) { const cs = L.lineCells(this.p, line); return cs.find(k => !this.fill[k]) || cs.find(k => !this.locked(k)) || cs[0]; }
         /** Elige una línea (0 … 19 o 'V'); key: la casilla tocada, si la hay. */
         select(line, key) {
+            if (key && this.locked(key) && !this.done(line)) key = null;       // las letras fijas no se eligen
             this.line = line; this.cur = key || this.firstEmpty(line); this.fresh = !key;
             this.render(); this.reveal();
         }
@@ -127,6 +129,7 @@ export default (function () {
             const S = this.$('#acr-scroll'), e = this.rows[+this.cur.split(',')[0]]; if (!e) return;
             const top = e.offsetTop, h = e.offsetHeight, m = Math.min(h * 1.25, (S.clientHeight - h) / 2), y = S.scrollTop;
             const to = top - m < y ? top - m : top + h + m > y + S.clientHeight ? top + h + m - S.clientHeight : y;
+            this.scrollEnd = Math.max(0, Math.min(to, S.scrollHeight - S.clientHeight));
             if (to !== y) S.scrollTo({ top: to, behavior: now === true || document.documentElement.dataset.motion === 'reduced' ? 'auto' : 'smooth' });
         }
         /** Línea sin resolver siguiente (d = 1) o anterior (−1). */
@@ -171,10 +174,14 @@ export default (function () {
             if (window.ResizeObserver) { this.ro = new ResizeObserver(() => { if (!this.p) return; this.measure(); this.reveal(true); }); this.ro.observe(this.$('#acr-scroll')); }
         }
         arrow(d) {
-            const [i, c] = this.cur.split(',').map(Number), V = this.line === 'V';
-            if (d === 'Up' || d === 'Down') { const j = i + (d === 'Up' ? -1 : 1); if (j < 0 || j >= N) return; if (V) this.select('V', `${j},${C}`); else this.select(j); return; }
-            const x = this.p.rows[i], n = c + (d === 'Left' ? -1 : 1);
-            if (n >= x.o && n < x.o + x.w.length) this.select(i, `${i},${n}`);
+            const [i, c] = this.cur.split(',').map(Number), V = this.line === 'V', d1 = d === 'Up' || d === 'Left' ? -1 : 1, free = (k) => !this.locked(k);
+            if (d === 'Up' || d === 'Down') {
+                let j = i + d1; if (V) while (j >= 0 && j < N && !free(`${j},${C}`)) j += d1;
+                if (j >= 0 && j < N) { if (V) this.select('V', `${j},${C}`); else this.select(j); }
+                return;
+            }
+            const x = this.p.rows[i], in_ = (q) => q >= x.o && q < x.o + x.w.length; let n = c + d1; while (in_(n) && !free(`${i},${n}`)) n += d1;
+            if (in_(n)) this.select(i, `${i},${n}`);
         }
 
         key(k) {
@@ -203,12 +210,13 @@ export default (function () {
         get lv() { return L.LEVELS[this.mode.id]; }
 
         /** Comprueba las líneas que se acaban de completar. */
-        settle(keys, active) {
+        settle(keys, active, bought) {
             const lines = [...new Set(keys.flatMap(k => this.linesAt(k)))], res = lines.map(l => [l, L.check(this.p, this.fill, l)]);
             const ok = res.filter(x => x[1] === 'ok').map(x => x[0]), bad = res.filter(x => x[1] === 'bad').map(x => x[0]);
             bad.forEach(l => { if (!this.bad.includes(l)) this.bad.push(l); });
             if (bad.includes(active)) { this.misses++; this.fresh = true; }
             const n = this.nDone(), guess = ok.includes('V') && active === 'V' && !this.wasV; if (guess && !this.revealedAll()) this.early = N - n;
+            const fly = bought ? [] : ok.filter(l => l !== 'V' && n < N).flatMap(l => this.give(l));
             this.render();
             bad.forEach(l => this.anim(l, 'shake', 460)); ok.forEach(l => this.anim(l, 'pop', 900));
             if (n === N) { this.win(); return; }
@@ -216,6 +224,34 @@ export default (function () {
             if (guess) { arcade.audio.play('win'); this.banner(this.p.phrase.text); }
             else if (ok.length) arcade.audio.play('correct'); else if (bad.includes(active)) { arcade.audio.play('error'); this.toast(this.lv.exact ? 'Hay letras que no son' : 'No es esa respuesta'); } else arcade.audio.play('click');
             if (ok.includes(active)) { if (active === 'V') this.select(this.p.rows.findIndex((_, i) => !this.done(i))); else this.nextLine(1); } else this.reveal();
+            this.launch(fly);
+        }
+        /** Letras de regalo de una línea acertada: quedan puestas y fijas. */
+        give(line) {
+            const g = L.gifts(this.p, this.fill, (k) => this.locked(k), line, this.lv.gifts, seed.rng(`${this.p.phrase.id}:${line}`));
+            g.forEach(({ to }) => { this.fill[to] = L.answer(this.p, to); this.gifts.push(to); });
+            return g;
+        }
+        /** Cada letra vuela de su casilla a la nueva, que no se ve hasta que aterriza. Fuera de la vista, sale por el borde. */
+        launch(list) {
+            if (!list.length) return;
+            const land = (e, first) => { e.classList.remove('wait'); e.classList.add('gift'); if (first) arcade.audio.play('orbCollect'); this.later(() => e.classList.remove('gift'), 900); };
+            if (document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches) { list.forEach(({ to }, i) => land(this.cells.get(to), !i)); return; }
+            const B = this.$('.pz-body'), S = this.$('#acr-scroll'), b = B.getBoundingClientRect(), v = S.getBoundingClientRect(), dy = this.scrollEnd - S.scrollTop;
+            list.forEach(({ from, to }, i) => {
+                const f = this.cells.get(from).getBoundingClientRect(), e = this.cells.get(to), t = e.getBoundingClientRect(), y = t.top - dy, out = y < v.top - 4 || y > v.bottom - t.height + 4;
+                const x0 = f.left - b.left, y0 = f.top - b.top, x1 = t.left - b.left, y1 = Math.max(v.top - t.height / 2, Math.min(v.bottom - t.height / 2, y)) - b.top, up = Math.min(y0, y1) - f.height * (0.9 + i * 0.25);
+                const q = document.createElement('div'); q.className = 'acr-fly'; q.style.cssText = `width:${f.width}px;height:${f.height}px;font-size:${f.width * 0.6}px`; q.textContent = L.answer(this.p, to); B.appendChild(q); e.classList.add('wait');
+                const at = (x, yy, s, r, o = 1) => ({ transform: `translate(${x}px,${yy}px) scale(${s}) rotate(${r}deg)`, opacity: o }), k = (u) => (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * up + u * u * y1;
+                const frames = [at(x0, y0, 0.7, 0, 0), ...[0.12, 0.3, 0.5, 0.7, 0.88].map(u => at(x0 + (x1 - x0) * u, k(u), 1 + 0.35 * Math.sin(Math.PI * u), (i % 2 ? 16 : -16) * Math.sin(Math.PI * u))), at(x1, y1, 1, 0, out ? 0 : 1)];
+                q.animate(frames, { duration: 720, delay: 160 + i * 130, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'both' });
+                this.later(() => { q.remove(); land(e, !i); if (!out) this.spark(x1 + t.width / 2, y1 + t.height / 2, t.width); }, 880 + i * 130);
+            });
+        }
+        /** Rombos que saltan al caer una letra. */
+        spark(x, y, w) {
+            const b = document.createElement('div'); b.className = 'acr-spark'; b.style.cssText = `left:${x}px;top:${y}px`; b.innerHTML = Array.from({ length: 8 }, (_, i) => `<i style="--a:${i * 45 + 20}deg;--r:${Math.round(w * (i % 2 ? 0.95 : 1.25))}px"></i>`).join('');
+            this.$('.pz-body').appendChild(b); this.later(() => b.remove(), 700);
         }
         revealedAll() { return this.p.rows.every((_, i) => this.revealed.includes(i + ',' + C)); }
         anim(line, cls, ms) { L.lineCells(this.p, line).forEach((k, i) => { const e = this.cells.get(k); e.style.setProperty('--d', i * 35 + 'ms'); e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); this.later(() => e.classList.remove(cls), ms + i * 35); }); }
@@ -231,7 +267,7 @@ export default (function () {
             this.clean(keys);
             keys.forEach(k => { this.fill[k] = L.answer(this.p, k); this.revealed.push(k); }); this.reveals += keys.length;
             this.cur = this.firstEmpty(line); this.fresh = true;
-            arcade.audio.play('powerActivate'); this.settle(keys, line);
+            arcade.audio.play('powerActivate'); this.settle(keys, line, t === 'word');
         }
 
         // ── Pintado ─────────────────────────────────────────
@@ -240,7 +276,7 @@ export default (function () {
             const act = new Set(L.lineCells(p, this.line)), V = this.done('V'), ok = p.rows.map((_, i) => this.done(i)), n = ok.filter(Boolean).length;
             const bad = new Set(this.bad.flatMap(l => L.lineCells(p, l).filter(k => !this.locked(k) && (!this.lv.exact || this.fill[k] !== L.answer(p, k)))));
             for (const [k, e] of this.cells) {
-                const [i, c] = k.split(',').map(Number), ch = this.fill[k] || '', fix = p.given.includes(k) || this.revealed.includes(k);
+                const [i, c] = k.split(',').map(Number), ch = this.fill[k] || '', fix = p.given.includes(k) || this.revealed.includes(k) || this.gifts.includes(k);
                 const cls = { ok: ok[i], sure: c === C && V, on: act.has(k), cur: k === this.cur && !ok[i], bad: bad.has(k), fix, rev: this.revealed.includes(k) };
                 for (const q in cls) e.classList.toggle(q, !!cls[q]);
                 const b = e.lastElementChild; if (b.textContent !== ch) b.textContent = ch;

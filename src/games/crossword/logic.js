@@ -12,12 +12,13 @@ import { pasapalabraBank } from '../pasapalabra/bank.js';
 (function () {
     'use strict';
     const N = 20, COLS = 9, C = 4, MIN = 4;
-    /* words: líneas de cada nivel · given: letras puestas por línea · theme: líneas resueltas para ver el tema · exact: al fallar señala qué letras */
+    /* words: líneas de cada nivel · given: letras puestas por línea · theme: líneas resueltas para ver el tema · exact: al fallar señala qué letras ·
+       gifts: letras que reparte a otras líneas cada palabra acertada */
     const LEVELS = {
-        facil: { phrases: 'F', words: { F: 20 }, given: 1, theme: 0, exact: true },
-        medio: { phrases: 'M', words: { M: 20 }, given: 0, theme: 0, exact: false },
-        dificil: { phrases: 'MD', words: { D: 20 }, given: 0, theme: 10, exact: false },
-        diario: { phrases: 'FM', words: { F: 10, M: 10 }, given: 0, theme: 0, exact: false }
+        facil: { phrases: 'F', words: { F: 20 }, given: 1, gifts: 4, theme: 0, exact: true },
+        medio: { phrases: 'M', words: { M: 20 }, given: 0, gifts: 3, theme: 0, exact: false },
+        dificil: { phrases: 'MD', words: { D: 20 }, given: 0, gifts: 2, theme: 10, exact: false },
+        diario: { phrases: 'FM', words: { F: 10, M: 10 }, given: 0, gifts: 3, theme: 0, exact: false }
     };
     const { norm } = crosswordBank;
 
@@ -60,9 +61,27 @@ import { pasapalabraBank } from '../pasapalabra/bank.js';
         if (cells.some(k => !fill[k])) return '';
         return cells.every(k => fill[k] === answer(p, k)) ? 'ok' : 'bad';
     }
+    /**
+     * Letras que regala la línea `row` recién acertada: cada una salta a otra línea sin resolver donde esa misma letra es correcta.
+     * Una por línea, a casillas vacías, sin pasar de la mitad de la palabra; a la columna de la frase, como mucho una.
+     * locked(key): casilla fija. → [{ from, to }]
+     */
+    function gifts(p, fill, locked, row, n, r) {
+        const src = r.shuffle(lineCells(p, row)), used = new Set([row]), out = []; let gold = lineCells(p, 'V').filter(k => !fill[k]).length > 4;
+        const room = p.rows.map((x, i) => { const cs = lineCells(p, i), fix = cs.filter(locked).length, empty = cs.filter(k => !fill[k]).length; return empty > 1 && fix < Math.floor(x.w.length / 2) ? 1 / (1 + fix) + (Math.abs(i - row) < 8 ? 0.4 : 0) : 0; });
+        for (const from of src) {
+            if (out.length >= n) break;
+            const ch = answer(p, from), opts = [];
+            p.rows.forEach((_, i) => { if (!room[i] || used.has(i)) return; for (const k of lineCells(p, i)) if (!fill[k] && answer(p, k) === ch && (gold || !k.endsWith(',' + C))) opts.push({ i, k, v: room[i] + r() * 0.6 }); });
+            if (!opts.length) continue;
+            const o = opts.reduce((a, b) => (b.v > a.v ? b : a)); used.add(o.i); if (o.k.endsWith(',' + C)) gold = false;
+            out.push({ from, to: o.k });
+        }
+        return out;
+    }
     /** Por cada línea, a qué palabra de la frase pertenece su letra (para los cortes y los colores). */
     const wordOf = (p) => p.phrase.text.split(' ').flatMap((w, i) => Array(norm(w).length).fill(i));
 
-    Nexus.games.crosswordLogic = { N, COLS, C, LEVELS, POOL, INDEX, build, lineCells, answer, check, wordOf };
+    Nexus.games.crosswordLogic = { N, COLS, C, LEVELS, POOL, INDEX, build, lineCells, answer, check, gifts, wordOf };
 })();
 export const crosswordLogic = Nexus.games.crosswordLogic;

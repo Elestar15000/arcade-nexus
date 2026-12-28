@@ -24,10 +24,13 @@
 
 .acr-c { grid-row: 1; position: relative; width: var(--cs); height: var(--cs); margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: calc(var(--cs) * .2); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; color: #2a1f78; background: linear-gradient(170deg, #fff, #e6dfff); box-shadow: inset 0 calc(var(--cs) * -.07) 0 #b9aaf2, 0 2px 5px rgba(6, 4, 34, .4); transition: background .18s, box-shadow .18s; }
 .acr-c b { font: 800 calc(var(--cs) * .6)/1 var(--font-title); transform: translateY(-3%); }
-.acr-c sup { position: absolute; left: 10%; top: 9%; font: 800 max(8px, calc(var(--cs) * .23))/1 var(--font-title); color: #6552c4; }
+.acr-c sup { position: absolute; left: 7%; top: 7%; font: 800 max(8px, calc(var(--cs) * .23))/1 var(--font-title); color: #6552c4; }
 .acr-c.g { color: var(--ink); background: linear-gradient(170deg, #fffbe9, color-mix(in srgb, var(--wc) 62%, #fff)); box-shadow: inset 0 calc(var(--cs) * -.07) 0 color-mix(in srgb, var(--wc) 78%, #5a3a00), 0 2px 5px rgba(6, 4, 34, .4); } .acr-c.g sup { color: var(--ink); }
 .acr-c.on { background: linear-gradient(170deg, #fff, #c9f5ff); box-shadow: inset 0 calc(var(--cs) * -.07) 0 #53c4e4, 0 0 0 1.5px #3de0f5; }
-.acr-c.fix:not(.ok) b { color: #7a5af0; }
+
+/* Letra fija (puesta, regalada o revelada): ficha lila, que no se puede cambiar */
+.acr-c.fix:not(.ok, .sure) { color: #3a249f; background: linear-gradient(170deg, #d9ceff, #b3a0fb); box-shadow: inset 0 calc(var(--cs) * -.07) 0 #8a70ea, 0 2px 5px rgba(6, 4, 34, .4); } .acr-c.fix:not(.ok) sup { color: #3a249f; }
+.acr-c.g.fix:not(.ok, .sure) { color: var(--ink); background: linear-gradient(170deg, color-mix(in srgb, var(--wc) 72%, #fff), var(--wc)); } .acr-c.fix.on:not(.ok) { box-shadow: inset 0 calc(var(--cs) * -.07) 0 #8a70ea, 0 0 0 1.5px #3de0f5; }
 .acr-c.bad { color: #b3002d; background: linear-gradient(170deg, #fff0f3, #ffb3c3); box-shadow: inset 0 calc(var(--cs) * -.07) 0 #e8416b, 0 0 0 1.5px #ff4d6d; } .acr-c.bad b { color: inherit; }
 .acr-c.cur { z-index: 2; background: linear-gradient(170deg, #fff3b0, #ffcf33); box-shadow: inset 0 calc(var(--cs) * -.07) 0 #d99a00, 0 0 0 3px #fff, 0 0 16px 4px rgba(255, 212, 59, .8); } .acr-c.cur:not(.bad) b { color: var(--ink); } .acr-c.cur:not(:has(b:not(:empty)))::after { content: ''; position: absolute; left: 28%; right: 28%; bottom: 20%; height: 3px; border-radius: 9px; background: var(--ink); animation: acr-blink 1s steps(2) infinite; }
 /* Resuelta: se llena del color de su palabra */
@@ -36,6 +39,12 @@
 .acr-c.rev::after { content: ''; position: absolute; right: 10%; top: 10%; width: 14%; aspect-ratio: 1; border-radius: 50%; background: currentColor; opacity: .55; }
 @media (hover: hover) { .acr-c:not(.ok, .cur):hover { filter: brightness(1.06); } }
 .acr-c.shake { animation: acr-shake .42s; } .acr-c.pop { animation: acr-pop .5s var(--d) backwards; }
+/* Letras que regala una palabra acertada */
+.acr-c.wait:not(.ok) { background: linear-gradient(170deg, #fff, #e6dfff); } .acr-c.wait b { opacity: 0; } .acr-c.gift { z-index: 3; animation: acr-gift .55s; }
+.acr-fly { position: absolute; z-index: 19; left: 0; top: 0; display: grid; place-items: center; border-radius: 20%; pointer-events: none; will-change: transform; font: 800 1rem/1 var(--font-title); color: #1a1440; background: linear-gradient(165deg, #fff0a3, #ffbf1f); box-shadow: inset 0 -.12em 0 #d18f00, 0 0 0 2px #fff, 0 10px 24px rgba(5, 3, 30, .5), 0 0 22px rgba(255, 212, 59, .8); }
+.acr-spark { position: absolute; z-index: 18; pointer-events: none; } .acr-spark i { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 2px; background: #ffd43b; animation: acr-spark .65s ease-out both; } .acr-spark i:nth-child(even) { background: #b79bff; } .acr-spark i:nth-child(3n) { background: #fff; }
+@keyframes acr-gift { 35% { transform: scale(1.22); filter: brightness(1.25); } 65% { transform: scale(.94); } }
+@keyframes acr-spark { from { transform: rotate(var(--a)) translateX(6px) rotate(45deg); } to { transform: rotate(var(--a)) translateX(var(--r)) rotate(225deg) scale(.3); opacity: 0; } }
 @keyframes acr-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 @keyframes acr-pop { 40% { transform: translateY(-14%) scale(1.12) rotate(4deg); filter: brightness(1.35); } }
 @keyframes acr-blink { 50% { opacity: 0; } }
